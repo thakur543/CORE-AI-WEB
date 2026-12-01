@@ -3,6 +3,7 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   const BASE = 'http://127.0.0.1:39321';
+  const COMPANION_EXTENSION_ID = 'kmnmjffgelnblfdkeonnbdjmdickcdea';
   let history = [], busy = false, connected = false, loaded = false, toastTimer;
   function toast(message) {
     const el = $('#toast'); el.textContent = message; el.classList.add('show');
@@ -19,7 +20,9 @@
     $('#pulseProvider').textContent = 'CORE-LM · LOOPBACK';
     $('#coreLmStatusLine').textContent = connected ? (loaded ? 'CONNECTED · checkpoint loaded · loopback only' : 'CONNECTED · checkpoint missing') : 'OFFLINE · start the local service before chatting.';
     $('.local-card').classList.toggle('runtime-online', connected && loaded);
-    $('#connectRuntimeButton').textContent = connected ? 'CORE-LM connected ✓' : 'Connect CORE-LM ↗';
+    $('#connectRuntimeButton').textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
+    const startButton = $('#startRuntimeButton');
+    if (startButton) startButton.textContent = connected ? 'CORE-LM connected ✓' : '▶ Start CORE-LM';
   }
   function options(method, extra={}) {
     return Object.assign({method, mode:'cors', cache:'no-store', targetAddressSpace:'loopback'}, extra);
@@ -39,6 +42,49 @@
       return null;
     }
   }
+
+  function callCompanion(action) {
+    return new Promise((resolve, reject) => {
+      if (!window.chrome || !window.chrome.runtime || typeof window.chrome.runtime.sendMessage !== 'function') {
+        reject(new Error('CORE AI Chrome Companion is not detected. Run INSTALL-CORE-AI-CHROME-COMPANION.bat, then Load unpacked from chrome://extensions.'));
+        return;
+      }
+      window.chrome.runtime.sendMessage(COMPANION_EXTENSION_ID, {type: 'CORE_AI_RUNTIME', action}, (response) => {
+        const lastError = window.chrome.runtime.lastError;
+        if (lastError) { reject(new Error('Chrome Companion connection failed: ' + lastError.message + '. Check the extension and native host installation.')); return; }
+        if (!response) { reject(new Error('The CORE AI Companion did not respond. Reload the extension and refresh this page.')); return; }
+        if (!response.ok) { reject(new Error(response.error || 'CORE AI Companion action failed.')); return; }
+        resolve(response);
+      });
+    });
+  }
+
+  async function controlRuntime(action) {
+    const controls = ['#startRuntimeButton','#stopRuntimeButton','#startCoreLmFromChrome','#stopCoreLmFromChrome','#connectRuntimeButton','#connectCoreLmButton']
+      .map(selector => $(selector)).filter(Boolean);
+    controls.forEach(button => button.disabled = true);
+    toast(action === 'start' ? 'Starting CORE-LM on this computer…' : action === 'stop' ? 'Stopping CORE-LM…' : 'Checking CORE-LM…');
+    try {
+      const result = await callCompanion(action);
+      if (result.health) status(result.health);
+      else if (action === 'stop') status(null);
+      if (action === 'start') {
+        toast(result.starting ? 'CORE-LM is starting. Check status in a few seconds.' : (result.message || 'CORE-LM started.'));
+        if (result.health?.ok) await checkRuntime(false);
+      } else if (action === 'stop') {
+        toast(result.message || 'CORE-LM stopped.');
+      } else {
+        toast(result.message || (result.health?.loaded ? 'CORE-LM ready.' : 'CORE-LM offline.'));
+      }
+      return result;
+    } catch (error) {
+      toast(error.message || String(error));
+      throw error;
+    } finally {
+      controls.forEach(button => button.disabled = false);
+    }
+  }
+
   function append(role, text, error=false) {
     const el = document.createElement('div');
     el.className = 'message ' + role + (error ? ' error' : '');
@@ -89,9 +135,13 @@
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
   $('#promptInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#promptInput'); } });
   $('#followupInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#followupInput'); } });
-  $('#refreshModels').addEventListener('click', () => checkRuntime(true));
-  $('#connectRuntimeButton').addEventListener('click', () => checkRuntime(true));
-  $('#connectCoreLmButton').addEventListener('click', () => checkRuntime(true));
+  $('#refreshModels').addEventListener('click', () => controlRuntime('status').catch(() => {}));
+  $('#connectRuntimeButton').addEventListener('click', () => controlRuntime('status').catch(() => {}));
+  $('#startRuntimeButton')?.addEventListener('click', () => controlRuntime('start').catch(() => {}));
+  $('#stopRuntimeButton')?.addEventListener('click', () => controlRuntime('stop').catch(() => {}));
+  $('#connectCoreLmButton').addEventListener('click', () => controlRuntime('status').catch(() => {}));
+  $('#startCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('start').catch(() => {}));
+  $('#stopCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('stop').catch(() => {}));
   $('#newThreadButton').addEventListener('click', () => { history=[]; $('#messages').replaceChildren(); $('#chatPanel').classList.add('hidden'); $('#chatTitle').textContent='New conversation'; $('#promptInput').focus(); });
   $('#copyStartCommand').addEventListener('click', async () => {
     const command='python -m core_lm serve --checkpoint runs/20261130-115219/core_lm.pt --host 127.0.0.1 --port 39321';
