@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "CORE AI Runtime Companion",
+  "version": "1.0.0",
+  "description": "Start, stop and check your local CORE-LM runtime from the CORE AI website.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq+qbb/xSMPKjD73VJ5gdMEj8fv1fRQznwsOtT6f54kbfUFA0QhQi14SiTBSlA1jzCW91X0vaG9Ps1KkbgFFgAheYau6IIG5xqIxPcPKKGUcAeITiQXHp2WPs1IwYM0Kgk1cBKjg9P0QxH8ErCVHrqRZvRR5MyrZPU0jC3FE+Rez4KI0zb5dR1ZVqI5klQtIPLwEIvi4JSceRTXP7RP/Kc7vQ0eqYJc/U/hLUXAh9sPJWwy2nZlFVOKjsbBq9UE6SybcDF7GB2r4sYwdPAhheIH8APSw6Bzx3FpTpk8AWl/mYpLBV8yqoqSKQbRmyNp3iNt61QNun0k+n4/BC5U92hwIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://thakur543.github.io/*"
+    ]
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "CORE AI Runtime",
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "128": "icon.svg"
+  }
+}
