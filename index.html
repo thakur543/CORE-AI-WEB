@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b13">
+  <meta name="description" content="CORE AI — your local-first AI workspace.">
+  <title>CORE AI — Neural Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="CORE AI home"><span class="brand-mark">✳</span><span>CORE<span class="brand-light">AI</span></span></a>
+      <button class="new-chat" id="newchat"><span>＋</span> New conversation <kbd>⌘ K</kbd></button>
+      <div class="nav-group">
+        <div class="section-label">WORKSPACE</div>
+        <button class="nav-item active" data-view="chat"><span class="nav-icon">◈</span> Neural workspace</button>
+        <button class="nav-item" data-view="intelligence"><span class="nav-icon">⌁</span> Web intelligence <span class="soon">Preview</span></button>
+        <button class="nav-item" data-view="projects"><span class="nav-icon">▤</span> Projects <span class="soon">Soon</span></button>
+        <button class="nav-item" data-view="plugins"><span class="nav-icon">⌘</span> Plugin studio <span class="soon">Soon</span></button>
+      </div>
+      <div class="nav-group">
+        <div class="section-label">RECENT</div>
+        <div id="history" class="history-list"><div class="empty-history">Your conversations<br>will appear here.</div></div>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="privacy-card"><span class="privacy-dot"></span><div><strong>Local-first mode</strong><small>Cloud providers disabled</small></div><span class="lock">⌑</span></div>
+        <button class="profile-button" id="open-settings"><span class="avatar">R</span><span><strong>CORE workspace</strong><small>Personal environment</small></span><span class="more">···</span></button>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="topbar-left"><button class="mobile-menu" id="mobile-menu" aria-label="Toggle menu">☰</button><span class="breadcrumb">CORE AI <span>/</span> <strong id="view-title">Neural workspace</strong></span></div>
+        <div class="topbar-actions"><div class="runtime-state" id="status-wrap"><span class="status-dot"></span><span id="status">Runtime offline</span></div><button class="icon-button" id="connection-button" title="Runtime connection settings" aria-label="Runtime connection settings">⌁</button><button class="avatar top-avatar" title="Workspace">R</button></div>
+      </header>
+
+      <section class="workspace" id="workspace">
+        <div class="welcome" id="welcome">
+          <div class="eyebrow"><span class="eyebrow-line"></span> PERSONAL INTELLIGENCE, REIMAGINED</div>
+          <div class="hero-symbol"><div class="symbol-ring ring-one"></div><div class="symbol-ring ring-two"></div><div class="symbol-core">✳</div><span class="spark spark-one"></span><span class="spark spark-two"></span></div>
+          <h1>Think beyond the <span>ordinary.</span></h1>
+          <p class="hero-copy">A workspace for your ideas, your projects, and your intelligence.<br class="desktop-break"> Private by design. Yours to shape.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Help me break down a complex project into clear milestones."><span class="suggestion-icon purple">↗</span><span><strong>Plan a project</strong><small>Turn a big idea into clear steps</small></span><span class="suggestion-arrow">↗</span></button>
+            <button class="suggestion" data-prompt="Explain a technical concept simply, then show me a practical example."><span class="suggestion-icon blue">⌘</span><span><strong>Explore an idea</strong><small>Understand something new</small></span><span class="suggestion-arrow">↗</span></button>
+            <button class="suggestion" data-prompt="Help me debug this problem. Ask me for the relevant code and error details."><span class="suggestion-icon amber">⌁</span><span><strong>Solve a problem</strong><small>Think through a challenge</small></span><span class="suggestion-arrow">↗</span></button>
+          </div>
+          <div class="local-note"><span>◉</span> Your conversations are sent to the configured local runtime only.</div>
+        </div>
+
+        <section class="messages" id="messages" aria-live="polite" aria-label="Conversation"></section>
+      </section>
+
+      <div class="composer-wrap">
+        <form class="composer" id="form">
+          <textarea id="input" placeholder="Ask CORE anything…" rows="1" aria-label="Message CORE AI"></textarea>
+          <div class="composer-bottom"><div class="composer-tools"><button type="button" class="tool-button" id="attach-button" title="Attachments are not available in this preview">＋</button><span class="model-label"><span class="model-dot"></span> CORE-LM <span class="model-muted">· Local</span></span></div><button class="send-button" type="submit" aria-label="Send message" id="send-button">↑</button></div>
+        </form>
+        <div class="composer-caption">CORE AI can make mistakes. Review important information.</div>
+      </div>
+      <footer class="footer"><span>CORE AI <span class="footer-separator">/</span> Browser workspace</span><span>LOCAL-FIRST <i></i> CLOUD OFF</span></footer>
+    </main>
+  </div>
+
+  <dialog id="settings-dialog" class="settings-dialog">
+    <form method="dialog" class="dialog-head"><div><span class="dialog-kicker">CONFIGURATION</span><h2>Runtime connection</h2></div><button class="icon-button close-button" aria-label="Close">×</button></form>
+    <div class="dialog-body">
+      <p class="settings-copy">Connect this browser workspace to a CORE-LM server running on your computer. The browser preview does not host or run the model itself.</p>
+      <label for="runtime-url">Local runtime base URL</label>
+      <input id="runtime-url" type="url" value="http://127.0.0.1:39321" spellcheck="false">
+      <div class="settings-hint">Expected endpoints: <code>/health</code> and <code>/generate</code>. The server must allow browser requests (CORS).</div>
+      <div class="connection-actions"><button type="button" class="secondary-button" id="test-connection">Test connection</button><span id="connection-result" role="status"></span></div>
+      <div class="settings-warning"><strong>Privacy note</strong><span>Messages are sent to the URL above. Keep it on a trusted local address. Avoid using a public or unknown server.</span></div>
+    </div>
+    <div class="dialog-foot"><button type="button" class="secondary-button" id="reset-runtime">Reset default</button><button type="button" class="primary-button" id="save-settings">Save connection</button></div>
+  </dialog>
+  <script src="./app.js"></script>
+</body>
+</html>
