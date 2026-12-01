@@ -1,0 +1,5 @@
+const $=id=>document.getElementById(id);
+function call(action){return new Promise(resolve=>chrome.runtime.sendMessage({type:'CORE_AI_RUNTIME',action},response=>{const error=chrome.runtime.lastError;resolve(error?{ok:false,error:error.message}:response||{ok:false,error:'No response from native host'});}));}
+function paint(result){const h=result?.health;$('state').textContent=h?.ok?(h.loaded?'CORE-LM READY':'SERVER ONLINE · NO MODEL'):(result?.starting?'CORE-LM STARTING':'CORE-LM OFFLINE');$('detail').textContent=result?.message||result?.error||(h?.checkpoint||'Local runtime · 127.0.0.1:39321');}
+async function run(action){$('start').disabled=$('stop').disabled=$('check').disabled=true;$('state').textContent=action==='start'?'Starting CORE-LM…':action==='stop'?'Stopping CORE-LM…':'Checking…';paint(await call(action));$('start').disabled=$('stop').disabled=$('check').disabled=false;}
+$('start').addEventListener('click',()=>run('start'));$('stop').addEventListener('click',()=>run('stop'));$('check').addEventListener('click',()=>run('status'));run('status');
