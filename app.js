@@ -1,160 +1,106 @@
 (() => {
-  "use strict";
-  const $ = (id) => document.getElementById(id);
-  const messages = $("messages"), form = $("form"), input = $("input"), welcome = $("welcome");
-  const status = $("status"), statusWrap = $("status-wrap"), dialog = $("settings-dialog");
-  const runtimeInput = $("runtime-url"), connectionResult = $("connection-result"), sendButton = $("send-button");
-  const DEFAULT_RUNTIME = "http://127.0.0.1:39321";
-  let runtimeUrl = DEFAULT_RUNTIME, busy = false;
-
-  function setStatus(ok) {
-    status.textContent = ok ? "CORE-LM connected" : "Runtime offline";
-    statusWrap.classList.toggle("connected", ok);
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => [...document.querySelectorAll(s)];
+  const BASE = 'http://127.0.0.1:39321';
+  let history = [], busy = false, connected = false, loaded = false, toastTimer;
+  function toast(message) {
+    const el = $('#toast'); el.textContent = message; el.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
   }
-  function normalizedBaseUrl(value) {
-    const parsed = new URL(value);
-    if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Use an HTTP or HTTPS URL.");
-    return parsed.href.replace(/\/+$/, "");
+  function status(data) {
+    connected = Boolean(data && data.ok);
+    loaded = Boolean(data && data.loaded);
+    const state = connected ? (loaded ? 'READY' : 'NO MODEL') : 'OFFLINE';
+    $('#engineStatus').textContent = state;
+    $('#engineSub').textContent = connected ? (loaded ? 'CORE-LM online · checkpoint loaded' : 'Server online · no checkpoint loaded') : 'Start CORE-LM, then connect from Chrome.';
+    $('#pulseModel').textContent = connected ? (loaded ? 'CORE-LM online' : 'CORE-LM waiting for checkpoint') : 'Not connected';
+    $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'Start the local runtime, then connect';
+    $('#pulseProvider').textContent = 'CORE-LM · LOOPBACK';
+    $('#coreLmStatusLine').textContent = connected ? (loaded ? 'CONNECTED · checkpoint loaded · loopback only' : 'CONNECTED · checkpoint missing') : 'OFFLINE · start the local service before chatting.';
+    $('.local-card').classList.toggle('runtime-online', connected && loaded);
+    $('#connectRuntimeButton').textContent = connected ? 'CORE-LM connected ✓' : 'Connect CORE-LM ↗';
   }
-  function addMessage(role, text) {
-    const row = document.createElement("div");
-    row.className = "message " + role;
-    if (role === "assistant") {
-      const avatar = document.createElement("div");
-      avatar.className = "message-avatar";
-      avatar.textContent = "✳";
-      row.appendChild(avatar);
+  function options(method, extra={}) {
+    return Object.assign({method, mode:'cors', cache:'no-store', targetAddressSpace:'loopback'}, extra);
+  }
+  async function checkRuntime(show=true) {
+    try {
+      const r = await fetch(BASE + '/health', options('GET', {signal:AbortSignal.timeout(6000)}));
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const h = await r.json();
+      if (!h || h.ok !== true) throw new Error('Invalid CORE-LM health response');
+      status(h);
+      if (show) toast(h.loaded ? 'CORE-LM is connected and ready.' : 'Server online, but no .pt checkpoint is loaded.');
+      return h;
+    } catch (e) {
+      status(null);
+      if (show) toast('Cannot reach ' + BASE + '. Start CORE-LM and allow Chrome Loopback Network access for this site.');
+      return null;
     }
-    const body = document.createElement("div");
-    body.className = "message-content";
-    body.textContent = text;
-    row.appendChild(body);
-    messages.appendChild(row);
-    $("workspace").scrollTop = $("workspace").scrollHeight;
   }
-  function showTyping() {
-    const row = document.createElement("div");
-    row.className = "message assistant";
-    row.id = "typing-indicator";
-    const avatar = document.createElement("div");
-    avatar.className = "message-avatar";
-    avatar.textContent = "✳";
-    const body = document.createElement("div");
-    body.className = "message-content";
-    body.innerHTML = '<span class="typing" aria-label="CORE AI is thinking"><i></i><i></i><i></i></span>';
-    row.append(avatar, body);
-    messages.appendChild(row);
-    $("workspace").scrollTop = $("workspace").scrollHeight;
+  function append(role, text, error=false) {
+    const el = document.createElement('div');
+    el.className = 'message ' + role + (error ? ' error' : '');
+    el.textContent = text;
+    $('#messages').appendChild(el);
+    $('#messages').scrollTop = $('#messages').scrollHeight;
+    return el;
   }
-  async function checkRuntime() {
+  async function send(inputId) {
+    const input = $(inputId), message = input.value.trim();
+    if (!message || busy) return;
+    if (message.length > 4000) { toast('Keep each message under 4,000 characters.'); return; }
+    busy = true; $('#sendButton').disabled = true; $('#followupSend').disabled = true;
+    $('#chatPanel').classList.remove('hidden');
+    if (!history.length) $('#chatTitle').textContent = message.slice(0,46) + (message.length > 46 ? '…' : '');
+    history.push({role:'user',content:message}); append('user',message); input.value='';
+    const answer = append('assistant','Connecting to CORE-LM…');
     try {
-      const response = await fetch(normalizedBaseUrl(runtimeUrl) + "/health", { method: "GET", mode: "cors", cache: "no-store" });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const data = await response.json();
-      if (data && data.ok === false) throw new Error("Runtime not ready");
-      setStatus(true);
-      return true;
-    } catch { setStatus(false); return false; }
+      const h = connected && loaded ? {ok:true,loaded:true} : await checkRuntime(false);
+      if (!h || !h.ok) throw new Error('CORE-LM is offline. Start the local server and click Connect CORE-LM.');
+      if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded. Start it with core_lm.pt.');
+      answer.textContent = 'CORE-LM is generating…';
+      const prior = history.slice(-8,-1).map(m => (m.role === 'assistant' ? 'CORE-LM: ' : 'User: ') + m.content.slice(0,650)).join('\n');
+      const prompt = (prior ? prior + '\n' : '') + 'User: ' + message + '\nCORE-LM:';
+      const r = await fetch(BASE + '/generate', options('POST', {
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:180,temperature:.8,top_k:20}),
+        signal:AbortSignal.timeout(180000)
+      }));
+      const result = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(result.detail || result.error || ('CORE-LM returned HTTP ' + r.status));
+      const text = typeof result.text === 'string' ? result.text.trim() : '';
+      if (!text) throw new Error('CORE-LM returned no text. Check the checkpoint and local server log.');
+      answer.textContent = text; history.push({role:'assistant',content:text}); status({ok:true,loaded:true});
+    } catch (e) { answer.classList.add('error'); answer.textContent = e.message || 'CORE-LM request failed.'; toast(e.message || 'CORE-LM request failed.'); }
+    finally { busy = false; $('#sendButton').disabled = false; $('#followupSend').disabled = false; input.focus(); }
   }
-  function extractOutput(data) {
-    if (typeof data === "string") return data;
-    if (!data || typeof data !== "object") return "";
-    for (const key of ["text", "output", "response", "generated_text", "content"]) {
-      if (typeof data[key] === "string" && data[key].trim()) return data[key].trim();
-    }
-    return "";
+  function setPage(name) {
+    const page = name || 'command';
+    $$('.page-view').forEach(e => e.classList.toggle('active', e.id === 'page-' + page));
+    $$('[data-page]').forEach(e => e.classList.toggle('active', e.dataset.page === page));
+    const labels = {command:'COMMAND CENTER',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
+    $('#pageCrumb').textContent = labels[page] || 'COMMAND CENTER';
   }
-  async function sendPrompt(prompt) {
-    if (!prompt || busy) return;
-    welcome.classList.add("hidden");
-    addMessage("user", prompt);
-    input.value = "";
-    input.style.height = "auto";
-    busy = true;
-    sendButton.disabled = true;
-    showTyping();
-    try {
-      if (!await checkRuntime()) throw new Error("CORE-LM is not reachable. Start your local runtime and ensure it allows browser CORS requests. Configure the runtime address using the connection icon above.");
-      const response = await fetch(normalizedBaseUrl(runtimeUrl) + "/generate", {
-        method: "POST", mode: "cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, max_new_tokens: 256, temperature: 0.8, top_k: 40 })
-      });
-      if (!response.ok) throw new Error("Generation request failed (HTTP " + response.status + ").");
-      const output = extractOutput(await response.json());
-      if (!output) throw new Error("The runtime responded, but no text output field was found.");
-      $("typing-indicator")?.remove();
-      addMessage("assistant", output);
-      setStatus(true);
-    } catch (error) {
-      $("typing-indicator")?.remove();
-      addMessage("assistant", error.message || "Something went wrong while contacting CORE-LM.");
-    } finally { busy = false; sendButton.disabled = false; input.focus(); }
-  }
-  function addHistoryItem(title) {
-    const history = $("history");
-    if (history.querySelector(".empty-history")) history.replaceChildren();
-    const item = document.createElement("button");
-    item.className = "history-item";
-    item.textContent = title;
-    item.addEventListener("click", () => {
-      messages.replaceChildren();
-      welcome.classList.remove("hidden");
-      addMessage("assistant", "This preview does not persist conversation transcripts yet. Start a new message to continue.");
-    });
-    history.prepend(item);
-  }
-  function startNewConversation() {
-    messages.replaceChildren();
-    welcome.classList.remove("hidden");
-    input.value = "";
-    addHistoryItem("New conversation");
-    input.focus();
-  }
-
-  form.addEventListener("submit", (event) => { event.preventDefault(); sendPrompt(input.value.trim()); });
-  input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 150) + "px"; });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
+  $$('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
+  $$('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('#promptInput').value = b.dataset.prompt || ''; $('#promptInput').focus(); }));
+  $('#sendButton').addEventListener('click', () => send('#promptInput'));
+  $('#followupSend').addEventListener('click', () => send('#followupInput'));
+  $('#promptInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#promptInput'); } });
+  $('#followupInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#followupInput'); } });
+  $('#refreshModels').addEventListener('click', () => checkRuntime(true));
+  $('#connectRuntimeButton').addEventListener('click', () => checkRuntime(true));
+  $('#connectCoreLmButton').addEventListener('click', () => checkRuntime(true));
+  $('#newThreadButton').addEventListener('click', () => { history=[]; $('#messages').replaceChildren(); $('#chatPanel').classList.add('hidden'); $('#chatTitle').textContent='New conversation'; $('#promptInput').focus(); });
+  $('#copyStartCommand').addEventListener('click', async () => {
+    const command='python -m core_lm serve --checkpoint runs/20261130-115219/core_lm.pt --host 127.0.0.1 --port 39321';
+    try { await navigator.clipboard.writeText(command); toast('CORE-LM start command copied.'); } catch { toast(command); }
   });
-  document.querySelectorAll(".suggestion").forEach((button) => button.addEventListener("click", () => {
-    input.value = button.dataset.prompt || ""; input.focus(); input.dispatchEvent(new Event("input"));
-  }));
-  $("newchat").addEventListener("click", startNewConversation);
-  $("connection-button").addEventListener("click", () => { runtimeInput.value = runtimeUrl; connectionResult.textContent = ""; dialog.showModal(); });
-  $("open-settings").addEventListener("click", () => $("connection-button").click());
-  $("test-connection").addEventListener("click", async () => {
-    connectionResult.textContent = "Checking…";
-    const previous = runtimeUrl;
-    try { runtimeUrl = normalizedBaseUrl(runtimeInput.value.trim()); }
-    catch (error) { connectionResult.textContent = error.message; return; }
-    const ok = await checkRuntime();
-    connectionResult.textContent = ok ? "Connected successfully." : "Could not connect. Check server, URL and CORS.";
-    runtimeUrl = previous;
-    await checkRuntime();
-  });
-  $("save-settings").addEventListener("click", () => {
-    try {
-      runtimeUrl = normalizedBaseUrl(runtimeInput.value.trim());
-      connectionResult.textContent = "Saved for this browser session.";
-      checkRuntime();
-      window.setTimeout(() => dialog.close(), 450);
-    } catch (error) { connectionResult.textContent = error.message; }
-  });
-  $("reset-runtime").addEventListener("click", () => { runtimeInput.value = DEFAULT_RUNTIME; });
-  $("mobile-menu").addEventListener("click", () => $("sidebar").classList.toggle("open"));
-  document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
-    document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
-    const title = button.textContent.trim().replace(/\s+(Preview|Soon)$/, "");
-    $("view-title").textContent = title;
-    if (button.dataset.view !== "chat") {
-      welcome.classList.add("hidden");
-      messages.replaceChildren();
-      addMessage("assistant", title + " is part of the CORE AI workspace roadmap. This browser preview currently includes chat and local runtime connection settings.");
-    } else if (!messages.children.length) welcome.classList.remove("hidden");
-    $("sidebar").classList.remove("open");
-  }));
-
-  // This static preview does not store conversations, secrets, or runtime settings persistently.
-  checkRuntime();
+  const agents=[['Research Agent','INFORMATION DISCOVERY','Search integration is not connected in this browser build.','⌕'],['Developer Agent','CODE & ENGINEERING','Use CORE-LM chat for local code assistance.','⌘'],['Computer Automation','APPROVAL GATED','Desktop automation is not active in the hosted browser.','⏵'],['Knowledge Curator','MEMORY','Persistent memory is not enabled in this preview.','◉']];
+  $('#agentGrid').innerHTML=agents.map(a=>'<article class="agent-card"><span class="agent-glyph code">'+a[3]+'</span><h3>'+a[0]+'</h3><small>'+a[1]+'</small><p>'+a[2]+'</p></article>').join('');
+  const plugins=[['Web Research','Preview','Search provider not connected'],['MCP Bridge','Foundation','Tool transport not active'],['Computer Automation','Desktop only','No browser action broker'],['Developer Tools','Preview','Local model chat only']];
+  $('#pluginGrid').innerHTML=plugins.map(p=>'<article class="plugin-card"><div class="plugin-card-top"><span class="plugin-icon">◇</span><div><h3>'+p[0]+'</h3><div class="plugin-category">'+p[1]+'</div></div><div class="plugin-toggle"><span class="coming-soon">PREVIEW</span></div></div><p>'+p[2]+'</p><div class="plugin-card-foot"><span class="plugin-note">NOT EXECUTING</span><span class="plugin-capability">BROWSER BUILD</span></div></article>').join('');
+  status(null);
+  // The first loopback request is intentionally deferred until a user clicks Connect or Send.
 })();

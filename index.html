@@ -1,84 +1,135 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080b13">
-  <meta name="description" content="CORE AI — your local-first AI workspace.">
-  <title>CORE AI — Neural Workspace</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b12">
+<meta name="description" content="CORE AI — your local-first personal intelligence workspace.">
+<title>CORE AI — Command Center</title>
+<link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
+<link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" aria-label="CORE AI home"><span class="brand-mark">✳</span><span>CORE<span class="brand-light">AI</span></span></a>
-      <button class="new-chat" id="newchat"><span>＋</span> New conversation <kbd>⌘ K</kbd></button>
-      <div class="nav-group">
-        <div class="section-label">WORKSPACE</div>
-        <button class="nav-item active" data-view="chat"><span class="nav-icon">◈</span> Neural workspace</button>
-        <button class="nav-item" data-view="intelligence"><span class="nav-icon">⌁</span> Web intelligence <span class="soon">Preview</span></button>
-        <button class="nav-item" data-view="projects"><span class="nav-icon">▤</span> Projects <span class="soon">Soon</span></button>
-        <button class="nav-item" data-view="plugins"><span class="nav-icon">⌘</span> Plugin studio <span class="soon">Soon</span></button>
-      </div>
-      <div class="nav-group">
-        <div class="section-label">RECENT</div>
-        <div id="history" class="history-list"><div class="empty-history">Your conversations<br>will appear here.</div></div>
-      </div>
-      <div class="sidebar-bottom">
-        <div class="privacy-card"><span class="privacy-dot"></span><div><strong>Local-first mode</strong><small>Cloud providers disabled</small></div><span class="lock">⌑</span></div>
-        <button class="profile-button" id="open-settings"><span class="avatar">R</span><span><strong>CORE workspace</strong><small>Personal environment</small></span><span class="more">···</span></button>
-      </div>
-    </aside>
+<div class="app-shell">
+  <aside class="rail">
+    <img class="brand-mark-img" src="./assets/core-ai-mark.svg" alt="CORE AI">
+    <div class="rail-divider"></div>
+    <button class="rail-button active" data-page="command" title="Command Center">⌘</button>
+    <button class="rail-button" data-page="agents" title="Agents">◈</button>
+    <button class="rail-button" data-page="plugins" title="Plugin Hub">▦</button>
+    <button class="rail-button" data-page="memory" title="Memory">◉</button>
+    <button class="rail-button" data-page="mcp" title="MCP Connections">⌘</button>
+    <div class="rail-spacer"></div>
+    <button class="rail-button" data-page="settings" title="Settings">⚙</button>
+    <div class="avatar">R</div>
+  </aside>
 
-    <main class="main-panel">
-      <header class="topbar">
-        <div class="topbar-left"><button class="mobile-menu" id="mobile-menu" aria-label="Toggle menu">☰</button><span class="breadcrumb">CORE AI <span>/</span> <strong id="view-title">Neural workspace</strong></span></div>
-        <div class="topbar-actions"><div class="runtime-state" id="status-wrap"><span class="status-dot"></span><span id="status">Runtime offline</span></div><button class="icon-button" id="connection-button" title="Runtime connection settings" aria-label="Runtime connection settings">⌁</button><button class="avatar top-avatar" title="Workspace">R</button></div>
-      </header>
+  <aside class="sidebar">
+    <div class="sidebar-top">
+      <div class="wordmark">CORE <span>AI</span></div>
+      <div class="edition">PERSONAL INTELLIGENCE WORKSPACE</div>
+    </div>
+    <div class="workspace-select"><span class="workspace-dot"></span><span>Personal workspace</span><span class="chevron">⌄</span></div>
+    <div class="side-label">WORKSPACE</div>
+    <button class="side-link active" data-page="command"><span>⌘</span> Command Center <kbd>1</kbd></button>
+    <button class="side-link" data-page="agents"><span>◈</span> Agent Studio</button>
+    <button class="side-link" data-page="plugins"><span>▦</span> Plugin Hub <span class="side-count">Preview</span></button>
+    <button class="side-link" data-page="memory"><span>◉</span> Knowledge & Memory</button>
+    <button class="side-link" data-page="mcp"><span>⌘</span> MCP Connections</button>
+    <div class="side-label spaced">YOUR SPACE</div>
+    <div id="recentHistory">
+      <button class="side-link" data-page="command"><span>▤</span> Recent sessions</button>
+      <button class="side-link" data-page="command"><span>☆</span> Starred</button>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="local-card">
+        <div class="local-card-head"><span class="pulse"></span> CORE-LM RUNTIME <span class="local-status" id="engineStatus">OFFLINE</span></div>
+        <div class="local-engine-name">CORE-LM · Local model</div>
+        <div class="local-engine-sub" id="engineSub">Start CORE-LM, then connect from Chrome.</div>
+        <button class="text-button" id="refreshModels">Connect / check runtime ↗</button>
+      </div>
+      <div class="profile-row"><div class="profile-avatar">R</div><div><div class="profile-name">Personal AI</div><div class="profile-sub">Local-first mode</div></div><span class="profile-dots">•••</span></div>
+    </div>
+  </aside>
 
-      <section class="workspace" id="workspace">
-        <div class="welcome" id="welcome">
-          <div class="eyebrow"><span class="eyebrow-line"></span> PERSONAL INTELLIGENCE, REIMAGINED</div>
-          <div class="hero-symbol"><div class="symbol-ring ring-one"></div><div class="symbol-ring ring-two"></div><div class="symbol-core">✳</div><span class="spark spark-one"></span><span class="spark spark-two"></span></div>
-          <h1>Think beyond the <span>ordinary.</span></h1>
-          <p class="hero-copy">A workspace for your ideas, your projects, and your intelligence.<br class="desktop-break"> Private by design. Yours to shape.</p>
-          <div class="suggestions">
-            <button class="suggestion" data-prompt="Help me break down a complex project into clear milestones."><span class="suggestion-icon purple">↗</span><span><strong>Plan a project</strong><small>Turn a big idea into clear steps</small></span><span class="suggestion-arrow">↗</span></button>
-            <button class="suggestion" data-prompt="Explain a technical concept simply, then show me a practical example."><span class="suggestion-icon blue">⌘</span><span><strong>Explore an idea</strong><small>Understand something new</small></span><span class="suggestion-arrow">↗</span></button>
-            <button class="suggestion" data-prompt="Help me debug this problem. Ask me for the relevant code and error details."><span class="suggestion-icon amber">⌁</span><span><strong>Solve a problem</strong><small>Think through a challenge</small></span><span class="suggestion-arrow">↗</span></button>
+  <main class="main-area">
+    <header class="topbar">
+      <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">COMMAND CENTER</strong></div>
+      <div class="top-actions"><div class="privacy-pill"><span class="privacy-dot"></span> LOCAL-FIRST</div><button class="icon-button" id="connectRuntimeButton" title="Connect to your local CORE-LM">Connect CORE-LM ↗</button><button class="help-button" data-page="settings">Runtime setup ⚙</button></div>
+    </header>
+
+    <section class="page-view active" id="page-command">
+      <div class="command-layout">
+        <div class="main-column">
+          <div class="hero-row">
+            <div>
+              <div class="eyebrow"><span class="eyebrow-line"></span> YOUR INTELLIGENCE, CONNECTED</div>
+              <h1>Think beyond<br><em>the prompt.</em></h1>
+              <p class="hero-copy">One workspace for ideas, agents, tools and the work<br>you want to move forward.</p>
+            </div>
+            <div class="neural-art" aria-hidden="true">
+              <div class="neural-ring ring-a"></div><div class="neural-ring ring-b"></div><div class="neural-ring ring-c"></div>
+              <div class="neural-core"><span>CORE</span></div>
+              <i class="node node-a"></i><i class="node node-b"></i><i class="node node-c"></i><i class="node node-d"></i><i class="node node-e"></i>
+              <span class="orbit-label label-a">REASON</span><span class="orbit-label label-b">CREATE</span><span class="orbit-label label-c">CONNECT</span>
+            </div>
           </div>
-          <div class="local-note"><span>◉</span> Your conversations are sent to the configured local runtime only.</div>
+
+          <div class="composer-card">
+            <div class="composer-top"><span class="composer-spark">✳</span><span>START A NEW THREAD</span><span class="composer-hint">Ask anything or describe a task</span></div>
+            <textarea id="promptInput" rows="3" placeholder="What would you like to explore, build or solve?" spellcheck="true"></textarea>
+            <div class="composer-bottom">
+              <div class="composer-tools"><button class="tool-chip" id="agentModeButton">◈ <span>General assistant</span>⌄</button><button class="tool-chip muted" type="button" title="Attachments are not available in this browser preview">＋ <span>Attach</span></button></div>
+              <div class="send-controls"><select id="modelSelect" aria-label="Local model"><option value="CORE-LM">CORE-LM · Local</option></select><button class="send-button" id="sendButton">Send <span>↗</span></button></div>
+            </div>
+          </div>
+
+          <div class="section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>Choose a direction</h2></div><span class="section-note">Your workspace, your workflow</span></div>
+          <div class="quick-grid">
+            <button class="quick-card" data-prompt="Help me research a topic and produce a structured brief with reliable sources."><span class="quick-icon violet">⌕</span><span class="quick-title">Research & discover</span><span class="quick-desc">Explore a topic, compare ideas<br>and synthesize findings.</span><span class="quick-arrow">↗</span></button>
+            <button class="quick-card" data-page="web"><span class="quick-icon violet">⌕</span><span class="quick-title">Search the web</span><span class="quick-desc">Open the Web Intelligence<br>preview workspace.</span><span class="quick-arrow">↗</span></button>
+            <button class="quick-card" data-prompt="Help me plan and build a software project. Start by clarifying the architecture and milestones."><span class="quick-icon cyan">⌘</span><span class="quick-title">Build something</span><span class="quick-desc">Plan software, write code<br>and solve technical problems.</span><span class="quick-arrow">↗</span></button>
+            <button class="quick-card" data-prompt="Help me analyze business data and identify useful insights."><span class="quick-icon amber">▥</span><span class="quick-title">Analyze information</span><span class="quick-desc">Work through data, documents<br>and complex questions.</span><span class="quick-arrow">↗</span></button>
+          </div>
+
+          <div class="chat-panel hidden" id="chatPanel">
+            <div class="chat-head"><div><span class="eyebrow">ACTIVE THREAD</span><h2 id="chatTitle">New conversation</h2></div><button class="quiet-button" id="newThreadButton">＋ New thread</button></div>
+            <div class="messages" id="messages" aria-live="polite"></div>
+            <div class="inline-composer"><textarea id="followupInput" rows="2" placeholder="Continue the conversation…"></textarea><button class="send-button" id="followupSend">Send ↗</button></div>
+          </div>
         </div>
 
-        <section class="messages" id="messages" aria-live="polite" aria-label="Conversation"></section>
-      </section>
-
-      <div class="composer-wrap">
-        <form class="composer" id="form">
-          <textarea id="input" placeholder="Ask CORE anything…" rows="1" aria-label="Message CORE AI"></textarea>
-          <div class="composer-bottom"><div class="composer-tools"><button type="button" class="tool-button" id="attach-button" title="Attachments are not available in this preview">＋</button><span class="model-label"><span class="model-dot"></span> CORE-LM <span class="model-muted">· Local</span></span></div><button class="send-button" type="submit" aria-label="Send message" id="send-button">↑</button></div>
-        </form>
-        <div class="composer-caption">CORE AI can make mistakes. Review important information.</div>
+        <aside class="right-column">
+          <div class="panel-head"><span class="eyebrow">SYSTEM PULSE</span><span class="live-indicator"><i></i> LOCAL</span></div>
+          <div class="pulse-card"><div class="pulse-label">CORE-LM STATUS</div><div class="pulse-value" id="pulseModel">Not connected</div><div class="pulse-caption" id="pulseCaption">Start the local runtime, then connect</div><div class="pulse-meter"><span id="pulseMeter"></span></div><div class="pulse-foot"><span>LOCAL RUNTIME</span><span id="pulseProvider">CORE-LM</span></div></div>
+          <div class="side-panel-section"><div class="side-panel-title">AGENT NETWORK <button data-page="agents">VIEW ALL ↗</button></div>
+            <div class="agent-mini"><span class="agent-glyph research">⌕</span><span><b>Research Agent</b><small>Information discovery · preview</small></span><span class="status-dot idle"></span></div>
+            <div class="agent-mini"><span class="agent-glyph code">⌘</span><span><b>Developer Agent</b><small>Code & engineering</small></span><span class="status-dot idle"></span></div>
+            <div class="agent-mini"><span class="agent-glyph automate">⏵</span><span><b>Computer Automation</b><small>Desktop app only · not active here</small></span><span class="status-dot idle"></span></div>
+          </div>
+          <div class="side-panel-section plugin-summary"><div class="side-panel-title">PLUGIN ECOSYSTEM <button data-page="plugins">MANAGE ↗</button></div><div class="plugin-summary-row"><span class="plugin-summary-icon">▦</span><span><b id="pluginCount">Preview modules</b><small>Built-ins & extensions</small></span><span class="arrow-light">→</span></div><div class="plugin-summary-note"><span class="shield-icon">◇</span> Plugins are not executed in this browser preview.</div></div>
+          <div class="quote-card"><span class="quote-mark">“</span><p>Your AI should adapt to the way you think—not the other way around.</p><span>CORE AI PRINCIPLE 01</span></div>
+        </aside>
       </div>
-      <footer class="footer"><span>CORE AI <span class="footer-separator">/</span> Browser workspace</span><span>LOCAL-FIRST <i></i> CLOUD OFF</span></footer>
-    </main>
-  </div>
+    </section>
 
-  <dialog id="settings-dialog" class="settings-dialog">
-    <form method="dialog" class="dialog-head"><div><span class="dialog-kicker">CONFIGURATION</span><h2>Runtime connection</h2></div><button class="icon-button close-button" aria-label="Close">×</button></form>
-    <div class="dialog-body">
-      <p class="settings-copy">Connect this browser workspace to a CORE-LM server running on your computer. The browser preview does not host or run the model itself.</p>
-      <label for="runtime-url">Local runtime base URL</label>
-      <input id="runtime-url" type="url" value="http://127.0.0.1:39321" spellcheck="false">
-      <div class="settings-hint">Expected endpoints: <code>/health</code> and <code>/generate</code>. The server must allow browser requests (CORS).</div>
-      <div class="connection-actions"><button type="button" class="secondary-button" id="test-connection">Test connection</button><span id="connection-result" role="status"></span></div>
-      <div class="settings-warning"><strong>Privacy note</strong><span>Messages are sent to the URL above. Keep it on a trusted local address. Avoid using a public or unknown server.</span></div>
-    </div>
-    <div class="dialog-foot"><button type="button" class="secondary-button" id="reset-runtime">Reset default</button><button type="button" class="primary-button" id="save-settings">Save connection</button></div>
-  </dialog>
-  <script src="./app.js"></script>
+    <section class="page-view" id="page-web"><div class="content-page"><div class="page-intro"><div class="eyebrow">LIVE INTERNET CONNECTIVITY</div><h1>Web <em>Research</em></h1><p>The browser build is focused on local CORE-LM chat. Web search and page-reading tools are not connected in this preview.</p></div><div class="notice-card"><span class="notice-icon">⌕</span><div><b>Web Intelligence preview</b><p>Search provider integration is planned separately. This page does not send queries to a cloud AI model.</p></div></div></div></section>
+    <section class="page-view" id="page-agents"><div class="content-page"><div class="page-intro"><div class="eyebrow">ORCHESTRATION LAYER</div><h1>Agent <em>Studio</em></h1><p>Specialized collaborators with focused responsibilities, tools and permission boundaries.</p></div><div class="agent-grid" id="agentGrid"></div><div class="notice-card"><span class="notice-icon">✳</span><div><b>Agent orchestration is a roadmap feature</b><p>This browser preview connects one local model. Multi-agent planning, delegation and tool execution are not active yet.</p></div></div></div></section>
+    <section class="page-view" id="page-plugins"><div class="content-page"><div class="page-intro"><div class="eyebrow">EXTENSIBILITY LAYER</div><h1>Plugin <em>Hub</em></h1><p>Give your AI new tools, connections and capabilities.</p></div><div class="plugin-grid" id="pluginGrid"></div><div class="notice-card"><span class="notice-icon">◇</span><div><b>Plugin installation is not active in this browser build</b><p>Plugin runtime, signature checks and per-capability approvals remain part of the desktop roadmap.</p></div></div></div></section>
+    <section class="page-view" id="page-memory"><div class="content-page"><div class="page-intro"><div class="eyebrow">PERSONAL KNOWLEDGE LAYER</div><h1>Knowledge & <em>Memory</em></h1><p>Persistent conversation history, searchable memories and document indexing are not enabled in this browser preview.</p></div><div class="empty-state"><div class="empty-orbit">◉</div><h2>Your knowledge base starts here</h2><p>Chat messages remain in this page session only and are not stored on a server.</p></div></div></section>
+    <section class="page-view" id="page-mcp"><div class="content-page"><div class="page-intro"><div class="eyebrow">OPEN TOOL CONNECTIVITY</div><h1>MCP <em>Connections</em></h1><p>Connect external tool servers through the Model Context Protocol.</p></div><div class="mcp-card"><div class="mcp-symbol">⌘</div><div><h2>MCP bridge preview</h2><p>Server transports, tool discovery, OAuth and per-server permission review are not connected in this browser build.</p></div><span class="mcp-status">ROADMAP</span></div></div></section>
+    <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><div class="eyebrow">PREFERENCES & CONTROL</div><h1>System <em>Settings</em></h1><p>CORE AI runs your experimental model locally. Cloud providers are not connected in this browser build.</p></div><div class="settings-grid">
+      <div class="settings-card"><div class="settings-card-icon">🧠</div><h3>CORE-LM · LOCAL INFERENCE</h3><p>Start CORE-LM on your computer, then allow Chrome loopback access for this website. The server must be running with a .pt checkpoint.</p><div class="settings-value" id="coreLmEndpointText">http://127.0.0.1:39321</div><div class="runtime-actions"><button class="primary-button" id="connectCoreLmButton">Connect / check CORE-LM</button><button class="secondary-button" id="copyStartCommand">Copy start command</button></div><div class="runtime-status-line" id="coreLmStatusLine">OFFLINE · start the local service before chatting.</div></div>
+      <div class="settings-card"><div class="settings-card-icon">⌁</div><h3>START CORE-LM ON WINDOWS</h3><p>From the complete extracted bundle, double-click the browser launcher and keep its command window open while using Chrome.</p><div class="settings-value">START-CORE-LM-FOR-CHROME.bat</div><span class="enabled-tag">● LOOPBACK ONLY · NOT EXPOSED TO LAN</span></div>
+      <div class="settings-card"><div class="settings-card-icon">◇</div><h3>CHROME LOOPBACK PERMISSION</h3><p>The hosted page is HTTPS and connects to 127.0.0.1. Chrome may prompt the first time. Allow Loopback Network only for the CORE AI website.</p><span class="coming-soon">EXPLICIT USER APPROVAL</span></div>
+      <div class="settings-card"><div class="settings-card-icon">☁</div><h3>OPTIONAL CLOUD AI</h3><p>No cloud provider or API key is configured. Prompts are sent to the local CORE-LM service only.</p><span class="enabled-tag">● CLOUD OFF · LOCAL ONLY</span></div>
+      <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>PRIVACY & PERMISSIONS</h3><p>The runtime binds to loopback and allows browser CORS only from this published CORE AI site.</p><span class="enabled-tag">● CORS ORIGIN RESTRICTED</span></div>
+    </div></div></section>
+
+    <footer class="app-footer"><span>CORE AI <b>0.4.0 BROWSER WORKSPACE</b></span><span>BUILT LOCAL-FIRST <i>·</i> YOUR DATA STAYS YOURS</span></footer>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="./app.js"></script>
 </body>
 </html>
