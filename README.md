@@ -22,3 +22,15 @@ The browser uses targetAddressSpace: 'loopback' for the localhost connection and
 - Web search, agents, plugin execution, persistent memory, MCP execution and computer automation are preview/roadmap surfaces, not active browser functionality.
 
 CORE-LM remains an experimental, small from-scratch model. Output quality is limited.
+
+
+## Start CORE-LM directly from Chrome
+
+The CORE AI Chrome Companion provides Start, Stop, Restart and Check Status controls in the website and extension popup. It uses Chrome Native Messaging with a small Windows Python host.
+
+1. Extract the updated Windows bundle to a permanent folder.
+2. Run `INSTALL-CORE-AI-CHROME-COMPANION.bat`.
+3. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the bundle's `chrome-extension` folder.
+4. Refresh the CORE AI website and use **Start CORE-LM**.
+
+The native helper accepts only fixed runtime actions; it does not accept shell commands from the website. It keeps CORE-LM bound to loopback only. See `CHROME-COMPANION-SETUP.md` in the Windows bundle for installation and removal instructions.
