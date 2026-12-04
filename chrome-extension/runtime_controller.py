@@ -61,11 +61,8 @@ def load_config():
                     checkpoint = candidate.resolve()
             except Exception as exc:
                 log(f"ACTIVE CHECKPOINT POINTER ERROR: {exc}")
-        # Keep the original v0.1 demo available as a compatibility fallback.
-        if checkpoint is None:
-            legacy = model_root / "runs" / "20261130-115219" / "core_lm.pt"
-            if legacy.is_file():
-                checkpoint = legacy.resolve()
+        # The browser controller requires a selected v0.2 checkpoint. Do not
+        # silently load the five-step v0.1 demo with the v0.2 BPE chat format.
         return python_path, model_root, checkpoint
     except Exception as exc:
         log(f"CONFIG ERROR: {exc}")
