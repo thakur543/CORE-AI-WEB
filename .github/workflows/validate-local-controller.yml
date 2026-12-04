@@ -1,0 +1,24 @@
+name: Validate CORE AI local controller
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app.js"
+      - "index.html"
+      - "chrome-extension/runtime_controller.py"
+      - "chrome-extension/INSTALL-CORE-AI-LOCAL-CONTROLLER.ps1"
+      - ".github/workflows/validate-local-controller.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Validate Python controller syntax without generating cache files
+        run: python -c "from pathlib import Path; p=Path('chrome-extension/runtime_controller.py'); compile(p.read_text(encoding='utf-8'), str(p), 'exec')"
+      - name: Validate browser JavaScript syntax
+        run: node --check app.js
