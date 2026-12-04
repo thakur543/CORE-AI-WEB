@@ -27,7 +27,7 @@ To remove the local controller, run `chrome-extension/REMOVE-CORE-AI-LOCAL-CONTR
 - It accepts browser requests only with the exact `https://thakur543.github.io` Origin and `127.0.0.1:39322` Host.
 - It accepts only status/start/stop/restart actions; the browser cannot pass a command, executable or filesystem path.
 - CORE-LM binds to `127.0.0.1:39321`.
-- The controller resolves `core-lm-training/runs/active-checkpoint.json` after a v0.2 training run, and falls back to the original demo checkpoint only if no v0.2 checkpoint is selected.
+- The controller requires `core-lm-training/runs/active-checkpoint.json` from a v0.2 training run. It does not silently load the five-step v0.1 demo checkpoint with the v0.2 chat format.
 - Stop only targets a process whose command line is verified as the configured CORE-LM server/checkpoint. Other listeners are left untouched.
 - The controller runs under the current Windows user with limited privileges; no administrator rights or security-policy changes are required.
 
