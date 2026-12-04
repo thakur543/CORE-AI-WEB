@@ -104,16 +104,16 @@ if($c){$p=Get-CimInstance Win32_Process -Filter "ProcessId = $c";if($p){[pscusto
 def verified_core_lm(info):
     command = str((info or {}).get("command", "")).lower()
     try:
-        _, _, checkpoint = load_config()
-        expected_checkpoint = str(checkpoint).lower()
+        _, model_root, _ = load_config()
     except Exception:
         return False
+    # Allow stopping an older checkpoint from this same CORE-LM project after
+    # a newer active-checkpoint pointer is written; leave unrelated listeners alone.
     return (
-        "core_lm" in command
-        and "serve" in command
+        "-m core_lm serve" in command
         and str(RUNTIME_PORT) in command
+        and str(model_root).lower() in command
         and "core_lm.pt" in command
-        and expected_checkpoint in command
     )
 
 
