@@ -4,7 +4,12 @@
   const $$ = (s) => [...document.querySelectorAll(s)];
   const BASE = 'http://127.0.0.1:39321';
   const CONTROL_BASE = 'http://127.0.0.1:39322';
-  let history = [], busy = false, connected = false, loaded = false, toastTimer;
+  let history = [], busy = false, connected = false, loaded = false, toastTimer, memoryEnabled = true;
+  let threadId = newThreadId();
+  function newThreadId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'thread-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10);
+  }
   function toast(message) {
     const el = $('#toast'); el.textContent = message; el.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
@@ -114,7 +119,7 @@
       const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + message + '\n<|end|>\n<|assistant|>\n';
       const r = await fetch(BASE + '/generate', options('POST', {
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20}),
+        body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20,thread_id:threadId}),
         signal:AbortSignal.timeout(180000)
       }));
       const result = await r.json().catch(() => ({}));
@@ -131,6 +136,64 @@
     $$('[data-page]').forEach(e => e.classList.toggle('active', e.dataset.page === page));
     const labels = {command:'COMMAND CENTER',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
     $('#pageCrumb').textContent = labels[page] || 'COMMAND CENTER';
+    if (page === 'memory') refreshMemory().catch(e => toast(e.message || 'Memory is unavailable.'));
+  }
+  async function memoryRequest(path, method='GET', body=null) {
+    const extra = {signal:AbortSignal.timeout(15000)};
+    if (body !== null) { extra.headers = {'Content-Type':'application/json'}; extra.body = JSON.stringify(body); }
+    const response = await fetch(BASE + path, options(method, extra));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) throw new Error(data.detail || data.error || ('Memory service returned HTTP ' + response.status));
+    return data;
+  }
+  function renderMemoryResults(items) {
+    const box = $('#memoryResults');
+    if (!box) return;
+    box.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement('p'); empty.className = 'memory-empty'; empty.textContent = 'No matching saved conversations yet.';
+      box.appendChild(empty); return;
+    }
+    for (const item of items) {
+      const card = document.createElement('article'); card.className = 'memory-result';
+      const meta = document.createElement('div'); meta.className = 'memory-result-meta';
+      meta.textContent = 'Saved conversation · relevance ' + item.score + ' · ' + new Date(item.created_at).toLocaleString();
+      const question = document.createElement('p'); question.className = 'memory-question'; question.textContent = 'You: ' + item.user;
+      const answer = document.createElement('p'); answer.className = 'memory-answer'; answer.textContent = 'CORE-LM: ' + item.assistant;
+      card.append(meta, question, answer); box.appendChild(card);
+    }
+  }
+  async function refreshMemory() {
+    const data = await memoryRequest('/memory/status');
+    memoryEnabled = Boolean(data.enabled);
+    $('#memoryStatusText').textContent = data.turns_stored + ' saved turns across ' + data.threads_stored + ' threads · Stored on this PC only';
+    $('#memoryToggleButton').textContent = memoryEnabled ? 'Disable memory' : 'Enable memory';
+    $('#memoryModeText').textContent = memoryEnabled ? 'Memory is ON. Successful chats are stored locally and relevant past chats can be recalled.' : 'Memory is OFF. New chats are not stored and old chats are not retrieved.';
+    return data;
+  }
+  async function searchMemory() {
+    const query = $('#memorySearchInput').value.trim();
+    if (!query) { toast('Enter a phrase to search your saved chats.'); return; }
+    const data = await memoryRequest('/memory/search','POST',{query});
+    renderMemoryResults(data.results || []);
+  }
+  async function toggleMemory() {
+    const data = await memoryRequest('/memory/toggle','POST',{enabled:!memoryEnabled});
+    memoryEnabled = Boolean(data.enabled);
+    await refreshMemory();
+    toast(memoryEnabled ? 'Local conversation memory enabled.' : 'Local conversation memory disabled.');
+  }
+  async function clearMemory() {
+    if (!window.confirm('Delete all saved CORE AI conversation memory from this computer? This cannot be undone.')) return;
+    const data = await memoryRequest('/memory/clear','POST',{});
+    renderMemoryResults([]);
+    await refreshMemory();
+    toast('All saved conversation memory has been deleted.');
+  }
+  async function exportMemory() {
+    if (!window.confirm('Export your saved conversations into the CORE-LM training data folder? Review the file before using it for training.')) return;
+    const data = await memoryRequest('/memory/export','POST',{limit_threads:500});
+    toast('Exported ' + data.turns_exported + ' turns. Review personal_chat_memory.jsonl before training.');
   }
   $$('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
   $$('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('#promptInput').value = b.dataset.prompt || ''; $('#promptInput').focus(); }));
@@ -145,7 +208,13 @@
   $('#connectCoreLmButton').addEventListener('click', () => controlRuntime('status').catch(() => {}));
   $('#startCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('start').catch(() => {}));
   $('#stopCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('stop').catch(() => {}));
-  $('#newThreadButton').addEventListener('click', () => { history=[]; $('#messages').replaceChildren(); $('#chatPanel').classList.add('hidden'); $('#chatTitle').textContent='New conversation'; $('#promptInput').focus(); });
+  $('#newThreadButton').addEventListener('click', () => { history=[]; threadId=newThreadId(); $('#messages').replaceChildren(); $('#chatPanel').classList.add('hidden'); $('#chatTitle').textContent='New conversation'; $('#promptInput').focus(); });
+  $('#memoryRefreshButton')?.addEventListener('click', () => refreshMemory().then(() => toast('Memory status refreshed.')).catch(e => toast(e.message)));
+  $('#memoryToggleButton')?.addEventListener('click', () => toggleMemory().catch(e => toast(e.message)));
+  $('#memoryClearButton')?.addEventListener('click', () => clearMemory().catch(e => toast(e.message)));
+  $('#memoryExportButton')?.addEventListener('click', () => exportMemory().catch(e => toast(e.message)));
+  $('#memorySearchButton')?.addEventListener('click', () => searchMemory().catch(e => toast(e.message)));
+  $('#memorySearchInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') searchMemory().catch(err => toast(err.message)); });
   $('#copyStartCommand').addEventListener('click', async () => {
     const command='python -m core_lm serve --checkpoint runs/20261130-115219/core_lm.pt --host 127.0.0.1 --port 39321';
     try { await navigator.clipboard.writeText(command); toast('CORE-LM start command copied.'); } catch { toast(command); }
