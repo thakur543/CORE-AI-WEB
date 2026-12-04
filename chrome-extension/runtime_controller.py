@@ -290,8 +290,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/health":
             self.send_json(404, {"ok": False, "error": "Not found."})
             return
-        runtime = status()
-        self.send_json(200, {"ok": True, "controller": "ready", "runtime": runtime})
+        # Lightweight liveness endpoint: do not inspect the model port here.
+        # The status request is handled separately by POST /control.
+        self.send_json(200, {"ok": True, "controller": "ready"})
 
     def do_POST(self):
         if not self.valid_origin_and_host():
