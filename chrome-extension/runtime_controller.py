@@ -164,8 +164,12 @@ def start():
         return {"ok": False, "action": "start", "error": str(exc)}
     if not model_root.is_dir() or not (model_root / "core_lm").is_dir():
         return {"ok": False, "action": "start", "error": f"Missing CORE-LM source folder: {model_root}"}
-    if not checkpoint.is_file():
-        return {"ok": False, "action": "start", "error": f"Missing bundled checkpoint: {checkpoint}"}
+    if checkpoint is None or not checkpoint.is_file():
+        return {
+            "ok": False,
+            "action": "start",
+            "error": "No trained CORE-LM 0.2 checkpoint is selected yet. Run TRAIN-CORE-LM-0.2.bat from the complete Windows bundle, then click Start CORE-LM again.",
+        }
 
     probe = subprocess.run(
         [str(python_path), "-c", "import torch"],
