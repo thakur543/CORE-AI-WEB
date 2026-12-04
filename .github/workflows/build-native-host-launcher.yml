@@ -28,7 +28,7 @@ jobs:
         shell: cmd
         run: |
           if not exist dist mkdir dist
-          cl /nologo /O2 /W4 /DUNICODE /D_UNICODE native-host-launcher\core-ai-native-host.c /link /SUBSYSTEM:CONSOLE /OUT:dist\core-ai-native-host-win-x64.exe
+          cl /nologo /O2 /W4 /MT /DUNICODE /D_UNICODE native-host-launcher\core-ai-native-host.c /link /SUBSYSTEM:CONSOLE /OUT:dist\core-ai-native-host-win-x64.exe
           if errorlevel 1 exit /b 1
 
       - name: Generate SHA-256 checksum
