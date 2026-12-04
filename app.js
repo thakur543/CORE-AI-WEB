@@ -107,11 +107,14 @@
       if (!h || !h.ok) throw new Error('CORE-LM is offline. Start the local server and click Connect CORE-LM.');
       if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded. Start it with core_lm.pt.');
       answer.textContent = 'CORE-LM is generating…';
-      const prior = history.slice(-8,-1).map(m => (m.role === 'assistant' ? 'CORE-LM: ' : 'User: ') + m.content.slice(0,650)).join('\n');
-      const prompt = (prior ? prior + '\n' : '') + 'User: ' + message + '\nCORE-LM:';
+      const prior = history.slice(-8,-1).map(m => {
+        const marker = m.role === 'assistant' ? '<|assistant|>' : '<|user|>';
+        return marker + '\n' + m.content.slice(0,650) + '\n<|end|>';
+      }).join('\n');
+      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + message + '\n<|end|>\n<|assistant|>\n';
       const r = await fetch(BASE + '/generate', options('POST', {
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:180,temperature:.8,top_k:20}),
+        body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20}),
         signal:AbortSignal.timeout(180000)
       }));
       const result = await r.json().catch(() => ({}));
