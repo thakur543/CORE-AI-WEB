@@ -104,7 +104,7 @@
     const answer = append('assistant','Connecting to CORE-LM…');
     try {
       const h = connected && loaded ? {ok:true,loaded:true} : await checkRuntime(false);
-      if (!h || !h.ok) throw new Error('CORE-LM is offline. Start the local server and click Connect CORE-LM.');
+      if (!h || !h.ok) throw new Error('CORE-LM is offline. Train a CORE-LM 0.2 checkpoint, then click Start CORE-LM.');
       if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded. Start it with core_lm.pt.');
       answer.textContent = 'CORE-LM is generating…';
       const prior = history.slice(-8,-1).map(m => {
