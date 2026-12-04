@@ -50,7 +50,22 @@ def load_config():
         if not bundle_root.is_dir():
             raise FileNotFoundError(f"CORE AI bundle folder missing: {bundle_root}")
         model_root = bundle_root / "core-lm-training"
-        checkpoint = model_root / "runs" / "20261130-115219" / "core_lm.pt"
+        # Prefer the best v0.2 checkpoint selected by the latest successful training run.
+        checkpoint = None
+        pointer = model_root / "runs" / "active-checkpoint.json"
+        if pointer.is_file():
+            try:
+                selected = json.loads(pointer.read_text(encoding="utf-8")).get("checkpoint")
+                candidate = Path(selected) if selected else None
+                if candidate and candidate.is_file() and candidate.suffix == ".pt":
+                    checkpoint = candidate.resolve()
+            except Exception as exc:
+                log(f"ACTIVE CHECKPOINT POINTER ERROR: {exc}")
+        # Keep the original v0.1 demo available as a compatibility fallback.
+        if checkpoint is None:
+            legacy = model_root / "runs" / "20261130-115219" / "core_lm.pt"
+            if legacy.is_file():
+                checkpoint = legacy.resolve()
         return python_path, model_root, checkpoint
     except Exception as exc:
         log(f"CONFIG ERROR: {exc}")
