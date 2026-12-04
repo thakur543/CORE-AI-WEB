@@ -54,10 +54,16 @@ try {
         throw 'Downloaded source did not pass the Native Messaging binary-mode and diagnostics checks.'
     }
 
-    Write-Host 'Checking Python syntax...'
-    & $pythonPath -m py_compile $tempScript
+    Write-Host 'Checking Python syntax without creating __pycache__...'
+    & $pythonPath -c "import pathlib,sys; compile(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'), sys.argv[1], 'exec')" $tempScript
     if ($LASTEXITCODE -ne 0) {
         throw 'Python syntax validation failed. The installed host was not changed.'
+    }
+
+    # A previous updater version used py_compile and may have left this folder.
+    $cacheDir = Join-Path $hostDirectory '__pycache__'
+    if (Test-Path -LiteralPath $cacheDir -PathType Container) {
+        Remove-Item -LiteralPath $cacheDir -Recurse -Force
     }
 
     Copy-Item -LiteralPath $hostScript -Destination $backupScript -Force
