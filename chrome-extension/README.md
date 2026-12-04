@@ -1,26 +1,11 @@
-# CORE AI Chrome Companion
+# CORE AI Local Runtime Controller
 
-The extension controls the local CORE-LM service through Chrome Native Messaging. The model continues to run on your Windows computer.
+The current browser website no longer uses Chrome Native Messaging. On Windows, use the Python loopback controller instead:
 
-## Install
-1. Extract the complete Windows bundle to a permanent folder. Keep `core-lm-training` and `chrome-extension` together.
-2. Ensure Python and PyTorch are installed.
-3. Wait for the **Build CORE AI Windows Native Messaging Launcher** workflow to succeed and publish its release assets.
-4. Run `INSTALL-CORE-AI-CHROME-COMPANION.bat`.
-5. In `chrome://extensions`, enable Developer mode and load the unpacked `chrome-extension` folder.
-6. Refresh https://thakur543.github.io/CORE-AI-WEB/.
+- `INSTALL-CORE-AI-LOCAL-CONTROLLER.ps1`: installs a current-user Scheduled Task and starts the Python controller.
+- `runtime_controller.py`: loopback-only HTTP controller on `127.0.0.1:39322`.
+- `REMOVE-CORE-AI-LOCAL-CONTROLLER.ps1`: removes the Scheduled Task.
 
-## Repair
-Run `UPDATE-CORE-AI-CHROME-COMPANION.ps1` in PowerShell. It downloads the launcher and SHA-256 file from the latest GitHub release, validates the checksum, and updates the local host manifest. Reload the extension after the update.
+The older Chrome extension and Native Messaging files remain in this folder for reference, but are not required by the current website. This replacement avoids an unsigned custom EXE, which Windows Application Control may block.
 
-## Architecture
-Chrome's Native Messaging host manifest supports an executable path; it does not support an `args` property for passing a Python script. The launcher is a small Windows x64 executable. It reads `host-config.txt`, starts Python with `native_host.py` as the script, and forwards Chrome's stdin/stdout pipes. The launcher writes separate startup diagnostics to `%LOCALAPPDATA%\CORE-AI\native-host-launcher-debug.log`; the Python host writes to `native-host-debug.log`.
-
-## Security
-- Only the official CORE AI website origin/path can send page commands.
-- The Python helper accepts only status/start/stop/restart and no arbitrary shell commands.
-- The native host manifest allow-lists `chrome-extension://kmnmjffgelnblfdkeonnbdjmdickcdea/`.
-- CORE-LM listens on loopback `127.0.0.1:39321`.
-
-## Remove
-Run `REMOVE-CORE-AI-CHROME-COMPANION.bat`, then remove the extension in Chrome. An already-running model process is not stopped by uninstall.
+The controller accepts only the exact CORE AI website Origin, the expected loopback Host, JSON requests and fixed status/start/stop/restart actions. It never accepts arbitrary shell commands or paths.

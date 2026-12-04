@@ -1,36 +1,39 @@
 # CORE AI — Browser Workspace
 
-The public Chrome interface for CORE AI, using the original **Command Center** visual system from the desktop source bundle. This repository contains only the browser-facing HTML, CSS, JavaScript and logo asset. The Electron app and model-training project remain separate.
+The public Chrome interface for CORE AI. The Electron app and model-training project remain separate.
 
 ## Website
 https://thakur543.github.io/CORE-AI-WEB/
 
-## Connect Chrome to local CORE-LM
-The website is static and does not host your model. CORE-LM must run on your computer at http://127.0.0.1:39321.
+## Start and stop local CORE-LM from the website
 
-The local server must expose GET /health and POST /generate, run with a valid .pt checkpoint, bind to 127.0.0.1 only, and allow CORS only from https://thakur543.github.io.
+The website is static and does not host your model. CORE-LM runs on your Windows computer at `http://127.0.0.1:39321`.
 
-The CORE-LM server from the uploaded source bundle originally had no CORS support. Use the patched server.py and START-CORE-LM-FOR-CHROME.bat from the CORE AI browser connection fix bundle. Start the service, open the website, and click Connect CORE-LM. Chrome may prompt for Loopback Network access on first use; allow it only for this CORE AI site.
+The website's Start, Stop and Check Status controls use a local Python controller at `http://127.0.0.1:39322`. The controller runs as a current-user Windows Scheduled Task and starts the already-installed Python interpreter directly. This avoids Chrome Native Messaging and avoids a custom unsigned launcher executable.
 
-The browser uses targetAddressSpace: 'loopback' for the localhost connection and does not call the local runtime automatically on page load.
+### One-time setup
+1. Keep your extracted `CORE-AI-FINAL-COMPLETE` folder in its current location, including `core-lm-training` and `chrome-extension`.
+2. Open PowerShell and run the installer from the latest GitHub version:
+   ```powershell
+   $u=Join-Path $env:TEMP 'INSTALL-CORE-AI-LOCAL-CONTROLLER.ps1'; Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/thakur543/CORE-AI-WEB/main/chrome-extension/INSTALL-CORE-AI-LOCAL-CONTROLLER.ps1' -OutFile $u; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $u
+   ```
+3. Refresh the CORE AI website and click **Check status** or **Start CORE-LM**.
+4. On first connection, Chrome may ask to allow Loopback Network access. Allow it only for the CORE AI website.
+
+To remove the local controller, run `chrome-extension/REMOVE-CORE-AI-LOCAL-CONTROLLER.ps1` from the extracted bundle.
+
+### Security boundaries
+- The controller binds only to `127.0.0.1`, not the LAN.
+- It accepts browser requests only with the exact `https://thakur543.github.io` Origin and `127.0.0.1:39322` Host.
+- It accepts only status/start/stop/restart actions; the browser cannot pass a command, executable or filesystem path.
+- CORE-LM binds to `127.0.0.1:39321`.
+- Stop only targets a process whose command line is verified as the configured CORE-LM server/checkpoint. Other listeners are left untouched.
+- The controller runs under the current Windows user with limited privileges; no administrator rights or security-policy changes are required.
 
 ## Scope
-- Restored Command Center layout and styling.
-- Custom geometric CORE AI aperture mark in SVG.
-- Chat routed to the experimental CORE-LM /generate endpoint, with short session history.
+- Command Center layout and styling.
+- Local chat routed to the experimental CORE-LM `/generate` endpoint.
 - Runtime health check, checkpoint status and explicit local connection.
-- Web search, agents, plugin execution, persistent memory, MCP execution and computer automation are preview/roadmap surfaces, not active browser functionality.
+- Web search, agents, plugin execution, persistent memory, MCP execution and computer automation are preview surfaces in this browser build.
 
 CORE-LM remains an experimental, small from-scratch model. Output quality is limited.
-
-
-## Start CORE-LM directly from Chrome
-
-The CORE AI Chrome Companion provides Start, Stop, Restart and Check Status controls in the website and extension popup. It uses Chrome Native Messaging with a small Windows Python host.
-
-1. Extract the updated Windows bundle to a permanent folder.
-2. Run `INSTALL-CORE-AI-CHROME-COMPANION.bat`.
-3. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the bundle's `chrome-extension` folder.
-4. Refresh the CORE AI website and use **Start CORE-LM**.
-
-The native helper accepts only fixed runtime actions; it does not accept shell commands from the website. It keeps CORE-LM bound to loopback only. See `CHROME-COMPANION-SETUP.md` in the Windows bundle for installation and removal instructions.

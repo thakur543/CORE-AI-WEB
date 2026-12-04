@@ -3,7 +3,7 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   const BASE = 'http://127.0.0.1:39321';
-  const COMPANION_EXTENSION_ID = 'kmnmjffgelnblfdkeonnbdjmdickcdea';
+  const CONTROL_BASE = 'http://127.0.0.1:39322';
   let history = [], busy = false, connected = false, loaded = false, toastTimer;
   function toast(message) {
     const el = $('#toast'); el.textContent = message; el.classList.add('show');
@@ -38,25 +38,25 @@
       return h;
     } catch (e) {
       status(null);
-      if (show) toast('Cannot reach ' + BASE + '. Start CORE-LM and allow Chrome Loopback Network access for this site.');
+      if (show) toast('Cannot reach ' + BASE + '. Check the CORE AI local controller and allow Loopback Network access for this site.');
       return null;
     }
   }
 
-  function callCompanion(action) {
-    return new Promise((resolve, reject) => {
-      if (!window.chrome || !window.chrome.runtime || typeof window.chrome.runtime.sendMessage !== 'function') {
-        reject(new Error('CORE AI Chrome Companion is not detected. Run INSTALL-CORE-AI-CHROME-COMPANION.bat, then Load unpacked from chrome://extensions.'));
-        return;
-      }
-      window.chrome.runtime.sendMessage(COMPANION_EXTENSION_ID, {type: 'CORE_AI_RUNTIME', action}, (response) => {
-        const lastError = window.chrome.runtime.lastError;
-        if (lastError) { reject(new Error('Chrome Companion connection failed: ' + lastError.message + '. Check the extension and native host installation.')); return; }
-        if (!response) { reject(new Error('The CORE AI Companion did not respond. Reload the extension and refresh this page.')); return; }
-        if (!response.ok) { reject(new Error(response.error || 'CORE AI Companion action failed.')); return; }
-        resolve(response);
-      });
-    });
+  async function callLocalController(action) {
+    let response;
+    try {
+      response = await fetch(CONTROL_BASE + '/control', options('POST', {
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({action}),
+        signal: AbortSignal.timeout(20000)
+      }));
+    } catch (error) {
+      throw new Error('Cannot reach the CORE AI local controller at ' + CONTROL_BASE + '. Run INSTALL-CORE-AI-LOCAL-CONTROLLER.ps1 from your Windows bundle, then refresh this page. Chrome may also ask you to allow Loopback Network access.');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) throw new Error(data.error || ('Local controller returned HTTP ' + response.status));
+    return data;
   }
 
   async function controlRuntime(action) {
@@ -65,9 +65,9 @@
     controls.forEach(button => button.disabled = true);
     toast(action === 'start' ? 'Starting CORE-LM on this computer…' : action === 'stop' ? 'Stopping CORE-LM…' : 'Checking CORE-LM…');
     try {
-      const result = await callCompanion(action);
+      const result = await callLocalController(action);
       if (result.health) status(result.health);
-      else if (action === 'stop') status(null);
+      else status(null);
       if (action === 'start') {
         toast(result.starting ? 'CORE-LM is starting. Check status in a few seconds.' : (result.message || 'CORE-LM started.'));
         if (result.health?.ok) await checkRuntime(false);
