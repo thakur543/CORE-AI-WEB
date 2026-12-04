@@ -46,7 +46,7 @@ jobs:
           body: |
             Windows x64 launcher for CORE AI Chrome Native Messaging.
             Built from commit ${{ github.sha }}.
-            The launcher reads host-config.txt beside itself and starts the configured Python native_host.py while forwarding Chrome's standard input/output pipes.
+            Starts Python with the configured native_host.py and forwards Chrome's standard input/output pipes.
           make_latest: true
           files: |
             dist/core-ai-native-host-win-x64.exe
