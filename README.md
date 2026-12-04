@@ -27,8 +27,15 @@ To remove the local controller, run `chrome-extension/REMOVE-CORE-AI-LOCAL-CONTR
 - It accepts browser requests only with the exact `https://thakur543.github.io` Origin and `127.0.0.1:39322` Host.
 - It accepts only status/start/stop/restart actions; the browser cannot pass a command, executable or filesystem path.
 - CORE-LM binds to `127.0.0.1:39321`.
+- The controller resolves `core-lm-training/runs/active-checkpoint.json` after a v0.2 training run, and falls back to the original demo checkpoint only if no v0.2 checkpoint is selected.
 - Stop only targets a process whose command line is verified as the configured CORE-LM server/checkpoint. Other listeners are left untouched.
 - The controller runs under the current Windows user with limited privileges; no administrator rights or security-policy changes are required.
+
+## CORE-LM 0.2 chat format
+
+The browser sends the same explicit turn markers used by the v0.2 training pipeline: `<|user|>`, `<|assistant|>`, and `<|end|>`. Train and evaluate with that same tokenizer and chat format. The model and tokenizer saved in each run must stay paired.
+
+The v0.2 starter corpus is synthetic demonstration material and is not large enough for a capable general-purpose assistant. Add more accurate, varied, rights-cleared text and conversations to the Windows training bundle, run its preparation/training commands, then Stop and Start CORE-LM from this website to load the new active checkpoint.
 
 ## Scope
 - Command Center layout and styling.
