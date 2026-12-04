@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """CORE AI Chrome Native Messaging host. No arbitrary commands are accepted."""
-import json, os, struct, subprocess, sys, time, urllib.request
+import json, os, struct, subprocess, sys, time, urllib.request, traceback
 from pathlib import Path
 
 PORT=39321
@@ -11,6 +11,24 @@ CHECKPOINT=MODEL/"runs"/"20261130-115219"/"core_lm.pt"
 STATE=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"CORE-AI"
 PID_FILE=STATE/"chrome-runtime.json"
 LOG_FILE=STATE/"core-lm-chrome.log"
+DEBUG_LOG_FILE=STATE/"native-host-debug.log"
+
+def debug_log(event):
+    """Log diagnostics to disk only; stdout is reserved for Native Messaging frames."""
+    try:
+        STATE.mkdir(parents=True,exist_ok=True)
+        stamp=time.strftime("%Y-%m-%d %H:%M:%S")
+        with DEBUG_LOG_FILE.open("a",encoding="utf-8") as f:
+            f.write(f"{stamp} pid={os.getpid()} {event}\\n")
+    except Exception:
+        pass
+
+def configure_binary_stdio():
+    """Disable Windows text-mode translation on the Native Messaging pipes."""
+    if os.name=="nt":
+        import msvcrt
+        msvcrt.setmode(sys.stdin.fileno(),os.O_BINARY)
+        msvcrt.setmode(sys.stdout.fileno(),os.O_BINARY)
 
 def read_exact(stream,n):
     parts=[]
@@ -116,15 +134,43 @@ def handle(m):
     return {"ok":False,"error":"Only status/start/stop/restart are supported."}
 
 def main():
+    debug_log(f"BOOT executable={sys.executable!r} argv={sys.argv!r}")
+    try:
+        configure_binary_stdio()
+        debug_log("STDIO binary mode configured")
+    except Exception:
+        debug_log("STDIO setup failed: "+traceback.format_exc())
+        raise
+
     while True:
-        head=read_exact(sys.stdin.buffer,4)
-        if head is None:return
-        size=struct.unpack("<I",head)[0]
-        if size>1048576:return
-        raw=read_exact(sys.stdin.buffer,size)
-        if raw is None:return
-        try:result=handle(json.loads(raw.decode("utf-8")))
-        except Exception as e:result={"ok":False,"error":"Native helper error: "+str(e)[:300]}
-        reply(result)
+        try:
+            head=read_exact(sys.stdin.buffer,4)
+            if head is None:
+                debug_log("STDIN EOF before next header")
+                return
+            size=struct.unpack("<I",head)[0]
+            debug_log(f"HEADER received size={size}")
+            if size>1048576:
+                debug_log(f"REJECT oversized message size={size}")
+                return
+            raw=read_exact(sys.stdin.buffer,size)
+            if raw is None:
+                debug_log("STDIN EOF inside message payload")
+                return
+            request=json.loads(raw.decode("utf-8"))
+            action=request.get("action") if isinstance(request,dict) else None
+            debug_log(f"REQUEST parsed action={action!r} payload_bytes={len(raw)}")
+            response=handle(request)
+            debug_log(f"RESPONSE prepared action={action!r} ok={response.get('ok') if isinstance(response,dict) else None}")
+            reply(response)
+            debug_log(f"RESPONSE written action={action!r}")
+        except Exception:
+            details=traceback.format_exc()
+            debug_log("REQUEST ERROR: "+details)
+            try:
+                reply({"ok":False,"error":"Native helper error. See native-host-debug.log."})
+            except Exception:
+                debug_log("ERROR RESPONSE WRITE FAILED: "+traceback.format_exc())
+                return
 
 if __name__=="__main__":main()
