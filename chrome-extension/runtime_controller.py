@@ -100,18 +100,30 @@ if($c){$p=Get-CimInstance Win32_Process -Filter "ProcessId = $c";if($p){[pscusto
 
 def verified_core_lm(info):
     command = str((info or {}).get("command", "")).lower()
+    process_id = int((info or {}).get("pid", 0))
+    if not (
+        process_id > 0
+        and "-m core_lm serve" in command
+        and str(RUNTIME_PORT) in command
+        and "core_lm.pt" in command
+    ):
+        return False
     try:
         _, model_root, _ = load_config()
+        if str(model_root).lower() in command:
+            return True
+    except Exception:
+        pass
+    # A previous controller version recorded its owned CORE-LM PID here.
+    # Accept that exact PID only when the running command line still matches
+    # the expected CORE-LM server/checkpoint process signature.
+    try:
+        record = json.loads(PID_FILE.read_text(encoding="utf-8"))
+        recorded_pid = int(record.get("pid", 0))
+        recorded_checkpoint = str(record.get("checkpoint", "")).lower()
+        return recorded_pid == process_id and (not recorded_checkpoint or recorded_checkpoint in command)
     except Exception:
         return False
-    # Allow stopping an older checkpoint from this same CORE-LM project after
-    # a newer active-checkpoint pointer is written; leave unrelated listeners alone.
-    return (
-        "-m core_lm serve" in command
-        and str(RUNTIME_PORT) in command
-        and str(model_root).lower() in command
-        and "core_lm.pt" in command
-    )
 
 
 def status():
