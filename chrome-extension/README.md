@@ -1,31 +1,28 @@
 # CORE AI Chrome Companion
 
-The extension lets the official CORE AI website start, stop, restart and check the local CORE-LM service through Chrome Native Messaging. The model still runs on your Windows computer.
+The extension controls the local CORE-LM service through Chrome Native Messaging. The model continues to run on your Windows computer.
 
 ## Install once
-1. Extract the updated complete Windows bundle to a permanent folder; keep `core-lm-training` and `chrome-extension` together.
+1. Extract the complete Windows bundle to a permanent folder; keep `core-lm-training` and `chrome-extension` together.
 2. Ensure Python and PyTorch are installed. Run `SETUP-CORE-LM-WINDOWS.bat` if needed.
-3. Double-click `INSTALL-CORE-AI-CHROME-COMPANION.bat`.
-4. Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and select the `chrome-extension` folder.
-5. Refresh https://thakur543.github.io/CORE-AI-WEB/.
-6. Click **Start CORE-LM** in the website or use the extension toolbar popup.
+3. Wait until the **Build CORE AI Windows Native Messaging Launcher** GitHub Actions run succeeds and publishes the latest release assets.
+4. Double-click `INSTALL-CORE-AI-CHROME-COMPANION.bat`.
+5. Open `chrome://extensions`, enable Developer mode, click **Load unpacked**, and select the `chrome-extension` folder.
+6. Refresh https://thakur543.github.io/CORE-AI-WEB/ and use **Start CORE-LM**.
 
 ## Repair an existing installation
-If Chrome reports **“Error when communicating with the native messaging host”**, download and run `UPDATE-CORE-AI-CHROME-COMPANION.ps1` from PowerShell. It locates the currently registered host script, verifies the registered CORE AI extension allow-list, downloads the corrected host from this repository, checks for Windows binary-mode handling and Python syntax, and backs up the existing file before replacing it. It does not change the registry or start/stop CORE-LM.
+Run `UPDATE-CORE-AI-CHROME-COMPANION.ps1` from PowerShell. The updater reads the current registered manifest (or its sidecar config), downloads the launcher and SHA-256 checksum from the latest GitHub release, verifies the checksum, backs up the old manifest/launcher, and changes the Native Messaging manifest to point at the real Windows executable. Reload the extension afterward.
 
-To run the updater from PowerShell after downloading it:
-```powershell
-powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\UPDATE-CORE-AI-CHROME-COMPANION.ps1"
-```
+## Why the Windows launcher is required
+Chrome's Native Messaging host manifest supports an executable path; it does not support a custom `args` array for passing a Python script to `python.exe`. The previous installation pointed Chrome directly at Python and attempted to store `native_host.py` in an unsupported manifest `args` field. Chrome therefore launched Python with the extension-origin URL as its first argument; Python treated that URL as a script filename and exited.
 
-After updating, open `chrome://extensions`, click **Reload** on CORE AI Runtime Companion, and test **Refresh status**. Detailed host diagnostics are written to `%LOCALAPPDATA%\CORE-AI\native-host-debug.log` (never to protocol stdout).
+The Windows x64 launcher is the executable in the host manifest. It reads `host-config.txt` beside itself, starts the configured Python interpreter with the absolute `native_host.py` path, and forwards Chrome's inherited stdin/stdout/stderr pipes. The Python host retains binary-mode Native Messaging and writes diagnostics to `%LOCALAPPDATA%\CORE-AI\native-host-debug.log`.
 
 ## Security
 - Website messages are accepted only from the official GitHub Pages origin and CORE-AI-WEB path.
-- The native host accepts only status/start/stop/restart; it does not accept shell commands, arbitrary paths or executables from the page.
-- Native Messaging is allow-listed to this pinned extension ID: `kmnmjffgelnblfdkeonnbdjmdickcdea`.
-- CORE-LM starts on `127.0.0.1:39321` only. A stop request only kills a port listener whose process command line is verified as the bundled `python -m core_lm serve ... core_lm.pt` command. Other processes are left untouched.
-- On Windows, the host explicitly switches stdin and stdout to binary mode, as required for Chrome Native Messaging.
+- The Python host accepts only status/start/stop/restart; it does not accept shell commands, arbitrary paths or executables from the page.
+- Native Messaging is allow-listed to `chrome-extension://kmnmjffgelnblfdkeonnbdjmdickcdea/`.
+- CORE-LM binds to `127.0.0.1:39321`. Stop only targets a listener verified as the bundled CORE-LM process.
 
 ## Remove
-Run `REMOVE-CORE-AI-CHROME-COMPANION.bat`, then remove the extension on `chrome://extensions`.
+Run `REMOVE-CORE-AI-CHROME-COMPANION.bat`, then remove the extension from `chrome://extensions`. This does not stop an already-running model.

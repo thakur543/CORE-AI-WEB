@@ -1,0 +1,55 @@
+name: Build CORE AI Windows Native Messaging Launcher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native-host-launcher/**"
+      - ".github/workflows/build-native-host-launcher.yml"
+      - "chrome-extension/install-native-host.ps1"
+      - "chrome-extension/UPDATE-CORE-AI-CHROME-COMPANION.ps1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-launcher:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile native host launcher
+        shell: cmd
+        run: |
+          if not exist dist mkdir dist
+          cl /nologo /O2 /W4 /DUNICODE /D_UNICODE native-host-launcher\core-ai-native-host.c /link /SUBSYSTEM:CONSOLE /OUT:dist\core-ai-native-host-win-x64.exe
+          if errorlevel 1 exit /b 1
+
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $file = "dist/core-ai-native-host-win-x64.exe"
+          $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  core-ai-native-host-win-x64.exe" | Set-Content -LiteralPath "$file.sha256" -Encoding ascii
+
+      - name: Publish launcher release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: core-ai-native-host-launcher-${{ github.run_number }}
+          name: CORE AI Native Host Launcher ${{ github.run_number }}
+          body: |
+            Windows x64 launcher for CORE AI Chrome Native Messaging.
+            Built from commit ${{ github.sha }}.
+            The launcher reads host-config.txt beside itself and starts the configured Python native_host.py while forwarding Chrome's standard input/output pipes.
+          make_latest: true
+          files: |
+            dist/core-ai-native-host-win-x64.exe
+            dist/core-ai-native-host-win-x64.exe.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

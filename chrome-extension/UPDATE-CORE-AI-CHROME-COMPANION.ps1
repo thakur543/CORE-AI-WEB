@@ -1,83 +1,83 @@
 $ErrorActionPreference = 'Stop'
-
 $hostName = 'com.coreai.runtime'
 $extensionId = 'kmnmjffgelnblfdkeonnbdjmdickcdea'
 $registryPath = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\$hostName"
-$sourceUrl = 'https://raw.githubusercontent.com/thakur543/CORE-AI-WEB/main/chrome-extension/native_host.py'
+$releaseBase = 'https://github.com/thakur543/CORE-AI-WEB/releases/latest/download'
 
-Write-Host 'CORE AI Chrome Companion updater' -ForegroundColor Cyan
-Write-Host 'Locating the currently registered Native Messaging Host...'
-
-if (-not (Test-Path -LiteralPath $registryPath)) {
-    throw "Native Messaging Host registry entry not found: $registryPath. Run the CORE AI companion installer first."
-}
-
-$hostKey = Get-Item -LiteralPath $registryPath
-$manifestPath = [string]$hostKey.GetValue('')
-if ([string]::IsNullOrWhiteSpace($manifestPath) -or -not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
-    throw "Native host manifest is missing or unreadable: $manifestPath"
-}
+Write-Host 'CORE AI Native Messaging launcher repair' -ForegroundColor Cyan
+if (-not (Test-Path -LiteralPath $registryPath)) { throw "Native host registry entry not found: $registryPath. Run the full companion installer first." }
+$registryKey = Get-Item -LiteralPath $registryPath
+$manifestPath = [string]$registryKey.GetValue('')
+if ([string]::IsNullOrWhiteSpace($manifestPath) -or -not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "Native host manifest is missing: $manifestPath" }
 
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.name -ne $hostName -or $manifest.type -ne 'stdio') {
-    throw 'The registered Native Messaging manifest does not match CORE AI.'
+if ($manifest.name -ne $hostName -or $manifest.type -ne 'stdio') { throw 'This is not the CORE AI stdio native host manifest.' }
+if (@($manifest.allowed_origins) -notcontains "chrome-extension://$extensionId/") { throw 'The installed manifest does not authorize the expected CORE AI extension ID.' }
+
+$installDir = Split-Path -Parent $manifestPath
+$configPath = Join-Path $installDir 'host-config.txt'
+$pythonPath = $null
+$hostScript = $null
+
+# Legacy manifest: Python was incorrectly registered directly with an unsupported "args" property.
+if ($manifest.args -and @($manifest.args).Count -gt 0 -and ([string]$manifest.path).EndsWith('python.exe',[System.StringComparison]::OrdinalIgnoreCase)) {
+    $pythonPath = [string]$manifest.path
+    $hostScript = [string]$manifest.args[0]
 }
-if (@($manifest.allowed_origins) -notcontains "chrome-extension://$extensionId/") {
-    throw 'The registered host does not allow the expected CORE AI extension ID.'
+elseif (Test-Path -LiteralPath $configPath -PathType Leaf) {
+    $lines = Get-Content -LiteralPath $configPath
+    if ($lines.Count -ge 2) {
+        $pythonPath = [string]$lines[0]
+        $hostScript = [string]$lines[1]
+    }
 }
-if (-not $manifest.path -or -not (Test-Path -LiteralPath $manifest.path -PathType Leaf)) {
-    throw "Python executable not found: $($manifest.path)"
-}
-if (-not $manifest.args -or @($manifest.args).Count -lt 1) {
-    throw 'The registered host manifest does not contain the native_host.py argument.'
+if (-not $pythonPath -or -not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) { throw "Configured Python executable is missing: $pythonPath" }
+if (-not $hostScript -or (Split-Path -Leaf $hostScript) -ne 'native_host.py' -or -not (Test-Path -LiteralPath $hostScript -PathType Leaf)) {
+    throw "CORE AI native_host.py was not found: $hostScript. Keep the extracted CORE-AI-FINAL-COMPLETE folder in place."
 }
 
-$pythonPath = [string]$manifest.path
-$hostScript = [string]$manifest.args[0]
-if ((Split-Path -Leaf $hostScript) -ne 'native_host.py' -or -not (Test-Path -LiteralPath $hostScript -PathType Leaf)) {
-    throw "Registered native host script is not the expected native_host.py file: $hostScript"
-}
-
-$hostDirectory = Split-Path -Parent $hostScript
-$tempScript = Join-Path $hostDirectory 'native_host.update.py'
-$backupScript = "$hostScript.before-binary-stdio-fix.bak"
+$tempExe = Join-Path $installDir 'core-ai-native-host.download.exe'
+$tempHash = Join-Path $installDir 'core-ai-native-host.download.sha256'
+$launcherPath = Join-Path $installDir 'core-ai-native-host.exe'
+$backupManifest = "$manifestPath.before-launcher-fix.bak"
+$backupLauncher = "$launcherPath.before-launcher-fix.bak"
 
 try {
-    Write-Host 'Downloading the corrected native host from the CORE AI GitHub repository...'
-    Invoke-WebRequest -Uri $sourceUrl -OutFile $tempScript -UseBasicParsing
+    Write-Host 'Downloading the Windows native launcher from GitHub Releases...'
+    Invoke-WebRequest -Uri "$releaseBase/core-ai-native-host-win-x64.exe" -OutFile $tempExe -UseBasicParsing
+    Invoke-WebRequest -Uri "$releaseBase/core-ai-native-host-win-x64.exe.sha256" -OutFile $tempHash -UseBasicParsing
 
-    $source = Get-Content -LiteralPath $tempScript -Raw
-    if (-not $source.Contains('configure_binary_stdio') -or
-        $source -notmatch 'msvcrt\.setmode\(sys\.stdin\.fileno\(\),\s*os\.O_BINARY\)' -or
-        $source -notmatch 'msvcrt\.setmode\(sys\.stdout\.fileno\(\),\s*os\.O_BINARY\)' -or
-        -not $source.Contains('native-host-debug.log')) {
-        throw 'Downloaded source did not pass the Native Messaging binary-mode and diagnostics checks.'
+    $expectedHash = ((Get-Content -LiteralPath $tempHash -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+    $actualHash = (Get-FileHash -LiteralPath $tempExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($expectedHash -notmatch '^[0-9a-f]{64}$' -or $actualHash -ne $expectedHash) {
+        throw 'Native launcher checksum verification failed; existing host registration was left unchanged.'
     }
+    $bytes = [System.IO.File]::ReadAllBytes($tempExe)
+    if ($bytes.Length -lt 2 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'The downloaded launcher is not a valid Windows PE executable.' }
 
-    Write-Host 'Checking Python syntax without creating __pycache__...'
-    & $pythonPath -c "import pathlib,sys; compile(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'), sys.argv[1], 'exec')" $tempScript
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Python syntax validation failed. The installed host was not changed.'
+    $configText = $pythonPath + [Environment]::NewLine + $hostScript + [Environment]::NewLine
+    [System.IO.File]::WriteAllText($configPath,$configText,([System.Text.UTF8Encoding]::new($false)))
+    if (Test-Path -LiteralPath $launcherPath) { Copy-Item -LiteralPath $launcherPath -Destination $backupLauncher -Force }
+    Move-Item -LiteralPath $tempExe -Destination $launcherPath -Force
+
+    $newManifest = [ordered]@{
+        name = $hostName
+        description = 'CORE AI local CORE-LM runtime controller'
+        path = $launcherPath
+        type = 'stdio'
+        allowed_origins = @("chrome-extension://$extensionId/")
     }
-
-    # A previous updater version used py_compile and may have left this folder.
-    $cacheDir = Join-Path $hostDirectory '__pycache__'
-    if (Test-Path -LiteralPath $cacheDir -PathType Container) {
-        Remove-Item -LiteralPath $cacheDir -Recurse -Force
-    }
-
-    Copy-Item -LiteralPath $hostScript -Destination $backupScript -Force
-    Move-Item -LiteralPath $tempScript -Destination $hostScript -Force
+    if (Test-Path -LiteralPath $manifestPath) { Copy-Item -LiteralPath $manifestPath -Destination $backupManifest -Force }
+    [System.IO.File]::WriteAllText($manifestPath,($newManifest | ConvertTo-Json -Depth 5),([System.Text.UTF8Encoding]::new($false)))
 
     Write-Host ''
-    Write-Host 'Native host updated successfully.' -ForegroundColor Green
-    Write-Host "Updated file: $hostScript"
-    Write-Host "Backup: $backupScript"
-    Write-Host 'Next: open chrome://extensions, click Reload on CORE AI Runtime Companion, then test Refresh status.' -ForegroundColor Cyan
-    Write-Host 'Diagnostic log: %LOCALAPPDATA%\CORE-AI\native-host-debug.log'
+    Write-Host 'ROOT CAUSE FIXED: Chrome now starts a Windows launcher, which starts Python with native_host.py.' -ForegroundColor Green
+    Write-Host "Launcher: $launcherPath"
+    Write-Host "Python: $pythonPath"
+    Write-Host "Script: $hostScript"
+    Write-Host "Manifest: $manifestPath"
+    Write-Host 'Next: close the extension popup, open chrome://extensions, click Reload, and test Refresh status.'
 }
 finally {
-    if (Test-Path -LiteralPath $tempScript) {
-        Remove-Item -LiteralPath $tempScript -Force -ErrorAction SilentlyContinue
-    }
+    Remove-Item $tempExe,$tempHash -Force -ErrorAction SilentlyContinue
 }
