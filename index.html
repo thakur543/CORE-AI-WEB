@@ -23,7 +23,10 @@
     </div>
     <div class="workspace-select"><span class="workspace-dot"></span><span>Personal workspace</span><span class="chevron">⌄</span></div>
     <div class="side-label">WORKSPACE</div>
-    <button class="side-link active" data-page="command"><span>⌘</span> Command Center <kbd>1</kbd></button>
+    <button class="side-link active" data-page="command"><span>✳</span> Assistant <kbd>1</kbd></button>
+    <button class="side-link" data-page="code"><span>⌘</span> Code Workspace</button>
+    <div class="side-label spaced">WORK</div>
+    <button class="side-link" data-page="projects"><span>▤</span> Projects</button>
     <button class="side-link" data-page="agents"><span>◈</span> Agent Studio</button>
     <button class="side-link" data-page="plugins"><span>▦</span> Plugin Hub <span class="side-count">Preview</span></button>
     <button class="side-link" data-page="memory"><span>◉</span> Knowledge & Memory</button>
@@ -105,6 +108,28 @@
       </div>
     </section>
 
+    <section class="page-view" id="page-projects">
+      <div class="content-page">
+        <div class="page-intro page-intro-row"><div><div class="eyebrow">SHARED WORKSPACE</div><h1>Your <em>Projects</em></h1><p>Open a folder you choose on this computer. Project files stay in that folder and are never uploaded by this workspace.</p></div><button class="primary-button" id="openProjectFromProjects">＋ Open project folder</button></div>
+        <div class="settings-grid">
+          <div class="settings-card settings-card-wide"><div class="settings-card-icon">▤</div><h3 id="projectHomeTitle">NO PROJECT OPEN</h3><p id="projectHomeDescription">Choose a project folder to browse and edit its source files in Code Workspace.</p><div class="runtime-actions"><button class="primary-button" id="openCodeWorkspaceButton" disabled>Open Code Workspace ↗</button><button class="secondary-button" id="closeProjectButton" disabled>Close project</button></div></div>
+          <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>LOCAL FILE ACCESS</h3><p>CORE AI can access only the folder you explicitly select in Chrome. It does not scan other folders or execute project files.</p><span class="enabled-tag">● USER-SELECTED FOLDER ONLY</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="page-view" id="page-code">
+      <div class="content-page code-workspace-page">
+        <div class="page-intro page-intro-row"><div><div class="eyebrow">ENGINEERING WORKSPACE</div><h1>Code <em>Workspace</em></h1><p>Browse, inspect and edit text-based project files. Terminal execution and Git operations are not enabled yet.</p></div><button class="primary-button" id="openProjectFromCode">＋ Open project folder</button></div>
+        <div class="code-workspace">
+          <div class="code-toolbar"><div class="code-project-name" id="codeProjectName">No project selected</div><div class="code-toolbar-actions"><button class="secondary-button" id="codeUpButton" disabled>↑ Up</button><button class="secondary-button" id="saveCodeFileButton" disabled>Save file</button></div></div>
+          <div class="code-layout">
+            <aside class="code-file-panel"><div class="code-panel-label" id="codeBreadcrumb">PROJECT FILES</div><div class="code-file-list" id="codeFileList"><div class="code-empty">Open a project folder to browse files.</div></div></aside>
+            <section class="code-editor-panel"><div class="code-editor-head"><span id="codeFileTitle">No file selected</span><span id="codeFileStatus">READ ONLY UNTIL A FILE IS OPENED</span></div><textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" disabled placeholder="Select a text file from the project explorer."></textarea><div class="code-editor-foot"><span id="codeEditorHint">Files larger than 1 MB and unsupported binary files are not opened.</span><span id="codeSaveStatus">LOCAL FILES · NO EXECUTION</span></div></section>
+          </div>
+        </div>
+        <div class="notice-card"><span class="notice-icon">⛨</span><div><b>Safety boundary</b><p>Saving writes only to the file you opened inside the folder you selected. CORE AI does not run code, scripts or terminal commands in this browser workspace.</p></div></div>
+      </div>
+    </section>
     <section class="page-view" id="page-web"><div class="content-page"><div class="page-intro"><div class="eyebrow">LIVE INTERNET CONNECTIVITY</div><h1>Web <em>Research</em></h1><p>The browser build is focused on local CORE-LM chat. Web search and page-reading tools are not connected in this preview.</p></div><div class="notice-card"><span class="notice-icon">⌕</span><div><b>Web Intelligence preview</b><p>Search provider integration is planned separately. This page does not send queries to a cloud AI model.</p></div></div></div></section>
     <section class="page-view" id="page-agents"><div class="content-page"><div class="page-intro"><div class="eyebrow">ORCHESTRATION LAYER</div><h1>Agent <em>Studio</em></h1><p>Specialized collaborators with focused responsibilities, tools and permission boundaries.</p></div><div class="agent-grid" id="agentGrid"></div><div class="notice-card"><span class="notice-icon">✳</span><div><b>Agent orchestration is a roadmap feature</b><p>This browser preview connects one local model. Multi-agent planning, delegation and tool execution are not active yet.</p></div></div></div></section>
     <section class="page-view" id="page-plugins"><div class="content-page"><div class="page-intro"><div class="eyebrow">EXTENSIBILITY LAYER</div><h1>Plugin <em>Hub</em></h1><p>Give your AI new tools, connections and capabilities.</p></div><div class="plugin-grid" id="pluginGrid"></div><div class="notice-card"><span class="notice-icon">◇</span><div><b>Plugin installation is not active in this browser build</b><p>Plugin runtime, signature checks and per-capability approvals remain part of the desktop roadmap.</p></div></div></div></section>
