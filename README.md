@@ -45,3 +45,10 @@ This branch adds a shared navigation model with three connected areas:
 - Browser support or organization policy may disable local folder access; in that case the feature displays a clear message.
 
 This is an early code-workspace foundation, not a complete IDE. Language servers, debugging, integrated terminal, Git operations and plugin/MCP execution are separate future milestones.
+
+
+## Browser project intelligence
+
+The Code Workspace includes an optional local project index, text search, a lightweight symbol outline for the active file, and a project overview. Scanning is user-triggered and limited to 2,500 supported text files; hidden folders and common dependency/build folders are skipped. Files larger than 1 MiB are not indexed for content search. Project context is off by default and is sent only to the user's local CORE-LM loopback runtime when explicitly enabled. Project files are not uploaded to GitHub Pages or a CORE AI server.
+
+This remains a browser-based code workspace: it does not provide a terminal, code execution, language servers, debugging, Git operations, autonomous agents, plugin execution or MCP transport.

@@ -116,7 +116,9 @@
         const marker = m.role === 'assistant' ? '<|assistant|>' : '<|user|>';
         return marker + '\n' + m.content.slice(0,650) + '\n<|end|>';
       }).join('\n');
-      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + message + '\n<|end|>\n<|assistant|>\n';
+      const projectContext = $('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
+      const projectContextBlock = projectContext ? '[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext + '\n\n' : '';
+      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + projectContextBlock + 'USER REQUEST:\n' + message + '\n<|end|>\n<|assistant|>\n';
       const r = await fetch(BASE + '/generate', options('POST', {
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20,thread_id:threadId}),
@@ -245,6 +247,7 @@
       clearCodeEditor('Select a text file from the project explorer.');
       await renderCodeDirectory();
       updateProjectHome();
+      indexedProjectFiles=[]; projectIndexReady=false; setProjectIntelEnabled(true); setProjectIntelStatus('Project opened. Select Index project to scan source files locally.');
       toast('Project folder opened. Files remain local to this browser session.');
     } catch (error) {
       if (error.name !== 'AbortError') toast('Could not open project folder: ' + error.message);
@@ -274,8 +277,166 @@
     projectRootHandle = null; projectDirectoryHandle = null; projectDirectoryStack = []; projectEntries = [];
     clearCodeEditor('Open a project folder to begin editing.');
     renderCodeDirectory();
-    updateProjectHome();
+    updateProjectHome(); indexedProjectFiles=[]; projectIndexReady=false; setProjectIntelEnabled(false); setProjectIntelStatus('Open a project folder, then select Index project.'); renderProjectIntel([]);
     toast('Project closed in CORE AI. Your files were not changed.');
+  }
+
+
+  const PROJECT_SKIP_DIRS = new Set(['.git','.hg','.svn','node_modules','vendor','dist','build','.next','.venv','venv','__pycache__','coverage','runs','checkpoints']);
+  const PROJECT_MAX_FILES = 2500;
+  let indexedProjectFiles = [];
+  let projectIndexReady = false;
+  function setProjectIntelStatus(message) {
+    const el = $('#projectIntelStatus');
+    if (el) el.textContent = message;
+  }
+  function setProjectIntelEnabled(enabled) {
+    const indexButton=$('#indexProjectButton');
+    if(indexButton) indexButton.disabled=!enabled;
+    ['#projectSearchInput','#projectSearchButton','#projectOverviewButton','#includeProjectContext']
+      .forEach(selector => { const el=$(selector); if(el) el.disabled=!enabled || !projectIndexReady; });
+    const symbols=$('#projectSymbolsButton');
+    if(symbols) symbols.disabled=!enabled || !projectIndexReady || !activeFileHandle;
+  }
+  async function walkProjectFiles(rootHandle) {
+    const files=[];
+    async function visit(directory, prefix='') {
+      for await (const [name,handle] of directory.entries()) {
+        if (name.startsWith('.') || (handle.kind==='directory' && PROJECT_SKIP_DIRS.has(name))) continue;
+        const path=prefix ? prefix+'/'+name : name;
+        if (handle.kind==='directory') await visit(handle,path);
+        else if (isSupportedTextFile(name)) {
+          files.push({path,name,handle});
+          if(files.length>=PROJECT_MAX_FILES) return;
+        }
+        if(files.length>=PROJECT_MAX_FILES) return;
+      }
+    }
+    await visit(rootHandle);
+    return files;
+  }
+  function renderProjectIntel(items) {
+    const box=$('#projectIntelResults');
+    if(!box) return;
+    box.replaceChildren();
+    if(!items.length) {
+      const empty=document.createElement('div'); empty.className='code-empty'; empty.textContent='No results to show.'; box.appendChild(empty); return;
+    }
+    for(const item of items) {
+      const row=document.createElement('div'); row.className='project-intel-result';
+      const title=document.createElement('strong'); title.textContent=item.title;
+      const detail=document.createElement('span'); detail.textContent=item.detail || '';
+      row.append(title,detail);
+      if(item.action) {
+        const button=document.createElement('button'); button.className='secondary-button'; button.textContent='Open file';
+        button.addEventListener('click',()=>openProjectFile(item.action.handle,item.action.name));
+        row.appendChild(button);
+      }
+      box.appendChild(row);
+    }
+  }
+  async function indexProject() {
+    if(!projectRootHandle) return;
+    const button=$('#indexProjectButton'); button.disabled=true;
+    setProjectIntelStatus('Indexing selected folder locally…');
+    try {
+      indexedProjectFiles=await walkProjectFiles(projectRootHandle);
+      projectIndexReady=true;
+      const limited=indexedProjectFiles.length>=PROJECT_MAX_FILES;
+      setProjectIntelStatus(indexedProjectFiles.length+' supported text files indexed'+(limited?' (maximum scan reached)':'')+'. Files remain on this device.');
+      setProjectIntelEnabled(true);
+      renderProjectIntel([]);
+    } catch(error) { setProjectIntelStatus('Index failed: '+error.message); }
+    finally { button.disabled=false; }
+  }
+  async function searchProject() {
+    if(!projectIndexReady) { toast('Index the project first.'); return; }
+    const query=$('#projectSearchInput').value.trim().toLocaleLowerCase();
+    if(query.length<2) { toast('Enter at least two characters.'); return; }
+    if(query.length>200) { toast('Search text is limited to 200 characters.'); return; }
+    const results=[]; let matches=0; let scanned=0;
+    for(const entry of indexedProjectFiles) {
+      if(results.length>=100) break;
+      try {
+        const file=await entry.handle.getFile();
+        if(file.size>MAX_EDIT_FILE_BYTES) continue;
+        const content=await file.text();
+        if(content.includes('\u0000')) continue;
+        scanned++;
+        const lines=content.split(/\r?\n/);
+        for(let i=0;i<lines.length;i++) {
+          if(!lines[i].toLocaleLowerCase().includes(query)) continue;
+          matches++;
+          if(results.length<100) results.push({title:entry.path+':'+(i+1),detail:lines[i].trim().slice(0,220),action:entry});
+        }
+      } catch { /* inaccessible or changed file */ }
+    }
+    setProjectIntelStatus(matches+' matches in '+scanned+' scanned files'+(matches>results.length?' (showing first '+results.length+')':'.'));
+    renderProjectIntel(results);
+  }
+  async function showProjectOverview() {
+    if(!projectIndexReady) return;
+    const counts={}, dirs={}; let bytes=0; const largest=[];
+    for(const entry of indexedProjectFiles) {
+      const ext=(entry.name.match(/\.[^.]+$/)||['[no extension]'])[0].toLowerCase();
+      counts[ext]=(counts[ext]||0)+1;
+      const top=entry.path.includes('/')?entry.path.split('/')[0]:'(root)';
+      dirs[top]=(dirs[top]||0)+1;
+      try { const file=await entry.handle.getFile(); bytes+=file.size; largest.push({path:entry.path,size:file.size}); } catch {}
+    }
+    largest.sort((a,b)=>b.size-a.size);
+    const results=[
+      {title:'Project: '+projectRootHandle.name,detail:indexedProjectFiles.length+' supported text files · '+(bytes/1024).toFixed(1)+' KiB total'},
+      {title:'File types',detail:Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>k+' '+v).join(' · ')},
+      {title:'Top-level folders',detail:Object.entries(dirs).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>k+' ('+v+')').join(' · ')},
+      ...largest.slice(0,5).map(f=>({title:'Largest: '+f.path,detail:(f.size/1024).toFixed(1)+' KiB'}))
+    ];
+    setProjectIntelStatus('Overview calculated locally from the selected folder.');
+    renderProjectIntel(results);
+  }
+  async function showFileSymbols() {
+    if(!activeFileHandle) { toast('Open a source file first.'); return; }
+    try {
+      const file=await activeFileHandle.getFile();
+      if(file.size>MAX_EDIT_FILE_BYTES) throw new Error('File exceeds the 1 MiB outline limit.');
+      const content=await file.text(); const ext=(activeFileName.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
+      const symbols=[];
+      content.split(/\r?\n/).forEach((line,index)=>{
+        let m;
+        if(ext==='py') {
+          if((m=line.match(/^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/))) symbols.push({name:m[1],kind:'function',line:index+1});
+          else if((m=line.match(/^\s*class\s+([A-Za-z_]\w*)\b/))) symbols.push({name:m[1],kind:'class',line:index+1});
+        } else {
+          if((m=line.match(/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([\w$]+)\s*\(/))) symbols.push({name:m[1],kind:'function',line:index+1});
+          else if((m=line.match(/^\s*(?:export\s+)?class\s+([\w$]+)\b/))) symbols.push({name:m[1],kind:'class',line:index+1});
+          else if((m=line.match(/^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|(?:\([^)]*\)|[\w$]+)\s*=>)/))) symbols.push({name:m[1],kind:'function',line:index+1});
+        }
+        if((m=line.match(/\b(TODO|FIXME|HACK|XXX)\b[:\s-]*(.*)/i))) symbols.push({name:m[1].toUpperCase()+(m[2]?': '+m[2].trim().slice(0,70):''),kind:'note',line:index+1});
+      });
+      const items=symbols.slice(0,300).map(s=>({title:s.kind.toUpperCase()+' · '+s.name,detail:'Line '+s.line}));
+      setProjectIntelStatus(symbols.length+' symbols and code notes found in '+activeFileName+'.');
+      renderProjectIntel(items);
+    } catch(error) { setProjectIntelStatus('Outline unavailable: '+error.message); }
+  }
+  async function buildProjectContext(maxChars=2200) {
+    if(!projectIndexReady || !projectRootHandle) return '';
+    const parts=['PROJECT: '+projectRootHandle.name,'INDEXED TEXT FILES: '+indexedProjectFiles.length];
+    const preferred=indexedProjectFiles.filter(f=>['README.md','package.json','pyproject.toml','Cargo.toml','go.mod'].includes(f.path));
+    for(const entry of preferred.slice(0,4)) {
+      try {
+        const file=await entry.handle.getFile(); if(file.size>12000) continue;
+        parts.push('FILE '+entry.path+'\n'+(await file.text()).slice(0,Math.min(5000,maxChars/3)));
+      } catch {}
+    }
+    if(activeFileHandle) {
+      try {
+        const file=await activeFileHandle.getFile();
+        if(file.size<=MAX_EDIT_FILE_BYTES) parts.push('OPEN FILE '+activeFileName+'\n'+(await file.text()).slice(0,Math.min(9000,maxChars/2)));
+      } catch {}
+    }
+    let result=parts.join('\n\n');
+    if(result.length>maxChars) result=result.slice(0,maxChars-40)+'\n[Project context trimmed]';
+    return result;
   }
 
   function setPage(name) {
@@ -379,6 +540,11 @@
   $('#saveCodeFileButton')?.addEventListener('click', () => saveProjectFile());
   $('#closeProjectButton')?.addEventListener('click', closeProject);
   $('#codeEditor')?.addEventListener('input', () => { if ($('#codeSaveStatus')) $('#codeSaveStatus').textContent = 'UNSAVED CHANGES'; });
+  $('#indexProjectButton')?.addEventListener('click', () => indexProject());
+  $('#projectSearchButton')?.addEventListener('click', () => searchProject().catch(e => toast(e.message)));
+  $('#projectSearchInput')?.addEventListener('keydown', e => { if(e.key==='Enter') searchProject().catch(err=>toast(err.message)); });
+  $('#projectOverviewButton')?.addEventListener('click', () => showProjectOverview().catch(e => toast(e.message)));
+  $('#projectSymbolsButton')?.addEventListener('click', () => showFileSymbols().catch(e => toast(e.message)));
 
   status(null);
   updateProjectHome();
