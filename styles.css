@@ -40,3 +40,13 @@
 .code-editor-foot{border-top:1px solid var(--line);border-bottom:0;color:#7e8ca2}
 #openCodeWorkspaceButton:disabled,#closeProjectButton:disabled,#codeUpButton:disabled,#saveCodeFileButton:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:850px){.code-layout{grid-template-columns:1fr}.code-file-panel{border-right:0;border-bottom:1px solid var(--line)}.code-file-list{max-height:190px}.code-editor-head,.code-editor-foot{align-items:flex-start;flex-direction:column}.code-toolbar{align-items:flex-start;flex-direction:column}}
+
+/* CORE AI browser project intelligence */
+.project-intelligence{margin:18px 0;padding:16px;border:1px solid rgba(108,217,232,.17);border-radius:13px;background:linear-gradient(145deg,rgba(16,27,40,.95),rgba(11,18,29,.96))}
+.project-intel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.project-intel-head strong{display:block;margin:6px 0;font-size:13px;color:#e2eafa}.project-intel-head p{margin:0;color:#8291a7;font-size:9px;line-height:1.6}
+.project-intel-tools{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0 9px}.project-intel-tools input{flex:1;min-width:160px;border:1px solid var(--line);border-radius:7px;background:#0a111b;color:var(--text);padding:9px 10px;font:10px inherit;outline:0}.project-intel-tools input:focus{border-color:var(--cyan)}
+.project-context-toggle{display:flex;align-items:center;gap:8px;color:#9ba9bd;font-size:9px;line-height:1.5}.project-context-toggle input{accent-color:#9b86ef}
+.project-intel-status{margin-top:11px;color:#85c9c8;font-size:9px;line-height:1.5}.project-intel-results{display:grid;gap:7px;margin-top:10px;max-height:260px;overflow:auto}
+.project-intel-result{display:flex;align-items:flex-start;gap:9px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02);min-width:0}.project-intel-result strong{font-size:9px;color:#dce6f4;overflow-wrap:anywhere;flex:1}.project-intel-result span{font-size:8px;line-height:1.5;color:#8190a6;overflow-wrap:anywhere;max-width:52%}.project-intel-result button{flex:0 0 auto}
+.project-intel-tools button:disabled,.project-intel-tools input:disabled,.project-intelligence button:disabled,.project-context-toggle input:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:760px){.project-intel-head{flex-direction:column}.project-intel-result{flex-wrap:wrap}.project-intel-result span{max-width:100%;width:100%}}

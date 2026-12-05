@@ -127,6 +127,14 @@
             <section class="code-editor-panel"><div class="code-editor-head"><span id="codeFileTitle">No file selected</span><span id="codeFileStatus">READ ONLY UNTIL A FILE IS OPENED</span></div><textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" disabled placeholder="Select a text file from the project explorer."></textarea><div class="code-editor-foot"><span id="codeEditorHint">Files larger than 1 MB and unsupported binary files are not opened.</span><span id="codeSaveStatus">LOCAL FILES · NO EXECUTION</span></div></section>
           </div>
         </div>
+
+          <section class="project-intelligence" aria-label="Project intelligence">
+            <div class="project-intel-head"><div><div class="code-panel-label">PROJECT INTELLIGENCE</div><strong>Understand this codebase</strong><p>Build a local index, search source files and inspect symbols. Nothing is uploaded.</p></div><button class="secondary-button" id="indexProjectButton" disabled>Index project</button></div>
+            <div class="project-intel-tools"><input id="projectSearchInput" type="search" placeholder="Search project text…" autocomplete="off" disabled><button class="secondary-button" id="projectSearchButton" disabled>Search</button><button class="secondary-button" id="projectOverviewButton" disabled>Overview</button><button class="secondary-button" id="projectSymbolsButton" disabled>File outline</button></div>
+            <label class="project-context-toggle"><input type="checkbox" id="includeProjectContext" disabled> Include a small project context in local CORE-LM chats (off by default)</label>
+            <div id="projectIntelStatus" class="project-intel-status">Open a project folder, then select Index project.</div>
+            <div id="projectIntelResults" class="project-intel-results" aria-live="polite"></div>
+          </section>
         <div class="notice-card"><span class="notice-icon">⛨</span><div><b>Safety boundary</b><p>Saving writes only to the file you opened inside the folder you selected. CORE AI does not run code, scripts or terminal commands in this browser workspace.</p></div></div>
       </div>
     </section>
