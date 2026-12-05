@@ -5,6 +5,22 @@
   const BASE = 'http://127.0.0.1:39321';
   const CONTROL_BASE = 'http://127.0.0.1:39322';
   let history = [], busy = false, connected = false, loaded = false, toastTimer, memoryEnabled = true;
+  let remoteMode = sessionStorage.getItem('coreai.remoteMode') === '1';
+  let remoteBase = sessionStorage.getItem('coreai.remoteBase') || '';
+  let remoteToken = sessionStorage.getItem('coreai.remoteToken') || '';
+  function runtimeUrl(path) { return remoteMode ? remoteBase.replace(/\/$/, '') + '/remote' + path : BASE + path; }
+  function runtimeHeaders(headers={}) { return remoteMode ? Object.assign({}, headers, {Authorization:'Bearer '+remoteToken}) : headers; }
+  function updateRemoteUi() {
+    const mode=$('#remoteModeStatus');
+    if(mode) mode.textContent=remoteMode ? 'REMOTE DEVICE MODE · '+remoteBase : 'LOCAL DEVICE MODE · this computer';
+    const url=$('#remoteUrlInput'), token=$('#remoteTokenInput');
+    if(url && remoteBase) url.value=remoteBase;
+    if(token && remoteToken) token.value=remoteToken;
+    ['#startRuntimeButton','#stopRuntimeButton','#startCoreLmFromChrome','#stopCoreLmFromChrome'].forEach(sel=>{const el=$(sel);if(el)el.disabled=remoteMode;});
+    const connect=$('#connectRuntimeButton'), settingsConnect=$('#connectCoreLmButton');
+    if(connect) connect.textContent=remoteMode?'Check remote status':'Check status';
+    if(settingsConnect) settingsConnect.textContent=remoteMode?'Check remote status':'Check status';
+  }
   let threadId = newThreadId();
   function newThreadId() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
@@ -22,19 +38,21 @@
     $('#engineSub').textContent = connected ? (loaded ? 'CORE-LM online · checkpoint loaded' : 'Server online · no checkpoint loaded') : 'Start CORE-LM, then connect from Chrome.';
     $('#pulseModel').textContent = connected ? (loaded ? 'CORE-LM online' : 'CORE-LM waiting for checkpoint') : 'Not connected';
     $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'Start the local runtime, then connect';
-    $('#pulseProvider').textContent = 'CORE-LM · LOOPBACK';
-    $('#coreLmStatusLine').textContent = connected ? (loaded ? 'CONNECTED · checkpoint loaded · loopback only' : 'CONNECTED · checkpoint missing') : 'OFFLINE · start the local service before chatting.';
+    $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
+    $('#coreLmStatusLine').textContent = connected ? (loaded ? (remoteMode ? 'CONNECTED · remote laptop · checkpoint loaded' : 'CONNECTED · checkpoint loaded · loopback only') : 'CONNECTED · checkpoint missing') : 'OFFLINE · connect to CORE-LM before chatting.';
     $('.local-card').classList.toggle('runtime-online', connected && loaded);
     $('#connectRuntimeButton').textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
     const startButton = $('#startRuntimeButton');
     if (startButton) startButton.textContent = connected ? 'CORE-LM connected ✓' : '▶ Start CORE-LM';
   }
   function options(method, extra={}) {
-    return Object.assign({method, mode:'cors', cache:'no-store', targetAddressSpace:'loopback'}, extra);
+    const defaults={method,mode:'cors',cache:'no-store'};
+    if(!remoteMode) defaults.targetAddressSpace='loopback';
+    return Object.assign(defaults,extra);
   }
   async function checkRuntime(show=true) {
     try {
-      const r = await fetch(BASE + '/health', options('GET', {signal:AbortSignal.timeout(6000)}));
+      const r = await fetch(runtimeUrl('/health'), options('GET', {signal:AbortSignal.timeout(6000)}));
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const h = await r.json();
       if (!h || h.ok !== true) throw new Error('Invalid CORE-LM health response');
@@ -65,6 +83,8 @@
   }
 
   async function controlRuntime(action) {
+    if(remoteMode && action!=='status') { toast('Start or stop CORE-LM from the Windows laptop.'); throw new Error('Remote mode does not expose laptop start/stop controls.'); }
+    if(remoteMode && action==='status') return checkRuntime(true);
     const controls = ['#startRuntimeButton','#stopRuntimeButton','#startCoreLmFromChrome','#stopCoreLmFromChrome','#connectRuntimeButton','#connectCoreLmButton']
       .map(selector => $(selector)).filter(Boolean);
     controls.forEach(button => button.disabled = true);
@@ -119,8 +139,8 @@
       const projectContext = $('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
       const projectContextBlock = projectContext ? '[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext + '\n\n' : '';
       const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + projectContextBlock + 'USER REQUEST:\n' + message + '\n<|end|>\n<|assistant|>\n';
-      const r = await fetch(BASE + '/generate', options('POST', {
-        headers:{'Content-Type':'application/json'},
+      const r = await fetch(runtimeUrl('/generate'), options('POST', {
+        headers:runtimeHeaders({'Content-Type':'application/json'}),
         body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20,thread_id:threadId}),
         signal:AbortSignal.timeout(180000)
       }));
@@ -451,7 +471,7 @@
   async function memoryRequest(path, method='GET', body=null) {
     const extra = {signal:AbortSignal.timeout(15000)};
     if (body !== null) { extra.headers = {'Content-Type':'application/json'}; extra.body = JSON.stringify(body); }
-    const response = await fetch(BASE + path, options(method, extra));
+    const response = await fetch(runtimeUrl(path), options(method, Object.assign({},extra,{headers:runtimeHeaders(extra.headers||{})})));
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.detail || data.error || ('Memory service returned HTTP ' + response.status));
     return data;
@@ -519,6 +539,35 @@
   $('#startCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('start').catch(() => {}));
   $('#stopCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('stop').catch(() => {}));
   $('#newThreadButton').addEventListener('click', () => { history=[]; threadId=newThreadId(); $('#messages').replaceChildren(); $('#chatPanel').classList.add('hidden'); $('#chatTitle').textContent='New conversation'; $('#promptInput').focus(); });
+
+  $('#connectRemoteDeviceButton')?.addEventListener('click', async () => {
+    const raw=$('#remoteUrlInput').value.trim().replace(/\/$/,'');
+    const token=$('#remoteTokenInput').value.trim();
+    let parsed;
+    try { parsed=new URL(raw); } catch { toast('Enter the HTTPS tunnel URL shown on your laptop.'); return; }
+    if(parsed.protocol!=='https:' || !parsed.hostname.endsWith('.trycloudflare.com') || parsed.pathname!=='/' || parsed.search || parsed.hash) { toast('For this setup, use the HTTPS trycloudflare.com URL printed by the laptop.'); return; }
+    if(token.length<32 || token.length>160) { toast('The pairing token looks invalid. Copy the full token from the laptop.'); return; }
+    remoteBase=parsed.origin; remoteToken=token; remoteMode=true;
+    sessionStorage.setItem('coreai.remoteMode','1'); sessionStorage.setItem('coreai.remoteBase',remoteBase); sessionStorage.setItem('coreai.remoteToken',remoteToken);
+    connected=false; loaded=false; updateRemoteUi();
+    const h=await checkRuntime(false);
+    if(h?.ok) toast(h.loaded?'Connected to your laptop CORE-LM.':'Laptop controller connected, but no model is loaded.');
+    else toast('Could not connect. Check the laptop is online and the tunnel/token are current.');
+  });
+  $('#disconnectRemoteDeviceButton')?.addEventListener('click', () => {
+    remoteMode=false; remoteBase=''; remoteToken=''; sessionStorage.removeItem('coreai.remoteMode'); sessionStorage.removeItem('coreai.remoteBase'); sessionStorage.removeItem('coreai.remoteToken');
+    connected=false; loaded=false; updateRemoteUi(); checkRuntime(false); toast('Remote device disconnected. Local mode restored.');
+  });
+  $('#startRemoteAccessButton')?.addEventListener('click', async () => {
+    const output=$('#remotePairOutput'); output.textContent='Starting secure tunnel on this laptop…';
+    try {
+      const result=await callLocalController('remote-start');
+      if(!result.ok) throw new Error(result.error||'Could not start remote access.');
+      output.textContent='PHONE URL:\n'+result.url+'\n\nPAIRING TOKEN:\n'+result.token+'\n\nEnter both values on your phone in Remote Device Mode.';
+      toast('Remote access is ready. Copy the URL and token to your phone.');
+    } catch(e) { output.textContent=e.message; toast(e.message); }
+  });
+
   $('#memoryRefreshButton')?.addEventListener('click', () => refreshMemory().then(() => toast('Memory status refreshed.')).catch(e => toast(e.message)));
   $('#memoryToggleButton')?.addEventListener('click', () => toggleMemory().catch(e => toast(e.message)));
   $('#memoryClearButton')?.addEventListener('click', () => clearMemory().catch(e => toast(e.message)));
@@ -547,6 +596,8 @@
   $('#projectSymbolsButton')?.addEventListener('click', () => showFileSymbols().catch(e => toast(e.message)));
 
   status(null);
+  updateRemoteUi();
   updateProjectHome();
+  if(remoteMode && remoteBase && remoteToken) checkRuntime(false);
   // The first loopback request is intentionally deferred until a user clicks Connect or Send.
 })();
