@@ -52,3 +52,12 @@ This is an early code-workspace foundation, not a complete IDE. Language servers
 The Code Workspace includes an optional local project index, text search, a lightweight symbol outline for the active file, and a project overview. Scanning is user-triggered and limited to 2,500 supported text files; hidden folders and common dependency/build folders are skipped. Files larger than 1 MiB are not indexed for content search. Project context is off by default and is sent only to the user's local CORE-LM loopback runtime when explicitly enabled. Project files are not uploaded to GitHub Pages or a CORE AI server.
 
 This remains a browser-based code workspace: it does not provide a terminal, code execution, language servers, debugging, Git operations, autonomous agents, plugin execution or MCP transport.
+
+
+## Remote Device Mode (phone to Windows laptop)
+
+Remote Device Mode lets Android Chrome use CORE-LM running on a Windows laptop. Install the matching **CORE AI Remote Device Mode 0.1** patch into the complete Windows bundle, then run `chrome-extension\\START-CORE-AI-REMOTE.ps1` on the laptop. It starts a Cloudflare Quick Tunnel to a second loopback-only gateway. On your phone, open Settings → Remote Device Mode and enter the temporary HTTPS URL and random pairing token printed by the laptop.
+
+The original same-device loopback mode remains available. Remote mode sends only health, generation and conversation-memory API calls through the token-protected gateway. The gateway does not expose local start/stop control, local file access, shell commands or arbitrary proxy routes. Disconnect in the phone tab to clear its session token; stop the tunnel from the laptop when finished to invalidate the token. Keep the laptop awake and online.
+
+Cloudflare Quick Tunnels are temporary, have no uptime guarantee, and their hostname changes when restarted. They do not require a Cloudflare account. See [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
