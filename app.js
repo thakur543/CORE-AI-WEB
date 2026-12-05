@@ -289,8 +289,12 @@
     if (el) el.textContent = message;
   }
   function setProjectIntelEnabled(enabled) {
-    ['#indexProjectButton','#projectSearchInput','#projectSearchButton','#projectOverviewButton','#projectSymbolsButton','#includeProjectContext']
-      .forEach(selector => { const el=$(selector); if(el) el.disabled=!enabled; });
+    const indexButton=$('#indexProjectButton');
+    if(indexButton) indexButton.disabled=!enabled;
+    ['#projectSearchInput','#projectSearchButton','#projectOverviewButton','#includeProjectContext']
+      .forEach(selector => { const el=$(selector); if(el) el.disabled=!enabled || !projectIndexReady; });
+    const symbols=$('#projectSymbolsButton');
+    if(symbols) symbols.disabled=!enabled || !projectIndexReady || !activeFileHandle;
   }
   async function walkProjectFiles(rootHandle) {
     const files=[];
@@ -338,9 +342,7 @@
       projectIndexReady=true;
       const limited=indexedProjectFiles.length>=PROJECT_MAX_FILES;
       setProjectIntelStatus(indexedProjectFiles.length+' supported text files indexed'+(limited?' (maximum scan reached)':'')+'. Files remain on this device.');
-      $('#projectSearchInput').disabled=false; $('#projectSearchButton').disabled=false;
-      $('#projectOverviewButton').disabled=false; $('#projectSymbolsButton').disabled=!activeFileHandle;
-      $('#includeProjectContext').disabled=false;
+      setProjectIntelEnabled(true);
       renderProjectIntel([]);
     } catch(error) { setProjectIntelStatus('Index failed: '+error.message); }
     finally { button.disabled=false; }
@@ -357,9 +359,9 @@
         const file=await entry.handle.getFile();
         if(file.size>MAX_EDIT_FILE_BYTES) continue;
         const content=await file.text();
-        if(content.includes('\\u0000')) continue;
+        if(content.includes('\u0000')) continue;
         scanned++;
-        const lines=content.split(/\\r?\\n/);
+        const lines=content.split(/\r?\n/);
         for(let i=0;i<lines.length;i++) {
           if(!lines[i].toLocaleLowerCase().includes(query)) continue;
           matches++;
@@ -374,7 +376,7 @@
     if(!projectIndexReady) return;
     const counts={}, dirs={}; let bytes=0; const largest=[];
     for(const entry of indexedProjectFiles) {
-      const ext=(entry.name.match(/\\.[^.]+$/)||['[no extension]'])[0].toLowerCase();
+      const ext=(entry.name.match(/\.[^.]+$/)||['[no extension]'])[0].toLowerCase();
       counts[ext]=(counts[ext]||0)+1;
       const top=entry.path.includes('/')?entry.path.split('/')[0]:'(root)';
       dirs[top]=(dirs[top]||0)+1;
@@ -395,19 +397,19 @@
     try {
       const file=await activeFileHandle.getFile();
       if(file.size>MAX_EDIT_FILE_BYTES) throw new Error('File exceeds the 1 MiB outline limit.');
-      const content=await file.text(); const ext=(activeFileName.match(/\\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
+      const content=await file.text(); const ext=(activeFileName.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
       const symbols=[];
-      content.split(/\\r?\\n/).forEach((line,index)=>{
+      content.split(/\r?\n/).forEach((line,index)=>{
         let m;
         if(ext==='py') {
-          if((m=line.match(/^\\s*(?:async\\s+)?def\\s+([A-Za-z_]\\w*)\\s*\\(/))) symbols.push({name:m[1],kind:'function',line:index+1});
-          else if((m=line.match(/^\\s*class\\s+([A-Za-z_]\\w*)\\b/))) symbols.push({name:m[1],kind:'class',line:index+1});
+          if((m=line.match(/^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/))) symbols.push({name:m[1],kind:'function',line:index+1});
+          else if((m=line.match(/^\s*class\s+([A-Za-z_]\w*)\b/))) symbols.push({name:m[1],kind:'class',line:index+1});
         } else {
-          if((m=line.match(/^\\s*(?:export\\s+)?(?:default\\s+)?(?:async\\s+)?function\\s+([\\w$]+)\\s*\\(/))) symbols.push({name:m[1],kind:'function',line:index+1});
-          else if((m=line.match(/^\\s*(?:export\\s+)?class\\s+([\\w$]+)\\b/))) symbols.push({name:m[1],kind:'class',line:index+1});
-          else if((m=line.match(/^\\s*(?:export\\s+)?(?:const|let|var)\\s+([\\w$]+)\\s*=\\s*(?:async\\s*)?(?:function\\b|(?:\\([^)]*\\)|[\\w$]+)\\s*=>)/))) symbols.push({name:m[1],kind:'function',line:index+1});
+          if((m=line.match(/^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([\w$]+)\s*\(/))) symbols.push({name:m[1],kind:'function',line:index+1});
+          else if((m=line.match(/^\s*(?:export\s+)?class\s+([\w$]+)\b/))) symbols.push({name:m[1],kind:'class',line:index+1});
+          else if((m=line.match(/^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|(?:\([^)]*\)|[\w$]+)\s*=>)/))) symbols.push({name:m[1],kind:'function',line:index+1});
         }
-        if((m=line.match(/\\b(TODO|FIXME|HACK|XXX)\\b[:\\s-]*(.*)/i))) symbols.push({name:m[1].toUpperCase()+(m[2]?': '+m[2].trim().slice(0,70):''),kind:'note',line:index+1});
+        if((m=line.match(/\b(TODO|FIXME|HACK|XXX)\b[:\s-]*(.*)/i))) symbols.push({name:m[1].toUpperCase()+(m[2]?': '+m[2].trim().slice(0,70):''),kind:'note',line:index+1});
       });
       const items=symbols.slice(0,300).map(s=>({title:s.kind.toUpperCase()+' · '+s.name,detail:'Line '+s.line}));
       setProjectIntelStatus(symbols.length+' symbols and code notes found in '+activeFileName+'.');
@@ -421,17 +423,17 @@
     for(const entry of preferred.slice(0,4)) {
       try {
         const file=await entry.handle.getFile(); if(file.size>12000) continue;
-        parts.push('FILE '+entry.path+'\\n'+(await file.text()).slice(0,Math.min(5000,maxChars/3)));
+        parts.push('FILE '+entry.path+'\n'+(await file.text()).slice(0,Math.min(5000,maxChars/3)));
       } catch {}
     }
     if(activeFileHandle) {
       try {
         const file=await activeFileHandle.getFile();
-        if(file.size<=MAX_EDIT_FILE_BYTES) parts.push('OPEN FILE '+activeFileName+'\\n'+(await file.text()).slice(0,Math.min(9000,maxChars/2)));
+        if(file.size<=MAX_EDIT_FILE_BYTES) parts.push('OPEN FILE '+activeFileName+'\n'+(await file.text()).slice(0,Math.min(9000,maxChars/2)));
       } catch {}
     }
-    let result=parts.join('\\n\\n');
-    if(result.length>maxChars) result=result.slice(0,maxChars-40)+'\\n[Project context trimmed]';
+    let result=parts.join('\n\n');
+    if(result.length>maxChars) result=result.slice(0,maxChars-40)+'\n[Project context trimmed]';
     return result;
   }
 
