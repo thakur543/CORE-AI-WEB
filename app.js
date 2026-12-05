@@ -11,6 +11,7 @@
   function runtimeUrl(path) { return remoteMode ? remoteBase.replace(/\/$/, '') + '/remote' + path : BASE + path; }
   function runtimeHeaders(headers={}) { return remoteMode ? Object.assign({}, headers, {Authorization:'Bearer '+remoteToken}) : headers; }
   function updateRemoteUi() {
+    const laptopActions=$('.remote-laptop-actions'); if(laptopActions) laptopActions.hidden=remoteMode;
     const mode=$('#remoteModeStatus');
     if(mode) mode.textContent=remoteMode ? 'REMOTE DEVICE MODE · '+remoteBase : 'LOCAL DEVICE MODE · this computer';
     const url=$('#remoteUrlInput'), token=$('#remoteTokenInput');
