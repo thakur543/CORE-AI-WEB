@@ -15,3 +15,28 @@
 
 /* CORE-LM 0.4 local memory panel */
 .memory-status{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(108,217,232,.06);color:var(--text);font-size:13px}.memory-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.memory-footnote{font-size:12px;color:var(--muted);line-height:1.6}.memory-search{display:flex;gap:8px;align-items:center;margin:14px 0}.memory-search input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.035);color:var(--text);padding:12px 14px;font:inherit;outline:none}.memory-search input:focus{border-color:var(--cyan)}.memory-results{display:grid;gap:10px;margin-top:12px}.memory-result{padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}.memory-result-meta{font-size:11px;color:var(--muted);margin-bottom:8px}.memory-question,.memory-answer{font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.memory-question{color:var(--text)}.memory-answer{color:var(--muted)}.memory-empty{font-size:13px;color:var(--muted);padding:12px 2px}
+
+/* Unified Assistant + Code Workspace */
+.code-workspace-page{max-width:1250px}
+.code-workspace{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0d1420;box-shadow:0 14px 36px rgba(0,0,0,.16)}
+.code-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;background:#121b2a;border-bottom:1px solid var(--line)}
+.code-project-name{font-size:10px;font-weight:650;color:#dce5f4;overflow-wrap:anywhere}
+.code-toolbar-actions{display:flex;gap:8px}
+.code-layout{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:490px}
+.code-file-panel{border-right:1px solid var(--line);background:#0b121d;min-width:0}
+.code-panel-label{padding:12px 13px;border-bottom:1px solid var(--line);font-size:8px;letter-spacing:1.1px;color:#8492a8;overflow-wrap:anywhere}
+.code-file-list{padding:7px;max-height:520px;overflow:auto}
+.code-file-entry{width:100%;display:flex;align-items:center;gap:8px;padding:9px 8px;border:0;border-radius:6px;background:transparent;color:#aebbd0;text-align:left;font-size:10px}
+.code-file-entry:hover{background:#172235;color:#f0edff}
+.code-entry-icon{width:14px;color:#a997ff}
+.code-entry-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.code-entry-kind{margin-left:auto;font-size:7px;letter-spacing:.7px;color:#63748b}
+.code-empty{padding:18px 12px;color:#8290a6;font-size:10px;line-height:1.6}
+.code-editor-panel{min-width:0;display:flex;flex-direction:column}
+.code-editor-head,.code-editor-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:9px;color:#aebbd0}
+.code-editor-head span:last-child,.code-editor-foot span:last-child{font-size:7px;letter-spacing:.8px;color:#7f8ca2;text-align:right}
+#codeEditor{width:100%;min-height:420px;resize:vertical;border:0;outline:0;padding:16px;background:#0a101a;color:#dce6f5;font:11px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto}
+#codeEditor:disabled{opacity:.65}
+.code-editor-foot{border-top:1px solid var(--line);border-bottom:0;color:#7e8ca2}
+#openCodeWorkspaceButton:disabled,#closeProjectButton:disabled,#codeUpButton:disabled,#saveCodeFileButton:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:850px){.code-layout{grid-template-columns:1fr}.code-file-panel{border-right:0;border-bottom:1px solid var(--line)}.code-file-list{max-height:190px}.code-editor-head,.code-editor-foot{align-items:flex-start;flex-direction:column}.code-toolbar{align-items:flex-start;flex-direction:column}}

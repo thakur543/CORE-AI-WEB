@@ -130,13 +130,162 @@
     } catch (e) { answer.classList.add('error'); answer.textContent = e.message || 'CORE-LM request failed.'; toast(e.message || 'CORE-LM request failed.'); }
     finally { busy = false; $('#sendButton').disabled = false; $('#followupSend').disabled = false; input.focus(); }
   }
+  let projectRootHandle = null;
+  let projectDirectoryHandle = null;
+  let projectDirectoryStack = [];
+  let projectEntries = [];
+  let activeFileHandle = null;
+  let activeFileName = '';
+  const MAX_EDIT_FILE_BYTES = 1024 * 1024;
+  const TEXT_FILE_EXTENSIONS = new Set(['.txt','.md','.markdown','.js','.cjs','.mjs','.ts','.tsx','.jsx','.json','.html','.htm','.css','.scss','.less','.py','.bat','.cmd','.ps1','.yml','.yaml','.toml','.xml','.sql','.c','.h','.cpp','.hpp','.java','.go','.rs','.sh','.gitignore','.env.example','.svg','.log']);
+
+  function projectPathLabel() {
+    return [projectRootHandle?.name, ...projectDirectoryStack.map(handle => handle.name)].filter(Boolean).join(' / ');
+  }
+  function updateProjectHome() {
+    const open = Boolean(projectRootHandle);
+    const title = $('#projectHomeTitle');
+    if (title) title.textContent = open ? projectRootHandle.name : 'NO PROJECT OPEN';
+    const desc = $('#projectHomeDescription');
+    if (desc) desc.textContent = open ? 'Your selected project is ready. Open Code Workspace to browse and edit text files.' : 'Choose a project folder to browse and edit its source files in Code Workspace.';
+    const openCode = $('#openCodeWorkspaceButton');
+    if (openCode) openCode.disabled = !open;
+    const close = $('#closeProjectButton');
+    if (close) close.disabled = !open;
+  }
+  function isSupportedTextFile(name) {
+    const dot = name.lastIndexOf('.');
+    return dot >= 0 && TEXT_FILE_EXTENSIONS.has(name.slice(dot).toLowerCase());
+  }
+  function clearCodeEditor(message='Select a text file from the project explorer.') {
+    activeFileHandle = null; activeFileName = '';
+    const editor = $('#codeEditor');
+    if (editor) { editor.value = ''; editor.disabled = true; }
+    if ($('#codeFileTitle')) $('#codeFileTitle').textContent = 'No file selected';
+    if ($('#codeFileStatus')) $('#codeFileStatus').textContent = 'NO FILE OPEN';
+    if ($('#codeSaveStatus')) $('#codeSaveStatus').textContent = 'LOCAL FILES · NO EXECUTION';
+    if ($('#codeEditorHint')) $('#codeEditorHint').textContent = message;
+    if ($('#saveCodeFileButton')) $('#saveCodeFileButton').disabled = true;
+  }
+  async function renderCodeDirectory() {
+    const list = $('#codeFileList');
+    if (!list) return;
+    if (!projectRootHandle || !projectDirectoryHandle) {
+      list.innerHTML = '<div class="code-empty">Open a project folder to browse files.</div>';
+      if ($('#codeProjectName')) $('#codeProjectName').textContent = 'No project selected';
+      if ($('#codeBreadcrumb')) $('#codeBreadcrumb').textContent = 'PROJECT FILES';
+      if ($('#codeUpButton')) $('#codeUpButton').disabled = true;
+      return;
+    }
+    projectEntries = [];
+    for await (const [name, handle] of projectDirectoryHandle.entries()) {
+      if (name.startsWith('.')) continue;
+      projectEntries.push({name, handle, kind:handle.kind});
+      if (projectEntries.length >= 300) break;
+    }
+    projectEntries.sort((a,b) => a.kind === b.kind ? a.name.localeCompare(b.name) : (a.kind === 'directory' ? -1 : 1));
+    list.replaceChildren();
+    if (!projectEntries.length) {
+      const empty = document.createElement('div'); empty.className = 'code-empty'; empty.textContent = 'This folder is empty.'; list.appendChild(empty);
+    }
+    projectEntries.forEach((entry,index) => {
+      const button = document.createElement('button');
+      button.className = 'code-file-entry' + (entry.kind === 'directory' ? ' directory' : ' file');
+      button.type = 'button';
+      button.innerHTML = '<span class="code-entry-icon">' + (entry.kind === 'directory' ? '▸' : '·') + '</span><span class="code-entry-name"></span><span class="code-entry-kind">' + (entry.kind === 'directory' ? 'FOLDER' : 'FILE') + '</span>';
+      button.querySelector('.code-entry-name').textContent = entry.name;
+      button.addEventListener('click', () => entry.kind === 'directory' ? enterProjectDirectory(entry.handle) : openProjectFile(entry.handle, entry.name));
+      list.appendChild(button);
+    });
+    $('#codeProjectName').textContent = projectRootHandle.name;
+    $('#codeBreadcrumb').textContent = projectPathLabel();
+    $('#codeUpButton').disabled = projectDirectoryStack.length === 0;
+    updateProjectHome();
+  }
+  async function enterProjectDirectory(handle) {
+    projectDirectoryStack.push(projectDirectoryHandle);
+    projectDirectoryHandle = handle;
+    clearCodeEditor();
+    await renderCodeDirectory();
+  }
+  async function goProjectUp() {
+    if (!projectDirectoryStack.length) return;
+    projectDirectoryHandle = projectDirectoryStack.pop();
+    clearCodeEditor();
+    await renderCodeDirectory();
+  }
+  async function openProjectFile(handle, name) {
+    if (!isSupportedTextFile(name)) { toast('This file type is not enabled for editing.'); return; }
+    try {
+      const file = await handle.getFile();
+      if (file.size > MAX_EDIT_FILE_BYTES) { toast('Files larger than 1 MB are not opened in the browser editor.'); return; }
+      const text = await file.text();
+      if (text.includes('\u0000')) { toast('Binary files cannot be opened in the code editor.'); return; }
+      activeFileHandle = handle;
+      activeFileName = name;
+      $('#codeEditor').value = text;
+      $('#codeEditor').disabled = false;
+      $('#codeFileTitle').textContent = name;
+      $('#codeFileStatus').textContent = 'EDITING LOCAL FILE';
+      $('#codeSaveStatus').textContent = 'UNSAVED CHANGES WILL STAY ON THIS DEVICE';
+      $('#codeEditorHint').textContent = 'Review your changes before saving. This workspace does not execute files.';
+      $('#saveCodeFileButton').disabled = false;
+    } catch (error) { toast('Could not open file: ' + error.message); }
+  }
+  async function openProjectFolder() {
+    if (!window.showDirectoryPicker) {
+      toast('This Chrome browser does not support local project folders. Use the latest desktop Chrome version.');
+      return;
+    }
+    try {
+      const handle = await window.showDirectoryPicker({mode:'readwrite'});
+      projectRootHandle = handle;
+      projectDirectoryHandle = handle;
+      projectDirectoryStack = [];
+      clearCodeEditor('Select a text file from the project explorer.');
+      await renderCodeDirectory();
+      updateProjectHome();
+      toast('Project folder opened. Files remain local to this browser session.');
+    } catch (error) {
+      if (error.name !== 'AbortError') toast('Could not open project folder: ' + error.message);
+    }
+  }
+  async function saveProjectFile() {
+    if (!activeFileHandle) return;
+    const button = $('#saveCodeFileButton');
+    button.disabled = true;
+    try {
+      const permission = await activeFileHandle.queryPermission({mode:'readwrite'});
+      const granted = permission === 'granted' || await activeFileHandle.requestPermission({mode:'readwrite'}) === 'granted';
+      if (!granted) throw new Error('Chrome did not grant write access to this file.');
+      const writable = await activeFileHandle.createWritable();
+      await writable.write($('#codeEditor').value);
+      await writable.close();
+      $('#codeSaveStatus').textContent = 'SAVED LOCALLY · ' + new Date().toLocaleTimeString();
+      toast('Saved ' + activeFileName + ' to your selected project folder.');
+    } catch (error) {
+      toast('Could not save file: ' + error.message);
+      button.disabled = false;
+      return;
+    }
+    button.disabled = false;
+  }
+  function closeProject() {
+    projectRootHandle = null; projectDirectoryHandle = null; projectDirectoryStack = []; projectEntries = [];
+    clearCodeEditor('Open a project folder to begin editing.');
+    renderCodeDirectory();
+    updateProjectHome();
+    toast('Project closed in CORE AI. Your files were not changed.');
+  }
+
   function setPage(name) {
     const page = name || 'command';
-    $$('.page-view').forEach(e => e.classList.toggle('active', e.id === 'page-' + page));
-    $$('[data-page]').forEach(e => e.classList.toggle('active', e.dataset.page === page));
-    const labels = {command:'COMMAND CENTER',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
-    $('#pageCrumb').textContent = labels[page] || 'COMMAND CENTER';
+    $('.page-view').forEach(e => e.classList.toggle('active', e.id === 'page-' + page));
+    $('[data-page]').forEach(e => e.classList.toggle('active', e.dataset.page === page));
+    const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
+    $('#pageCrumb').textContent = labels[page] || 'ASSISTANT';
     if (page === 'memory') refreshMemory().catch(e => toast(e.message || 'Memory is unavailable.'));
+    if (page === 'code' || page === 'projects') { renderCodeDirectory().catch(e => toast(e.message)); updateProjectHome(); }
   }
   async function memoryRequest(path, method='GET', body=null) {
     const extra = {signal:AbortSignal.timeout(15000)};
@@ -223,6 +372,15 @@
   $('#agentGrid').innerHTML=agents.map(a=>'<article class="agent-card"><span class="agent-glyph code">'+a[3]+'</span><h3>'+a[0]+'</h3><small>'+a[1]+'</small><p>'+a[2]+'</p></article>').join('');
   const plugins=[['Web Research','Preview','Search provider not connected'],['MCP Bridge','Foundation','Tool transport not active'],['Computer Automation','Desktop only','No browser action broker'],['Developer Tools','Preview','Local model chat only']];
   $('#pluginGrid').innerHTML=plugins.map(p=>'<article class="plugin-card"><div class="plugin-card-top"><span class="plugin-icon">◇</span><div><h3>'+p[0]+'</h3><div class="plugin-category">'+p[1]+'</div></div><div class="plugin-toggle"><span class="coming-soon">PREVIEW</span></div></div><p>'+p[2]+'</p><div class="plugin-card-foot"><span class="plugin-note">NOT EXECUTING</span><span class="plugin-capability">BROWSER BUILD</span></div></article>').join('');
+  $('#openProjectFromProjects')?.addEventListener('click', openProjectFolder);
+  $('#openProjectFromCode')?.addEventListener('click', openProjectFolder);
+  $('#openCodeWorkspaceButton')?.addEventListener('click', () => setPage('code'));
+  $('#codeUpButton')?.addEventListener('click', () => goProjectUp().catch(e => toast(e.message)));
+  $('#saveCodeFileButton')?.addEventListener('click', () => saveProjectFile());
+  $('#closeProjectButton')?.addEventListener('click', closeProject);
+  $('#codeEditor')?.addEventListener('input', () => { if ($('#codeSaveStatus')) $('#codeSaveStatus').textContent = 'UNSAVED CHANGES'; });
+
   status(null);
+  updateProjectHome();
   // The first loopback request is intentionally deferred until a user clicks Connect or Send.
 })();

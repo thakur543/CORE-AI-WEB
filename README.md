@@ -26,3 +26,22 @@ CORE-LM runs on your Windows computer at `127.0.0.1:39321`. The website uses a P
 The browser sends explicit `<|user|>`, `<|assistant|>` and `<|end|>` markers. The tokenizer and checkpoint from each v0.2 run must remain paired. The included starter dataset is original synthetic demonstration material (about 16,000 prepared BPE tokens) and is not large enough for a capable assistant. A 1,500-step CPU baseline reduced validation loss, but its fixed-prompt samples were still mostly fragments; that checkpoint was not included as active. Add a substantially larger, accurate, rights-cleared corpus before expecting useful conversational output.
 
 The public browser build does not include active plugin execution, MCP transport, persistent memory or desktop automation.
+
+
+## Unified workspaces — development branch
+
+This branch adds a shared navigation model with three connected areas:
+- **Assistant** for local CORE-LM conversations.
+- **Projects** for opening a folder explicitly selected by the user.
+- **Code Workspace** for browsing, opening, editing and saving supported text files inside that selected folder.
+
+### Browser file access and safety
+- Requires a recent desktop version of Chrome on the HTTPS GitHub Pages origin.
+- Uses the browser File System Access API; the user must choose the project folder.
+- Project handles are held in the current page session and are not uploaded to GitHub or a CORE AI server.
+- The editor opens an allowlist of text-oriented extensions and refuses files over 1 MiB or files containing NUL bytes.
+- Save is an explicit user action and writes only to the selected file handle.
+- No shell, terminal, code execution, Git commands, background file scan or automatic sync is provided by this browser workspace.
+- Browser support or organization policy may disable local folder access; in that case the feature displays a clear message.
+
+This is an early code-workspace foundation, not a complete IDE. Language servers, debugging, integrated terminal, Git operations and plugin/MCP execution are separate future milestones.
