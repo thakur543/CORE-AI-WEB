@@ -116,7 +116,9 @@
         const marker = m.role === 'assistant' ? '<|assistant|>' : '<|user|>';
         return marker + '\n' + m.content.slice(0,650) + '\n<|end|>';
       }).join('\n');
-      const projectContext = $('#includeProjectContext')?.checked ? await buildProjectContext(2200) : '';\n      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + message + (projectContext ? '\n\n[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext : '') + '\n<|end|>\n<|assistant|>\n';
+      const projectContext = $('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
+      const projectContextBlock = projectContext ? '[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext + '\n\n' : '';
+      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + projectContextBlock + 'USER REQUEST:\n' + message + '\n<|end|>\n<|assistant|>\n';
       const r = await fetch(BASE + '/generate', options('POST', {
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20,thread_id:threadId}),
