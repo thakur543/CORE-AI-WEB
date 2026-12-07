@@ -38,7 +38,7 @@
     $('#engineStatus').textContent = state;
     $('#engineSub').textContent = connected ? (loaded ? 'CORE-LM online · checkpoint loaded' : 'Server online · no checkpoint loaded') : 'Start CORE-LM, then connect from Chrome.';
     $('#pulseModel').textContent = connected ? (loaded ? 'CORE-LM online' : 'CORE-LM waiting for checkpoint') : 'Not connected';
-    $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'Start the local runtime, then connect';
+    $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'Connect to the WSL 2 runtime after Windows sign-in';
     $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
     $('#coreLmStatusLine').textContent = connected ? (loaded ? (remoteMode ? 'CONNECTED · remote laptop · checkpoint loaded' : 'CONNECTED · checkpoint loaded · loopback only') : 'CONNECTED · checkpoint missing') : 'OFFLINE · connect to CORE-LM before chatting.';
     $('.local-card').classList.toggle('runtime-online', connected && loaded);
@@ -73,10 +73,10 @@
       response = await fetch(CONTROL_BASE + '/control', options('POST', {
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({action}),
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(action === 'start' || action === 'restart' ? 125000 : 20000)
       }));
     } catch (error) {
-      throw new Error('Cannot reach the CORE AI local controller at ' + CONTROL_BASE + '. Run INSTALL-CORE-AI-LOCAL-CONTROLLER.ps1 from your Windows bundle, then refresh this page. Chrome may also ask you to allow Loopback Network access.');
+      throw new Error('Cannot reach the CORE AI local controller at ' + CONTROL_BASE + '. Run INSTALL-CORE-AI-WSL-RUNTIME.bat once from the complete CORE-AI-FINAL-COMPLETE bundle, then refresh this page. Chrome may also ask you to allow Loopback Network access.');
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || ('Local controller returned HTTP ' + response.status));
