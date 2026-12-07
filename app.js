@@ -76,7 +76,7 @@
         signal: AbortSignal.timeout(action === 'start' || action === 'restart' ? 125000 : 20000)
       }));
     } catch (error) {
-      throw new Error('Cannot reach the CORE AI local controller at ' + CONTROL_BASE + '. Run INSTALL-CORE-AI-LOCAL-CONTROLLER.ps1 from your Windows bundle, then refresh this page. Chrome may also ask you to allow Loopback Network access.');
+      throw new Error('Cannot reach the CORE AI local controller at ' + CONTROL_BASE + '. Run INSTALL-CORE-AI-WSL-RUNTIME.bat once from the complete CORE-AI-FINAL-COMPLETE bundle, then refresh this page. Chrome may also ask you to allow Loopback Network access.');
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || ('Local controller returned HTTP ' + response.status));
