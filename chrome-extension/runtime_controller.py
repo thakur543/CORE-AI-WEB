@@ -45,25 +45,30 @@ def load_config():
         data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
         python_path = Path(data["pythonPath"])
         bundle_root = Path(data["bundleRoot"])
+        wsl_distro = str(data.get("wslDistro") or "").strip()
+        linux_user = str(data.get("linuxUser") or "").strip()
         if not python_path.is_file():
-            raise FileNotFoundError(f"Python executable missing: {python_path}")
+            raise FileNotFoundError(f"Windows controller Python is missing: {python_path}")
         if not bundle_root.is_dir():
             raise FileNotFoundError(f"CORE AI bundle folder missing: {bundle_root}")
+        if not wsl_distro:
+            raise RuntimeError("WSL distribution is not configured. Run INSTALL-CORE-AI-WSL-RUNTIME.bat once.")
         model_root = bundle_root / "core-lm-training"
-        # Prefer the best v0.2 checkpoint selected by the latest successful training run.
-        checkpoint = None
+        if not (model_root / "core_lm" / "server.py").is_file():
+            raise FileNotFoundError(f"CORE-LM source folder is missing: {model_root}")
         pointer = model_root / "runs" / "active-checkpoint.json"
+        checkpoint = None
         if pointer.is_file():
             try:
                 selected = json.loads(pointer.read_text(encoding="utf-8")).get("checkpoint")
                 candidate = Path(selected) if selected else None
-                if candidate and candidate.is_file() and candidate.suffix == ".pt":
+                if candidate and not candidate.is_absolute():
+                    candidate = model_root / candidate
+                if candidate and candidate.is_file() and candidate.suffix.lower() == ".pt":
                     checkpoint = candidate.resolve()
             except Exception as exc:
                 log(f"ACTIVE CHECKPOINT POINTER ERROR: {exc}")
-        # The browser controller requires a selected v0.2 checkpoint. Do not
-        # silently load the five-step v0.1 demo with the v0.2 BPE chat format.
-        return python_path, model_root, checkpoint
+        return python_path, bundle_root, model_root, checkpoint, wsl_distro, linux_user
     except Exception as exc:
         log(f"CONFIG ERROR: {exc}")
         raise
