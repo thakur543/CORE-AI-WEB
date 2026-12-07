@@ -7,19 +7,22 @@ https://thakur543.github.io/CORE-AI-WEB/
 
 ## Start local CORE-LM from the website
 
-CORE-LM runs on your Windows computer at `127.0.0.1:39321`. The website uses a Python Local Runtime Controller at `127.0.0.1:39322`, started by a current-user Windows Scheduled Task. It does not use Chrome Native Messaging or a custom executable.
+CORE-LM runs on your Windows computer at `127.0.0.1:39321`. The website uses a Windows loopback controller at `127.0.0.1:39322`, which delegates Start / Stop / Status to a Linux `core-lm.service` inside Ubuntu WSL 2. Windows does not import PyTorch; Linux CPU PyTorch remains inside WSL. Smart App Control stays enabled.
 
-### Setup from the complete Windows bundle
-1. Extract the complete `CORE-AI-FINAL-COMPLETE` bundle to a permanent folder. Keep `core-ai-desktop`, `core-lm-training` and `chrome-extension` together.
-2. Run `INSTALL-CORE-AI-LOCAL-CONTROLLER.bat` from the root of that complete bundle. Do not download the individual PowerShell script into a temporary folder; it needs the bundled Python controller and model source next to it.
-3. For the browser chat, train a v0.2 checkpoint first by running `TRAIN-CORE-LM-0.2.bat`. The browser controller intentionally refuses to load the old five-step v0.1 demo checkpoint.
-4. Refresh https://thakur543.github.io/CORE-AI-WEB/, allow Loopback Network access for this site if Chrome asks, and click **Start CORE-LM**.
+### One-time setup from the complete Windows bundle
+1. Extract the complete `CORE-AI-FINAL-COMPLETE` bundle to a permanent folder. Keep `core-ai-desktop`, `core-lm-training`, `chrome-extension`, and the `wsl-runtime` folder together.
+2. Apply `CORE-AI-WSL-PERSISTENT-RUNTIME-0.1.zip` to that bundle, then run `INSTALL-CORE-AI-WSL-RUNTIME.bat` from the bundle root. The installer uses your existing Ubuntu WSL 2 distribution and the Linux `~/.venvs/corelm` environment.
+3. It enables systemd, installs `core-lm.service`, and registers Windows sign-in tasks to start WSL and keep the local runtime available. The service reads `core-lm-training/runs/active-checkpoint.json`; you do not need to retrain or choose a checkpoint if that pointer already names a valid checkpoint.
+4. Refresh https://thakur543.github.io/CORE-AI-WEB/ and allow Loopback Network access for this site if Chrome asks.
+
+After the one-time setup, CORE-LM starts automatically at Windows sign-in. You do not need to open Ubuntu or activate the venv each time. The WSL keepalive task uses some background memory while you are signed in. The Start / Stop buttons remain available in both the website and Electron desktop app.
 
 ### Security
-- Controller binds only to `127.0.0.1:39322`; model service binds only to `127.0.0.1:39321`.
-- Requests must carry the exact `https://thakur543.github.io` Origin and the expected local Host header.
-- The browser can request only status/start/stop/restart; it cannot supply shell commands or filesystem paths.
-- The Windows Scheduled Task runs under the current user with limited privileges.
+- The model server and controller bind only to loopback addresses `127.0.0.1:39321` and `127.0.0.1:39322`.
+- Browser controller requests require the exact `https://thakur543.github.io` Origin and expected local Host header.
+- Local controls are fixed status/start/stop/restart actions, not arbitrary shell commands or filesystem paths.
+- Remote Device Mode, when explicitly started, uses a separate token-protected gateway with a narrow health/generation/memory allowlist.
+- The Windows controller uses only Python standard-library modules. Windows PyTorch is not loaded.
 
 ## CORE-LM 0.2 limitations
 
