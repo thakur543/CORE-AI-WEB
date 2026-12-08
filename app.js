@@ -132,7 +132,7 @@
     const button = $('#agentModeButton');
     if (label) label.textContent = config.label;
     if (button) button.title = config.label + ' is a response-style preset, not a different model.';
-    $('#agentModeMenu [data-mode]').forEach(item => item.classList.toggle('selected', item.dataset.mode === selectedMode));
+    document.querySelectorAll('#agentModeMenu [data-mode]').forEach(item => item.classList.toggle('selected', item.dataset.mode === selectedMode));
   }
   async function addAttachments(fileList) {
     const files = Array.from(fileList || []);
