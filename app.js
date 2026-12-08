@@ -884,12 +884,27 @@
         const h = await checkRuntime(false);
         if (!h?.ok || !h.loaded) throw new Error('The paired laptop runtime is not responding. Check that the laptop is online and CORE-LM is running.');
       } else {
-        const result = await controlRuntime('start');
+        let result = null;
+        let lastError = null;
+        for (let attempt = 0; attempt < 3 && !result; attempt++) {
+          try {
+            result = await callLocalController('start');
+          } catch (error) {
+            lastError = error;
+            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1200));
+          }
+        }
+        if (!result) throw lastError || new Error('The local WSL auto-start helper did not respond.');
         if (result.health?.ok && result.health.loaded) {
           status(result.health);
         } else {
-          const h = await checkRuntime(false);
-          if (!h?.ok || !h.loaded) throw new Error(result.message || 'CORE-LM did not become ready. Check the WSL systemd service.');
+          let health = null;
+          for (let attempt = 0; attempt < 8 && !health?.loaded; attempt++) {
+            health = await checkRuntime(false);
+            if (!health?.loaded && attempt < 7) await new Promise(resolve => setTimeout(resolve, 1500));
+          }
+          if (!health?.ok || !health.loaded) throw new Error(result.message || 'CORE-LM did not become ready. Check the WSL systemd service.');
+          status(health);
         }
       }
       if (sub) sub.textContent = remoteMode ? 'Connected to your paired laptop.' : 'CORE-LM is ready automatically.';
