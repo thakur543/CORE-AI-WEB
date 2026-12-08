@@ -8,6 +8,7 @@
 <title>CORE AI — Assistant & Code Workspace</title>
 <link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./workspace-modules.css?v=0.8.2">
 </head>
 <body>
 <div class="app-shell">
@@ -28,7 +29,7 @@
     <div class="side-label spaced">WORK</div>
     <button class="side-link" data-page="projects"><span>▤</span> Projects</button>
     <button class="side-link" data-page="agents"><span>◈</span> Agent Studio</button>
-    <button class="side-link" data-page="plugins"><span>▦</span> Plugin Hub <span class="side-count">Preview</span></button>
+    <button class="side-link" data-page="plugins"><span>▦</span> Plugin Hub <span class="side-count">Local</span></button>
     <button class="side-link" data-page="memory"><span>◉</span> Knowledge & Memory</button>
     <button class="side-link" data-page="mcp"><span>⌘</span> MCP Connections</button>
     <div class="side-label spaced">YOUR SPACE</div>
@@ -157,5 +158,6 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script src="./app.js"></script>
+<script src="./workspace-modules.js?v=0.8.2"></script>
 </body>
 </html>

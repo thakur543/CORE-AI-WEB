@@ -138,8 +138,12 @@
         return marker + '\n' + m.content.slice(0,650) + '\n<|end|>';
       }).join('\n');
       const projectContext = $('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
-      const projectContextBlock = projectContext ? '[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext + '\n\n' : '';
-      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + projectContextBlock + 'USER REQUEST:\n' + message + '\n<|end|>\n<|assistant|>\n';
+      const workspaceContext = window.CoreWorkspace?.buildPromptContext ? await window.CoreWorkspace.buildPromptContext(message).catch(() => '') : '';
+      const contextParts = [];
+      if (projectContext) contextParts.push('[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext);
+      if (workspaceContext) contextParts.push('[LOCAL KNOWLEDGE AND ENABLED PROMPT EXTENSIONS]\n' + workspaceContext);
+      const promptContextBlock = contextParts.length ? contextParts.join('\n\n') + '\n\n' : '';
+      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + promptContextBlock + 'USER REQUEST:\n' + message + '\n<|end|>\n<|assistant|>\n';
       const r = await fetch(runtimeUrl('/generate'), options('POST', {
         headers:runtimeHeaders({'Content-Type':'application/json'}),
         body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20,thread_id:threadId}),
@@ -149,7 +153,9 @@
       if (!r.ok) throw new Error(result.detail || result.error || ('CORE-LM returned HTTP ' + r.status));
       const text = typeof result.text === 'string' ? result.text.trim() : '';
       if (!text) throw new Error('CORE-LM returned no text. Check the checkpoint and local server log.');
-      answer.textContent = text; history.push({role:'assistant',content:text}); status({ok:true,loaded:true});
+      answer.textContent = text; history.push({role:'assistant',content:text});
+      try { await window.CoreWorkspace?.saveConversation?.({threadId, user:message, assistant:text}); } catch (memoryError) { console.warn('CORE AI local memory save failed:', memoryError); }
+      status({ok:true,loaded:true});
     } catch (e) { answer.classList.add('error'); answer.textContent = e.message || 'CORE-LM request failed.'; toast(e.message || 'CORE-LM request failed.'); }
     finally { busy = false; $('#sendButton').disabled = false; $('#followupSend').disabled = false; input.focus(); }
   }
@@ -466,7 +472,7 @@
     $('[data-page]').forEach(e => e.classList.toggle('active', e.dataset.page === page));
     const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
     $('#pageCrumb').textContent = labels[page] || 'ASSISTANT';
-    if (page === 'memory') refreshMemory().catch(e => toast(e.message || 'Memory is unavailable.'));
+    if (window.CoreWorkspace?.onPageChange) window.CoreWorkspace.onPageChange(page).catch(e => toast(e.message || 'Workspace module failed to open.'));
     if (page === 'code' || page === 'projects') { renderCodeDirectory().catch(e => toast(e.message)); updateProjectHome(); }
   }
   async function memoryRequest(path, method='GET', body=null) {
