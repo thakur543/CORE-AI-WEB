@@ -830,10 +830,6 @@
   $('#memoryExportButton')?.addEventListener('click', () => exportMemory().catch(e => toast(e.message)));
   $('#memorySearchButton')?.addEventListener('click', () => searchMemory().catch(e => toast(e.message)));
   $('#memorySearchInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') searchMemory().catch(err => toast(err.message)); });
-  $('#copyStartCommand')?.addEventListener('click', async () => {
-    const command='python -m core_lm serve --checkpoint runs/20261130-115219/core_lm.pt --host 127.0.0.1 --port 39321';
-    try { await navigator.clipboard.writeText(command); toast('CORE-LM start command copied.'); } catch { toast(command); }
-  });
   const agents=[['Research Agent','INFORMATION DISCOVERY','Search integration is not connected in this browser build.','⌕'],['Developer Agent','CODE & ENGINEERING','Use CORE-LM chat for local code assistance.','⌘'],['Computer Automation','APPROVAL GATED','Desktop automation is not active in the hosted browser.','⏵'],['Knowledge Curator','MEMORY','Persistent memory is not enabled in this preview.','◉']];
   $('#agentGrid').innerHTML=agents.map(a=>'<article class="agent-card"><span class="agent-glyph code">'+a[3]+'</span><h3>'+a[0]+'</h3><small>'+a[1]+'</small><p>'+a[2]+'</p></article>').join('');
   const plugins=[['Web Research','Preview','Search provider not connected'],['MCP Bridge','Foundation','Tool transport not active'],['Computer Automation','Desktop only','No browser action broker'],['Developer Tools','Preview','Local model chat only']];
