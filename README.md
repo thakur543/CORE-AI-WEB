@@ -64,3 +64,13 @@ Remote Device Mode lets Android Chrome use CORE-LM running on a Windows laptop. 
 The original same-device loopback mode remains available. Remote mode sends only health, generation and conversation-memory API calls through the token-protected gateway. The gateway does not expose local start/stop control, local file access, shell commands or arbitrary proxy routes. Disconnect in the phone tab to clear its session token; stop the tunnel from the laptop when finished to invalidate the token. Keep the laptop awake and online.
 
 Cloudflare Quick Tunnels are temporary, have no uptime guarantee, and their hostname changes when restarted. They do not require a Cloudflare account. See [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+## CORE AI Web 0.8.4 — assistant conversation and composer
+
+- Assistant replies render in a centered conversation view with safe basic Markdown formatting (headings, lists, links, inline code and fenced code blocks).
+- **General assistant**, **Code assistant**, **Writing assistant**, and **Research & analysis** are response-style prompt presets. They all use the selected CORE-LM checkpoint; they are not separate models or autonomous agents.
+- The model dropdown was removed because the browser currently exposes one CORE-LM generation endpoint and no user-selectable model list. Runtime connection/status remains visible in the sidebar and top bar.
+- Attachments are read in the browser and included as text excerpts in the next CORE-LM prompt. Supported types are plain text, Markdown, CSV, JSON and common source/config files; up to five files, 256 KiB each. The combined excerpt is capped at 1,800 characters. PDF, DOCX, images and audio are not parsed by this text-only browser integration. Attachments are not uploaded to GitHub Pages; in Remote Device Mode, the prompt is sent to the explicitly paired CORE-LM laptop.
+- The Research & analysis preset helps structure questions from model knowledge but does **not** perform live internet search. A search-provider backend is not connected in this browser build; it must not present answers as freshly searched or sourced from live web results.
+
+This web build remains an experimental interface to the local CORE-LM model. Formatting and controls do not change the model's generation quality or provide ChatGPT-scale capabilities.
