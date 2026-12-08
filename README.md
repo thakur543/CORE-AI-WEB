@@ -86,6 +86,6 @@ This web build remains an experimental interface to the local CORE-LM model. For
 
 ### One-time local helper installation
 
-Use the **CORE AI Web 0.8.5 Auto-Start and Navigation Fix** patch ZIP. Run `APPLY-CORE-AI-PATCH.bat`, select the complete `CORE-AI-FINAL-COMPLETE` folder, and allow the installer to register the Windows Scheduled Task **CORE AI Local Runtime Controller**. The patch backs up the previous controller script before replacing it. After installation, reload the hosted page and allow Chrome Local Network access when prompted.
+Use the **CORE AI Web 0.8.5 Auto-Start and Navigation Fix** patch ZIP. Run `APPLY-CORE-AI-PATCH.bat` and press Enter to use the saved bundle location (`%USERPROFILE%\\Downloads\\CORE-AI-CORE-LM-0.2-FINAL\\CORE-AI-FINAL-COMPLETE`), or enter the complete `CORE-AI-FINAL-COMPLETE` folder path. Allow the installer to register the Windows Scheduled Task **CORE AI Local Runtime Controller**. The patch backs up the previous controller script before replacing it. After installation, reload the hosted page and allow Chrome Local Network access when prompted.
 
 The local bridge log is `%LOCALAPPDATA%\\CORE-AI\\wsl-controller.log`. The browser still requires the PC to be on, signed in and connected to the internet. If the local helper is not installed, browser security prevents the GitHub Pages website from starting WSL directly.
