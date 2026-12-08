@@ -130,7 +130,7 @@
     const answer = append('assistant','Connecting to CORE-LM…');
     try {
       const h = connected && loaded ? {ok:true,loaded:true} : await checkRuntime(false);
-      if (!h || !h.ok) throw new Error('CORE-LM is offline. Train a CORE-LM 0.2 checkpoint, then click Start CORE-LM.');
+      if (!h || !h.ok) throw new Error('CORE-LM is offline. Start the local runtime, then check its status.');
       if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded. Start it with core_lm.pt.');
       answer.textContent = 'CORE-LM is generating…';
       const prior = history.slice(-8,-1).map(m => {
@@ -466,14 +466,49 @@
     return result;
   }
 
+  async function generateWithCoreLM(payload) {
+    const health = connected && loaded ? {ok:true,loaded:true} : await checkRuntime(false);
+    if (!health?.ok || !health.loaded) throw new Error('CORE-LM is not ready. Start the local runtime and load a checkpoint first.');
+    const response = await fetch(runtimeUrl('/generate'), options('POST', {
+      headers: runtimeHeaders({'Content-Type':'application/json'}),
+      body: JSON.stringify(payload || {}),
+      signal: AbortSignal.timeout(180000)
+    }));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || data.error || ('CORE-LM returned HTTP ' + response.status));
+    const generated = typeof data.text === 'string' ? data.text.trim() : '';
+    if (!generated) throw new Error('CORE-LM returned no generated text.');
+    return generated;
+  }
+  window.CoreRuntime = Object.freeze({
+    generate: generateWithCoreLM,
+    check: () => checkRuntime(false)
+  });
+
   function setPage(name) {
     const page = name || 'command';
-    $('.page-view').forEach(e => e.classList.toggle('active', e.id === 'page-' + page));
-    $('[data-page]').forEach(e => e.classList.toggle('active', e.dataset.page === page));
+    const target = $('#page-' + page);
+    if (!target) {
+      console.warn('CORE AI: unknown workspace page:', page);
+      toast('That workspace is not available in this browser build.');
+      return;
+    }
+    $('.page-view').forEach(element => element.classList.toggle('active', element === target));
+    $('[data-page]').forEach(element => element.classList.toggle('active', element.dataset.page === page));
     const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
-    $('#pageCrumb').textContent = labels[page] || 'ASSISTANT';
-    if (window.CoreWorkspace?.onPageChange) window.CoreWorkspace.onPageChange(page).catch(e => toast(e.message || 'Workspace module failed to open.'));
-    if (page === 'code' || page === 'projects') { renderCodeDirectory().catch(e => toast(e.message)); updateProjectHome(); }
+    const breadcrumb = $('#pageCrumb');
+    if (breadcrumb) breadcrumb.textContent = labels[page] || 'ASSISTANT';
+    const onPageChange = window.CoreWorkspace?.onPageChange;
+    if (typeof onPageChange === 'function') {
+      Promise.resolve().then(() => onPageChange(page)).catch(error => {
+        console.error('CORE AI workspace module failed:', error);
+        toast(error.message || 'Workspace module failed to open.');
+      });
+    }
+    if (page === 'code' || page === 'projects') {
+      renderCodeDirectory().catch(error => toast(error.message));
+      updateProjectHome();
+    }
   }
   async function memoryRequest(path, method='GET', body=null) {
     const extra = {signal:AbortSignal.timeout(15000)};
@@ -581,7 +616,7 @@
   $('#memoryExportButton')?.addEventListener('click', () => exportMemory().catch(e => toast(e.message)));
   $('#memorySearchButton')?.addEventListener('click', () => searchMemory().catch(e => toast(e.message)));
   $('#memorySearchInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') searchMemory().catch(err => toast(err.message)); });
-  $('#copyStartCommand').addEventListener('click', async () => {
+  $('#copyStartCommand')?.addEventListener('click', async () => {
     const command='python -m core_lm serve --checkpoint runs/20261130-115219/core_lm.pt --host 127.0.0.1 --port 39321';
     try { await navigator.clipboard.writeText(command); toast('CORE-LM start command copied.'); } catch { toast(command); }
   });
