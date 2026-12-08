@@ -64,21 +64,19 @@
   }
   function renderInlineMarkdown(value) {
     return escapeHtml(value)
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/**([^*]+)**/g, '<strong>$1</strong>')
-      .replace(/*([^*]+)*/g, '<em>$1</em>')
-      .replace(/[([^]]+)]((https?://[^s)]+))/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      .replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   }
   function renderMarkdown(value) {
-    const parts = String(value).split(/```([sS]*?)```/g);
+    const parts = String(value).split(/\x60{3}([\s\S]*?)\x60{3}/g);
     return parts.map((part, index) => {
       if (index % 2 === 1) {
-        const code = part.replace(/^s*[w+#.-]+s*
-/, '');
+        const code = part.replace(/^\s*[\w+#.-]+\s*\n/, '');
         return '<pre><code>' + escapeHtml(code) + '</code></pre>';
       }
-      const lines = part.split(/?
-/);
+      const lines = part.split(/\r?\n/);
       const output = [];
       let paragraph = [];
       let listType = '';
@@ -91,10 +89,10 @@
         listType = '';
       };
       for (const line of lines) {
-        const heading = line.match(/^(#{1,3})s+(.+)$/);
-        const bullet = line.match(/^s*[-*]s+(.+)$/);
-        const numbered = line.match(/^s*d+[.)]s+(.+)$/);
-        const quote = line.match(/^>s?(.*)$/);
+        const heading = line.match(/^(#{1,3})\s+(.+)$/);
+        const bullet = line.match(/^\s*[-*]\s+(.+)$/);
+        const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+        const quote = line.match(/^>\s?(.*)$/);
         if (!line.trim()) { flushParagraph(); closeList(); continue; }
         if (heading) {
           flushParagraph(); closeList();
@@ -108,7 +106,7 @@
         } else if (quote) {
           flushParagraph(); closeList();
           output.push('<blockquote>' + renderInlineMarkdown(quote[1]) + '</blockquote>');
-        } else if (/^s*([-*_]s*){3,}$/.test(line)) {
+        } else if (/^\s*([-*_]\s*){3,}$/.test(line)) {
           flushParagraph(); closeList(); output.push('<hr>');
         } else {
           closeList(); paragraph.push(line);
