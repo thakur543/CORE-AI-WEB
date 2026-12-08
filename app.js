@@ -4,7 +4,7 @@
   const $$ = (s) => [...document.querySelectorAll(s)];
   const BASE = 'http://127.0.0.1:39321';
   const CONTROL_BASE = 'http://127.0.0.1:39322';
-  let history = [], busy = false, connected = false, loaded = false, toastTimer, memoryEnabled = true;
+  let history = [], busy = false, connected = false, loaded = false, inferenceVerified = false, toastTimer, memoryEnabled = true;
   let remoteMode = sessionStorage.getItem('coreai.remoteMode') === '1';
   let remoteBase = sessionStorage.getItem('coreai.remoteBase') || '';
   let remoteToken = sessionStorage.getItem('coreai.remoteToken') || '';
@@ -34,16 +34,26 @@
   function status(data) {
     connected = Boolean(data && data.ok);
     loaded = Boolean(data && data.loaded);
-    const state = connected ? (loaded ? 'READY' : 'NO MODEL') : 'OFFLINE';
+    if (!connected) inferenceVerified = false;
+    const state = !connected ? 'OFFLINE' : (!loaded ? 'NO MODEL' : (inferenceVerified ? 'INFERENCE OK' : 'SERVER ONLINE'));
     $('#engineStatus').textContent = state;
-    $('#engineSub').textContent = connected ? (loaded ? 'CORE-LM online · checkpoint loaded' : 'Server online · no checkpoint loaded') : 'Start CORE-LM, then connect from Chrome.';
-    $('#pulseModel').textContent = connected ? (loaded ? 'CORE-LM online' : 'CORE-LM waiting for checkpoint') : 'Not connected';
-    $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'CORE-LM starts automatically when this workspace opens';
+    $('#engineSub').textContent = !connected
+      ? 'Local inference service is not responding.'
+      : (!loaded ? 'Server online · no active checkpoint found'
+        : (inferenceVerified ? 'CORE-LM has completed a chat generation successfully.' : 'Checkpoint found · first chat request has not yet been verified.'));
+    $('#pulseModel').textContent = !connected ? 'Not connected' : (!loaded ? 'CORE-LM waiting for checkpoint' : 'CORE-LM server online');
+    $('#pulseCaption').textContent = !connected
+      ? 'The local WSL inference server is offline'
+      : (!loaded ? 'An active checkpoint is required' : (inferenceVerified ? 'A chat generation has succeeded in this session' : 'Checkpoint detected; testing inference on first message'));
     $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
     const statusLine = $('#coreLmStatusLine');
-    if (statusLine) statusLine.textContent = connected ? (loaded ? (remoteMode ? 'CONNECTED · remote laptop · checkpoint loaded' : 'CONNECTED · WSL service · local only') : 'CONNECTED · checkpoint missing') : 'OFFLINE · automatic startup unavailable; check the one-time local helper.';
+    if (statusLine) statusLine.textContent = !connected
+      ? 'OFFLINE · The local inference endpoint is not responding.'
+      : (!loaded ? 'CONNECTED · No active checkpoint was found.' : (inferenceVerified ? 'CONNECTED · Chat generation verified.' : 'CONNECTED · Server responds; chat generation not yet verified.'));
     const runtimeLabel = $('#runtimeLabel');
-    if (runtimeLabel) runtimeLabel.textContent = connected ? (loaded ? (remoteMode ? 'REMOTE · READY' : 'LOCAL · READY') : 'LOCAL · NO MODEL') : 'LOCAL · OFFLINE';
+    if (runtimeLabel) runtimeLabel.textContent = !connected
+      ? (remoteMode ? 'REMOTE · OFFLINE' : 'LOCAL · OFFLINE')
+      : (!loaded ? 'LOCAL · NO MODEL' : (inferenceVerified ? (remoteMode ? 'REMOTE · INFERENCE OK' : 'LOCAL · INFERENCE OK') : (remoteMode ? 'REMOTE · SERVER UP' : 'LOCAL · SERVER UP')));
     $('.local-card').classList.toggle('runtime-online', connected && loaded);
     const runtimeStatusButton = $('#connectRuntimeButton');
     if (runtimeStatusButton) runtimeStatusButton.textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
@@ -321,11 +331,38 @@
       answer.innerHTML = renderMarkdown(responseText);
       history.push({role:'assistant',content:responseText});
       try { await window.CoreWorkspace?.saveConversation?.({threadId, user:userHistoryText, assistant:responseText}); } catch (memoryError) { console.warn('CORE AI local memory save failed:', memoryError); }
+      inferenceVerified = true;
       status({ok:true,loaded:true});
     } catch (e) {
+      let message = e.message || 'CORE-LM request failed.';
+      if (e instanceof TypeError || /failed to fetch|networkerror/i.test(message)) {
+        inferenceVerified = false;
+        let health = null;
+        try { health = await checkRuntime(false); } catch {}
+        let permission = 'unknown';
+        try {
+          if (navigator.permissions?.query) {
+            const permissionStatus = await navigator.permissions.query({name:'loopback-network'});
+            permission = permissionStatus.state;
+          }
+        } catch {}
+        if (!health?.ok) {
+          message = 'The chat request failed and CORE-LM is now unreachable. The WSL inference service may have stopped or crashed. Check the core-lm.service log in Ubuntu.';
+          const pill = $('#runtimeLabel');
+          if (pill) pill.textContent = 'LOCAL · OFFLINE';
+        } else if (permission === 'denied') {
+          message = 'Chrome is blocking CORE AI from reaching your loopback service. Open this site’s Settings → Local network / Loopback network and change the permission to Allow, then reload.';
+          const pill = $('#runtimeLabel');
+          if (pill) pill.textContent = 'LOCAL · ACCESS BLOCKED';
+        } else {
+          message = 'CORE-LM health is reachable, but Chrome could not complete the /generate request. Check this site’s Local network / Loopback network permission. If it is already Allow, the WSL server may be closing the generation request; inspect: journalctl -u core-lm.service -n 60 --no-pager';
+          const pill = $('#runtimeLabel');
+          if (pill) pill.textContent = 'LOCAL · CHAT ERROR';
+        }
+      }
       answer.classList.add('error');
-      answer.textContent = e.message || 'CORE-LM request failed.';
-      toast(e.message || 'CORE-LM request failed.');
+      answer.textContent = message;
+      toast(message);
     }
     finally {
       busy = false;
