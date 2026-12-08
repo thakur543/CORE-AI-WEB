@@ -493,8 +493,8 @@
       toast('That workspace is not available in this browser build.');
       return;
     }
-    $('.page-view').forEach(element => element.classList.toggle('active', element === target));
-    $('[data-page]').forEach(element => element.classList.toggle('active', element.dataset.page === page));
+    document.querySelectorAll('.page-view').forEach(element => element.classList.toggle('active', element === target));
+    document.querySelectorAll('[data-page]').forEach(element => element.classList.toggle('active', element.dataset.page === page));
     const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
     const breadcrumb = $('#pageCrumb');
     if (breadcrumb) breadcrumb.textContent = labels[page] || 'ASSISTANT';
