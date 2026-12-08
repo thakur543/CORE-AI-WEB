@@ -7,8 +7,8 @@
 <meta name="description" content="CORE AI — your local-first personal intelligence workspace.">
 <title>CORE AI — Assistant & Code Workspace</title>
 <link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
-<link rel="stylesheet" href="./styles.css?v=0.8.3">
-<link rel="stylesheet" href="./workspace-modules.css?v=0.8.3">
+<link rel="stylesheet" href="./styles.css?v=0.8.4">
+<link rel="stylesheet" href="./workspace-modules.css?v=0.8.4">
 </head>
 <body>
 <div class="app-shell">
@@ -71,13 +71,26 @@
             </div>
           </div>
 
-          <div class="composer-card">
-            <div class="composer-top"><span class="composer-spark">✳</span><span>START A NEW THREAD</span><span class="composer-hint">Ask anything or describe a task</span></div>
-            <textarea id="promptInput" rows="3" placeholder="What would you like to explore, build or solve?" spellcheck="true"></textarea>
+          <div class="composer-card" id="composerCard">
+            <div class="composer-top"><span class="composer-spark">✳</span><span>START A NEW THREAD</span><span class="composer-hint">Your prompts stay on CORE-LM</span></div>
+            <textarea id="promptInput" rows="3" placeholder="Message CORE AI…" spellcheck="true"></textarea>
             <div class="composer-bottom">
-              <div class="composer-tools"><button class="tool-chip" id="agentModeButton">◈ <span>General assistant</span>⌄</button><button class="tool-chip muted" type="button" title="Attachments are not available in this browser preview">＋ <span>Attach</span></button></div>
-              <div class="send-controls"><select id="modelSelect" aria-label="Local model"><option value="CORE-LM">CORE-LM · Local</option></select><button class="send-button" id="sendButton">Send <span>↗</span></button></div>
+              <div class="composer-tools">
+                <div class="mode-picker">
+                  <button class="tool-chip" id="agentModeButton" type="button" aria-haspopup="true" aria-expanded="false" title="Choose how CORE AI should respond">◈ <span id="agentModeLabel">General assistant</span>⌄</button>
+                  <div class="mode-menu" id="agentModeMenu" hidden>
+                    <button type="button" class="mode-option selected" data-mode="general"><b>General assistant</b><small>Everyday questions and explanations</small></button>
+                    <button type="button" class="mode-option" data-mode="code"><b>Code assistant</b><small>Code, debugging and technical reasoning</small></button>
+                    <button type="button" class="mode-option" data-mode="writing"><b>Writing assistant</b><small>Drafting, editing and clearer wording</small></button>
+                    <button type="button" class="mode-option" data-mode="research"><b>Research & analysis</b><small>Structured analysis; live web search is not connected</small></button>
+                  </div>
+                </div>
+                <button class="tool-chip muted" type="button" id="attachButton" title="Attach text, code, JSON, Markdown or CSV files">＋ <span>Attach</span></button>
+              </div>
+              <div class="send-controls"><button class="send-button" id="sendButton">Send <span>↗</span></button></div>
             </div>
+            <div class="attachment-list" id="attachmentList" aria-live="polite"></div>
+            <div class="composer-footnote">Text files only · read in this browser and included in your local CORE-LM prompt</div>
           </div>
 
           <div class="section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>Choose a direction</h2></div><span class="section-note">Your workspace, your workflow</span></div>
@@ -91,7 +104,15 @@
           <div class="chat-panel hidden" id="chatPanel">
             <div class="chat-head"><div><span class="eyebrow">ACTIVE THREAD</span><h2 id="chatTitle">New conversation</h2></div><button class="quiet-button" id="newThreadButton">＋ New thread</button></div>
             <div class="messages" id="messages" aria-live="polite"></div>
-            <div class="inline-composer"><textarea id="followupInput" rows="2" placeholder="Continue the conversation…"></textarea><button class="send-button" id="followupSend">Send ↗</button></div>
+            <div class="inline-composer">
+              <div class="attachment-list" id="chatAttachmentList" aria-live="polite"></div>
+              <div class="inline-composer-row">
+                <button class="tool-chip muted" type="button" id="followupAttachButton" title="Attach text-based files">＋ Attach</button>
+                <textarea id="followupInput" rows="2" placeholder="Message CORE AI…" spellcheck="true"></textarea>
+                <button class="send-button" id="followupSend">Send ↗</button>
+              </div>
+              <div class="composer-footnote">CORE-LM is an experimental local model. Attached text is sent with this prompt.</div>
+            </div>
           </div>
         </div>
 
@@ -156,8 +177,9 @@
     <footer class="app-footer"><span>CORE AI <b>0.6.0 PROJECT INTELLIGENCE</b></span><span>BUILT LOCAL-FIRST <i>·</i> YOUR DATA STAYS YOURS</span></footer>
   </main>
 </div>
+<input id="attachmentInput" type="file" hidden multiple accept=".txt,.md,.markdown,.csv,.json,.js,.cjs,.mjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.xml,.yml,.yaml,.toml,.sql,.log,.sh,.ps1,.bat,.cmd">
 <div class="toast" id="toast" role="status"></div>
-<script src="./app.js?v=0.8.3"></script>
-<script src="./workspace-modules.js?v=0.8.3"></script>
+<script src="./app.js?v=0.8.4"></script>
+<script src="./workspace-modules.js?v=0.8.4"></script>
 </body>
 </html>
