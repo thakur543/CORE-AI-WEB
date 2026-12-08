@@ -40,7 +40,10 @@
     $('#pulseModel').textContent = connected ? (loaded ? 'CORE-LM online' : 'CORE-LM waiting for checkpoint') : 'Not connected';
     $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'Connect to the WSL 2 runtime after Windows sign-in';
     $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
-    $('#coreLmStatusLine').textContent = connected ? (loaded ? (remoteMode ? 'CONNECTED · remote laptop · checkpoint loaded' : 'CONNECTED · checkpoint loaded · loopback only') : 'CONNECTED · checkpoint missing') : 'OFFLINE · connect to CORE-LM before chatting.';
+    const statusLine = $('#coreLmStatusLine');
+    if (statusLine) statusLine.textContent = connected ? (loaded ? (remoteMode ? 'CONNECTED · remote laptop · checkpoint loaded' : 'CONNECTED · WSL service · local only') : 'CONNECTED · checkpoint missing') : 'OFFLINE · automatic startup unavailable; check the one-time local helper.';
+    const runtimeLabel = $('#runtimeLabel');
+    if (runtimeLabel) runtimeLabel.textContent = connected ? (loaded ? (remoteMode ? 'REMOTE · READY' : 'LOCAL · READY') : 'LOCAL · NO MODEL') : 'LOCAL · OFFLINE';
     $('.local-card').classList.toggle('runtime-online', connected && loaded);
     const runtimeStatusButton = $('#connectRuntimeButton');
     if (runtimeStatusButton) runtimeStatusButton.textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
@@ -667,7 +670,7 @@
     }
     document.querySelectorAll('.page-view').forEach(element => element.classList.toggle('active', element === target));
     document.querySelectorAll('[data-page]').forEach(element => element.classList.toggle('active', element.dataset.page === page));
-    const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',settings:'SYSTEM SETTINGS'};
+    const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',sessions:'RECENT SESSIONS',starred:'STARRED SESSIONS',settings:'SYSTEM SETTINGS'};
     const breadcrumb = $('#pageCrumb');
     if (breadcrumb) breadcrumb.textContent = labels[page] || 'ASSISTANT';
     const onPageChange = window.CoreWorkspace?.onPageChange;
@@ -783,13 +786,7 @@
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
   $('#promptInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#promptInput'); } });
   $('#followupInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#followupInput'); } });
-  $('#refreshModels').addEventListener('click', () => controlRuntime('status').catch(() => {}));
-  $('#connectRuntimeButton').addEventListener('click', () => controlRuntime('status').catch(() => {}));
-  $('#startRuntimeButton')?.addEventListener('click', () => controlRuntime('start').catch(() => {}));
-  $('#stopRuntimeButton')?.addEventListener('click', () => controlRuntime('stop').catch(() => {}));
-  $('#connectCoreLmButton').addEventListener('click', () => controlRuntime('status').catch(() => {}));
-  $('#startCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('start').catch(() => {}));
-  $('#stopCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('stop').catch(() => {}));
+  // Runtime startup is automatic on page open; there are no manual Start/Stop controls.
   $('#newThreadButton').addEventListener('click', () => {
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
