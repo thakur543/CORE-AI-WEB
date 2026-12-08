@@ -685,6 +685,27 @@
       updateProjectHome();
     }
   }
+  window.CoreChat = Object.freeze({
+    async openThread(threadKey) {
+      const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
+      if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
+      history = [];
+      threadId = items[0].threadId || threadKey || newThreadId();
+      $('#messages').replaceChildren();
+      $('#chatPanel').classList.remove('hidden');
+      $('#page-command').classList.add('chat-active');
+      $('#chatTitle').textContent = String(items[0].user || 'Saved conversation').slice(0,46);
+      setPage('command');
+      for (const item of items) {
+        history.push({role:'user',content:String(item.user||'')});
+        append('user',String(item.user||''));
+        history.push({role:'assistant',content:String(item.assistant||'')});
+        append('assistant',String(item.assistant||''));
+      }
+      $('#messages').scrollTop = $('#messages').scrollHeight;
+    }
+  });
+
   async function memoryRequest(path, method='GET', body=null) {
     const extra = {signal:AbortSignal.timeout(15000)};
     if (body !== null) { extra.headers = {'Content-Type':'application/json'}; extra.body = JSON.stringify(body); }
