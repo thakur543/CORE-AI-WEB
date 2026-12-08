@@ -299,12 +299,12 @@
       const workspaceContext = window.CoreWorkspace?.buildPromptContext ? await window.CoreWorkspace.buildPromptContext(requestText).catch(() => '') : '';
       const contextParts = [];
       const mode = MODE_PRESETS[selectedMode] || MODE_PRESETS.general;
-      contextParts.push('<|system|>\n' + mode.instruction + '\n<|end|>');
       if (projectContext) contextParts.push('[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext);
       if (workspaceContext) contextParts.push('[LOCAL KNOWLEDGE AND ENABLED PROMPT EXTENSIONS]\n' + workspaceContext);
       if (attachmentContext) contextParts.push('[ATTACHED TEXT — read locally; excerpt may be truncated]\n' + attachmentContext);
-      const promptContextBlock = contextParts.join('\n\n') + '\n\n';
-      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + promptContextBlock + 'USER REQUEST:\n' + requestText + '\n<|end|>\n<|assistant|>\n';
+      const promptContextBlock = contextParts.length ? contextParts.join('\n\n') + '\n\n' : '';
+      const systemPrompt = '<|system|>\n' + mode.instruction + '\n<|end|>\n';
+      const prompt = systemPrompt + (prior ? prior + '\n' : '') + '<|user|>\n' + promptContextBlock + 'USER REQUEST:\n' + requestText + '\n<|end|>\n<|assistant|>\n';
       const r = await fetch(runtimeUrl('/generate'), options('POST', {
         headers:runtimeHeaders({'Content-Type':'application/json'}),
         body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:160,temperature:.65,top_k:20,thread_id:threadId}),
