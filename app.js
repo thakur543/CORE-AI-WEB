@@ -38,7 +38,7 @@
     $('#engineStatus').textContent = state;
     $('#engineSub').textContent = connected ? (loaded ? 'CORE-LM online · checkpoint loaded' : 'Server online · no checkpoint loaded') : 'Start CORE-LM, then connect from Chrome.';
     $('#pulseModel').textContent = connected ? (loaded ? 'CORE-LM online' : 'CORE-LM waiting for checkpoint') : 'Not connected';
-    $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'Connect to the WSL 2 runtime after Windows sign-in';
+    $('#pulseCaption').textContent = connected ? (loaded ? 'Experimental local model is ready' : 'Start with your .pt checkpoint') : 'CORE-LM starts automatically when this workspace opens';
     $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
     const statusLine = $('#coreLmStatusLine');
     if (statusLine) statusLine.textContent = connected ? (loaded ? (remoteMode ? 'CONNECTED · remote laptop · checkpoint loaded' : 'CONNECTED · WSL service · local only') : 'CONNECTED · checkpoint missing') : 'OFFLINE · automatic startup unavailable; check the one-time local helper.';
