@@ -42,7 +42,8 @@
     $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
     $('#coreLmStatusLine').textContent = connected ? (loaded ? (remoteMode ? 'CONNECTED · remote laptop · checkpoint loaded' : 'CONNECTED · checkpoint loaded · loopback only') : 'CONNECTED · checkpoint missing') : 'OFFLINE · connect to CORE-LM before chatting.';
     $('.local-card').classList.toggle('runtime-online', connected && loaded);
-    $('#connectRuntimeButton').textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
+    const runtimeStatusButton = $('#connectRuntimeButton');
+    if (runtimeStatusButton) runtimeStatusButton.textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
     const startButton = $('#startRuntimeButton');
     if (startButton) startButton.textContent = connected ? 'CORE-LM connected ✓' : '▶ Start CORE-LM';
   }
@@ -211,7 +212,7 @@
         signal: AbortSignal.timeout(action === 'start' || action === 'restart' ? 125000 : 20000)
       }));
     } catch (error) {
-      throw new Error('Cannot reach the CORE AI local controller at ' + CONTROL_BASE + '. Run INSTALL-CORE-AI-WSL-RUNTIME.bat once from the complete CORE-AI-FINAL-COMPLETE bundle, then refresh this page. Chrome may also ask you to allow Loopback Network access.');
+      throw new Error('CORE AI could not reach its local WSL auto-start helper at ' + CONTROL_BASE + '. Install the one-time CORE AI Web Auto-Start helper from your complete bundle, then allow this site Local Network access in Chrome.');
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || ('Local controller returned HTTP ' + response.status));
@@ -776,7 +777,7 @@
   });
   updateModeUi();
   renderAttachments();
-  $('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
+  document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
   $$('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('#promptInput').value = b.dataset.prompt || ''; $('#promptInput').focus(); }));
   $('#sendButton').addEventListener('click', () => send('#promptInput'));
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
@@ -850,6 +851,37 @@
   status(null);
   updateRemoteUi();
   updateProjectHome();
-  if(remoteMode && remoteBase && remoteToken) checkRuntime(false);
-  // The first loopback request is intentionally deferred until a user clicks Connect or Send.
+
+  // The hosted page cannot launch a local process directly. The one-time
+  // Windows helper is scheduled at logon and exposes a fixed loopback API.
+  // On every page open, ask that helper to start the existing WSL systemd
+  // service; remote sessions only check the paired laptop.
+  async function autoStartRuntime() {
+    const sub = $('#engineSub');
+    const pill = $('#runtimeLabel');
+    if (sub) sub.textContent = remoteMode ? 'Connecting to paired CORE-LM…' : 'Starting your local CORE-LM automatically…';
+    if (pill) pill.textContent = remoteMode ? 'REMOTE · CONNECTING' : 'LOCAL · STARTING';
+    try {
+      if (remoteMode) {
+        const h = await checkRuntime(false);
+        if (!h?.ok || !h.loaded) throw new Error('The paired laptop runtime is not responding. Check that the laptop is online and CORE-LM is running.');
+      } else {
+        const result = await controlRuntime('start');
+        if (result.health?.ok && result.health.loaded) {
+          status(result.health);
+        } else {
+          const h = await checkRuntime(false);
+          if (!h?.ok || !h.loaded) throw new Error(result.message || 'CORE-LM did not become ready. Check the WSL systemd service.');
+        }
+      }
+      if (sub) sub.textContent = remoteMode ? 'Connected to your paired laptop.' : 'CORE-LM is ready automatically.';
+      if (pill) pill.textContent = remoteMode ? 'REMOTE · READY' : 'LOCAL · READY';
+    } catch (error) {
+      if (sub) sub.textContent = 'Automatic connection needs local setup.';
+      if (pill) pill.textContent = remoteMode ? 'REMOTE · OFFLINE' : 'LOCAL · SETUP NEEDED';
+      console.warn('CORE AI automatic runtime startup failed:', error);
+      toast(error.message || 'CORE-LM automatic startup failed.');
+    }
+  }
+  autoStartRuntime();
 })();
