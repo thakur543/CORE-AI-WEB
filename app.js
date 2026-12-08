@@ -46,6 +46,143 @@
     const startButton = $('#startRuntimeButton');
     if (startButton) startButton.textContent = connected ? 'CORE-LM connected ✓' : '▶ Start CORE-LM';
   }
+  const MODE_PRESETS = {
+    general: {label:'General assistant', instruction:'You are CORE AI, a helpful general assistant. Answer clearly, accurately and honestly. State uncertainty when needed.'},
+    code: {label:'Code assistant', instruction:'You are CORE AI in code mode. Give correct, secure, runnable code with concise explanations. Never claim tests were run unless they were.'},
+    writing: {label:'Writing assistant', instruction:'You are CORE AI in writing mode. Produce clear, natural writing in the requested tone while preserving the intended meaning.'},
+    research: {label:'Research & analysis', instruction:'You are CORE AI in research and analysis mode. Organize facts, assumptions and uncertainty. Live web search is not connected in this browser build; never claim to have searched the web.'}
+  };
+  let selectedMode = localStorage.getItem('coreai.assistantMode') || 'general';
+  if (!MODE_PRESETS[selectedMode]) selectedMode = 'general';
+  const attachments = [];
+  const ATTACHMENT_EXTENSIONS = new Set(['.txt','.md','.markdown','.csv','.json','.js','.cjs','.mjs','.ts','.tsx','.jsx','.py','.html','.htm','.css','.scss','.xml','.yml','.yaml','.toml','.sql','.log','.sh','.ps1','.bat','.cmd']);
+  const MAX_ATTACHMENT_FILE_BYTES = 256 * 1024;
+  const MAX_ATTACHMENT_CONTEXT_CHARS = 1800;
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+  function renderInlineMarkdown(value) {
+    return escapeHtml(value)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/**([^*]+)**/g, '<strong>$1</strong>')
+      .replace(/*([^*]+)*/g, '<em>$1</em>')
+      .replace(/[([^]]+)]((https?://[^s)]+))/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  }
+  function renderMarkdown(value) {
+    const parts = String(value).split(/```([sS]*?)```/g);
+    return parts.map((part, index) => {
+      if (index % 2 === 1) {
+        const code = part.replace(/^s*[w+#.-]+s*
+/, '');
+        return '<pre><code>' + escapeHtml(code) + '</code></pre>';
+      }
+      const lines = part.split(/?
+/);
+      const output = [];
+      let paragraph = [];
+      let listType = '';
+      const flushParagraph = () => {
+        if (paragraph.length) output.push('<p>' + paragraph.map(renderInlineMarkdown).join('<br>') + '</p>');
+        paragraph = [];
+      };
+      const closeList = () => {
+        if (listType) output.push(listType === 'ol' ? '</ol>' : '</ul>');
+        listType = '';
+      };
+      for (const line of lines) {
+        const heading = line.match(/^(#{1,3})s+(.+)$/);
+        const bullet = line.match(/^s*[-*]s+(.+)$/);
+        const numbered = line.match(/^s*d+[.)]s+(.+)$/);
+        const quote = line.match(/^>s?(.*)$/);
+        if (!line.trim()) { flushParagraph(); closeList(); continue; }
+        if (heading) {
+          flushParagraph(); closeList();
+          const level = heading[1].length;
+          output.push('<h' + level + '>' + renderInlineMarkdown(heading[2]) + '</h' + level + '>');
+        } else if (bullet || numbered) {
+          flushParagraph();
+          const nextType = bullet ? 'ul' : 'ol';
+          if (listType !== nextType) { closeList(); listType = nextType; output.push('<' + listType + '>'); }
+          output.push('<li>' + renderInlineMarkdown((bullet || numbered)[1]) + '</li>');
+        } else if (quote) {
+          flushParagraph(); closeList();
+          output.push('<blockquote>' + renderInlineMarkdown(quote[1]) + '</blockquote>');
+        } else if (/^s*([-*_]s*){3,}$/.test(line)) {
+          flushParagraph(); closeList(); output.push('<hr>');
+        } else {
+          closeList(); paragraph.push(line);
+        }
+      }
+      flushParagraph(); closeList();
+      return output.join('');
+    }).join('');
+  }
+  function renderAttachments() {
+    const markup = attachments.map(item =>
+      '<span class="attachment-chip"><span class="attachment-chip-name" title="' + escapeHtml(item.name) + '">📎 ' + escapeHtml(item.name) + '</span>' +
+      '<button type="button" data-remove-attachment="' + escapeHtml(item.id) + '" aria-label="Remove ' + escapeHtml(item.name) + '">×</button></span>'
+    ).join('');
+    ['#attachmentList','#chatAttachmentList'].forEach(selector => {
+      const host = $(selector);
+      if (host) host.innerHTML = markup;
+    });
+  }
+  function updateModeUi() {
+    const config = MODE_PRESETS[selectedMode] || MODE_PRESETS.general;
+    const label = $('#agentModeLabel');
+    const button = $('#agentModeButton');
+    if (label) label.textContent = config.label;
+    if (button) button.title = config.label + ' is a response-style preset, not a different model.';
+    $('#agentModeMenu [data-mode]').forEach(item => item.classList.toggle('selected', item.dataset.mode === selectedMode));
+  }
+  async function addAttachments(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    let added = 0;
+    for (const file of files) {
+      const dot = file.name.lastIndexOf('.');
+      const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : '';
+      if (!ATTACHMENT_EXTENSIONS.has(ext)) {
+        toast(file.name + ': unsupported. Attach text, code, Markdown, JSON or CSV files.');
+        continue;
+      }
+      if (file.size > MAX_ATTACHMENT_FILE_BYTES) {
+        toast(file.name + ': larger than 256 KB. Choose a smaller text file.');
+        continue;
+      }
+      if (attachments.length >= 5) {
+        toast('You can attach up to 5 files to one message.');
+        break;
+      }
+      try {
+        const content = await file.text();
+        if (content.includes('\0')) {
+          toast(file.name + ': this appears to be a binary file and cannot be attached as text.');
+          continue;
+        }
+        attachments.push({id:newThreadId(), name:file.name, size:file.size, content});
+        added++;
+      } catch (error) {
+        toast('Could not read ' + file.name + ': ' + (error.message || String(error)));
+      }
+    }
+    renderAttachments();
+    if (added) toast(added + ' text file' + (added === 1 ? '' : 's') + ' attached. File contents are read locally.');
+  }
+  function buildAttachmentContext(items) {
+    let remaining = MAX_ATTACHMENT_CONTEXT_CHARS;
+    const chunks = [];
+    for (const item of items) {
+      if (remaining <= 0) break;
+      const slice = item.content.slice(0, remaining);
+      const truncated = slice.length < item.content.length;
+      chunks.push('[ATTACHED FILE: ' + item.name + (truncated ? ' · excerpt truncated' : '') + ']\n' + slice);
+      remaining -= slice.length;
+    }
+    return chunks.join('\n\n');
+  }
+
   function options(method, extra={}) {
     const defaults={method,mode:'cors',cache:'no-store'};
     if(!remoteMode) defaults.targetAddressSpace='loopback';
@@ -112,52 +249,88 @@
   }
 
   function append(role, text, error=false) {
-    const el = document.createElement('div');
-    el.className = 'message ' + role + (error ? ' error' : '');
-    el.textContent = text;
-    $('#messages').appendChild(el);
+    const row = document.createElement('article');
+    row.className = 'turn ' + role;
+    const avatar = document.createElement('div');
+    avatar.className = 'turn-avatar';
+    avatar.textContent = role === 'user' ? 'Y' : 'C';
+    avatar.setAttribute('aria-hidden','true');
+    const content = document.createElement('div');
+    content.className = 'message ' + role + (error ? ' error' : '');
+    if (role === 'assistant' && !error) content.innerHTML = renderMarkdown(text);
+    else content.textContent = text;
+    row.append(avatar, content);
+    $('#messages').appendChild(row);
     $('#messages').scrollTop = $('#messages').scrollHeight;
-    return el;
+    return content;
   }
   async function send(inputId) {
-    const input = $(inputId), message = input.value.trim();
-    if (!message || busy) return;
-    if (message.length > 4000) { toast('Keep each message under 4,000 characters.'); return; }
-    busy = true; $('#sendButton').disabled = true; $('#followupSend').disabled = true;
+    const input = $(inputId);
+    const message = input.value.trim();
+    const sentAttachments = attachments.slice();
+    if ((!message && !sentAttachments.length) || busy) return;
+    const requestText = message || 'Please review and summarize the attached file.';
+    if (requestText.length > 4000) { toast('Keep each message under 4,000 characters.'); return; }
+    const attachmentNames = sentAttachments.map(item => item.name);
+    const userHistoryText = requestText + (attachmentNames.length ? '\n[Attached files: ' + attachmentNames.join(', ') + ']' : '');
+    const displayText = userHistoryText;
+    const attachmentContext = buildAttachmentContext(sentAttachments);
+
+    busy = true;
+    $('#sendButton').disabled = true;
+    $('#followupSend').disabled = true;
+    $('#page-command').classList.add('chat-active');
     $('#chatPanel').classList.remove('hidden');
-    if (!history.length) $('#chatTitle').textContent = message.slice(0,46) + (message.length > 46 ? '…' : '');
-    history.push({role:'user',content:message}); append('user',message); input.value='';
+    if (!history.length) $('#chatTitle').textContent = requestText.slice(0,46) + (requestText.length > 46 ? '…' : '');
+    history.push({role:'user',content:userHistoryText});
+    append('user',displayText);
+    input.value = '';
+    attachments.splice(0, sentAttachments.length);
+    renderAttachments();
     const answer = append('assistant','Connecting to CORE-LM…');
     try {
       const h = connected && loaded ? {ok:true,loaded:true} : await checkRuntime(false);
       if (!h || !h.ok) throw new Error('CORE-LM is offline. Start the local runtime, then check its status.');
-      if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded. Start it with core_lm.pt.');
+      if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded.');
       answer.textContent = 'CORE-LM is generating…';
       const prior = history.slice(-8,-1).map(m => {
         const marker = m.role === 'assistant' ? '<|assistant|>' : '<|user|>';
         return marker + '\n' + m.content.slice(0,650) + '\n<|end|>';
       }).join('\n');
       const projectContext = $('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
-      const workspaceContext = window.CoreWorkspace?.buildPromptContext ? await window.CoreWorkspace.buildPromptContext(message).catch(() => '') : '';
+      const workspaceContext = window.CoreWorkspace?.buildPromptContext ? await window.CoreWorkspace.buildPromptContext(requestText).catch(() => '') : '';
       const contextParts = [];
+      const mode = MODE_PRESETS[selectedMode] || MODE_PRESETS.general;
+      contextParts.push('<|system|>\n' + mode.instruction + '\n<|end|>');
       if (projectContext) contextParts.push('[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext);
       if (workspaceContext) contextParts.push('[LOCAL KNOWLEDGE AND ENABLED PROMPT EXTENSIONS]\n' + workspaceContext);
-      const promptContextBlock = contextParts.length ? contextParts.join('\n\n') + '\n\n' : '';
-      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + promptContextBlock + 'USER REQUEST:\n' + message + '\n<|end|>\n<|assistant|>\n';
+      if (attachmentContext) contextParts.push('[ATTACHED TEXT — read locally; excerpt may be truncated]\n' + attachmentContext);
+      const promptContextBlock = contextParts.join('\n\n') + '\n\n';
+      const prompt = (prior ? prior + '\n' : '') + '<|user|>\n' + promptContextBlock + 'USER REQUEST:\n' + requestText + '\n<|end|>\n<|assistant|>\n';
       const r = await fetch(runtimeUrl('/generate'), options('POST', {
         headers:runtimeHeaders({'Content-Type':'application/json'}),
-        body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:120,temperature:.65,top_k:20,thread_id:threadId}),
+        body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:160,temperature:.65,top_k:20,thread_id:threadId}),
         signal:AbortSignal.timeout(180000)
       }));
       const result = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(result.detail || result.error || ('CORE-LM returned HTTP ' + r.status));
-      const text = typeof result.text === 'string' ? result.text.trim() : '';
-      if (!text) throw new Error('CORE-LM returned no text. Check the checkpoint and local server log.');
-      answer.textContent = text; history.push({role:'assistant',content:text});
-      try { await window.CoreWorkspace?.saveConversation?.({threadId, user:message, assistant:text}); } catch (memoryError) { console.warn('CORE AI local memory save failed:', memoryError); }
+      const responseText = typeof result.text === 'string' ? result.text.trim() : '';
+      if (!responseText) throw new Error('CORE-LM returned no text. Check the checkpoint and local server log.');
+      answer.innerHTML = renderMarkdown(responseText);
+      history.push({role:'assistant',content:responseText});
+      try { await window.CoreWorkspace?.saveConversation?.({threadId, user:userHistoryText, assistant:responseText}); } catch (memoryError) { console.warn('CORE AI local memory save failed:', memoryError); }
       status({ok:true,loaded:true});
-    } catch (e) { answer.classList.add('error'); answer.textContent = e.message || 'CORE-LM request failed.'; toast(e.message || 'CORE-LM request failed.'); }
-    finally { busy = false; $('#sendButton').disabled = false; $('#followupSend').disabled = false; input.focus(); }
+    } catch (e) {
+      answer.classList.add('error');
+      answer.textContent = e.message || 'CORE-LM request failed.';
+      toast(e.message || 'CORE-LM request failed.');
+    }
+    finally {
+      busy = false;
+      $('#sendButton').disabled = false;
+      $('#followupSend').disabled = false;
+      input.focus();
+    }
   }
   let projectRootHandle = null;
   let projectDirectoryHandle = null;
@@ -567,7 +740,45 @@
     const data = await memoryRequest('/memory/export','POST',{limit_threads:500});
     toast('Exported ' + data.turns_exported + ' turns. Review personal_chat_memory.jsonl before training.');
   }
-  $$('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
+  function chooseAttachments() { $('#attachmentInput')?.click(); }
+  $('#attachButton')?.addEventListener('click', chooseAttachments);
+  $('#followupAttachButton')?.addEventListener('click', chooseAttachments);
+  $('#attachmentInput')?.addEventListener('change', async event => {
+    await addAttachments(event.target.files);
+    event.target.value = '';
+  });
+  $('#agentModeButton')?.addEventListener('click', event => {
+    event.stopPropagation();
+    const menu = $('#agentModeMenu');
+    if (!menu) return;
+    menu.hidden = !menu.hidden;
+    $('#agentModeButton').setAttribute('aria-expanded', String(!menu.hidden));
+  });
+  $('#agentModeMenu')?.addEventListener('click', event => {
+    const option = event.target.closest('[data-mode]');
+    if (!option || !MODE_PRESETS[option.dataset.mode]) return;
+    selectedMode = option.dataset.mode;
+    localStorage.setItem('coreai.assistantMode', selectedMode);
+    $('#agentModeMenu').hidden = true;
+    $('#agentModeButton').setAttribute('aria-expanded','false');
+    updateModeUi();
+  });
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.mode-picker')) {
+      const menu = $('#agentModeMenu');
+      if (menu) menu.hidden = true;
+      $('#agentModeButton')?.setAttribute('aria-expanded','false');
+    }
+    const remove = event.target.closest('[data-remove-attachment]');
+    if (remove) {
+      const index = attachments.findIndex(item => item.id === remove.dataset.removeAttachment);
+      if (index >= 0) attachments.splice(index, 1);
+      renderAttachments();
+    }
+  });
+  updateModeUi();
+  renderAttachments();
+  $('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
   $$('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('#promptInput').value = b.dataset.prompt || ''; $('#promptInput').focus(); }));
   $('#sendButton').addEventListener('click', () => send('#promptInput'));
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
@@ -580,7 +791,12 @@
   $('#connectCoreLmButton').addEventListener('click', () => controlRuntime('status').catch(() => {}));
   $('#startCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('start').catch(() => {}));
   $('#stopCoreLmFromChrome')?.addEventListener('click', () => controlRuntime('stop').catch(() => {}));
-  $('#newThreadButton').addEventListener('click', () => { history=[]; threadId=newThreadId(); $('#messages').replaceChildren(); $('#chatPanel').classList.add('hidden'); $('#chatTitle').textContent='New conversation'; $('#promptInput').focus(); });
+  $('#newThreadButton').addEventListener('click', () => {
+    history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
+    $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
+    attachments.splice(0, attachments.length); renderAttachments();
+    $('#chatTitle').textContent='New conversation'; $('#promptInput').focus();
+  });
 
   $('#connectRemoteDeviceButton')?.addEventListener('click', async () => {
     const raw=$('#remoteUrlInput').value.trim().replace(/\/$/,'');
