@@ -354,8 +354,12 @@
           message = 'Chrome is blocking CORE AI from reaching your loopback service. Open this site’s Settings → Local network / Loopback network and change the permission to Allow, then reload.';
           const pill = $('#runtimeLabel');
           if (pill) pill.textContent = 'LOCAL · ACCESS BLOCKED';
+        } else if (permission === 'prompt') {
+          message = 'Chrome reports that loopback access has not been granted yet. Open this site’s Settings → Local network / Loopback network, set it to Allow, reload the page, and try again.';
+          const pill = $('#runtimeLabel');
+          if (pill) pill.textContent = 'LOCAL · PERMISSION NEEDED';
         } else {
-          message = 'CORE-LM health is reachable, but Chrome could not complete the /generate request. Check this site’s Local network / Loopback network permission. If it is already Allow, the WSL server may be closing the generation request; inspect: journalctl -u core-lm.service -n 60 --no-pager';
+          message = 'CORE-LM health is reachable, but Chrome could not complete the /generate request. The loopback permission is not reported as denied. Check the site’s Local network / Loopback network setting. If it is already Allow, the WSL server may be closing the generation request; inspect: journalctl -u core-lm.service -n 60 --no-pager';
           const pill = $('#runtimeLabel');
           if (pill) pill.textContent = 'LOCAL · CHAT ERROR';
         }
@@ -944,8 +948,8 @@
           status(health);
         }
       }
-      if (sub) sub.textContent = remoteMode ? 'Connected to your paired laptop.' : 'CORE-LM is ready automatically.';
-      if (pill) pill.textContent = remoteMode ? 'REMOTE · READY' : 'LOCAL · READY';
+      if (sub) sub.textContent = remoteMode ? 'Paired laptop server is online; first chat will verify inference.' : 'Local server is online; first chat will verify inference.';
+      if (pill) pill.textContent = remoteMode ? 'REMOTE · SERVER UP' : 'LOCAL · SERVER UP';
     } catch (error) {
       if (sub) sub.textContent = 'Automatic connection needs local setup.';
       if (pill) pill.textContent = remoteMode ? 'REMOTE · OFFLINE' : 'LOCAL · SETUP NEEDED';
