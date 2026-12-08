@@ -74,3 +74,18 @@ Cloudflare Quick Tunnels are temporary, have no uptime guarantee, and their host
 - The Research & analysis preset helps structure questions from model knowledge but does **not** perform live internet search. A search-provider backend is not connected in this browser build; it must not present answers as freshly searched or sourced from live web results.
 
 This web build remains an experimental interface to the local CORE-LM model. Formatting and controls do not change the model's generation quality or provide ChatGPT-scale capabilities.
+
+## CORE AI Web 0.8.5 — automatic WSL runtime and workspace repairs
+
+- The sidebar uses a collection query for its click handlers; a previous single-element selector was throwing during initialization and preventing later listeners from being attached.
+- Recent Sessions and Starred are now separate views backed by the browser's local IndexedDB conversation records. Sessions can be reopened and starred or unstarred.
+- The web UI no longer exposes manual Start / Stop / Check buttons. When the page opens, it asks the one-time Windows loopback helper to start the existing Ubuntu WSL 2 `core-lm.service`, then waits for the local model health endpoint.
+- The web page cannot launch a local Windows/WSL process on its own. Install the **CORE AI Web Auto-Start** helper once from the complete Windows bundle. The helper uses Windows Python standard-library modules only, runs as a per-user Scheduled Task at sign-in, binds only to `127.0.0.1:39322`, and only starts the fixed `core-lm.service` in `Ubuntu-24.04`. It does not use Windows PyTorch and exposes no arbitrary command or path API.
+- Chrome must be allowed to access Local Network for `https://thakur543.github.io`. The browser initiates auto-start on every page open; the local helper forwards the fixed systemd start action to WSL.
+- This change does not alter model weights, tokenizer, datasets or the active checkpoint pointer.
+
+### One-time local helper installation
+
+Use the **CORE AI Web 0.8.5 Auto-Start and Navigation Fix** patch ZIP. Run `APPLY-CORE-AI-PATCH.bat`, select the complete `CORE-AI-FINAL-COMPLETE` folder, and allow the installer to register the Windows Scheduled Task **CORE AI Local Runtime Controller**. The patch backs up the previous controller script before replacing it. After installation, reload the hosted page and allow Chrome Local Network access when prompted.
+
+The local bridge log is `%LOCALAPPDATA%\\CORE-AI\\wsl-controller.log`. The browser still requires the PC to be on, signed in and connected to the internet. If the local helper is not installed, browser security prevents the GitHub Pages website from starting WSL directly.
