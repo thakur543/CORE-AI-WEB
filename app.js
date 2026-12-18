@@ -2,13 +2,43 @@
   'use strict';
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
-  const BASE = 'http://127.0.0.1:39321';
+  const INTEGRATED = 'http://127.0.0.1:39326';
+  const LEGACY = 'http://127.0.0.1:39321';
+  const isLocalWorkspace = ['http://localhost:39326',INTEGRATED].includes(location.origin);
+  const choice = $('#runtimeChoice');
+  choice.value = !isLocalWorkspace && localStorage.getItem('coreai.runtime096')==='legacy' ? 'legacy' : 'integrated';
+  function base() { return choice.value==='legacy' ? LEGACY : (isLocalWorkspace ? location.origin : INTEGRATED); }
+  function integrated() { return !remoteMode && choice.value==='integrated'; }
+  let requestNumber = 0, verifiedRun = '';
+  function offlineHelp() {
+    if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.6 in Runtime settings to use the checked chat models.';
+    return isLocalWorkspace ? 'Local service on 39326 is offline. Run START-CORE-AI.bat and keep it open.' :
+      'Cannot reach CORE AI on 39326. Run CONNECT-GITHUB.bat, keep it open and allow loopback access. Or use START-CORE-AI.bat for the local page.';
+  }
+  function resetConnection() {
+    requestNumber++;
+    verifiedRun='';
+    inferenceVerified=false;
+    status(null);
+  }
+  function modelKey(h) {
+    return JSON.stringify([runtimeUrl(''),h?.checkpoint,h?.coding?.run]);
+  }
+  function confirmModel(health,result,url) {
+    if(url!==runtimeUrl('/generate') || (integrated() &&
+       (result.checkpoint!==health.checkpoint || result.run_id!==health.run_id ||
+        result.coding_run!==health.coding.run || result.engine!=='CORE-LM'))) {
+      resetConnection();
+      throw new Error('The runtime or checkpoint changed. Check status before sending again.');
+    }
+  }
   const CONTROL_BASE = 'http://127.0.0.1:39322';
   let history = [], busy = false, connected = false, loaded = false, inferenceVerified = false, toastTimer, memoryEnabled = true;
   let remoteMode = sessionStorage.getItem('coreai.remoteMode') === '1';
   let remoteBase = sessionStorage.getItem('coreai.remoteBase') || '';
   let remoteToken = sessionStorage.getItem('coreai.remoteToken') || '';
-  function runtimeUrl(path) { return remoteMode ? remoteBase.replace(/\/$/, '') + '/remote' + path : BASE + path; }
+  function runtimeUrl(path) { return remoteMode ? remoteBase.replace(/\/$/, '') + '/remote' + path : base() + path; }
   function runtimeHeaders(headers={}) { return remoteMode ? Object.assign({}, headers, {Authorization:'Bearer '+remoteToken}) : headers; }
   function updateRemoteUi() {
     const laptopActions=$('.remote-laptop-actions'); if(laptopActions) laptopActions.hidden=remoteMode;
@@ -34,7 +64,20 @@
   function status(data) {
     connected = Boolean(data && data.ok);
     loaded = Boolean(data && data.loaded);
-    if (!connected) inferenceVerified = false;
+    if (!connected || !loaded || verifiedRun!==modelKey(data)) inferenceVerified = false;
+    const paired = integrated() && loaded && data?.contract==='core-workspace/1';
+    $('#coreLmEndpointText').textContent=remoteMode?'Paired laptop':base();
+    $('#activeCheckpoints').textContent=paired ?
+      'Chat · CORE-LM '+data.version+' · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nAnswers · '+data.run_id+'\nCode · '+data.coding.run :
+      (loaded ? 'Other runtime · '+(data.checkpoint||'checkpoint not reported') : 'No verified chat checkpoint');
+    const runs=paired ? data.research?.runs : null;
+    $('#researchTraining').textContent=paired ?
+      (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
+      (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.6 to check training progress.';
+    $('#researchPreview').hidden=!(paired && isLocalWorkspace);
+    choice.disabled=remoteMode||busy;
+    $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
     const state = !connected ? 'OFFLINE' : (!loaded ? 'NO MODEL' : (inferenceVerified ? 'INFERENCE OK' : 'SERVER ONLINE'));
     $('#engineStatus').textContent = state;
     $('#engineSub').textContent = !connected
@@ -43,7 +86,7 @@
         : (inferenceVerified ? 'CORE-LM has completed a chat generation successfully.' : 'Checkpoint found · first chat request has not yet been verified.'));
     $('#pulseModel').textContent = !connected ? 'Not connected' : (!loaded ? 'CORE-LM waiting for checkpoint' : 'CORE-LM server online');
     $('#pulseCaption').textContent = !connected
-      ? 'The local WSL inference server is offline'
+      ? (integrated() ? 'Check the CORE AI terminal on port 39326' : 'Check the selected service')
       : (!loaded ? 'An active checkpoint is required' : (inferenceVerified ? 'A chat generation has succeeded in this session' : 'Checkpoint detected; testing inference on first message'));
     $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
     const statusLine = $('#coreLmStatusLine');
@@ -57,6 +100,12 @@
     $('.local-card').classList.toggle('runtime-online', connected && loaded);
     const runtimeStatusButton = $('#connectRuntimeButton');
     if (runtimeStatusButton) runtimeStatusButton.textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
+    if(paired){
+      $('#engineSub').textContent='CORE-LM '+data.version+' · answers + code';
+      $('#pulseModel').textContent='CORE-LM '+data.version;
+      if(runtimeLabel) runtimeLabel.textContent='0.9.5 · '+(inferenceVerified?'INFERENCE OK':'READY');
+    }
+    if(!connected && statusLine) statusLine.textContent=offlineHelp();
     const startButton = $('#startRuntimeButton');
     if (startButton) startButton.textContent = connected ? 'CORE-LM connected ✓' : '▶ Start CORE-LM';
   }
@@ -201,17 +250,29 @@
     return Object.assign(defaults,extra);
   }
   async function checkRuntime(show=true) {
+    const id=++requestNumber;
     try {
-      const r = await fetch(runtimeUrl('/health'), options('GET', {signal:AbortSignal.timeout(6000)}));
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const h = await r.json();
-      if (!h || h.ok !== true) throw new Error('Invalid CORE-LM health response');
+      const r=await fetch(runtimeUrl('/health'),options('GET',{
+        headers:runtimeHeaders(),signal:AbortSignal.timeout(6000)
+      }));
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const h=await r.json();
+      if(id!==requestNumber) return null;
+      if(h?.ok!==true) throw new Error('Invalid health response');
+      if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
+         !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
+        status(null);
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.6 launcher.';
+        if(show) toast($('#coreLmStatusLine').textContent);
+        return null;
+      }
       status(h);
-      if (show) toast(h.loaded ? 'CORE-LM is connected and ready.' : 'Server online, but no .pt checkpoint is loaded.');
+      if(show) toast(h.loaded?'Connected to '+(h.version||'CORE-LM')+'.':'The service needs a checkpoint.');
       return h;
-    } catch (e) {
+    } catch(error) {
+      if(id!==requestNumber) return null;
       status(null);
-      if (show) toast('Cannot reach ' + BASE + '. Check the CORE AI local controller and allow Loopback Network access for this site.');
+      if(show) toast(offlineHelp());
       return null;
     }
   }
@@ -230,34 +291,6 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || ('Local controller returned HTTP ' + response.status));
     return data;
-  }
-
-  async function controlRuntime(action) {
-    if(remoteMode && action!=='status') { toast('Start or stop CORE-LM from the Windows laptop.'); throw new Error('Remote mode does not expose laptop start/stop controls.'); }
-    if(remoteMode && action==='status') return checkRuntime(true);
-    const controls = ['#startRuntimeButton','#stopRuntimeButton','#startCoreLmFromChrome','#stopCoreLmFromChrome','#connectRuntimeButton','#connectCoreLmButton']
-      .map(selector => $(selector)).filter(Boolean);
-    controls.forEach(button => button.disabled = true);
-    toast(action === 'start' ? 'Starting CORE-LM on this computer…' : action === 'stop' ? 'Stopping CORE-LM…' : 'Checking CORE-LM…');
-    try {
-      const result = await callLocalController(action);
-      if (result.health) status(result.health);
-      else status(null);
-      if (action === 'start') {
-        toast(result.starting ? 'CORE-LM is starting. Check status in a few seconds.' : (result.message || 'CORE-LM started.'));
-        if (result.health?.ok) await checkRuntime(false);
-      } else if (action === 'stop') {
-        toast(result.message || 'CORE-LM stopped.');
-      } else {
-        toast(result.message || (result.health?.loaded ? 'CORE-LM ready.' : 'CORE-LM offline.'));
-      }
-      return result;
-    } catch (error) {
-      toast(error.message || String(error));
-      throw error;
-    } finally {
-      controls.forEach(button => button.disabled = false);
-    }
   }
 
   function append(role, text, error=false) {
@@ -289,6 +322,7 @@
     const attachmentContext = buildAttachmentContext(sentAttachments);
 
     busy = true;
+    choice.disabled=true;
     $('#sendButton').disabled = true;
     $('#followupSend').disabled = true;
     $('#page-command').classList.add('chat-active');
@@ -301,9 +335,10 @@
     renderAttachments();
     const answer = append('assistant','Connecting to CORE-LM…');
     try {
-      const h = connected && loaded ? {ok:true,loaded:true} : await checkRuntime(false);
-      if (!h || !h.ok) throw new Error('CORE-LM is offline. Start the local runtime, then check its status.');
+      const h = await checkRuntime(false);
+      if (!h || !h.ok) throw new Error(offlineHelp());
       if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded.');
+      const pendingModel=modelKey(h);
       answer.textContent = 'CORE-LM is generating…';
       const prior = history.slice(-8,-1).map(m => {
         const marker = m.role === 'assistant' ? '<|assistant|>' : '<|user|>';
@@ -319,22 +354,29 @@
       const promptContextBlock = contextParts.length ? contextParts.join('\n\n') + '\n\n' : '';
       const systemPrompt = '<|system|>\n' + mode.instruction + '\n<|end|>\n';
       const prompt = systemPrompt + (prior ? prior + '\n' : '') + '<|user|>\n' + promptContextBlock + 'USER REQUEST:\n' + requestText + '\n<|end|>\n<|assistant|>\n';
-      const r = await fetch(runtimeUrl('/generate'), options('POST', {
+      if(!connected || modelKey(h)!==pendingModel) throw new Error('Runtime changed. Send again.');
+      const url = runtimeUrl('/generate');
+      const r = await fetch(url, options('POST', {
         headers:runtimeHeaders({'Content-Type':'application/json'}),
         body:JSON.stringify({prompt:prompt.slice(-3900),max_new_tokens:160,temperature:.65,top_k:20,thread_id:threadId}),
         signal:AbortSignal.timeout(180000)
       }));
       const result = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(result.detail || result.error || ('CORE-LM returned HTTP ' + r.status));
+      confirmModel(h,result,url);
       const responseText = typeof result.text === 'string' ? result.text.trim() : '';
       if (!responseText) throw new Error('CORE-LM returned no text. Check the checkpoint and local server log.');
-      answer.innerHTML = renderMarkdown(responseText);
+      if(integrated() && ['code model','code composition'].includes(result.mode)){
+        const pre=document.createElement('pre'), code=document.createElement('code');
+        code.textContent=responseText; pre.append(code); answer.replaceChildren(pre);
+      } else answer.innerHTML = renderMarkdown(responseText);
+      if(integrated()) answer.title='CORE-LM '+h.version+' · '+result.mode;
       history.push({role:'assistant',content:responseText});
       try { await window.CoreWorkspace?.saveConversation?.({threadId, user:userHistoryText, assistant:responseText}); } catch (memoryError) { console.warn('CORE AI local memory save failed:', memoryError); }
-      inferenceVerified = true;
-      status({ok:true,loaded:true});
+      if(url===runtimeUrl('/generate')) { verifiedRun=modelKey(h); inferenceVerified=true; status(h); }
     } catch (e) {
       let message = e.message || 'CORE-LM request failed.';
+      if(e.name==='TimeoutError') message='Generation timed out. Check Runtime settings and retry.';
       if (e instanceof TypeError || /failed to fetch|networkerror/i.test(message)) {
         inferenceVerified = false;
         let health = null;
@@ -346,22 +388,13 @@
             permission = permissionStatus.state;
           }
         } catch {}
-        if (!health?.ok) {
-          message = 'The chat request failed and CORE-LM is now unreachable. The WSL inference service may have stopped or crashed. Check the core-lm.service log in Ubuntu.';
-          const pill = $('#runtimeLabel');
-          if (pill) pill.textContent = 'LOCAL · OFFLINE';
-        } else if (permission === 'denied') {
-          message = 'Chrome is blocking CORE AI from reaching your loopback service. Open this site’s Settings → Local network / Loopback network and change the permission to Allow, then reload.';
-          const pill = $('#runtimeLabel');
-          if (pill) pill.textContent = 'LOCAL · ACCESS BLOCKED';
-        } else if (permission === 'prompt') {
-          message = 'Chrome reports that loopback access has not been granted yet. Open this site’s Settings → Local network / Loopback network, set it to Allow, reload the page, and try again.';
-          const pill = $('#runtimeLabel');
-          if (pill) pill.textContent = 'LOCAL · PERMISSION NEEDED';
+        if(!remoteMode && permission==='denied'){
+          message='Chrome is blocking loopback access. Allow local network access for this site or open the local workspace.';
+        } else if(!health?.ok) {
+          message=offlineHelp();
         } else {
-          message = 'CORE-LM health is reachable, but Chrome could not complete the /generate request. The loopback permission is not reported as denied. Check the site’s Local network / Loopback network setting. If it is already Allow, the WSL server may be closing the generation request; inspect: journalctl -u core-lm.service -n 60 --no-pager';
-          const pill = $('#runtimeLabel');
-          if (pill) pill.textContent = 'LOCAL · CHAT ERROR';
+          message='The server responded to a health check but generation failed. Check the selected model and its terminal output.';
+          $('#runtimeLabel').textContent='CHAT ERROR';
         }
       }
       answer.classList.add('error');
@@ -370,6 +403,7 @@
     }
     finally {
       busy = false;
+      choice.disabled=remoteMode;
       $('#sendButton').disabled = false;
       $('#followupSend').disabled = false;
       input.focus();
@@ -683,15 +717,17 @@
   }
 
   async function generateWithCoreLM(payload) {
-    const health = connected && loaded ? {ok:true,loaded:true} : await checkRuntime(false);
+    const health = await checkRuntime(false);
     if (!health?.ok || !health.loaded) throw new Error('CORE-LM is not ready. Start the local runtime and load a checkpoint first.');
-    const response = await fetch(runtimeUrl('/generate'), options('POST', {
+    const url=runtimeUrl('/generate');
+    const response = await fetch(url, options('POST', {
       headers: runtimeHeaders({'Content-Type':'application/json'}),
       body: JSON.stringify(payload || {}),
       signal: AbortSignal.timeout(180000)
     }));
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.detail || data.error || ('CORE-LM returned HTTP ' + response.status));
+    confirmModel(health,data,url);
     const generated = typeof data.text === 'string' ? data.text.trim() : '';
     if (!generated) throw new Error('CORE-LM returned no generated text.');
     return generated;
@@ -848,7 +884,34 @@
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
   $('#promptInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#promptInput'); } });
   $('#followupInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#followupInput'); } });
-  // Runtime startup is automatic on page open; there are no manual Start/Stop controls.
+  $('#tryResearch').addEventListener('click',async()=>{
+    const button=$('#tryResearch'), output=$('#researchOutput');
+    const question=$('#researchInput').value.trim(), run=$('#researchRun').value;
+    if(!integrated()||!isLocalWorkspace||button.disabled) return;
+    if(!question) { output.textContent='Type a short question.'; return; }
+    button.disabled=true;
+    output.textContent='Loading the research model locally…';
+    try {
+      const response=await fetch('/research/generate',{method:'POST',mode:'same-origin',
+        headers:{'Content-Type':'application/json','X-Core-Preview':'1'},
+        body:JSON.stringify({run,question}),signal:AbortSignal.timeout(180000)});
+      const data=await response.json();
+      if(!response.ok) throw new Error(data.error||'Preview failed.');
+      if(data.parameters!==515956224 || data.run!==run) throw new Error('Unexpected research model.');
+      output.textContent='Step '+data.step+' · '+data.stop+' · '+data.sha256.slice(0,12)+'\n'+(data.text||'[No text generated]');
+    } catch(error){output.textContent=error.message || 'Preview unavailable.';}
+    finally {button.disabled=false;}
+  });
+  choice.addEventListener('change',()=>{
+    if(!isLocalWorkspace) localStorage.setItem('coreai.runtime096',choice.value);
+    resetConnection(); checkRuntime(true);
+  });
+  $('#connectCoreLmButton').addEventListener('click',()=>checkRuntime(true));
+  $('#startCoreLmFromChrome').addEventListener('click',async()=>{
+    if(integrated()||remoteMode) return;
+    try { await callLocalController('start'); if(!integrated()&&!remoteMode) await checkRuntime(true); }
+    catch(error) { toast(error.message); }
+  });
   $('#newThreadButton').addEventListener('click', () => {
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
@@ -865,14 +928,14 @@
     if(token.length<32 || token.length>160) { toast('The pairing token looks invalid. Copy the full token from the laptop.'); return; }
     remoteBase=parsed.origin; remoteToken=token; remoteMode=true;
     sessionStorage.setItem('coreai.remoteMode','1'); sessionStorage.setItem('coreai.remoteBase',remoteBase); sessionStorage.setItem('coreai.remoteToken',remoteToken);
-    connected=false; loaded=false; updateRemoteUi();
+    resetConnection(); updateRemoteUi();
     const h=await checkRuntime(false);
     if(h?.ok) toast(h.loaded?'Connected to your laptop CORE-LM.':'Laptop controller connected, but no model is loaded.');
     else toast('Could not connect. Check the laptop is online and the tunnel/token are current.');
   });
   $('#disconnectRemoteDeviceButton')?.addEventListener('click', () => {
     remoteMode=false; remoteBase=''; remoteToken=''; sessionStorage.removeItem('coreai.remoteMode'); sessionStorage.removeItem('coreai.remoteBase'); sessionStorage.removeItem('coreai.remoteToken');
-    connected=false; loaded=false; updateRemoteUi(); checkRuntime(false); toast('Remote device disconnected. Local mode restored.');
+    resetConnection(); updateRemoteUi(); checkRuntime(false); toast('Remote device disconnected. Local mode restored.');
   });
   $('#startRemoteAccessButton')?.addEventListener('click', async () => {
     const output=$('#remotePairOutput'); output.textContent='Starting secure tunnel on this laptop…';
@@ -911,51 +974,16 @@
   updateRemoteUi();
   updateProjectHome();
 
-  // The hosted page cannot launch a local process directly. The one-time
-  // Windows helper is scheduled at logon and exposes a fixed loopback API.
-  // On every page open, ask that helper to start the existing WSL systemd
-  // service; remote sessions only check the paired laptop.
-  async function autoStartRuntime() {
-    const sub = $('#engineSub');
-    const pill = $('#runtimeLabel');
-    if (sub) sub.textContent = remoteMode ? 'Connecting to paired CORE-LM…' : 'Starting your local CORE-LM automatically…';
-    if (pill) pill.textContent = remoteMode ? 'REMOTE · CONNECTING' : 'LOCAL · STARTING';
-    try {
-      if (remoteMode) {
-        const h = await checkRuntime(false);
-        if (!h?.ok || !h.loaded) throw new Error('The paired laptop runtime is not responding. Check that the laptop is online and CORE-LM is running.');
-      } else {
-        let result = null;
-        let lastError = null;
-        for (let attempt = 0; attempt < 3 && !result; attempt++) {
-          try {
-            result = await callLocalController('start');
-          } catch (error) {
-            lastError = error;
-            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1200));
-          }
-        }
-        if (!result) throw lastError || new Error('The local WSL auto-start helper did not respond.');
-        if (result.health?.ok && result.health.loaded) {
-          status(result.health);
-        } else {
-          let health = null;
-          for (let attempt = 0; attempt < 8 && !health?.loaded; attempt++) {
-            health = await checkRuntime(false);
-            if (!health?.loaded && attempt < 7) await new Promise(resolve => setTimeout(resolve, 1500));
-          }
-          if (!health?.ok || !health.loaded) throw new Error(result.message || 'CORE-LM did not become ready. Check the WSL systemd service.');
-          status(health);
-        }
-      }
-      if (sub) sub.textContent = remoteMode ? 'Paired laptop server is online; first chat will verify inference.' : 'Local server is online; first chat will verify inference.';
-      if (pill) pill.textContent = remoteMode ? 'REMOTE · SERVER UP' : 'LOCAL · SERVER UP';
-    } catch (error) {
-      if (sub) sub.textContent = 'Automatic connection needs local setup.';
-      if (pill) pill.textContent = remoteMode ? 'REMOTE · OFFLINE' : 'LOCAL · SETUP NEEDED';
-      console.warn('CORE AI automatic runtime startup failed:', error);
-      toast(error.message || 'CORE-LM automatic startup failed.');
-    }
+  // Never start a legacy checkpoint while probing the integrated service.
+  async function connect() {
+    const first=await checkRuntime(false);
+    if(first?.loaded || remoteMode) return;
+    if(!integrated() && choice.value==='legacy'){
+      try {
+        await callLocalController('start');
+        if(!integrated()&&!remoteMode) await checkRuntime(true);
+      } catch(error) { toast(error.message); }
+    } else if(!first?.ok) toast(offlineHelp());
   }
-  autoStartRuntime();
+  connect();
 })();

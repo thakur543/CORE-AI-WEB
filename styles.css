@@ -145,3 +145,17 @@
   .top-actions{gap:6px}
   #page-sessions .wm-grid,#page-starred .wm-grid{grid-template-columns:1fr}
 }
+
+.runtime-settings .runtime-actions{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:16px 0}
+.runtime-actions label{display:grid;gap:7px;font-size:12px;color:#b3bfd8;max-width:100%}
+.runtime-actions select{max-width:100%;width:100%;padding:9px;background:#0b111e;color:#e6e9fa;border:1px solid #354565;border-radius:9px;font:inherit}
+.runtime-actions [hidden]{display:none!important}
+.runtime-settings h3{margin:18px 0 8px}
+.runtime-settings p,.runtime-settings .settings-value{overflow-wrap:anywhere}
+#activeCheckpoints,#researchTraining{white-space:pre-line;line-height:1.65}
+#activeCheckpoints{font-family:ui-monospace,monospace;color:#8ce0ca}
+
+#researchPreview{margin-top:18px;border-top:1px solid var(--line)}
+.research-question{flex:1;min-width:min(200px,100%)}
+#researchInput{width:100%;border:1px solid #354565;background:#0b111e;border-radius:9px;color:#e6e9fa;padding:10px;font:inherit}
+#researchOutput{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#d9e6ff}

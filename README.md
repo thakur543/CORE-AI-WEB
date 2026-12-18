@@ -1,11 +1,21 @@
-# CORE AI — Browser Workspace
+# CORE AI browser workspace
 
-The public browser interface for the CORE AI project.
+Open the [CORE AI workspace](https://thakur543.github.io/CORE-AI-WEB/). The site serves the browser application. The computer running CORE AI supplies the actual model. No model checkpoint or training data belongs in the public website.
 
-## Website
-https://thakur543.github.io/CORE-AI-WEB/
+## Connect version 0.9.6
 
-## Start local CORE-LM from the website
+1. Extract the matching CORE AI 0.9.6 Windows bundle. Run INSTALL.bat once.
+2. For local use, run START-CORE-AI.bat. Open http://127.0.0.1:39326/ and keep the terminal open.
+3. For GitHub Pages, close the 39326 local window first and use CONNECT-GITHUB.bat instead. Allow loopback access for the site. That option grants the entire thakur543.github.io origin access to health and generation. Use the local path for private material.
+4. In Runtime settings, check both 0.9.5 run names. The first successful reply changes the badge to INFERENCE OK. If you still see the older footer, reload the page without the browser cache.
+
+The active assistant uses the checked small answer and coding pair. The 515,956,224-parameter model is an experiment. Training is explicit and local. Runtime settings shows saved steps. Raw research output is available only from the same local origin, never on the hosted page. It cannot replace the chat model. Browser memory is isolated by origin. There is no automatic transfer of sessions from the hosted site to the local address.
+
+The 39325 private chat launcher rejects this site's requests. The integrated service uses 39326. The default never starts the old WSL helper or falls back to an unrelated checkpoint. Select **Legacy WSL service** explicitly in Runtime settings to use the previous 39321 setup. Phone pairing and its tunnel are separate legacy features.
+
+## Legacy WSL installation and historical notes
+
+The sections below document earlier packages. Their launch instructions and controller behavior apply to those versions only.
 
 CORE-LM runs on your Windows computer at `127.0.0.1:39321`. The website uses a Windows loopback controller at `127.0.0.1:39322`, which delegates Start / Stop / Status to a Linux `core-lm.service` inside Ubuntu WSL 2. Windows does not import PyTorch; Linux CPU PyTorch remains inside WSL. Smart App Control stays enabled.
 
