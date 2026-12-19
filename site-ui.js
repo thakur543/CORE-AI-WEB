@@ -36,7 +36,9 @@
   function atWidth(html,width,signal){
     return new Promise((resolve,reject)=>{
       const frame=isolated(html,'Website checks');
-      frame.name='core-site-check';
+      frame.name='core-site-check-'+width;
+      frame.width=String(width);
+      frame.height='840';
       frame.className='site-test';
       frame.setAttribute('aria-hidden','true');
       frame.tabIndex=-1;
@@ -52,7 +54,8 @@
       function receive(event){
         const data=event.data;
         if(event.source!==frame.contentWindow||event.origin!=='null'||data?.type!=='core-site-result')return;
-        if(data.width!==width||!Array.isArray(data.tests)||data.tests.length<7||
+        if(data.error==='layout'){finish('The browser did not lay out the '+width+' px preview in time.');return;}
+        if(!Number.isFinite(data.width)||Math.abs(data.width-width)>1||!Array.isArray(data.tests)||data.tests.length<7||
           data.tests.some(row=>!Array.isArray(row)||typeof row[0]!=='string'||typeof row[1]!=='boolean')){
           finish('Incomplete browser check at '+width+' px.');return;
         }
@@ -64,6 +67,8 @@
       signal.addEventListener('abort',abort,{once:true});
       window.addEventListener('message',receive);
       document.body.append(frame);
+      // Size the outer frame before the child document begins its checks.
+      frame.getBoundingClientRect();
     });
   }
   function download(html){

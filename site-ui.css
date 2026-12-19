@@ -1,5 +1,7 @@
 /* Generated sites have an opaque origin. Only the surrounding controls use CORE styles. */
-.site-test { position:fixed; z-index:-1; top:0; right:110%; height:840px; border:0; opacity:0; pointer-events:none }
+/* Keep test frames inside the viewport, behind the app. Browsers can skip the
+   entire layout pass for an off-screen, cross-origin iframe. */
+.site-test { position:fixed; z-index:-1; top:0; left:0; height:840px; max-width:none; border:0; opacity:.001; pointer-events:none }
 .site-reply { min-width:0 }
 .site-card, .site-dialog { color:#e8ecfa; background:#0d1320; border:1px solid #2c354a; border-radius:16px; overflow:hidden }
 .site-card { margin:12px 0; box-shadow:0 12px 36px #0002; container-type:inline-size }

@@ -113,8 +113,32 @@ window.SiteActions = String.raw`(() => {
   }
 
   // Run only inside CORE's two isolated test frames, never in a standalone page.
-  if (parent === window || location.href !== "about:srcdoc" || window.name !== "core-site-check") return;
-  addEventListener("load", () => {
+  const targetWidth = /^core-site-check-(360|1280)$/.exec(window.name);
+  if (parent === window || location.href !== "about:srcdoc" || !targetWidth) return;
+  // The load event can precede layout of a newly inserted opaque frame.
+  // Wait for the requested viewport and two stable, non-zero layout samples.
+  async function waitForLayout() {
+    await document.fonts.ready;
+    const deadline = performance.now() + 8500;
+    let previous = "";
+    do {
+      await new Promise(resolve => setTimeout(resolve, 40));
+      const heading = one("h1");
+      const size = heading && heading.getBoundingClientRect();
+      const ready = Math.abs(innerWidth - Number(targetWidth[1])) <= 1 &&
+        size && size.width > 0 && size.height > 0 && document.body.offsetHeight > 0;
+      const sample = ready ? [innerWidth, size.width, size.height, document.body.offsetHeight].join("/") : "";
+      if (sample && sample === previous) return;
+      previous = sample;
+    } while (performance.now() < deadline);
+    throw Error("Layout unavailable");
+  }
+  addEventListener("load", async () => {
+    try { await waitForLayout(); }
+    catch {
+      parent.postMessage({type:"core-site-result", width:innerWidth, error:"layout"}, "*");
+      return;
+    }
     const tests = [];
     function check(label, pass) { tests.push([label, Boolean(pass)]); }
     function visible(node) { return node && node.getBoundingClientRect().width > 0; }
