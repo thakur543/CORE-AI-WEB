@@ -2,9 +2,29 @@
 
 Open the [CORE AI workspace](https://thakur543.github.io/CORE-AI-WEB/). The site serves the browser application. The computer running CORE AI supplies the actual model. No model checkpoint or training data belongs in the public website.
 
-## Connect version 0.9.6
+## Local learning in 0.9.7
 
-1. Extract the matching CORE AI 0.9.6 Windows bundle. Run INSTALL.bat once.
+1. Open **Knowledge & Memory → Create profile** before saving details you want to keep. Use a unique name and a strong passphrase of at least 12 characters. Open **Unlock** on later visits. Temporary mode clears its facts when you reload or leave the page.
+2. Say **Remember that my project is CORE AI**. Choose **New thread** and ask **What am I building?**. Try **What do you remember about me?** or **Forget my project**. Explicit requests save a fact. Ordinary statements like “My editor is VS Code” offer a preview. Turn on **Learn simple facts** to skip approval for recognized statements. Avoid sensitive messages.
+3. Use **Teach answer** under a reply, correct the answer and optionally add alternative questions. You can even teach from a connection error. Use **Answers → Edit** to correct a lesson, choose an expiry or delete it. These saved replies and facts work in a loaded page when the model server is offline.
+4. **Save chats** is off initially. It saves regular model turns with no attachments in an unlocked profile. Memory commands, saved answers, errors and sensitive matches are excluded. Ask **Search my chats for Python** to see up to three matches, or review **Chat history → Teach from chat**. Recalled answers can contain mistakes. History alone never becomes training data.
+5. To contribute one general answer, select **Answers → Export**, inspect the contents, remove private information, confirm you have permission and download the readable JSON file. Send it yourself to the recipient. They choose **Review lesson file**, inspect it and decide whether to approve it. Files are untrusted text. No owner upload, central training service or automatic import is involved. A permission field cannot verify ownership or accuracy.
+
+### What learning means here
+
+The browser stores facts by label. It matches approved questions exactly and ranks very close wordings using word and word-pair TF-IDF vectors, with checks for content words and ambiguity. It can still miss a paraphrase or match the wrong question. Add explicit alternatives when precision matters. These records increase the number of things CORE can recall. The browser does not rewrite model weights. For unsupported prompts the checked local assistant is still needed.
+
+### Privacy and backups
+
+Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Profile contents are encrypted in IndexedDB. Names are looked up by hash and can be guessed. The browser holds the key while unlocked. There is no passphrase reset. Lock after use. An idle profile locks after 15 minutes. Locking clears the visible chat and unsent drafts. Profiles do not isolate project editors, plugins, agent definitions or legacy settings. Use separate OS and browser accounts on shared machines. Prefer the local launcher for personal work. Other pages and scripts on the same origin are part of your trust boundary.
+
+Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore** needs the original name, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. **Copy earlier chats** is optional and for your own old history only. It leaves the older, unencrypted database intact. Secret and personal-text filters are limited heuristics. Check exported content yourself.
+
+The app handles memory queries locally and excludes those turns and reopened history from model prompts. Ordinary chat still sends your current message, recent ordinary turns and any enabled attachments, project context or extensions to the selected runtime. Check your runtime and permissions first. The hosted site cannot run the Python model by itself.
+
+## Connect version 0.9.7
+
+1. Extract the matching CORE AI 0.9.7 Windows bundle. Run INSTALL.bat once.
 2. For local use, run START-CORE-AI.bat. Open http://127.0.0.1:39326/ and keep the terminal open.
 3. For GitHub Pages, close the 39326 local window first and use CONNECT-GITHUB.bat instead. Allow loopback access for the site. That option grants the entire thakur543.github.io origin access to health and generation. Use the local path for private material.
 4. In Runtime settings, check both 0.9.5 run names. The first successful reply changes the badge to INFERENCE OK. If you still see the older footer, reload the page without the browser cache.
@@ -38,7 +58,7 @@ After the one-time setup, CORE-LM starts automatically at Windows sign-in. You d
 
 The browser sends explicit `<|user|>`, `<|assistant|>` and `<|end|>` markers. The tokenizer and checkpoint from each v0.2 run must remain paired. The included starter dataset is original synthetic demonstration material (about 16,000 prepared BPE tokens) and is not large enough for a capable assistant. A 1,500-step CPU baseline reduced validation loss, but its fixed-prompt samples were still mostly fragments; that checkpoint was not included as active. Add a substantially larger, accurate, rights-cleared corpus before expecting useful conversational output.
 
-The public browser build does not include active plugin execution, MCP transport, persistent memory or desktop automation.
+This earlier browser version lacked persistent profiles and active plugin execution.
 
 
 ## Unified workspaces — development branch

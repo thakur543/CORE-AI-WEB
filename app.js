@@ -12,7 +12,7 @@
   let requestNumber = 0, verifiedRun = '';
   function offlineHelp() {
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.6 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.7 in Runtime settings to use the checked chat models.';
     return isLocalWorkspace ? 'Local service on 39326 is offline. Run START-CORE-AI.bat and keep it open.' :
       'Cannot reach CORE AI on 39326. Run CONNECT-GITHUB.bat, keep it open and allow loopback access. Or use START-CORE-AI.bat for the local page.';
   }
@@ -34,10 +34,10 @@
     }
   }
   const CONTROL_BASE = 'http://127.0.0.1:39322';
-  let history = [], busy = false, connected = false, loaded = false, inferenceVerified = false, toastTimer, memoryEnabled = true;
-  let remoteMode = sessionStorage.getItem('coreai.remoteMode') === '1';
-  let remoteBase = sessionStorage.getItem('coreai.remoteBase') || '';
-  let remoteToken = sessionStorage.getItem('coreai.remoteToken') || '';
+  let history = [], busy = false, connected = false, loaded = false, inferenceVerified = false, toastTimer;
+  // Pairing secrets live only in this tab's active runtime.
+  let remoteMode=false, remoteBase='', remoteToken='';
+  for(const k of ['coreai.remoteToken','coreai.remoteBase','coreai.remoteMode'])sessionStorage.removeItem(k);
   function runtimeUrl(path) { return remoteMode ? remoteBase.replace(/\/$/, '') + '/remote' + path : base() + path; }
   function runtimeHeaders(headers={}) { return remoteMode ? Object.assign({}, headers, {Authorization:'Bearer '+remoteToken}) : headers; }
   function updateRemoteUi() {
@@ -46,7 +46,7 @@
     if(mode) mode.textContent=remoteMode ? 'REMOTE DEVICE MODE · '+remoteBase : 'LOCAL DEVICE MODE · this computer';
     const url=$('#remoteUrlInput'), token=$('#remoteTokenInput');
     if(url && remoteBase) url.value=remoteBase;
-    if(token && remoteToken) token.value=remoteToken;
+    if(token)token.value='';
     ['#startRuntimeButton','#stopRuntimeButton','#startCoreLmFromChrome','#stopCoreLmFromChrome'].forEach(sel=>{const el=$(sel);if(el)el.disabled=remoteMode;});
     const connect=$('#connectRuntimeButton'), settingsConnect=$('#connectCoreLmButton');
     if(connect) connect.textContent=remoteMode?'Check remote status':'Check status';
@@ -74,7 +74,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.6 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.7 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -262,7 +262,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.6 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.7 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -328,24 +328,45 @@
     $('#page-command').classList.add('chat-active');
     $('#chatPanel').classList.remove('hidden');
     if (!history.length) $('#chatTitle').textContent = requestText.slice(0,46) + (requestText.length > 46 ? '…' : '');
-    history.push({role:'user',content:userHistoryText});
+    const member=window.CoreProfile.current(), thread=threadId;
+    const current=()=>member===window.CoreProfile.current() && thread===threadId;
+    const userTurn={role:'user',content:userHistoryText,private:true};
+    history.push(userTurn);
     append('user',displayText);
     input.value = '';
     attachments.splice(0, sentAttachments.length);
     renderAttachments();
-    const answer = append('assistant','Connecting to CORE-LM…');
+    const answer = append('assistant','Checking local memory…');
     try {
+      const personal=await window.CoreProfile.answer(requestText);
+      if(!current())return;
+      if(personal){
+        answer.textContent=personal.text;
+        history.push({role:'assistant',content:personal.text,private:true});
+        window.CoreMemoryUI.attach(answer,requestText,personal.text,personal);
+        $('#messages').scrollTop=$('#messages').scrollHeight;
+        return;
+      }
+      answer.textContent='Connecting to CORE-LM…';
       const h = await checkRuntime(false);
-      if (!h || !h.ok) throw new Error(offlineHelp());
+      if(!current())return;
+      if (!h || !h.ok) {
+        if(!sentAttachments.length && /^(?:hi+|hello|hey|hlo)(?: core(?: ai)?)?$/.test(window.LessonEngine.key(requestText))){
+          answer.textContent='Hi! The model is offline. You can still use local memory and teach answers. '+offlineHelp();
+          window.CoreMemoryUI.attach(answer,requestText,'',{source:'Built-in greeting · model offline'});
+          return;
+        }
+        throw new Error(offlineHelp());
+      }
       if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded.');
       const pendingModel=modelKey(h);
       answer.textContent = 'CORE-LM is generating…';
-      const prior = history.slice(-8,-1).map(m => {
+      const prior = history.slice(-8,-1).filter(m=>!m.private).map(m => {
         const marker = m.role === 'assistant' ? '<|assistant|>' : '<|user|>';
         return marker + '\n' + m.content.slice(0,650) + '\n<|end|>';
       }).join('\n');
       const projectContext = $('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
-      const workspaceContext = window.CoreWorkspace?.buildPromptContext ? await window.CoreWorkspace.buildPromptContext(requestText).catch(() => '') : '';
+      const workspaceContext = !remoteMode && window.CoreWorkspace?.buildPromptContext ? await window.CoreWorkspace.buildPromptContext(requestText).catch(() => '') : '';
       const contextParts = [];
       const mode = MODE_PRESETS[selectedMode] || MODE_PRESETS.general;
       if (projectContext) contextParts.push('[LOCAL PROJECT CONTEXT — user opted in]\n' + projectContext);
@@ -354,6 +375,7 @@
       const promptContextBlock = contextParts.length ? contextParts.join('\n\n') + '\n\n' : '';
       const systemPrompt = '<|system|>\n' + mode.instruction + '\n<|end|>\n';
       const prompt = systemPrompt + (prior ? prior + '\n' : '') + '<|user|>\n' + promptContextBlock + 'USER REQUEST:\n' + requestText + '\n<|end|>\n<|assistant|>\n';
+      if(!current())return;
       if(!connected || modelKey(h)!==pendingModel) throw new Error('Runtime changed. Send again.');
       const url = runtimeUrl('/generate');
       const r = await fetch(url, options('POST', {
@@ -363,6 +385,7 @@
       }));
       const result = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(result.detail || result.error || ('CORE-LM returned HTTP ' + r.status));
+      if(!current())return;
       confirmModel(h,result,url);
       const responseText = typeof result.text === 'string' ? result.text.trim() : '';
       if (!responseText) throw new Error('CORE-LM returned no text. Check the checkpoint and local server log.');
@@ -371,10 +394,18 @@
         code.textContent=responseText; pre.append(code); answer.replaceChildren(pre);
       } else answer.innerHTML = renderMarkdown(responseText);
       if(integrated()) answer.title='CORE-LM '+h.version+' · '+result.mode;
+      userTurn.private=false;
       history.push({role:'assistant',content:responseText});
-      try { await window.CoreWorkspace?.saveConversation?.({threadId, user:userHistoryText, assistant:responseText}); } catch (memoryError) { console.warn('CORE AI local memory save failed:', memoryError); }
+      if(!sentAttachments.length){
+        window.CoreMemoryUI.attach(answer,requestText,responseText,null);
+        $('#messages').scrollTop=$('#messages').scrollHeight;
+        try{await window.CoreProfile.log({threadId:thread,user:requestText,assistant:responseText});}
+        catch{toast('Answer shown. Could not save this chat. Check profile storage or unlock again.');}
+      }
+      if(!current())return;
       if(url===runtimeUrl('/generate')) { verifiedRun=modelKey(h); inferenceVerified=true; status(h); }
     } catch (e) {
+      if(!current())return;
       let message = e.message || 'CORE-LM request failed.';
       if(e.name==='TimeoutError') message='Generation timed out. Check Runtime settings and retry.';
       if (e instanceof TypeError || /failed to fetch|networkerror/i.test(message)) {
@@ -397,8 +428,12 @@
           $('#runtimeLabel').textContent='CHAT ERROR';
         }
       }
+      if(!current())return;
       answer.classList.add('error');
       answer.textContent = message;
+      if(!sentAttachments.length && !window.LessonEngine.intent(requestText) && !window.LessonEngine.secret.test(requestText)){
+        window.CoreMemoryUI.attach(answer,requestText,'',null);
+      }
       toast(message);
     }
     finally {
@@ -764,7 +799,10 @@
   }
   window.CoreChat = Object.freeze({
     async openThread(threadKey) {
+      if(busy)return;
+      const member=window.CoreProfile.current();
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
+      if(member!==window.CoreProfile.current())return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
       history = [];
       threadId = items[0].threadId || threadKey || newThreadId();
@@ -774,72 +812,17 @@
       $('#chatTitle').textContent = String(items[0].user || 'Saved conversation').slice(0,46);
       setPage('command');
       for (const item of items) {
-        history.push({role:'user',content:String(item.user||'')});
+        history.push({role:'user',content:String(item.user||''),private:true});
         append('user',String(item.user||''));
-        history.push({role:'assistant',content:String(item.assistant||'')});
-        append('assistant',String(item.assistant||''));
+        history.push({role:'assistant',content:String(item.assistant||''),private:true});
+        const past=append('assistant','');
+        past.textContent=String(item.assistant||'');
+        window.CoreMemoryUI.attach(past,item.user,item.assistant,null);
       }
       $('#messages').scrollTop = $('#messages').scrollHeight;
     }
   });
 
-  async function memoryRequest(path, method='GET', body=null) {
-    const extra = {signal:AbortSignal.timeout(15000)};
-    if (body !== null) { extra.headers = {'Content-Type':'application/json'}; extra.body = JSON.stringify(body); }
-    const response = await fetch(runtimeUrl(path), options(method, Object.assign({},extra,{headers:runtimeHeaders(extra.headers||{})})));
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.ok) throw new Error(data.detail || data.error || ('Memory service returned HTTP ' + response.status));
-    return data;
-  }
-  function renderMemoryResults(items) {
-    const box = $('#memoryResults');
-    if (!box) return;
-    box.replaceChildren();
-    if (!items.length) {
-      const empty = document.createElement('p'); empty.className = 'memory-empty'; empty.textContent = 'No matching saved conversations yet.';
-      box.appendChild(empty); return;
-    }
-    for (const item of items) {
-      const card = document.createElement('article'); card.className = 'memory-result';
-      const meta = document.createElement('div'); meta.className = 'memory-result-meta';
-      meta.textContent = 'Saved conversation · relevance ' + item.score + ' · ' + new Date(item.created_at).toLocaleString();
-      const question = document.createElement('p'); question.className = 'memory-question'; question.textContent = 'You: ' + item.user;
-      const answer = document.createElement('p'); answer.className = 'memory-answer'; answer.textContent = 'CORE-LM: ' + item.assistant;
-      card.append(meta, question, answer); box.appendChild(card);
-    }
-  }
-  async function refreshMemory() {
-    const data = await memoryRequest('/memory/status');
-    memoryEnabled = Boolean(data.enabled);
-    $('#memoryStatusText').textContent = data.turns_stored + ' saved turns across ' + data.threads_stored + ' threads · Stored on this PC only';
-    $('#memoryToggleButton').textContent = memoryEnabled ? 'Disable memory' : 'Enable memory';
-    $('#memoryModeText').textContent = memoryEnabled ? 'Memory is ON. Successful chats are stored locally and relevant past chats can be recalled.' : 'Memory is OFF. New chats are not stored and old chats are not retrieved.';
-    return data;
-  }
-  async function searchMemory() {
-    const query = $('#memorySearchInput').value.trim();
-    if (!query) { toast('Enter a phrase to search your saved chats.'); return; }
-    const data = await memoryRequest('/memory/search','POST',{query});
-    renderMemoryResults(data.results || []);
-  }
-  async function toggleMemory() {
-    const data = await memoryRequest('/memory/toggle','POST',{enabled:!memoryEnabled});
-    memoryEnabled = Boolean(data.enabled);
-    await refreshMemory();
-    toast(memoryEnabled ? 'Local conversation memory enabled.' : 'Local conversation memory disabled.');
-  }
-  async function clearMemory() {
-    if (!window.confirm('Delete all saved CORE AI conversation memory from this computer? This cannot be undone.')) return;
-    const data = await memoryRequest('/memory/clear','POST',{});
-    renderMemoryResults([]);
-    await refreshMemory();
-    toast('All saved conversation memory has been deleted.');
-  }
-  async function exportMemory() {
-    if (!window.confirm('Export your saved conversations into the CORE-LM training data folder? Review the file before using it for training.')) return;
-    const data = await memoryRequest('/memory/export','POST',{limit_threads:500});
-    toast('Exported ' + data.turns_exported + ' turns. Review personal_chat_memory.jsonl before training.');
-  }
   function chooseAttachments() { $('#attachmentInput')?.click(); }
   $('#attachButton')?.addEventListener('click', chooseAttachments);
   $('#followupAttachButton')?.addEventListener('click', chooseAttachments);
@@ -886,6 +869,7 @@
   $('#followupInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#followupInput'); } });
   $('#tryResearch').addEventListener('click',async()=>{
     const button=$('#tryResearch'), output=$('#researchOutput');
+    const generation=window.CoreProfile.current();
     const question=$('#researchInput').value.trim(), run=$('#researchRun').value;
     if(!integrated()||!isLocalWorkspace||button.disabled) return;
     if(!question) { output.textContent='Type a short question.'; return; }
@@ -896,6 +880,7 @@
         headers:{'Content-Type':'application/json','X-Core-Preview':'1'},
         body:JSON.stringify({run,question}),signal:AbortSignal.timeout(180000)});
       const data=await response.json();
+      if(generation!==window.CoreProfile.current())return;
       if(!response.ok) throw new Error(data.error||'Preview failed.');
       if(data.parameters!==515956224 || data.run!==run) throw new Error('Unexpected research model.');
       output.textContent='Step '+data.step+' · '+data.stop+' · '+data.sha256.slice(0,12)+'\n'+(data.text||'[No text generated]');
@@ -903,6 +888,7 @@
     finally {button.disabled=false;}
   });
   choice.addEventListener('change',()=>{
+    newThread();
     if(!isLocalWorkspace) localStorage.setItem('coreai.runtime096',choice.value);
     resetConnection(); checkRuntime(true);
   });
@@ -912,11 +898,28 @@
     try { await callLocalController('start'); if(!integrated()&&!remoteMode) await checkRuntime(true); }
     catch(error) { toast(error.message); }
   });
-  $('#newThreadButton').addEventListener('click', () => {
+  function newThread(){
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
     attachments.splice(0, attachments.length); renderAttachments();
-    $('#chatTitle').textContent='New conversation'; $('#promptInput').focus();
+    $('#chatTitle').textContent='New conversation';
+    $('#promptInput').value=''; $('#followupInput').value='';
+  }
+  $('#newThreadButton').addEventListener('click',()=>{newThread();$('#promptInput').focus();});
+  window.addEventListener('coreprofile',e=>{
+    if(!e.detail.reset)return;
+    newThread();
+    for(const name of ['sessions','starred']){
+      const pane=$('#page-'+name);pane?.replaceChildren();
+      if(pane?.classList.contains('active'))setPage('memory');
+    }
+    remoteMode=false;remoteBase='';remoteToken='';
+    $('#remotePairOutput').textContent=''; $('#remoteUrlInput').value='';
+    $('#researchOutput').textContent=''; $('#researchInput').value='';
+    $('#attachmentInput').value='';
+    updateRemoteUi();resetConnection();
+    // Project editors are independent. Do not close or discard unsaved edits.
+    if(!busy)checkRuntime(false);
   });
 
   $('#connectRemoteDeviceButton')?.addEventListener('click', async () => {
@@ -927,33 +930,29 @@
     if(parsed.protocol!=='https:' || !parsed.hostname.endsWith('.trycloudflare.com') || parsed.pathname!=='/' || parsed.search || parsed.hash) { toast('For this setup, use the HTTPS trycloudflare.com URL printed by the laptop.'); return; }
     if(token.length<32 || token.length>160) { toast('The pairing token looks invalid. Copy the full token from the laptop.'); return; }
     remoteBase=parsed.origin; remoteToken=token; remoteMode=true;
-    sessionStorage.setItem('coreai.remoteMode','1'); sessionStorage.setItem('coreai.remoteBase',remoteBase); sessionStorage.setItem('coreai.remoteToken',remoteToken);
+    newThread();
     resetConnection(); updateRemoteUi();
     const h=await checkRuntime(false);
     if(h?.ok) toast(h.loaded?'Connected to your laptop CORE-LM.':'Laptop controller connected, but no model is loaded.');
     else toast('Could not connect. Check the laptop is online and the tunnel/token are current.');
   });
   $('#disconnectRemoteDeviceButton')?.addEventListener('click', () => {
-    remoteMode=false; remoteBase=''; remoteToken=''; sessionStorage.removeItem('coreai.remoteMode'); sessionStorage.removeItem('coreai.remoteBase'); sessionStorage.removeItem('coreai.remoteToken');
+    remoteMode=false; remoteBase=''; remoteToken=''; newThread();
     resetConnection(); updateRemoteUi(); checkRuntime(false); toast('Remote device disconnected. Local mode restored.');
   });
   $('#startRemoteAccessButton')?.addEventListener('click', async () => {
+    const generation=window.CoreProfile.current();
     const output=$('#remotePairOutput'); output.textContent='Starting secure tunnel on this laptop…';
     try {
       const result=await callLocalController('remote-start');
+      if(generation!==window.CoreProfile.current())return;
       if(!result.ok) throw new Error(result.error||'Could not start remote access.');
       output.textContent='PHONE URL:\n'+result.url+'\n\nPAIRING TOKEN:\n'+result.token+'\n\nEnter both values on your phone in Remote Device Mode.';
       toast('Remote access is ready. Copy the URL and token to your phone.');
     } catch(e) { output.textContent=e.message; toast(e.message); }
   });
 
-  $('#memoryRefreshButton')?.addEventListener('click', () => refreshMemory().then(() => toast('Memory status refreshed.')).catch(e => toast(e.message)));
-  $('#memoryToggleButton')?.addEventListener('click', () => toggleMemory().catch(e => toast(e.message)));
-  $('#memoryClearButton')?.addEventListener('click', () => clearMemory().catch(e => toast(e.message)));
-  $('#memoryExportButton')?.addEventListener('click', () => exportMemory().catch(e => toast(e.message)));
-  $('#memorySearchButton')?.addEventListener('click', () => searchMemory().catch(e => toast(e.message)));
-  $('#memorySearchInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') searchMemory().catch(err => toast(err.message)); });
-  const agents=[['Research Agent','INFORMATION DISCOVERY','Search integration is not connected in this browser build.','⌕'],['Developer Agent','CODE & ENGINEERING','Use CORE-LM chat for local code assistance.','⌘'],['Computer Automation','APPROVAL GATED','Desktop automation is not active in the hosted browser.','⏵'],['Knowledge Curator','MEMORY','Persistent memory is not enabled in this preview.','◉']];
+  const agents=[['Research Agent','INFORMATION DISCOVERY','Search integration is not connected in this browser build.','⌕'],['Developer Agent','CODE & ENGINEERING','Use CORE-LM chat for local code assistance.','⌘'],['Computer Automation','APPROVAL GATED','Desktop automation is not active in the hosted browser.','⏵'],['Knowledge Curator','MEMORY','Review local facts and corrected answers in Knowledge & Memory.','◉']];
   $('#agentGrid').innerHTML=agents.map(a=>'<article class="agent-card"><span class="agent-glyph code">'+a[3]+'</span><h3>'+a[0]+'</h3><small>'+a[1]+'</small><p>'+a[2]+'</p></article>').join('');
   const plugins=[['Web Research','Preview','Search provider not connected'],['MCP Bridge','Foundation','Tool transport not active'],['Computer Automation','Desktop only','No browser action broker'],['Developer Tools','Preview','Local model chat only']];
   $('#pluginGrid').innerHTML=plugins.map(p=>'<article class="plugin-card"><div class="plugin-card-top"><span class="plugin-icon">◇</span><div><h3>'+p[0]+'</h3><div class="plugin-category">'+p[1]+'</div></div><div class="plugin-toggle"><span class="coming-soon">PREVIEW</span></div></div><p>'+p[2]+'</p><div class="plugin-card-foot"><span class="plugin-note">NOT EXECUTING</span><span class="plugin-capability">BROWSER BUILD</span></div></article>').join('');
