@@ -6,16 +6,12 @@
 #lockQuick:not([hidden]){padding:5px 10px;border:1px solid #393c58;border-radius:8px}
 .learn-inline{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:6px}
 .learn-inline span{color:#83d6c1;cursor:default}.learn-inline button:hover,.learn-identity button:hover{text-decoration:underline;color:#edeaff}
-.learn-page{max-width:1120px;padding:28px 6px 60px}
-.learn-page .wm-head{margin-bottom:18px}
-.learn-page .eyebrow{font-size:10px;color:#9cacc4}
-.learn-page h1{letter-spacing:-.035em;font-size:clamp(25px,2.5vw,34px);line-height:1.15}
 .learn-page h2,#learnDialog h2{font-size:22px;line-height:1.3;letter-spacing:-.02em;margin:10px 0}
-.learn-page h3{font-size:15px;line-height:1.4;margin:0 0 8px}
-.learn-page p,#learnDialog p,.learn-page small{font-size:13px;line-height:1.6;color:#a5b2cb;margin:6px 0 12px}
-.learn-page small{font-size:12px;display:block}.learn-page button,#learnDialog button{font-size:13px;line-height:1.35}
+.learn-page h3{font-size:12px;line-height:1.4;margin:0 0 8px}
+.learn-page p,#learnDialog p,.learn-page small{font-size:11px;line-height:1.7;color:#a5b2cb;margin:6px 0 12px}
+.learn-page small{font-size:10px;display:block}.learn-page button,#learnDialog button{font-size:11px;line-height:1.35}
 .learn-page button:hover,#learnDialog button:hover{background:#262c43;border-color:#545684}
-.learn-page button.primary-button,#learnDialog button.primary-button{background:#6859cf;border:1px solid #9488f5;color:white}
+.learn-page button.primary-button,#learnDialog button.primary-button{background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(53,122,158,.16));border:1px solid rgba(165,139,255,.35);color:#e4ddff;font-size:10px}
 .learn-page button.primary-button:hover,#learnDialog button.primary-button:hover{background:#7b69e3}
 .learn-page :focus-visible,#learnDialog :focus-visible,.learn-inline :focus-visible{outline:2px solid #b5adff;outline-offset:3px}
 .learn-controls,.learn-filter,.learn-listhead,.learn-tabs,.learn-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
@@ -37,8 +33,8 @@
 .learn-empty{background:#0e1220;text-align:center;padding:42px 18px;margin-top:18px;border-style:dashed}
 .learn-empty p{max-width:360px;margin:10px auto 0}
 .learn-tabs{gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line)}
-.learn-tabs button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent;color:#adbad1;padding:12px}
-.learn-tabs button[aria-pressed=true]{color:#cac4ff;border-bottom-color:#9285ff}
+.learn-page .learn-tabs button:not(.primary-button){background:none;border:0;border-radius:0;border-bottom:2px solid transparent;color:#adbad1;padding:12px}
+.learn-page .learn-tabs button[aria-pressed=true]{color:#cac4ff;border-bottom-color:#9285ff}
 .learn-filter input#learnSearch{flex:1;min-width:140px;width:100%;font:inherit;font-size:13px}
 .learn-flag{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0;padding:8px 0 12px;border-bottom:1px solid #222839;cursor:pointer}
 .learn-flag strong{font-size:13px}.learn-flag small{margin:3px 0 0;line-height:1.4}
@@ -53,5 +49,9 @@
 #learnDialog pre{background:#090d19;padding:12px;font-size:13px;max-height:35vh;overflow:auto;border-radius:8px}
 #learnDialog #learnError{color:#ffb8b8}
 #learnDialog .learn-controls{justify-content:flex-end}
-@media(max-width:980px){.learn-layout{grid-template-columns:1fr}.learn-summary{padding:18px}.learn-page{padding-top:14px}.learn-controls{gap:6px}}
-@media(max-width:520px){.learn-filter input#learnSearch{flex-basis:100%}.learn-tabs button{padding:10px 7px}.learn-side{padding:14px}.learn-metrics{gap:14px}#learnDialog{padding:16px}}
+@media(max-width:980px){.learn-layout{grid-template-columns:1fr}.learn-summary{padding:18px}.learn-controls{gap:6px}}
+@media(max-width:520px){.learn-filter input#learnSearch{flex-basis:100%}.learn-page .learn-tabs button:not(.primary-button){padding:10px 7px}.learn-side{padding:14px}.learn-metrics{gap:14px}#learnDialog{padding:16px}}
+
+#learnDialog input[type=checkbox]{width:18px;height:18px;padding:0;flex:none;margin:3px 0}
+.learn-flag strong{font-size:11px}
+.learn-page .learn-side,.learn-page .learn-item{background:#101825;border:1px solid var(--line);border-radius:13px}

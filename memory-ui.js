@@ -114,7 +114,7 @@
     const bytes=items=>utf.encode(JSON.stringify(items)).length;
     const profileButtons=s.profile?controls('backup','Back up')+controls('lock','Lock profile',true):
       controls('restore','Restore')+controls('unlock','Unlock')+controls('create','Create profile',true);
-    box().innerHTML='<div class="content-page wm-page learn-page"><div class="wm-head"><div><div class="eyebrow">ON THIS DEVICE</div><h1>Knowledge &amp; Memory</h1></div><div class="learn-controls">'+profileButtons+'</div></div>'+
+    box().innerHTML='<div class="content-page wm-page learn-page"><div class="wm-head page-intro"><div><div class="eyebrow">ON THIS DEVICE</div><h1>Knowledge <em>&amp; Memory</em></h1></div><div class="learn-controls">'+profileButtons+'</div></div>'+
       '<section class="learn-summary"><div><span class="learn-state">'+esc(label(s))+'</span><h2>'+n+' saved '+(n===1?'item':'items')+'</h2><p>'+(s.profile?'Your facts and answers are encrypted at rest. Inactive profiles lock after 15 minutes.':'Memory lasts until this tab closes or reloads. Create a profile to keep it across visits.')+'</p></div>'+
       '<div class="learn-metrics"><div><b>'+s.lessons.length+'</b>Answers</div><div><b>'+learned.docs.length+'</b>Wordings</div><div><b>'+s.turns.length+'</b>Saved chats</div></div></section>'+
       '<div class="learn-layout"><div><nav class="learn-tabs" aria-label="Memory types">'+[['facts','Facts'],['lessons','Answers'],['turns','Chat history']].map(([id,text])=>controls('tab',text,false,' data-group="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav>'+
@@ -157,14 +157,17 @@
     if(b)b.textContent=state.settings.recall?label(state):'Memory paused';
     if($('#lockQuick'))$('#lockQuick').hidden=!state.profile;
   }
-  function attach(el,q,text,reply,canTeach=true){
+  function attach(el,q,text,reply,canTeach=true,traceText=''){
     const bar=document.createElement('div');bar.className='learn-inline';
     const btn=(caption,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=caption;b.onclick=fn;bar.append(b);};
     if(reply){
       const trace=document.createElement('span');trace.textContent=reply.source;bar.append(trace);
       if(reply.suggest)btn('Save fact',()=>editFact(reply.suggest));
       if(reply.lesson)btn('Edit answer',()=>editLesson(reply.lesson));
-    }else if(canTeach)btn('Teach answer',()=>editLesson({question:q,answer:text}));
+    }else if(canTeach){
+      if(traceText){const trace=document.createElement('span');trace.textContent=traceText;bar.append(trace);}
+      btn('Teach answer',()=>editLesson({question:q,answer:['Needs more information','Clarification'].includes(traceText)?'':text}));
+    }
     if(bar.children.length)el.append(bar);
   }
   const panel=box();

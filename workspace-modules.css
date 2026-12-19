@@ -1,1 +1,49 @@
-.wm-page{max-width:1100px;margin:0 auto;padding:26px;color:var(--text,#edf2fb)}.wm-head{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:22px}.wm-head h1{font-size:30px;margin:5px 0}.wm-head p,.wm-card p,.wm-note{color:var(--muted,#75839a);line-height:1.55}.wm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.wm-card,.wm-output,.wm-note{background:var(--panel,#0d121c);border:1px solid var(--line,rgba(155,178,214,.12));border-radius:14px;padding:18px}.wm-card h3{margin:8px 0}.wm-chip{font-size:10px;letter-spacing:.12em;color:#9eabff}.wm-page button{border:1px solid var(--line,rgba(155,178,214,.2));border-radius:8px;padding:9px 12px;background:#171f30;color:var(--text,#edf2fb);cursor:pointer}.wm-page .primary-button{background:#5c55d9;border:0}.wm-page input:not([type=checkbox]){padding:12px;border-radius:8px;background:#0b111c;color:var(--text,#edf2fb);border:1px solid var(--line,rgba(155,178,214,.2));min-width:220px}.wm-output{white-space:pre-wrap;margin-top:18px;min-height:80px}.wm-note{margin:16px 0;font-size:13px}.wm-list{display:grid;gap:12px;margin-top:16px}.wm-list small{display:block;color:var(--muted,#75839a)}
+/* Use the same .page-intro, .settings-card and button styles as Your Projects. */
+.wm-page{color:var(--text);min-width:0}
+.wm-page .wm-head{display:flex;align-items:flex-start;gap:12px 20px;flex-wrap:wrap;justify-content:space-between}
+.wm-head>div:first-child{flex:1 1 420px;max-width:780px}
+.wm-head>.primary-button,.wm-head>.learn-controls{align-self:center}
+.wm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:13px}
+.wm-card{display:flex;flex-flow:row wrap;align-content:flex-start;align-items:flex-start;gap:0 7px;min-width:0;overflow-wrap:anywhere}
+.wm-card>h3,.wm-card>p,.wm-card>pre,.wm-card>.wm-session-meta,.wm-card>.wm-chip,.wm-card>label,.wm-card>.wm-session-actions{flex:0 0 100%;min-width:0}
+.wm-card>.wm-chip,.wm-card>.wm-session-meta{font-size:8px;font-weight:650;letter-spacing:1.2px;color:#bbaaff;line-height:1.6;margin:0}
+.wm-card>h3{font-weight:650;line-height:1.4;letter-spacing:0;margin:8px 0 7px}
+.wm-card>h3:first-child{margin-top:0}
+.wm-card>p{margin:0 0 12px;min-height:0;line-height:1.7;color:#9cacc2}
+.wm-card>p+p{margin-top:-5px}
+.wm-card>label{display:flex;gap:7px;align-items:center;color:#bbaaff;font-size:10px}
+.wm-card input{accent-color:var(--violet)}
+.wm-card>pre{white-space:pre-wrap;overflow:auto;max-height:220px;font:10px/1.6 ui-monospace,monospace}
+.wm-card>pre:empty{display:none}
+.wm-card button,.learn-page button:not(.primary-button),.turn .secondary-button{
+  font-family:inherit;font-size:10px;line-height:1.45;color:#c9c0ff;cursor:pointer;
+  background:rgba(165,139,255,.07);border:1px solid rgba(165,139,255,.23);border-radius:7px;padding:8px 11px
+}
+.wm-card>button{margin-top:4px}
+.wm-card [data-run-agent],.wm-card [data-discover-mcp]{background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(53,122,158,.16));color:#e4ddff}
+.wm-page button:hover,.turn .secondary-button:hover{border-color:rgba(187,170,255,.5);background-color:rgba(165,139,255,.14)}
+.wm-page button:focus-visible,.turn button:focus-visible{outline:2px solid #bba9ff;outline-offset:3px}
+.wm-output,.wm-note{background:#101825;border:1px solid var(--line);border-radius:13px;padding:17px;color:#9cacc2;font:inherit;font-size:11px;line-height:1.8;margin:14px 0 0;overflow-wrap:anywhere}
+.wm-note+.wm-grid{margin-top:14px}
+.wm-output{min-height:84px;white-space:pre-wrap;color:#c2cee1}
+#page-sessions .wm-page,#page-starred .wm-page{max-width:1100px}
+.wm-grid>p{font-size:11px;line-height:1.8;color:#9cacc2}
+.runtime-indicator.ready .runtime-indicator-dot{background:var(--green);box-shadow:0 0 8px #66d5a255}
+.turn .message.browser-reply{white-space:pre-wrap}
+.turn .browser-reply .learn-inline,.turn .browser-reply button{white-space:normal}
+#page-settings .runtime-settings p{line-height:1.7}
+@media(max-width:760px){
+  .wm-page .wm-head{display:block}
+  .wm-head>.primary-button,.wm-head>.learn-controls{margin-top:10px}
+  .wm-grid{grid-template-columns:1fr}
+  .wm-card>p,.wm-grid>p,.wm-card button{font-size:12px}
+}
+
+#wmDialog{box-sizing:border-box;width:min(450px,92vw);max-height:90vh;overflow:auto;background:#101825;color:var(--text);border:1px solid #30384b;border-radius:16px;margin:auto;padding:23px;box-shadow:0 12px 60px #0009}
+#wmDialog::backdrop{background:#04060ed1}
+#wmDialog h2{font-size:21px;letter-spacing:-.04em;line-height:1.2;margin:9px 0 22px;overflow-wrap:anywhere}
+#wmDialog label{display:grid;gap:7px;font-size:11px;color:#b3c0d8;margin:14px 0}
+#wmDialog input,#wmDialog textarea{font:inherit;font-size:13px;line-height:1.65;resize:vertical;color:var(--text);background:#090f19;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+#wmDialog :focus-visible{outline:1px solid var(--violet)}
+.wm-actions{display:flex;justify-content:flex-end;gap:8px}
+#wmDialog button{font-size:11px}

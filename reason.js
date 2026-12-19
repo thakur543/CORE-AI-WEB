@@ -1,0 +1,116 @@
+// Bounded local tools. No evaluation of user code or access to the network.
+'use strict';
+const CoreReason=(()=>{
+  const result=(text,mode='Calculation')=>({text,mode});
+  const fmt=x=>Number(x.toPrecision(13)).toString();
+  const parseNum=x=>Number(x);
+  function calc(text,history=[]){
+    let s=text.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:please )?(?:calculate|solve|evaluate|compute|how much is|what is|what's|find)\s+/,'').trim();
+    const follow=s.match(/^(?:now |then )?(add|subtract|multiply|divide) (?:it |that |the result )?(?:by )?(-?\d+(?:\.\d+)?)(?: (?:to|from) (?:it|that))?$/);
+    if(follow&&history.length){
+      const prev=calc(history.at(-1),[]);
+      if(prev&&Number.isFinite(Number(prev.text)))s=prev.text+({add:'+',subtract:'-',multiply:'*',divide:'/'}[follow[1]])+follow[2];
+    }
+    const percent=s.match(/^(-?\d{1,10}(?:\.\d+)?)\s*(?:%|percent) (?:of|on) (-?\d{1,10}(?:\.\d+)?)$/);
+    if(percent)return result(fmt(Number(percent[1])*Number(percent[2])/100));
+    const eq=s.replace(/\s+/g,'').match(/^([+-]?(?:\d{1,9}(?:\.\d+)?)?)\*?x([+-]\d{1,9}(?:\.\d+)?)?=(-?\d{1,9}(?:\.\d+)?)$/);
+    if(eq){
+      const a=eq[1]==='-'?-1:Number(eq[1].replace(/^\+$/,'')||1),b=Number(eq[2]||0),c=Number(eq[3]);
+      if(a===0)return result(c===b?'Every value of x works.':'This equation has no solution.','Linear equation');
+      const residual=c-b;
+      if(!Number.isFinite(residual/a))return;
+      return result('x = '+fmt(residual/a)+'\n\n'+(b?'Move the constant to the other side to get '+fmt(a)+'x = '+fmt(residual)+'. ':'')+'Divide both sides by '+fmt(a)+'.','Linear equation');
+    }
+    const list=s.match(/^(mean|average|sum|median|minimum|maximum|product) (?:of )?\[?((?:-?\d{1,9}(?:\.\d+)?(?:,\s*| and | )){1,60}-?\d{1,9}(?:\.\d+)?)\]?$/);
+    if(list){
+      const xs=list[2].split(/,\s*| and | /).map(parseNum).sort((a,b)=>a-b);
+      const n=xs.length,sum=xs.reduce((a,b)=>a+b),mid=Math.floor(n/2);
+      const value={mean:sum/n,average:sum/n,sum,median:n%2?xs[mid]:(xs[mid]+xs[mid-1])/2,minimum:xs[0],maximum:xs[n-1],product:xs.reduce((a,b)=>a*b)}[list[1]];
+      if(Number.isFinite(value))return result(fmt(value));
+    }
+    s=s.replace(/(\d)\s*x\s*(?=\d)/g,'$1*').replace(/\bplus\b/g,'+').replace(/\bminus\b/g,'-').replace(/\b(?:multiplied by|times|x)\b/g,'*')
+      .replace(/\bdivided by\b/g,'/').replace(/[×]/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/\*\*/g,'^').replace(/=$/,'');
+    if(s.length>180||!/^[\d\s().+*/^-]+$/.test(s)||!/[+*/^-]/.test(s))return;
+    const tok=s.match(/\d+(?:\.\d+)?|\.\d+|[()+*/^-]/g)||[];
+    if(tok.length>80||tok.join('')!==s.replace(/\s/g,''))return;
+    let i=0;
+    const check=n=>{if(!Number.isFinite(n)||Math.abs(n)>1e13)throw Error('Use smaller finite values.');return n;};
+    function atom(){
+      const t=tok[i++];
+      let n;
+      if(t==='('){
+        n=expr();if(tok[i++]!==')')throw Error('Close the parentheses in the expression.');
+      }else{
+        if(t==='-'||t==='+')return (t==='-'?-1:1)*atom();
+        if(!t||!Number.isFinite(Number(t)))throw Error('Check the numbers and operators in the expression.');
+        n=check(Number(t));
+      }
+      if(tok[i]==='^'){
+        i++;const power=atom();
+        if(!Number.isInteger(power)||Math.abs(power)>20)throw Error('Use an integer exponent between −20 and 20.');
+        n=check(n**power);
+      }
+      return n;
+    }
+    function term(){
+      let n=atom();
+      while(['*','/'].includes(tok[i])){
+        const op=tok[i++],rhs=atom();
+        if(op==='/'&&!rhs)throw Error('Division by zero is undefined.');
+        n=check(op==='*'?n*rhs:n/rhs);
+      }
+      return n;
+    }
+    function expr(){
+      let n=term();
+      while(['+','-'].includes(tok[i])){
+        const op=tok[i++],rhs=term();
+        n=check(op==='+'?n+rhs:n-rhs);
+      }
+      return n;
+    }
+    try{const n=expr();if(i===tok.length)return result(fmt(n));}catch(err){return result(err.message);}
+  }
+  function logic(text){
+    const s=text.trim().replace(/\s+/g,' ');
+    let m=s.match(/^all ([a-z]+) are ([a-z]+)\. some \2 are ([a-z]+)\. (?:does (?:this|that) (?:prove|mean)(?: that)?|can we conclude(?: that)?) some \1 are \3\?(?: (?:explain|why)(?: briefly)?[.?]?)?$/i);
+    if(m&&new Set(m.slice(1).map(x=>x.toLowerCase())).size===3)
+      return result('No. The '+m[3]+' '+m[2]+' could all be outside the group of '+m[1]+'. The statements do not establish an overlap.','Set reasoning');
+    m=s.match(/^([a-z]+) is (taller|older|faster|shorter|younger|slower) than ([a-z]+)\. \3 is \2 than ([a-z]+)\. who is (?:the )?(tallest|oldest|fastest|shortest|youngest|slowest)\??$/i);
+    if(m&&new Set([m[1],m[3],m[4]].map(x=>x.toLowerCase())).size===3){
+      const pair=[['taller','tallest','shortest'],['older','oldest','youngest'],['faster','fastest','slowest'],['shorter','shortest','tallest'],['younger','youngest','oldest'],['slower','slowest','fastest']].find(p=>p[0]===m[2].toLowerCase());
+      if(pair.includes(m[5].toLowerCase()))return result((pair[1]===m[5].toLowerCase()?m[1]:m[4])+' is the '+m[5]+'. The order from '+pair[1]+' to '+pair[2]+' is '+[m[1],m[3],m[4]].join(', ')+'.','Order reasoning');
+    }
+    m=s.match(/^(?:[a-z ]{1,42} (?:contains|holds|has|have)|there are) (\d{1,7}) ([a-z]+) ([a-z]+) and (\d{1,7}) ([a-z]+) \3\. how many \3 (?:are there )?(?:in total|altogether|in all)\?(?: explain(?: briefly)?\.?)?$/i);
+    if(m&&m[2].toLowerCase()!==m[5].toLowerCase()&&[m[2],m[5]].every(x=>/^(red|green|blue|yellow|orange|purple|black|white|pink|gray|grey|brown)$/i.test(x)))return result('There are '+(+m[1]+ +m[4])+' '+m[3]+' in total. Add the two groups to get '+m[1]+' + '+m[4]+' = '+(+m[1]+ +m[4])+'.','Word problem');
+    m=s.match(/^(?:if )?i have (\d{1,8}) ([a-z]+) and (lose|spend|give away|get|receive|buy) (\d{1,8})(?: more)?(?: \2)?[,.] how many \2 (?:remain|do i have(?: (?:left|now))?)\??$/i);
+    if(m){
+      const plus=/^(get|receive|buy)$/i.test(m[3]),n=+m[1]+Number(m[4])*(plus?1:-1);
+      if(n>=0)return result('You have '+n+' '+m[2]+' left. '+m[1]+(plus?' + ':' − ')+m[4]+' = '+n+'.','Word problem');
+    }
+    const index=s.match(/\b([a-zA-Z_]\w{0,35})\[(\d{1,6})\]/),len=s.match(/\b(?:list|array) (?:of|with|containing) (zero|one|two|three|four|five|six|seven|eight|nine|ten|\d{1,6}) (?:elements|items|values)\b/i);
+    if(index&&len&&/\bpython\b/i.test(s)){
+      const size=Number.isFinite(Number(len[1]))?Number(len[1]):'zero one two three four five six seven eight nine ten'.split(' ').indexOf(len[1].toLowerCase());
+      const valid=Number(index[2])<size;
+      return result('Python counts from zero. '+(size?'The nonnegative indexes go from 0 to '+(size-1)+'. ':'The list is empty. ')+index[0]+(valid?' is within that range.':' is out of range.')+'\n\nUse a length check to return None if the item is missing.\n\nvalue = '+index[0]+' if '+index[2]+' < len('+index[1]+') else None','Index analysis');
+    }
+  }
+  function passage(question,context){
+    const direct=question.match(/^(?:summarize|summarise|tl;dr|give me a summary of)(?: this)?\s*[:\n]\s*([\s\S]{20,})$/i);
+    const value=(direct?direct[1]:context||'').trim().slice(0,5000);
+    if(!value)return;
+    const lines=value.split(/(?<=[.!?])\s+|\n+/).map(x=>x.trim()).filter(t=>t.length>8&&!/^\[/.test(t));
+    const keys=t=>Array.from(new Set(CoreDecoder.words(t).filter(w=>w.length>3&&!/^(?:this|from|what|there|with|that|when|does|about|your|please|would|these|which|could|have|text|file|explain|tell|attached|review|summarize)$/.test(w))));
+    const summary=direct||/\b(?:summary|summari[sz]e|overview|key points|review)\b/i.test(question);
+    const focus=keys(question),counts=new Map();
+    for(const line of lines)for(const k of keys(line))counts.set(k,(counts.get(k)||0)+1);
+    const best=lines.map((line,i)=>{
+      const ws=keys(line);
+      const value=ws.reduce((n,k)=>n+(summary?counts.get(k):focus.includes(k)?1:0),0);
+      return {line,i,score:value/Math.sqrt(1+ws.length)};
+    }).filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,summary?3:2).sort((a,b)=>a.i-b.i);
+    if(!best.length)return result('I could not find a matching passage in the excerpt. Try asking about a specific term.','Text search');
+    return result((summary?'Key sentences from your text':'Closest lines in your excerpt')+'\n\n'+best.map(r=>'• '+r.line.slice(0,420)).join('\n\n'),'Extractive reading');
+  }
+  return {calc,logic,passage};
+})();

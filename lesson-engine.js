@@ -76,7 +76,7 @@
     }
     const ask=queryLabel(q);
     if(ask) return {kind:'ask',label:ask};
-    if(/^(?:i want to (?:know|ask|find out|understand)|i (?:use|like|prefer) .+[,;] (?:can|please|how))\b/i.test(q))return null;
+    if(/^(?:i want to (?:know|ask|find out|understand|write|code|calculate|solve|implement|generate|create|build|develop)|i (?:use|like|prefer) .+[,;] (?:can|please|how))\b/i.test(q))return null;
     const p=statement(q);
     return p?{kind:'offered',...p}:null;
   }

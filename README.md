@@ -1,8 +1,33 @@
-# CORE AI browser workspace
+# CORE AI Web 0.9.8
 
-Open the [CORE AI workspace](https://thakur543.github.io/CORE-AI-WEB/). The site serves the browser application. The computer running CORE AI supplies the actual model. No model checkpoint or training data belongs in the public website.
+## Use CORE AI in a browser
 
-## Local learning in 0.9.7
+Open [CORE AI Web](https://thakur543.github.io/CORE-AI-WEB/). The site selects **Browser** on each visit. Wait for **BROWSER · READY**. Reload with Ctrl+F5 once if the footer still shows an older release. No BAT file, sign-in task, API key or local network permission is needed. An internet connection is required to load the site and uncached model files. The loaded models run inside the page's worker. Closing that tab ends its worker.
+
+Try these prompts in Assistant.
+
+- “HII” or “What is an API?”
+- “Solve 3x + 4 = 19”
+- “Write a Python function to sum the squares of even numbers in a list.” Then ask “Now in JavaScript.”
+- “What do you remember about me?”
+
+Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser never runs user code or generated code. Test generated code before using it. The browser does not have live search, unrestricted agent execution, general purpose reasoning or reliable arbitrary code generation.
+
+### How automatic startup works
+
+A dedicated worker fetches two release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 906,438 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
+
+| Engine | How it starts | What it uses |
+| --- | --- | --- |
+| Browser | Automatically on the hosted site | Two native CORE-LM models with 449,344 answer and 120,576 coding parameters |
+| Desktop | Optional local launcher | 0.9.5 answer and coding models, 535,168 parameters combined |
+| Research | Explicit local preview only | Independent 515,956,224-parameter training experiment |
+
+The published browser files contain inference weights, tokens and checks for fixed public product examples. They are a fresh build from random weights. Personal chat data, project folders, private lessons, research checkpoints, training logs and optimizer state are excluded. The public model files can be downloaded by anyone. No chat is sent to a model server in Browser mode. Attachments stay in the browser unless you choose another engine. Browser agents process the task text only. Desktop prompt instructions and extensions depend on what the chosen model can interpret.
+
+Agent Studio, Plugin Hub, MCP Connections, Knowledge & Memory, Recent sessions and Starred sessions share the Projects typography and card styles. The modal dialogs for task profiles and connections use the workspace theme.
+
+## Local learning
 
 1. Open **Knowledge & Memory → Create profile** before saving details you want to keep. Use a unique name and a strong passphrase of at least 12 characters. Open **Unlock** on later visits. Temporary mode clears its facts when you reload or leave the page.
 2. Say **Remember that my project is CORE AI**. Choose **New thread** and ask **What am I building?**. Try **What do you remember about me?** or **Forget my project**. Explicit requests save a fact. Ordinary statements like “My editor is VS Code” offer a preview. Turn on **Learn simple facts** to skip approval for recognized statements. Avoid sensitive messages.
@@ -12,7 +37,7 @@ Open the [CORE AI workspace](https://thakur543.github.io/CORE-AI-WEB/). The site
 
 ### What learning means here
 
-The browser stores facts by label. It matches approved questions exactly and ranks very close wordings using word and word-pair TF-IDF vectors, with checks for content words and ambiguity. It can still miss a paraphrase or match the wrong question. Add explicit alternatives when precision matters. These records increase the number of things CORE can recall. The browser does not rewrite model weights. For unsupported prompts the checked local assistant is still needed.
+The browser stores facts by label. It matches approved questions exactly and ranks very close wordings using word and word-pair TF-IDF vectors, with checks for content words and ambiguity. It can still miss a paraphrase or match the wrong question. Add explicit alternatives when precision matters. These records increase the number of things CORE can recall. The browser does not rewrite model weights. Unfamiliar questions can require clarification or an approved lesson.
 
 ### Privacy and backups
 
@@ -20,18 +45,15 @@ Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations a
 
 Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore** needs the original name, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. **Copy earlier chats** is optional and for your own old history only. It leaves the older, unencrypted database intact. Secret and personal-text filters are limited heuristics. Check exported content yourself.
 
-The app handles memory queries locally and excludes those turns and reopened history from model prompts. Ordinary chat still sends your current message, recent ordinary turns and any enabled attachments, project context or extensions to the selected runtime. Check your runtime and permissions first. The hosted site cannot run the Python model by itself.
+The app handles memory queries locally and excludes those turns and reopened history from model prompts. In Browser mode, inference runs in this browser. In Desktop or paired mode, ordinary messages, recent ordinary turns and selected excerpts can reach that endpoint. Check permissions first.
 
-## Connect version 0.9.7
+## Desktop connection
 
-1. Extract the matching CORE AI 0.9.7 Windows bundle. Run INSTALL.bat once.
-2. For local use, run START-CORE-AI.bat. Open http://127.0.0.1:39326/ and keep the terminal open.
-3. For GitHub Pages, close the 39326 local window first and use CONNECT-GITHUB.bat instead. Allow loopback access for the site. That option grants the entire thakur543.github.io origin access to health and generation. Use the local path for private material.
-4. In Runtime settings, check both 0.9.5 run names. The first successful reply changes the badge to INFERENCE OK. If you still see the older footer, reload the page without the browser cache.
+For optional desktop chat run CONNECT-GITHUB.bat on the same computer, choose Desktop in Runtime settings and allow loopback access for the trusted site. This grants the entire thakur543.github.io origin access to the health and generation routes. For a local-only installation use START-CORE-AI.bat and open http://127.0.0.1:39326/ instead. Never run both launchers at once. The local-only research preview stays separate. Use a fresh installation folder for upgrades.
 
-The active assistant uses the checked small answer and coding pair. The 515,956,224-parameter model is an experiment. Training is explicit and local. Runtime settings shows saved steps. Raw research output is available only from the same local origin, never on the hosted page. It cannot replace the chat model. Browser memory is isolated by origin. There is no automatic transfer of sessions from the hosted site to the local address.
+## Evaluation limits
 
-The 39325 private chat launcher rejects this site's requests. The integrated service uses 39326. The default never starts the old WSL helper or falls back to an unrelated checkpoint. Select **Legacy WSL service** explicitly in Runtime settings to use the previous 39321 setup. Phone pairing and its tunnel are separate legacy features.
+The raw browser decoder reproduced 134 of 160 practiced answer targets and 96 of 96 normalized function targets. The complete assistant matched 102 of the answer references exactly, declined 49 and gave 9 other replies. The checked coding tests covered 36 Python and 36 JavaScript cases. These are narrow project tests. They do not establish general intelligence or unrestricted programming ability.
 
 ## Legacy WSL installation and historical notes
 

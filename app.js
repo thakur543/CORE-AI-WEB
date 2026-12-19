@@ -6,15 +6,17 @@
   const LEGACY = 'http://127.0.0.1:39321';
   const isLocalWorkspace = ['http://localhost:39326',INTEGRATED].includes(location.origin);
   const choice = $('#runtimeChoice');
-  choice.value = !isLocalWorkspace && localStorage.getItem('coreai.runtime096')==='legacy' ? 'legacy' : 'integrated';
+  choice.value = isLocalWorkspace ? 'integrated' : 'browser';
+  function inBrowser(){return !remoteMode && choice.value==='browser';}
+  let browserFailure='';
   function base() { return choice.value==='legacy' ? LEGACY : (isLocalWorkspace ? location.origin : INTEGRATED); }
   function integrated() { return !remoteMode && choice.value==='integrated'; }
   let requestNumber = 0, verifiedRun = '';
   function offlineHelp() {
+    if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.7 in Runtime settings to use the checked chat models.';
-    return isLocalWorkspace ? 'Local service on 39326 is offline. Run START-CORE-AI.bat and keep it open.' :
-      'Cannot reach CORE AI on 39326. Run CONNECT-GITHUB.bat, keep it open and allow loopback access. Or use START-CORE-AI.bat for the local page.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.8 in Runtime settings to use the checked chat models.';
+    return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
     requestNumber++;
@@ -61,10 +63,32 @@
     const el = $('#toast'); el.textContent = message; el.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
   }
+  function browserStatus(data) {
+    const ready=Boolean(data?.loaded);
+    const state=ready?(inferenceVerified?'INFERENCE OK':'READY'):(browserFailure?'RETRY':'LOADING');
+    $('#runtimeLabel').textContent='BROWSER · '+state;
+    $('#engineStatus').textContent=state;
+    $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
+    $('#pulseModel').textContent=ready?'CORE-LM 0.9.8':'Browser engine';
+    $('#pulseCaption').textContent=ready?'Two models verified on this device':offlineHelp();
+    $('#pulseProvider').textContent='IN BROWSER';
+    $('#coreLmEndpointText').textContent='On this device · no loopback connection';
+    $('#coreLmStatusLine').textContent=ready?'Verified both models. Browser mode uses a small, independent CORE-LM with a limited range of topics.':offlineHelp();
+    $('#activeCheckpoints').textContent=ready?'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters across two models\nAnswers · '+data.run_id+'\nCode · '+data.coding.run:'';
+    $('#researchTraining').textContent='Select Desktop to check the separate 515,956,224-parameter research model. It is inactive in browser chat.';
+    $('#researchPreview').hidden=true;
+    $('#startCoreLmFromChrome').hidden=true;
+    $('.local-card').classList.toggle('runtime-online',ready);
+    $('#connectCoreLmButton').textContent=browserFailure?'Retry browser':'Check status';
+    choice.disabled=busy;
+  }
   function status(data) {
     connected = Boolean(data && data.ok);
     loaded = Boolean(data && data.loaded);
     if (!connected || !loaded || verifiedRun!==modelKey(data)) inferenceVerified = false;
+    $('.runtime-indicator').classList.toggle('ready',connected&&loaded);
+    if(inBrowser()){browserStatus(data);return;}
+    $('#connectCoreLmButton').textContent=remoteMode?'Check remote status':'Check status';
     const paired = integrated() && loaded && data?.contract==='core-workspace/1';
     $('#coreLmEndpointText').textContent=remoteMode?'Paired laptop':base();
     $('#activeCheckpoints').textContent=paired ?
@@ -74,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.7 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.8 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -251,6 +275,22 @@
   }
   async function checkRuntime(show=true) {
     const id=++requestNumber;
+    if(inBrowser()){
+      browserFailure='';
+      try{
+        const h=await window.BrowserLM.start();
+        if(!inBrowser())return null;
+        status(h);
+        if(show)toast('Browser models are ready.');
+        return h;
+      }catch{
+        if(inBrowser()){
+          browserFailure='Could not start the browser model. Refresh online, then retry in Runtime settings.';
+          status(null);if(show)toast(browserFailure);
+        }
+        return null;
+      }
+    }
     try {
       const r=await fetch(runtimeUrl('/health'),options('GET',{
         headers:runtimeHeaders(),signal:AbortSignal.timeout(6000)
@@ -262,7 +302,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.7 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.8 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -309,6 +349,19 @@
     $('#messages').scrollTop = $('#messages').scrollHeight;
     return content;
   }
+  function displayBrowserReply(el,reply){
+    el.textContent='';
+    el.classList.add('browser-reply');
+    if(reply.language||['form','jsEven','reverse','fizz','factorial'].includes(reply.topic)){
+      const pre=document.createElement('pre'),code=document.createElement('code');
+      code.textContent=reply.text;pre.append(code);el.append(pre);
+      const btn=document.createElement('button');btn.type='button';btn.className='secondary-button';
+      btn.textContent='Copy code';
+      btn.onclick=async()=>{try{await navigator.clipboard.writeText(reply.text);btn.textContent='Copied ✓';}catch{toast('Select the code and copy it manually.');}};
+      el.append(btn);
+    }else el.textContent=reply.text;
+    el.title=reply.mode;
+  }
   async function send(inputId) {
     const input = $(inputId);
     const message = input.value.trim();
@@ -341,9 +394,35 @@
       const personal=await window.CoreProfile.answer(requestText);
       if(!current())return;
       if(personal){
-        answer.textContent=personal.text;
+        answer.classList.add('browser-reply');answer.textContent=personal.text;
         history.push({role:'assistant',content:personal.text,private:true});
         window.CoreMemoryUI.attach(answer,requestText,personal.text,personal);
+        $('#messages').scrollTop=$('#messages').scrollHeight;
+        return;
+      }
+      if(inBrowser()){
+        answer.textContent=loaded?'Generating on this device…':'Loading browser models…';
+        const health=await checkRuntime(false);
+        if(!current()||!inBrowser())return;
+        if(!health?.loaded)throw Error(offlineHelp());
+        const project=$('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
+        const context=[attachmentContext,project].filter(Boolean).join('\n');
+        if(!current()||!inBrowser())return;
+        const previous=history.slice(-10,-1).filter(t=>!t.private&&t.role==='user').map(t=>t.content);
+        const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
+        if(!current()||!inBrowser())return;
+        displayBrowserReply(answer,result);
+        userTurn.private=Boolean(context);
+        history.push({role:'assistant',content:result.text,private:Boolean(context)});
+        if(!context){
+          window.CoreMemoryUI.attach(answer,requestText,result.text,null,true,result.mode);
+          if(!['Needs more information','Clarification'].includes(result.mode)){
+            try{await window.CoreProfile.log({threadId:thread,user:requestText,assistant:result.text});}
+            catch{toast('This answer could not be saved to history.');}
+          }
+        }else window.CoreMemoryUI.attach(answer,requestText,'',{source:result.mode});
+        if(!current())return;
+        verifiedRun=modelKey(health);inferenceVerified=true;status(health);
         $('#messages').scrollTop=$('#messages').scrollHeight;
         return;
       }
@@ -408,7 +487,7 @@
       if(!current())return;
       let message = e.message || 'CORE-LM request failed.';
       if(e.name==='TimeoutError') message='Generation timed out. Check Runtime settings and retry.';
-      if (e instanceof TypeError || /failed to fetch|networkerror/i.test(message)) {
+      if (!inBrowser() && (e instanceof TypeError || /failed to fetch|networkerror/i.test(message))) {
         inferenceVerified = false;
         let health = null;
         try { health = await checkRuntime(false); } catch {}
@@ -752,12 +831,22 @@
   }
 
   async function generateWithCoreLM(payload) {
+    const pageGeneration=window.CoreProfile.current(),browser=inBrowser();
     const health = await checkRuntime(false);
+    if(pageGeneration!==window.CoreProfile.current()||browser!==inBrowser())throw Error('Runtime changed. Try again.');
+    if(browser){
+      if(!health?.loaded)throw Error(offlineHelp());
+      const question=payload?.task||payload?.prompt||'';
+      if(window.LessonEngine.secret.test(question))throw Error('Remove credentials before running this task.');
+      const result=await window.BrowserLM.ask({question});
+      if(pageGeneration!==window.CoreProfile.current()||!inBrowser())throw Error('Session changed.');
+      return result.text;
+    }
     if (!health?.ok || !health.loaded) throw new Error('CORE-LM is not ready. Start the local runtime and load a checkpoint first.');
     const url=runtimeUrl('/generate');
     const response = await fetch(url, options('POST', {
       headers: runtimeHeaders({'Content-Type':'application/json'}),
-      body: JSON.stringify(payload || {}),
+      body: JSON.stringify({prompt:payload?.prompt,max_new_tokens:180,temperature:.65,top_k:20}),
       signal: AbortSignal.timeout(180000)
     }));
     const data = await response.json().catch(() => ({}));
@@ -889,12 +978,12 @@
   });
   choice.addEventListener('change',()=>{
     newThread();
-    if(!isLocalWorkspace) localStorage.setItem('coreai.runtime096',choice.value);
+    browserFailure='';
     resetConnection(); checkRuntime(true);
   });
   $('#connectCoreLmButton').addEventListener('click',()=>checkRuntime(true));
   $('#startCoreLmFromChrome').addEventListener('click',async()=>{
-    if(integrated()||remoteMode) return;
+    if(choice.value!=='legacy'||remoteMode) return;
     try { await callLocalController('start'); if(!integrated()&&!remoteMode) await checkRuntime(true); }
     catch(error) { toast(error.message); }
   });
@@ -919,6 +1008,7 @@
     $('#attachmentInput').value='';
     updateRemoteUi();resetConnection();
     // Project editors are independent. Do not close or discard unsaved edits.
+    const agentOutput=$('#wm-agent-output');if(agentOutput)agentOutput.textContent='';
     if(!busy)checkRuntime(false);
   });
 
@@ -976,8 +1066,8 @@
   // Never start a legacy checkpoint while probing the integrated service.
   async function connect() {
     const first=await checkRuntime(false);
-    if(first?.loaded || remoteMode) return;
-    if(!integrated() && choice.value==='legacy'){
+    if(first?.loaded || remoteMode || inBrowser()) return;
+    if(choice.value==='legacy'){
       try {
         await callLocalController('start');
         if(!integrated()&&!remoteMode) await checkRuntime(true);
