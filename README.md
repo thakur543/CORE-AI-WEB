@@ -1,4 +1,4 @@
-# CORE AI Web 0.9.8
+# CORE AI Web 0.9.9
 
 ## Use CORE AI in a browser
 
@@ -11,9 +11,25 @@ Try these prompts in Assistant.
 - “Write a Python function to sum the squares of even numbers in a list.” Then ask “Now in JavaScript.”
 - “What do you remember about me?”
 
-Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser never runs user code or generated code. Test generated code before using it. The browser does not have live search, unrestricted agent execution, general purpose reasoning or reliable arbitrary code generation.
+Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser displays general code replies as text. Only the site builder’s fixed interaction script runs inside its isolated previews. Test generated code before using it. The browser does not have live search, unrestricted agent execution, general purpose reasoning or reliable arbitrary code generation.
 
-### How automatic startup works
+### Create and download a website
+
+In **Assistant**, type **can u create a website** or use the **Build a website** quick action and send the suggested brief. An open-ended request starts with a sample design studio. More specific examples include the following.
+
+- Build a dark blue website for a coffee shop called Moon Bean with a menu, gallery and FAQ.
+- Create a developer portfolio for Rajveer with projects and a contact form. Skills: HTML, CSS, Python.
+- Make an online sneaker store named Dash with a cart and search. Products: Sprint ₹1999, Pace ₹2499.
+
+Try a follow-up like **Make it light, change the colour to #117755 and remove the gallery**. You can also say **Rename it to River House**, **Set the headline to "Made in Jaipur"** or **Add pricing, a theme toggle and an FAQ**. A fresh website request starts another draft. An edit uses the latest successful version in this thread.
+
+The builder generates a self-contained index.html with HTML, CSS, JavaScript and inline SVG artwork. Open **Preview**, **Phone**, **Expand**, **View code**, **Copy code** or **Download HTML** in the result. The downloaded file opens in a browser without CORE AI, a server or internet access. Review the sample content and prices before publishing. Download before reloading, starting another thread or locking your profile. Drafts live only in the current page. They are excluded from model prompts, training and saved chats. Only the typed brief is supported. Attachments and project files are excluded.
+
+The site builder is a deterministic tool with a collection of layouts, sections and editable fields. It reads common English phrases, colour names, hex colours, quoted headlines, brand names, lists of items and prices, plus an optional public contact email. It may miss details, choose a default theme or use sample text and illustrations. The underlying CORE-LM models are unchanged. The builder produces responsive one-page sites. Forms prepare drafts, and any cart calculates a local subtotal. Publishing, payment processing, user accounts, remote data, email delivery and server-side features require separate development.
+
+Each response checks the source and runs the exact same document in two temporary sandboxed frames at 360 and 1280 CSS pixels. **View checks** lists the results. The checks cover markup, section links, visible navigation, overflow and available interactions such as draft validation, search, cart actions and FAQ expansion. A failed test prevents a verified download. These checks do not establish factual accuracy, complete accessibility, support for every device or fitness for production. The sandbox has an opaque origin, no parent DOM access and a content policy that permits only the fixed action script by its digest. Prompt values are text and validated theme inputs. Editing the exported script by hand requires updating its digest in the document policy.
+
+## How automatic startup works
 
 A dedicated worker fetches two release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 906,438 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
 

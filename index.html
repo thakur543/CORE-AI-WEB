@@ -7,9 +7,10 @@
 <meta name="description" content="CORE AI — your local-first personal intelligence workspace.">
 <title>CORE AI — Assistant & Code Workspace</title>
 <link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
-<link rel="stylesheet" href="./styles.css?v=0.9.8">
-<link rel="stylesheet" href="./workspace-modules.css?v=0.9.8">
-<link rel="stylesheet" href="./learning.css?v=0.9.8">
+<link rel="stylesheet" href="./styles.css?v=0.9.9">
+<link rel="stylesheet" href="./workspace-modules.css?v=0.9.9">
+<link rel="stylesheet" href="./learning.css?v=0.9.9">
+<link rel="stylesheet" href="./site-ui.css?v=0.9.9">
 </head>
 <body>
 <div class="app-shell">
@@ -97,7 +98,7 @@
           <div class="section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>Choose a direction</h2></div><span class="section-note">Your workspace, your workflow</span></div>
           <div class="quick-grid">
             <button class="quick-card" data-prompt="What is the difference between AI and machine learning?"><span class="quick-icon violet">⌕</span><span class="quick-title">Explain a concept</span><span class="quick-desc">Compare AI and machine learning.</span><span class="quick-arrow">↗</span></button>
-            <button class="quick-card" data-prompt="Solve 3x + 4 = 19"><span class="quick-icon violet">⌕</span><span class="quick-title">Solve an equation</span><span class="quick-desc">See the steps behind the answer.</span><span class="quick-arrow">↗</span></button>
+            <button class="quick-card" data-prompt="Create a dark blue website for a coffee shop called Moon Bean with a menu, gallery and FAQ."><span class="quick-icon violet">◩</span><span class="quick-title">Build a website</span><span class="quick-desc">Preview, test and download a site.</span><span class="quick-arrow">↗</span></button>
             <button class="quick-card" data-prompt="Write a Python function to sum the squares of even numbers in a list."><span class="quick-icon cyan">⌘</span><span class="quick-title">Write a function</span><span class="quick-desc">Combine a filter, a calculation and a sum.</span><span class="quick-arrow">↗</span></button>
             <button class="quick-card" data-prompt="What do you remember about me?"><span class="quick-icon amber">▥</span><span class="quick-title">Review memory</span><span class="quick-desc">Check facts saved in this profile.</span><span class="quick-arrow">↗</span></button>
           </div>
@@ -207,18 +208,24 @@
       <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>PRIVACY & PERMISSIONS</h3><p>The local controller and remote gateway bind only to 127.0.0.1. Remote mode uses an outbound HTTPS tunnel to a separate fixed-endpoint gateway protected by a random pairing token.</p><span class="enabled-tag">● CORS ORIGIN RESTRICTED</span></div>
     </div></div></section>
 
-    <footer class="app-footer"><span>CORE AI <b>WEB 0.9.8 · BROWSER INFERENCE</b></span><span>BUILT LOCAL-FIRST <i>·</i> YOUR DATA STAYS YOURS</span></footer>
+    <footer class="app-footer"><span>CORE AI <b>WEB 0.9.9 · SITE BUILDER</b></span><span>BUILT LOCAL-FIRST <i>·</i> YOUR DATA STAYS YOURS</span></footer>
   </main>
 </div>
 <input id="attachmentInput" type="file" hidden multiple accept=".txt,.md,.markdown,.csv,.json,.js,.cjs,.mjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.xml,.yml,.yaml,.toml,.sql,.log,.sh,.ps1,.bat,.cmd">
 <div class="toast" id="toast" role="status"></div>
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
-<script src="./lesson-engine.js?v=0.9.8"></script>
-<script src="./profile.js?v=0.9.8"></script>
-<script src="./memory-ui.js?v=0.9.8"></script>
-<script src="./browser-runtime.js?v=0.9.8"></script>
-<script src="./app.js?v=0.9.8"></script>
-<script src="./workspace-modules.js?v=0.9.8"></script>
+<script src="./lesson-engine.js?v=0.9.9"></script>
+<script src="./profile.js?v=0.9.9"></script>
+<script src="./memory-ui.js?v=0.9.9"></script>
+<script src="./browser-runtime.js?v=0.9.9"></script>
+<script src="./site-plan.js?v=0.9.9"></script>
+<script src="./site-art.js?v=0.9.9"></script>
+<script src="./site-styles.js?v=0.9.9"></script>
+<script src="./site-actions.js?v=0.9.9"></script>
+<script src="./site-build.js?v=0.9.9"></script>
+<script src="./site-ui.js?v=0.9.9"></script>
+<script src="./app.js?v=0.9.9"></script>
+<script src="./workspace-modules.js?v=0.9.9"></script>
 </body>
 </html>

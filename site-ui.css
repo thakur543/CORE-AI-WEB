@@ -1,0 +1,50 @@
+/* Generated sites have an opaque origin. Only the surrounding controls use CORE styles. */
+.site-test { position:fixed; z-index:-1; top:0; right:110%; height:840px; border:0; opacity:0; pointer-events:none }
+.site-reply { min-width:0 }
+.site-card, .site-dialog { color:#e8ecfa; background:#0d1320; border:1px solid #2c354a; border-radius:16px; overflow:hidden }
+.site-card { margin:12px 0; box-shadow:0 12px 36px #0002; container-type:inline-size }
+.site-status, .site-title, .site-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:space-between }
+.site-status { padding:14px 17px 0; font-size:11px; color:#a9b6cd }
+.site-kind { font-size:10px; font-weight:700; letter-spacing:.13em; color:#b9adff }
+.site-success { color:#83e7b4; font-weight:600 }
+.site-title { padding:6px 17px 14px }
+.site-name { display:block; letter-spacing:-.02em; font-size:19px; line-height:1.4; overflow-wrap:anywhere }
+.site-file, .site-note, .site-hint, .site-report { font-size:12px; line-height:1.6; color:#a2b1c9 }
+.site-toolbar { padding:9px 12px; justify-content:flex-start; gap:5px; background:#111b2c; border-block:1px solid var(--line) }
+.site-control { color:#c7d3ec; border:1px solid #34405a; font-weight:600; font-size:12px; line-height:1.4; padding:7px 11px; background:#161e2e; border-radius:8px }
+.site-control.main { padding:10px 15px; background:#bdaaff; border-color:#c8b6ff; color:#17112b }
+.site-control.tab { border-color:transparent; background:transparent }
+.site-control.tab[aria-pressed=true] { background:#2a2751; color:#d2c6ff }
+.site-control:hover { filter:brightness(1.2); border-color:#bba9ff }
+.site-space { flex:1 }
+.site-stage { background:#090e18; position:relative; overflow:hidden; height:clamp(320px,47vh,475px) }
+.site-stage iframe { position:absolute; inset:0 auto auto 0; border:none; max-width:none; transform-origin:top left; background:#faf9f5 }
+.site-stage[hidden], .site-control[hidden], .turn .message .site-code[hidden] { display:none }
+.site-report { border-top:1px solid var(--line); padding:11px 16px; background:#111a2a }
+.site-report summary { cursor:pointer; color:#c8baff; font-weight:600 }
+.site-report[open] summary { margin-bottom:9px }
+.site-note { padding:10px 16px }
+.turn .message pre.site-code { margin:0; height:clamp(320px,47vh,475px); border:0; border-radius:0; max-width:100%; white-space:pre; overflow:auto }
+.turn .message pre.site-code code { font-size:12px; white-space:pre }
+.site-dialog { margin:auto; padding:0; width:96vw; height:94dvh; max-width:96vw; max-height:94dvh; color-scheme:dark }
+.site-dialog[open] { display:flex; flex-direction:column }
+.site-dialog .site-toolbar { gap:10px }
+.site-dialog .site-name { flex:1; font-size:16px }
+.site-dialog::backdrop { background:rgba(3,6,12,.84); backdrop-filter:blur(4px) }
+.site-stage.full { flex:1; min-height:0 }
+@container(max-width:480px) {
+  .site-toolbar { gap:4px; padding:7px }
+  .site-control { font-size:11px; padding:7px }
+  .site-title { padding:10px 12px }
+  .site-status { padding:10px 12px 0 }
+  .site-title .main { width:100% }
+}
+@media(max-width:600px) {
+  .site-dialog .site-name { flex-basis:100% }
+  .site-dialog .site-toolbar { gap:5px }
+  .site-dialog .site-control { font-size:11px; padding:8px }
+  .turn.assistant:has(.site-reply) { grid-template-columns:minmax(0,1fr); gap:0 }
+  .turn.assistant:has(.site-reply) .turn-avatar { display:none }
+  #page-command.chat-active .chat-head h2 { overflow-wrap:anywhere }
+  .chat-head button { flex:none }
+}

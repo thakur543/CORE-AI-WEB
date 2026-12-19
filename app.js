@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.8 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.9 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.8 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.9 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -302,7 +302,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.8 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.9 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -391,6 +391,24 @@
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
     try {
+      // A website brief is a local tool request. Keep drafts out of memory and model prompts.
+      const site=window.CoreSites?.request(requestText);
+      if(site){
+        let summary;
+        if(sentAttachments.length){
+          summary='The website builder uses the text of your message. Please describe the site without attachments. No file was included.';
+          answer.textContent=summary;
+        }else if(window.LessonEngine.secret.test(requestText)){
+          summary='Please remove any credentials or sensitive identifiers from the site description before building a downloadable page.';
+          answer.textContent=summary;
+        }else{
+          summary=await window.CoreSites.create(answer,site,toast,current);
+        }
+        if(!current())return;
+        history.push({role:'assistant',content:summary,private:true});
+        answer.scrollIntoView?.({block:'start'});
+        return;
+      }
       const personal=await window.CoreProfile.answer(requestText);
       if(!current())return;
       if(personal){
@@ -520,7 +538,7 @@
       choice.disabled=remoteMode;
       $('#sendButton').disabled = false;
       $('#followupSend').disabled = false;
-      input.focus();
+      input.focus({preventScroll:answer.classList.contains('site-reply')});
     }
   }
   let projectRootHandle = null;
@@ -893,6 +911,7 @@
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
       if(member!==window.CoreProfile.current())return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
+      window.CoreSites?.reset();
       history = [];
       threadId = items[0].threadId || threadKey || newThreadId();
       $('#messages').replaceChildren();
@@ -988,6 +1007,7 @@
     catch(error) { toast(error.message); }
   });
   function newThread(){
+    window.CoreSites?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
     attachments.splice(0, attachments.length); renderAttachments();
