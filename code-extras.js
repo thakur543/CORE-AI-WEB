@@ -2,6 +2,18 @@
 (() => {
   'use strict';
   const examples={
+    json:{
+      request:/\b(?:parse|decode|read|load|parsing|deserialize)\b.{0,28}\bjson\b|\bjson (?:parse|parsing|decoding)\b/i,
+      text:'Parse a JSON string and read its name field. Use valid JSON with double quotes. Handle parsing errors when the input comes from outside your program.',
+      Python:`import json
+
+text = '{"name": "Asha", "active": true}'
+data = json.loads(text)
+print(data["name"])  # Asha`,
+      JavaScript:`const text = '{"name": "Asha", "active": true}';
+const data = JSON.parse(text);
+console.log(data.name); // Asha`
+    },
     binary:{
       request:/\bbinary search\b/i,
       text:'Search an ascending list in O(log n) time. Return a zero-based index, or -1 if the target is missing.',
@@ -121,6 +133,7 @@ std::vector<int> bubbleSort(std::vector<int> a) {
     const ids=follow?[previous]:Object.keys(examples).filter(k=>examples[k].request.test(q));
     if(ids.length!==1||!Object.hasOwn(examples,ids[0]))return null;
     const key=ids[0],example=examples[key],language=lang||'Python';
+    if(!example[language]||key==='json'&&/\b(?:file|files|jsonl|nested|csv|array|stream|request|api|url|response|object to|write to|loop|invalid|exception|error|yaml|xml)\b/i.test(q))return null;
     return {mode:'Local example · '+language,text:example.text,code:example[language],example:key};
   }
   window.CoreCodeExtras=Object.freeze({solve});

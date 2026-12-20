@@ -6,6 +6,7 @@
     web:'https://api.mwmbl.org/api/v2/search/',
     places:'https://geocoding-api.open-meteo.com/v1/search',
     forecast:'https://api.open-meteo.com/v1/forecast',
+    news:'https://api.gdeltproject.org/api/v2/doc/doc',
     stack:'https://api.stackexchange.com/2.3/'
   };
   const space=s=>String(s||'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\s]+/g,' ').trim();
@@ -29,12 +30,12 @@
     if(!q || q.length>240 || /[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(q) || engine.secret.test(q) || engine.intent(q))return false;
     // Exclude drafts, contact details, identifiers, addresses and raw code, even on explicit searches.
     if(/[\n\r`<>{}\\@]|https?:|(?:^|\s)(?:\/(?:home|users|mnt|etc|var|tmp)\/|[a-z]:\\)|www\.|localhost|\b(?:\d{1,3}\.){3}\d+\b|(?:\d[\s.-]?){8,}|\b\d{1,3}\.\d{3,}\b|[a-z0-9_=-]{28,}/i.test(q))return false;
-    if(/\b(?:my|mine|our|myself|i am|i['’]m|i live|i have|i use|i feel|we have|i was|near me|where am i|who am i|here|remember|memorize|forget|this chat|previous|earlier|repository|repo|attachment|uploaded|attached|screenshot|clipboard|private|confidential|passport|aadhaar|aadhar|pan card|ssn|phone number|home address|password|token|secret|credentials?|bank account|card number|patient|diagnosis|disease symptoms|contact details|email|phone|birthday|full name|postal address|zip code|social security|customer|invoice|transaction|profile|username|access key|workplace|prescription|salary|recovery phrase|ip address|cookie|file path|personal data|cvv|pin code|sensitive|suicid\w*|self harm|medical record|health record|sexual|intimate)\b/i.test(q))return false;
+    if(/\b(?:my|mine|our|myself|i am|i['’]m|i live|i have|i use|i feel|we have|i was|near me|where am i|who am i|here|remember|memorize|forget|this chat|last chat|personal|feedback|previous|earlier|repository|repo|attachment|uploaded|attached|screenshot|clipboard|private|confidential|passport|aadhaar|aadhar|pan card|ssn|phone number|home address|password|token|secret|credentials?|bank account|card number|patient|diagnosis|disease symptoms|contact details|email|phone|birthday|full name|postal address|zip code|social security|customer|invoice|transaction|profile|username|access key|workplace|prescription|salary|recovery phrase|ip address|cookie|file path|personal data|cvv|pin code|sensitive|suicid\w*|self harm|medical record|health record|sexual|intimate)\b/i.test(q))return false;
     if(/\b\d+\s+(?:[\p{L}.-]+\s+){0,4}(?:lane|street|st|road|rd|avenue|ave|boulevard|flat|apartment|block|sector)\b/iu.test(q))return false;
     return true;
   }
   const cache=new Map();
-  let nextWeb=0,stackBackoff=0;
+  let nextWeb=0,nextNews=0,stackBackoff=0;
   function reset(){cache.clear();}
   async function get(source,params,signal,path=''){
     if(!Object.hasOwn(urls,source)||path && (source!=='stack'||!/^search\/advanced$|^answers\/[1-9]\d*$/.test(path)))throw Error('Invalid provider');
@@ -46,6 +47,10 @@
     if(source==='web'){
       if(now<nextWeb)throw Error('Please wait a second between web searches.');
       nextWeb=now+1050;
+    }
+    if(source==='news'){
+      if(now<nextNews)throw Error('News search is cooling down.');
+      nextNews=now+5500;
     }
     if(source==='stack'&&now<stackBackoff)throw Error('Programming search is cooling down.');
     const ctrl=new AbortController();
@@ -77,7 +82,7 @@
     }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
   }
   const prefix=/^(?:(?:please |bro |can (?:u|you) |could (?:you|u) )*)(?:(?:(?:search|browse|look up|google)\s+(?:(?:the )?(?:web|internet|online|google)\s+)?|(?:check|find)\s+(?:on )?(?:the )?(?:web|internet|online|google)\s+)(?:for\s+)?|\/web\s+|web:\s*)/i;
-  const fresh=q=>/\b(?:news|current|currently|today|yesterday|tomorrow|latest|now|recent|recently|upcoming|tonight|live|next week|weather|price|president|ceo|prime minister|exchange rate|score|updated|this year|this week|release date)\b/i.test(q);
+  const fresh=q=>/\b(?:news|headlines|current(?! (?:in a circuit|flow|density|electricity))|currently|today|yesterday|tomorrow|latest|now|recent|recently|upcoming|tonight|live|next week|weather|price|president|ceo|prime minister|exchange rate|score|updated|this year|this week|release date)\b/i.test(q);
   const technical=q=>/\b(?:software|coding|code|programming|write a program|debug|syntax|python|numpy|pandas|react|javascript|typescript|java|kotlin|php|css|html|sql|git|golang|swift|nodejs|node\.js|rust|function|algorithm|api|compiler|object oriented|error|exception)\b|(?:^|\s)c(?:\+\+|#)/i.test(q);
   function terms(q){
     const clean=space(q).replace(prefix,'').replace(/^(?:please |bro |can (?:you|u) |could you )+/i,'')
@@ -88,8 +93,10 @@
   const ignore=new Set('for on the and to a do how its which when why was where who from an it about at in or of what is are as can help could would will give with tell my their latest today now show write create build implement generate example program code function'.split(' '));
   const words=s=>[...new Set((space(s).toLowerCase().match(/[\p{L}\p{N}+#]+/gu)||[]).filter(w=>!ignore.has(w)))];
   function relevance(query,text){
-    const keys=words(query),body=space(text).toLowerCase();
-    const found=keys.filter(k=>body.includes(k)||k.length>4&&body.includes(k.replace(/s$/,''))).length;
+    const keys=words(query);
+    const stem=k=>k.length>4?k.replace(/s$/,''):k;
+    const body=new Set(words(text).map(stem));
+    const found=keys.filter(k=>body.has(stem(k))).length;
     return keys.length?found/keys.length:0;
   }
   function sentence(extract,query){
@@ -118,22 +125,60 @@
       const url=safeLink(row.url||row.link);
       if(!url||seen.has(url))continue;
       const title=trim(plain(flatten(row.title)),115),snippet=trim(plain(flatten(row.content||row.extract||row.snippet||row.description)),340);
-      if(!title||relevance(query,title+' '+snippet)<.30)continue;
-      seen.add(url);found.push({title,snippet,url});
+      const score=relevance(query,title+' '+snippet);
+      if(!title||score<.6)continue;
+      seen.add(url);found.push({title,snippet,url,score:score+.45*relevance(query,title)});
     }
-    return found.slice(0,3);
+    return found.sort((a,b)=>b.score-a.score).slice(0,3);
+  }
+  // Dates are observation times in the news index, not guaranteed publication times.
+  async function headlines(query,signal){
+    const topic=query.replace(/\b(?:the|news|latest|headlines|recent|live|today|current|yesterday|breaking|this|week|please|from|about|show|give|me|for|updates?|right|now|what|is|are|on|in|and|happening)\b/gi,' ').replace(/[^\p{L}\p{N} ]/gu,' ').trim().replace(/\s+/g,' ');
+    if(topic.length<3||/\byesterday\b/i.test(query))return null;
+    const data=await get('news',{query:topic+' sourcelang:english',format:'json',mode:'artlist',timespan:'2d',maxrecords:25,sort:'datedesc'},signal);
+    const sources=[],domains=new Set(),summaries=[],now=Date.now();
+    for(const row of data.articles||[]){
+      const url=safeLink(row.url);
+      if(!url)continue;
+      const host=new URL(url).hostname.replace(/^www\./,'');
+      const title=trim(plain(row.title),155);
+      const iso=String(row.seendate).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,'$1-$2-$3T$4:$5:$6Z');
+      const seen=Date.parse(iso);
+      if(!Number.isFinite(seen)||seen>now+300000||now-seen>48*3600000||!title||relevance(topic,title)<.6||domains.has(host))continue;
+      if(/\btoday\b/i.test(query)&&new Date(seen).toDateString()!==new Date(now).toDateString())continue;
+      domains.add(host);
+      const at=new Date(seen).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+      summaries.push((sources.length+1)+'. '+title+' — '+at);
+      sources.push({title:'Article '+(sources.length+1),url});
+      if(sources.length===3)break;
+    }
+    if(!sources.length)return null;
+    return {mode:'Web · GDELT news',text:summaries.join('\n\n'),sources,
+      notice:'Local times show when GDELT indexed these headlines. Open the articles to check publication times and details.'};
   }
   async function coding(query,signal){
     const q=query.replace(/\b(?:please|write|create|generate|implement|example|program|code|function|to|for|in|a|an|how|can|i)\b/gi,' ').replace(/\s+/g,' ').trim();
     if(!q)return null;
-    const base={site:'stackoverflow',sort:'relevance',order:'desc',pagesize:4,accepted:'true',q};
+    const language=q.toLowerCase().match(/\b(?:python|javascript|typescript|java|kotlin|php|css|html|sql|rust|swift|react|pandas|numpy|node\.js)\b|c\+\+|c#/i)?.[0];
+    const base={site:'stackoverflow',sort:'relevance',order:'desc',pagesize:12,accepted:'true',q};
+    if(language)base.tagged=language;
     const questions=await get('stack',base,signal,'search/advanced');
-    const match=(questions.items||[]).find(it=>Number.isSafeInteger(it.accepted_answer_id)&&relevance(q,plain(it.title)+' '+it.tags?.join(' '))>=.6);
+    const troubleshooting=/\b(?:error|invalid|failed|won't|can't|cannot|doesn't|unable|issue|exception|problem|wrong|debug|fix)\b/i;
+    const weight=it=>{
+      const title=plain(it.title);
+      if(!Number.isSafeInteger(it.accepted_answer_id)||!title||it.score<0||
+         (language && !it.tags?.includes(language))||
+         (!troubleshooting.test(q)&&troubleshooting.test(title)))return 0;
+      const score=relevance(q,title+' '+it.tags?.join(' '));
+      if(score<.74)return 0;
+      return score+.4*relevance(q,title)+(/^how (?:do|can|to)/i.test(title)?.16:0)+Math.min(.14,Math.log10(1+(it.score||0))*.05);
+    };
+    const match=(questions.items||[]).map(item=>[item,weight(item)]).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1])[0]?.[0];
     if(!match)return null;
     const link='https://stackoverflow.com/a/'+match.accepted_answer_id;
     const data=await get('stack',{site:'stackoverflow',filter:'withbody'},signal,'answers/'+match.accepted_answer_id);
     const answer=data.items?.[0];
-    if(!answer?.body||answer.answer_id!==match.accepted_answer_id)return null;
+    if(!answer?.body||answer.answer_id!==match.accepted_answer_id||answer.score<0)return null;
     const text=plain(answer.body.replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi,' '));
     const block=answer.body.match(/<pre\b[^>]*>\s*<code(?: [^>]*)?>([\s\S]*?)<\/code>\s*<\/pre>/i)?.[1];
     const code=block&&block.length<2700?entities(block.replace(/<[^>]+>/g,'')).trim():'';
@@ -148,22 +193,26 @@
     const query=terms(raw);
     if(query.length<2||!words(query).length)return {mode:'Web search',text:'Add the subject you want me to look up. For example, try “Search the web for the James Webb Space Telescope”.'};
     const recent=fresh(raw),programming=technical(raw);
-    const [pages,sites,answer]=await Promise.all([
+    const wantsNews=/\b(?:news|headlines|breaking|latest updates?)\b/i.test(raw);
+    const [pages,sites,answer,news]=await Promise.all([
       recent?[]:encyclopedia(query,signal).catch(()=>[]),
       internet(query,signal).catch(()=>[]),
-      programming?coding(query,signal).catch(()=>null):null
+      programming&&!recent?coding(query,signal).catch(()=>null):null,
+      wantsNews?headlines(query,signal).catch(()=>null):null
     ]);
     if(signal.aborted)throw Error('Cancelled');
+    if(news)return news;
     if(answer)return answer;
     const article=pages[0],links=sites.filter(x=>x.url!==article?.url);
-    const refs=article?[article,...links.slice(0,2)]:links;
+    const refs=article?[article]:links;
+    if(recent&&links.length)return {mode:'Web · freshness unverified',text:'I found related pages, but couldn’t verify a current answer. Check the dates on these sources.',sources:links};
     if(article && article.score>=.63 && (!programming||links.length===0||article.score>=.95)){
       return {mode:'Web · Wikipedia',text:article.snippet,sources:[...refs,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
         notice:'Excerpt from '+article.title+'.'+(programming?' This is background material. I couldn’t verify a working implementation.':'')};
     }
-    const best=links.find(item=>item.snippet.length>35);
-    if(best)return {mode:'Web · Mwmbl',text:best.snippet,sources:[best,...links.filter(x=>x!==best).slice(0,2)],
-      notice:(recent?'Search excerpt. Check the source date before relying on it.':'Search excerpt from '+new URL(best.url).hostname+'.')+(programming?' No external code was run.':'')};
+    const best=links.find(item=>item.snippet.length>35&&relevance(query,item.snippet)>=.55);
+    if(best)return {mode:'Web · Mwmbl',text:best.snippet,sources:[best],
+      notice:'Search excerpt from '+new URL(best.url).hostname+'.'+(programming?' No external code was run.':'')};
     if(refs.length)return {mode:'Web · related results',text:'I found related pages, but couldn’t verify a direct answer.',sources:refs};
     return {mode:'Web · no verified result',text:'I couldn’t retrieve a reliable result for “'+query+'”. Try a more specific question or open the search below.',
       sources:[{title:'Search in browser',url:'https://www.google.com/search?q='+encodeURIComponent(query)}]};

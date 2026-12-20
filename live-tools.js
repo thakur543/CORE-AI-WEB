@@ -60,14 +60,17 @@
   function type(raw){
     const q=clean(raw).replace(/\blongitude\s*(?:and|&|,|\/)\s*latitude\b/ig,'latitude and longitude').replace(/\blat\s*(?:&|and|,|\/| )\s*long\b/ig,'lat and lon');
     if(/^(?:date of (?:birth|death|the |a )|time of (?:the |a )|(?:weather|temperature) (?:on|of) (?:the )?(?:sun|moon|mars|earth|water|space)|(?:weather|temperature) (?:forecast )?(?:this week|tonight|next |on |yesterday)|(?:explain |define )(?:the )?(?:weather|temperature)|weather (?:vs|and|or|meaning)|temperature (?:conversion|scale|in celsius|in fahrenheit))/i.test(q))return null;
+    if(/^(?:lat(?:itude)?(?: (?:and |& )?(?:lon(?:gitude)?|long|lng))?|longitude|coordinates?|gps location|location) (?:now|right now|here)$/i.test(normalized(raw).replace(/^(?:what (?:is|are) (?:the )?|tell me )/i,'')))return {kind:'location'};
     if(/^(?:explain |define )?(?:an? |the )?(?:latitude(?:\s*(?:and|&|,|\/)\s*longitude)?|longitude|geographic coordinates|gps coordinates|lat and lon)$/i.test(q))
       return {kind:'definition'};
     if(/^(?:(?:where am i|where i am|where am i located)(?: right now)?|(?:my|our|my current|current|my exact|my device|my present|this device's) (?:gps |current |exact )?(?:location|position|lat(?:itude)?(?:\s*(?:and|&|,|\/| )\s*(?:lon(?:gitude)?|lng))?|long(?:itude)?|coordinates?)(?: here)?|(?:lat(?:itude)? and long(?:itude)?|coordinates?) (?:of|for|at) (?:me|my (?:current )?location))$/i.test(q))return {kind:'location'};
     if(/^(?:what day is it|(?:what|which) (?:day|date) (?:is )?(?:it )?today|what is today(?:'s date)?|what date is it|what day of the week is it|what's today|today|tomorrow|yesterday|date|time|aaj ki (?:date|tarikh)|abhi (?:kitne baje (?:hai|hain)|kya time hai)|time kya hai|kitne baje (?:hai|hain))[?!.]*$/i.test(normalized(raw)))return {kind:'time',shift:/tomorrow/i.test(raw)?1:/yesterday/i.test(raw)?-1:0};
     const time=q.match(/^(?:(?:my|the|current|present|exact|local|today(?:'?s)?|right|real|tomorrow'?s|yesterday'?s) )*(?:time(?: ?zone)?|date|day|date and time|time and date|day and date)(?: is it| is| now| right now| today| here| for me| on my (?:device|phone|computer)| in my (?:location|city|time ?zone))*(?: (?:in|at|of|for) (.+))?$/i);
-    if(time)return {kind:'time',place:time[1]||'',shift:/\btomorrow/i.test(q)?1:/\byesterday/i.test(q)?-1:0};
+    if(time)return {kind:'time',place:/^(?:(?:my|our) (?:city|country|(?:current )?location|region|area|time ?zone)|me|here)$/i.test(time[1])?'':(time[1]||'').replace(/^the /i,''),shift:/\btomorrow/i.test(q)?1:/\byesterday/i.test(q)?-1:0};
     const alt=q.match(/^(.{2,52}?) (?:local |current )?(?:time|date|time ?zone)$/i);
     if(alt&&zone(alt[1]))return {kind:'time',place:alt[1]};
+    const pair=q.match(/^(?:(?:straight.line |air )?distance (?:from|between)|how far (?:is it )?from|how many (?:km|kilometers|kilometres|miles) from) ([\p{L}\p{M} .,'’-]{2,54}?) (?:to|and) ([\p{L}\p{M} .,'’-]{2,54})$/iu);
+    if(pair&&!/\b(?:drive|driving|road|train|flight|by car|car|route|walking)\b/i.test(q))return {kind:'distance',place:pair[1],other:pair[2]};
     const ask=q.match(/^(?:the )?(?:gps |geographic |geo )?(?:lat(?:itude)?(?:\s*(?:and|&|,|\/| )\s*(?:lon(?:gitude)?|lng|long))?|longitude(?: and latitude)?|coordinates?|gps location|location)(?: (?:in|of|for|at))?\s+(.+)$/i) ||
       q.match(/^(.+?) (?:gps )?(?:coordinates|latitude and longitude|latitude|longitude|lat lon)$/i);
     if(ask&&!/^(?:and )?(?:latitude|longitude|long|lat|lon)$/i.test(ask[1]))return {kind:'coordinates',place:ask[1]};
@@ -98,16 +101,30 @@
     if(pick('sunrise')&&pick('sunset'))data.push('Sunrise '+pick('sunrise').split('T')[1]+' · Sunset '+pick('sunset').split('T')[1]);
     return {text:p.label+'\n'+data.join('\n'),mode:'Weather · Open-Meteo',notice:'Model estimate · '+String(tomorrow?pick('time')||'':c.time||pick('time')||'').replace('T',' ')+' '+(w.timezone||p.timezone||'local time'),sources:[weatherRef,...geoRefs]};
   }
-  const missing=()=>({mode:'Place lookup',text:'Which city should I look up? Include the country or state if there are several matches.'});
+  const missing=()=>({mode:'Place lookup',askCity:true,text:'Which city should I look up? Include the country or state if there are several matches.'});
   const paused=()=>({mode:'Web off',text:'Web search is off. Turn on Web Auto in the header to look this up. The device clock and local tools still work offline.'});
+  function distance(a,b){
+    const radians=x=>x*Math.PI/180;
+    const dy=radians(b.latitude-a.latitude),dx=radians(b.longitude-a.longitude);
+    const h=Math.sin(dy/2)**2+Math.cos(radians(a.latitude))*Math.cos(radians(b.latitude))*Math.sin(dx/2)**2;
+    return 2*6371.0088*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
+  }
   async function run(job,enabled,signal){
     const s=job.place||'';
     if(job.kind==='definition')return {mode:'Geography',text:'Latitude measures how far north or south a place is from the equator, from 0° to 90°. Longitude measures how far east or west it is from the prime meridian, from 0° to 180°. Coordinates list latitude first.'};
     if(job.kind==='location')return {mode:'Device location',location:true,text:'Use your browser’s location permission to show your latitude and longitude in this chat. CORE AI keeps these coordinates on this device.'};
     if(job.kind==='time'&&zone(s))return clock(s,zone(s),new Date(),job.shift);
     if(!s||!lookup.publicText(s)||s.length>70||!/^(\p{L}[\p{L}\p{M} ,.’'-]*)$/u.test(s))return missing();
-    if(job.kind==='time'&&/^(?:us|usa|united states(?: of america)?|canada|russia|australia|brazil|indonesia)$/i.test(s))return {mode:'Time zones',text:s+' spans multiple time zones. Which city do you mean?'};
+    if(job.kind==='time'&&/^(?:us|usa|united states(?: of america)?|canada|russia|australia|brazil|indonesia)$/i.test(s))return {mode:'Time zones',askCity:true,text:s+' spans multiple time zones. Which city do you mean?'};
     if(!enabled)return paused();
+    if(job.kind==='distance'){
+      if(!job.other||!lookup.publicText(job.other))return missing();
+      const [a,b]=await Promise.all([s,job.other].map(city=>placeInfo(city,signal).catch(()=>null)));
+      if(!a||!b)return {mode:'Place unavailable',text:'I couldn’t locate both cities. Include a state or country for each city and try again.'};
+      const km=distance(a,b);
+      return {mode:'Great-circle distance',text:a.label+' to '+b.label+'\nAbout '+Math.round(km)+' km ('+Math.round(km/1.609344)+' miles) in a straight line.',
+        notice:'Estimated from the city coordinates. Road distances will differ.',sources:geoRefs};
+    }
     const p=await placeInfo(s,signal).catch(()=>null);
     if(p){
       if(job.kind==='weather'){

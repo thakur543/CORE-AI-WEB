@@ -4,12 +4,12 @@
   const lookup=window.CoreLookup,live=window.CoreLive;
   const $=s=>document.querySelector(s);
   const setting='coreai.webAuto.v1';
-  let enabled=true,pending=null,example='',clockTimer;
+  let enabled=true,pending=null,example='',clockTimer,cityPrompt=null;
   try{enabled=localStorage.getItem(setting)!=='off';}catch{}
   function reset(){
     pending?.abort();
     pending=null;
-    example='';
+    example='';cityPrompt=null;
     lookup.reset();
   }
   function refresh(){
@@ -40,9 +40,16 @@
   const note=(mode,text)=>({mode,text});
   function plan(raw,{phase,blocked,research}){
     const q=window.LessonEngine.key(raw);
-    if(blocked||!q||window.LessonEngine.secret.test(raw))return null;
+    if(blocked||!q||window.LessonEngine.secret.test(raw)){cityPrompt=null;example='';return null;}
     if(phase==='device'){
+      const follow=cityPrompt;
+      cityPrompt=null;
       const job=live.type(raw);
+      if(!job&&follow&&enabled&&Date.now()-follow.when<90000&&lookup.publicText(raw)&&
+          /^[\p{L}\p{M}.'’-]+(?:,? [\p{L}\p{M}.'’-]+){0,4}$/u.test(raw)&&
+          !/^(?:hello|hii*|hlo|hey|forget|where|why|when|help|who|how|what|cancel|never mind|no|yes|ok|thank|thanks|sorry|i|stop|tell|give|only|write|please|find|start|new|show|weather|search|look|explain|not|none|don't|do)\b/i.test(q)){
+        return {...follow,place:raw};
+      }
       if(job && ((!job.place||job.kind==='time'&&live.zone(job.place)) || lookup.publicText(raw)))return job;
       if(/^(?:(?:can|do|are) (?:u|you|core ai) (?:have |use |connected to |access |search |browse |have access to )?(?:the )?(?:internet|web|online|internet access)|(?:what|how) (?:can|could) (?:u|you) (?:do|help me))$/i.test(q))
         return {reply:note('CORE AI · tools','I can answer familiar questions, use the device clock, write small programs and build a website from a brief. '+(enabled?'Web Auto is on. I can look up public topics, city coordinates, weather and coding references. Try “What is a quasar?”':'Web search is off. Use the Web switch in the header to enable it.'))};
@@ -131,6 +138,8 @@
     }catch{result=note('Lookup unavailable','I couldn’t complete this lookup. Check the connection and try again.');}
     finally{if(pending===controller)pending=null;}
     if(!current())return true;
+    if(result.askCity&&!controller.signal.aborted&&['weather','time','coordinates'].includes(job.kind))
+      cityPrompt={kind:job.kind,shift:job.shift,tomorrow:job.tomorrow,when:Date.now()};
     if(controller.signal.aborted)result=note('Stopped','Web lookup stopped.');
     render(el,result,toast,current);
     return true;
