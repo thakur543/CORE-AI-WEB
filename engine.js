@@ -26,7 +26,7 @@ const CoreEngine=(()=>{
     const tech=techPack?new CoreDecoder.Model(techPack,techPack.filler):null;
     const qa=new CoreDecoder.Model(qaPack,qaPack.filler),code=new CoreDecoder.Model(codePack,qaPack.filler);
     const count=qa.meta.parameters+code.meta.parameters+(tech?.meta.parameters||0);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.12.0',contract:'core-browser/1',chat_parameters:count,
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.12.1',contract:'core-browser/1',chat_parameters:count,
         technical:tech?files.tech.slice(0,12):'',checkpoint:files.qa,run_id:files.qa.slice(0,12),coding:{run:files.code.slice(0,12)}};
     if(tech&&!CoreDecoder.match(tech.decode('what is a hash map'),tech.topics.find(x=>x.tag==='hashmap').target))
       throw Error('Technical model self-test failed.');

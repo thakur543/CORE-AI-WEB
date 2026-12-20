@@ -85,7 +85,7 @@
     const text=input.normalize('NFKC').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim();
     const q=text.toLowerCase();
     const question=/^(?:please )?(?:tell me how|explain|what (?:is|are|does)|how (?:do|to|can i|would|does)|teach me|why|define|describe how|give me ideas)\b/i.test(q);
-    const retailBuild=/\b(?:build|create|make|generate|launch|design|develop|set up)\b.{0,90}\b(?:shop|store|storefront|webshop|e-?commerce|marketplace)\b/.test(q)&&!/\b(?:database|function|script|class|schema|table|program|shopping list|app store|play store)\b/.test(q);
+    const retailBuild=/\b(?:build|create|make|generate|launch|design|develop|set up|give me|want|need|write)\b.{0,90}\b(?:shop|store|storefront|webshop|e-?commerce|marketplace)\b/.test(q)&&!/\b(?:database|function|script|class|schema|table|program|shopping list|app store|play store)\b/.test(q);
     const newBuild=(target.test(q)||retailBuild||/\b(?:build|create|make|design|generate|write)\b.*\b(?:html (?:and )?css|e-?commerce|blog|web app|webshop|shopping page|html5 website|online shop)\b/.test(q)) && (start.test(q) || /^(?:(?:a|an|my|simple|personal|portfolio|business|ecommerce|responsive|modern|dark|new|store|restaurant|coffee|bakery|shopping|fashion|static|html|one.page) )*(?:website|web ?page|landing page|portfolio|online (?:store|shop))\b/.test(q));
     const update=previous && edit.test(q) && !/\b(?:new|another|different|second) (?:\w+ )?(?:website|site|landing page|portfolio|web page)\b/.test(q) &&
       (word(Object.keys(colors).join('|')+'|dark|light|black|white|theme|mode|font|colou?r|logo|align|hero|brand|title|background|name|headline|tagline|text|copy|button|cta|card|section|website|site|cart|basket|search|email|form|banner|footer|nav|toggle|headline|rounded|minimal|modern|elegant|bold|'+Object.values(sectionWords).join('|')).test(q) || /(?:#\w{3,6}\b|call it|rename it|make it (?:a|an)|show (?:the )?code|download it)/i.test(q));
@@ -96,7 +96,7 @@
     const pick=s=>types.find(([,re])=>word(re.source).test(s))?.[0];
     // A colour is not a product. Recognise selling verbs and preserve the item
     // even when there is no dedicated catalogue for it.
-    const seller=kindText.match(/\b(?:sell(?:s|ing)?|sale of|buy(?:ing)?|marketplace for|shop for|store for|purchase)\s+(?:(?:my|our|some|the|a|an)\s+)?([^,;.!?\n]{1,65})/i)?.[1]?.split(/\s+(?:named|called|using|in|and (?:add|include)|on|online|that|which|where|at|to)\b/)[0]?.trim();
+    const seller=kindText.match(/\b(?:sell(?:s|ing)?|retail|sale of|buy(?:ing)?|marketplace for|shop for|store for|purchase)\s+(?:(?:my|our|some|the|a|an)\s+)?([^,;.!?\n]{1,65})/i)?.[1]?.split(/\s+(?:named|called|using|in|and (?:add|include)|on|online|that|which|where|at|to)\b/)[0]?.trim();
     const retail=kindText.match(/\b(?:for |my |our |an? )((?:[\p{L}\d'-]+ ){1,3})(?:store|shop|boutique)\b/u)?.[1]?.trim()?.replace(/^(?:(?:an?|my|our|online|new|modern|simple|ecommerce|beautiful|luxury) )+/,'');
     const merchandise=seller||((retail||'').split(' ').every(w=>colors[w]||['black','white','dark','online','new','simple','local','a','an','the','store','shop'].includes(w))?'':(!/^(?:online|new|ecommerce|shopping|local|simple|web|my|our|a|an|retail|the|e-commerce)$/.test(retail)?retail:''));
     const learned=intent?.confidence>.78?intent.kind:'';

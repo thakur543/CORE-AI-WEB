@@ -127,7 +127,16 @@
   .code-workspace-page,.task-board,.task-output{max-width:100%;min-width:0}
   .task-rail,.task-output{padding:12px}
   .task-rail .answer-actions{gap:5px}
-  .task-rail .quiet-button{min-height:41px}
+  .task-rail .quiet-button{min-height:44px}
+  #page-code :is(.primary-button,.quiet-button,.secondary-button),.connection-card button,#voiceDialog button,#voiceBar button,.media-editor button,.inline-composer-row button,.composer-card button,.chat-head .quiet-button{font-size:13px;min-height:44px}
+  #page-code .task-rail .quiet-button{display:inline-flex;align-items:center}
+  #page-code .task-rail #taskList button{display:grid}
+  .site-toolbar .site-control{font-size:12px;min-height:42px}
+  .page-intro-row .primary-button{margin-top:10px}
+  .main-area:has(#page-command.chat-active.active) .inline-composer .attachment-list{max-height:14dvh;overflow:auto}
+  .sidebar .side-link{box-sizing:border-box}
+  #voiceDialog{padding:17px}
+  .site-dialog .site-toolbar{flex-wrap:wrap}
   .task-output pre{font-size:12px}
   .code-toolbar,.code-toolbar-actions,.project-intel-head,.code-editor-head,.code-editor-foot{flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
   .code-layout,.project-intel,.settings-grid,.wm-grid{grid-template-columns:minmax(0,1fr)}

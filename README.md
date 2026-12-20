@@ -1,6 +1,6 @@
-# CORE AI Web 0.12.0
+# CORE AI Web 0.12.1
 
-## Changes in 0.12.0
+## Changes in 0.12.1
 
 **Try the original brief.** Ask “can u generate a code to create a website for selling gold”. A gold catalogue should appear with sample prices, search and a cart. Ask “Rename it to Sona and add an FAQ”. Review the items, download the HTML and replace the example prices before publication. No payment provider, market feed or backend is connected.
 

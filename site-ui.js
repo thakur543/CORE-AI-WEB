@@ -84,10 +84,13 @@
   function preview(html,plan,expanded=false){
     const area=make('div','site-stage'+(expanded?' full':''));
     const frame=isolated(html,plan.name+(expanded?' expanded preview':' website preview'));
+    let override=null;
     const resize=()=>{
       const w=area.clientWidth,h=area.clientHeight;
       if(!w||!h)return;
-      const phone=area.classList.contains('mobile') || w<550;
+      const phone=override??(w<550);
+      change.textContent=phone?'Desktop':'Phone';
+      change.setAttribute('aria-pressed',String(phone));
       const width=phone?Math.max(320,Math.min(390,w)):Math.max(1120,w);
       const scale=Math.min(1,w/width);
       frame.style.width=width+'px';
@@ -96,9 +99,7 @@
       frame.style.left=Math.max(0,(w-width*scale)/2)+'px';
     };
     const change=control('Phone',()=>{
-      const mobile=area.classList.toggle('mobile');
-      change.textContent=mobile?'Desktop':'Phone';
-      change.setAttribute('aria-pressed',String(mobile));
+      override=!(override??(area.clientWidth<550));
       resize();
     });
     change.setAttribute('aria-pressed','false');

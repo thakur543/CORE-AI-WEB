@@ -40,7 +40,7 @@
   }
   function section(plan,id,index) {
     const primary=plan.main===id, name=esc(plan.name);
-    const title=primary?plan.heading:({contact:'Get in touch',faq:'Common questions',reviews:'What people say',about:'About '+name,newsletter:'Stay in touch',team:'Our team',posts:'From the journal',products:'Shop the collection'}[id]||labels[id]);
+    const title=primary?esc(plan.heading):({contact:'Get in touch',faq:'Common questions',reviews:'What people say',about:'About '+name,newsletter:'Stay in touch',team:'Our team',posts:'From the journal',products:'Shop the collection'}[id]||labels[id]);
     const items=plan.custom[id]||(primary?plan.items:fallback[id]||plan.items);
     const action=['menu','products'].includes(id)&&plan.cart;
     const isSearch=plan.search && (id===plan.sections.find(x=>!['about','faq','contact','newsletter','gallery','skills'].includes(x)));

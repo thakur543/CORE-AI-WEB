@@ -24,7 +24,7 @@
     if(/\.json$/i.test(name))try{JSON.parse(source);}catch{findings.unshift('Invalid JSON. Check delimiters and quoting.');}
     return name+' · '+lines.length+' lines\n'+(findings.join('\n')||'No issues found by these checks.')+'\nStatic checks only. No code was run.';
   }
-  function init(toast,navigate){
+  function init(toast){
     const input=$('taskInput'),list=$('taskList'),stage=$('taskResults'),tasks=[];
     const sites=window.CoreSites.session();
     let busy=false,generation=0,active=null,prior=null,example='';
@@ -58,7 +58,7 @@
       }
       const {question:q,intent}=await window.CoreLanguages.prepare(t.prompt);
       if(!valid(t))return;
-      const site=sites.request(q,intent);
+      const site=t.site||sites.request(q,intent);
       if(site){
         update(t,'Validating');
         await sites.create(el,site,toast,()=>valid(t));
@@ -88,10 +88,10 @@
       catch{if(valid(t)){t.result.textContent='Could not complete this request. Try a smaller task or check the browser runtime.';update(t,'Check failed');}}
       finally{if(valid(t)){busy=false;next();}}
     }
-    function add(prompt,file=null,restored=false){
+    function add(prompt,file=null,restored=false,site=null){
       if(!prompt.trim()||prompt.length>4000||tasks.length>=20){toast('Use a task of 1–4,000 characters. This board holds up to 20 tasks.');return;}
       if(window.LessonEngine.secret.test(prompt)){toast('Remove credentials or private identifiers first.');return;}
-      const t={prompt,file,review:!!file,generation,state:make('small'),result:make('div','','task-output message assistant')};
+      const t={prompt,file,site,review:!!file,generation,state:make('small'),result:make('div','','task-output message assistant')};
       t.link=btn('',()=>select(t));t.link.append(t.state,make('span',prompt));
       list.prepend(t.link);stage.append(t.result);
       tasks.push(t);select(t);update(t,restored?'Paused':'Queued');
@@ -108,8 +108,8 @@
       add('Review · '+name,{name,source:editor.value});
     };
     $('taskExport').onclick=()=>{
-      const prompts=tasks.filter(t=>!t.review).map(t=>t.prompt);
-      if(!prompts.length){toast('Add a task first.');return;}
+      const prompts=tasks.filter(t=>!t.review&&!t.site).map(t=>t.prompt);
+      if(!prompts.length){toast('Only typed briefs can be exported. Use Download HTML to keep an imported site.');return;}
       const url=URL.createObjectURL(new Blob([JSON.stringify({format:'core-code/1',prompts},null,2)],{type:'application/json'}));
       const link=make('a');link.href=url;link.download='core-code-tasks.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),8000);
     };
@@ -129,7 +129,11 @@
     }
     $('taskClear').onclick=()=>{if(!tasks.length||window.confirm('Clear these tasks and their generated results?'))reset();};
     window.addEventListener('coreprofile',e=>{if(e.detail.reset)reset();});
-    window.addEventListener('core-code-brief',e=>{input.value=e.detail.slice(0,4000);navigate('code');input.focus();});
+    return {openSite(plan){
+      if(add(plan.name+' · from chat · v'+plan.revision,null,false,plan)){
+        input.placeholder='Describe your next change…';input.focus({preventScroll:true});
+      }
+    }};
   }
   window.CoreBoard=Object.freeze({init,audit});
 })();
