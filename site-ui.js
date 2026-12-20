@@ -167,11 +167,12 @@
     note.textContent=info.concat(plan.notes).join(' ');
     box.append(status,title,tools,v.area,code,report,note);
     const extras=[plan.cart&&'cart totals',plan.switcher&&'theme switch',plan.search&&'search',plan.email&&'contact address'].filter(Boolean);
-    const summary=(plan.revision===1?'I built ':'I updated ')+plan.name+' with '+plan.sections.map(k=>window.SiteBuild.labels[k]).join(', ')+'.'+(extras.length?' Included '+extras.join(', ')+'.':'');
+    const summary=(plan.revision===1?'I built ':'I updated ')+plan.name+(plan.kind==='gold'?' as a gold store':'')+' with '+plan.sections.map(k=>window.SiteBuild.labels[k]).join(', ')+'.'+(extras.length?' Included '+extras.join(', ')+'.':'');
     el.replaceChildren(make('p','',summary),box,make('div','site-hint','Try “Make it dark blue, add pricing and an FAQ” or “Rename it to River Studio”.'));
     el.classList.add('site-reply');
     return {summary,dispose:v.dispose};
   }
+  function session(){
   let last=null;
   let controller=null;
   const cards=[];
@@ -181,7 +182,7 @@
     for(const dispose of cards.splice(0))dispose();
     document.querySelectorAll('dialog.site-dialog').forEach(d=>d.close());
   }
-  function request(text){return window.SitePlan.parse(text,last);}
+  function request(text,intent){return window.SitePlan.parse(text,last,intent);}
   async function create(el,plan,toast,current){
     const job=controller=new AbortController();
     try{
@@ -205,5 +206,7 @@
       return message;
     }finally{if(controller===job)controller=null;}
   }
-  window.CoreSites=Object.freeze({request,create,reset});
+  return Object.freeze({request,create,reset});
+  }
+  window.CoreSites=Object.freeze({...session(),session});
 })();

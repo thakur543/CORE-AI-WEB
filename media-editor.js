@@ -87,6 +87,10 @@
       label.append(f);fields.append(label);
       return f;
     }
+    if(plan.art){
+      field('Scene','scene','select',plan.art.scene,['Mountains','Ocean','City','Orbit','Gold','Abstract']);
+      field('Palette','theme','select',plan.art.theme,['Sunset','Violet','Blue','Night']);
+    }
     field('Centre crop','ratio','select',plan.ratio,['Original','1:1','16:9','9:16','4:3','4:5','3:2']);
     field('Rotate clockwise','rotate','select',String((plan.rotate+360)%360),['0','90','180','270']);
     for(const k of ['width','height']){
@@ -106,10 +110,10 @@
     const out=make('a','Download edited '+(video?'video':'photo'));out.className='quiet-button';out.hidden=true;
     const save=make('button',video?'Render WebM':'Prepare PNG');save.type='button';save.className='primary-button';save.disabled=true;
     const cancel=make('button','Cancel render');cancel.type='button';cancel.className='quiet-button';cancel.hidden=true;
-    const sample=make('button',video?'Try a sample clip':'Try a sample image');sample.type='button';sample.className='quiet-button';
+    const sample=make('button',plan.art?'Rebuild scene':video?'Try a sample clip':'Try a sample image');sample.type='button';sample.className='quiet-button';
     const remove=make('button','Clear file');remove.type='button';remove.className='quiet-button';
     const actions=make('div');actions.className='answer-actions';actions.append(save,cancel,out,sample,remove);
-    view.append(make('h3',video?'Edit a video clip':'Edit a photo'),make('p','This runs in your browser. Your file stays on this device. '+(video?'The muted preview shows the first edited frame. WebM export runs in real time. Keep this tab open.':'Custom width and height centre-crop to fit. A single width keeps the selected proportions.')),
+    view.append(make('h3',plan.art?(video?'Motion studio':'Art studio'):video?'Edit a video clip':'Edit a photo'),make('p',(plan.art?'Original geometric illustration. Choose a scene and palette, then rebuild to change the artwork. Other subjects use an abstract title card. ':'')+'This runs in your browser. Your file stays on this device. '+(video?'The muted preview shows the first edited frame. WebM export runs in real time. Keep this tab open.':'Custom width and height centre-crop to fit. A single width keeps the selected proportions.')),
       input,fields,canvas,status,actions);
     if(plan.unsupported)view.append(make('p','Some requested effects are unavailable. Only the edits shown in these controls are included.'));
     el.classList.add('media-reply');el.replaceChildren(view);
@@ -155,6 +159,12 @@
       }catch{status.textContent='Preview failed. Check the file and try an ordinary RGB image or a supported video.';save.disabled=true;}
     }
     fields.oninput=event=>{if(event.target===controls.ratio)controls.height.value='';preview();};
+    if(plan.art){
+      controls.scene.onchange=controls.theme.onchange=()=>{
+        status.textContent='Select Rebuild scene to apply the new art direction.';
+        save.disabled=true;revoke();
+      };
+    }
     if(video)source.onseeked=preview;
     source[video?'onloadeddata':'onload']=()=>{if(valid()&&src){ready=true;preview();}};
     source.onerror=()=>{if(src&&valid()){ready=false;abort();status.textContent='The browser could not decode this file. Choose a different format.';}};
@@ -171,6 +181,7 @@
       const card=make('canvas');card.width=960;card.height=540;
       const c=card.getContext('2d');
       function paint(t){
+        if(plan.art)return window.CoreArt.paint(c,{...plan.art,scene:controls.scene.value,theme:controls.theme.value},t);
         const fill=c.createLinearGradient(0,20,960,540);
         fill.addColorStop(0,'#08152f');fill.addColorStop(.6,'#594da7');fill.addColorStop(1,'#a64269');
         c.fillStyle=fill;c.fillRect(0,0,960,540);
@@ -203,13 +214,13 @@
         if(recorder.state!=='inactive')recorder.stop();
         capture.getTracks().forEach(t=>t.stop());
       };
-      const end=setTimeout(stop,4000);sampleStop=stop;
+      const duration=plan.art?.duration||4;const end=setTimeout(stop,duration*1000+150);sampleStop=stop;
       recorder.ondataavailable=e=>data.push(e.data);
-      recorder.onstop=()=>{if(id===generation){sampleStop=null;controls.start.value='0';controls.end.value='3';use(new Blob(data,{type:'video/webm'}));}};
-      status.textContent='Preparing a four-second silent sample…';
+      recorder.onstop=()=>{if(id===generation){sampleStop=null;controls.start.value='0';controls.end.value=plan.art?String(duration):'3';use(new Blob(data,{type:'video/webm'}));}};
+      status.textContent=plan.art?'Creating a '+duration+' second silent scene…':'Preparing a four-second silent sample…';
       recorder.start();
     };
-    if(selectedFile)load(selectedFile);
+    if(selectedFile)load(selectedFile);else if(plan.art)sample.onclick();
     function publish(blob,id){
       if(!valid()||generation!==id)return;
       finish();

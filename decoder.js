@@ -43,6 +43,8 @@ const CoreDecoder=(()=>{
       this.p={};
       const v=this.tokens.length;
       const dims={prompt:this.features.size*D,tok:v*D,pos:LIMIT*D,qkv:D*3*D,att:D*D,up:D*2*D,down:2*D*D,out:v*D};
+      this.intents=pack.intents?.labels;
+      if(this.intents)dims.intent=D*this.intents.length;
       let total=0;
       for(const [k,n] of Object.entries(dims)){
         total+=n;this.p[k]=unpack(pack.weights[k],n);
@@ -54,6 +56,32 @@ const CoreDecoder=(()=>{
           return {tag,target,inputs,all:new Set(inputs.flatMap(x=>Array.from(x)))};
         });
       }
+    }
+    // Intent is a second objective on this model's prompt embedding table.
+    intent(q){
+      if(!this.intents)return null;
+      const ws=q.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu)||[];
+      const weights=new Map();
+      for(const [i,w] of ws.entries()){
+        weights.set(w,1);weights.set('@'+w,2);
+        if(i)weights.set('@'+ws[i-1]+' '+w,1.25);
+        const chars=Array.from('^'+w+'$');
+        if(chars.length>=5)for(let j=0;j<chars.length-2;j++)weights.set('@~'+chars.slice(j,j+3).join(''),.65);
+      }
+      const h=vector(D);
+      let sum=0,hits=0;
+      for(const [key,w] of weights){
+        const f=this.features.get(key);
+        if(!f)continue;
+        sum+=w*w;
+        if(key.startsWith('@')&&!key.startsWith('@~')&&!key.includes(' '))hits++;
+        for(let i=0;i<D;i++)h[i]+=w*this.p.prompt[f[0]*D+i];
+      }
+      if(!sum||!hits)return null;
+      for(let i=0;i<D;i++)h[i]=Math.tanh(h[i]/Math.sqrt(sum));
+      const scores=project(h,this.p.intent,vector(this.intents.length));
+      const best=Math.max(...scores);
+      return {kind:this.intents[scores.indexOf(best)],confidence:1/scores.reduce((a,x)=>a+Math.exp(x-best),0),coverage:hits/Math.max(1,new Set(ws).size)};
     }
     condition(ws){
       const counts=new Map();

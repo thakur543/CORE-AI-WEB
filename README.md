@@ -1,4 +1,28 @@
-# CORE AI Web 0.11.1
+# CORE AI Web 0.12.0
+
+## Changes in 0.12.0
+
+**Try the original brief.** Ask “can u generate a code to create a website for selling gold”. A gold catalogue should appear with sample prices, search and a cart. Ask “Rename it to Sona and add an FAQ”. Review the items, download the HTML and replace the example prices before publication. No payment provider, market feed or backend is connected.
+
+**Core Code** keeps a queue across chat threads while this tab stays open. Add a website or function brief, check the result, then request an edit as the next task. Export and import briefs to resume on a later visit. Imported tasks start paused. Exported JSON contains the prompts in plain text. Reviews examine only the open file for a few static warnings. No arbitrary file code runs. Closing or refreshing the tab clears tasks and outputs.
+
+**Voice** opens language options beside Send. Dictate fills the draft. Start voice chat submits a phrase and listens again after playback. End voice stops a session. Speech may be processed by your browser vendor. Do not dictate private information. Translation uses optional on-device browser packs when available. There are 48 selectable locales. The recognizer, installed voices, translation pairs and supported phrases vary. Some responses stay in English. On a phone use the menu at the top to switch views.
+
+**Art and motion.** Ask “Create a poster of an ocean at sunset with title "Tide"” or “Generate a 5 second video of a city at night”. Select a scene and palette, rebuild, edit the caption and crop, then prepare PNG or render WebM. Use double quotation marks for titles. Six geometric scene families support short silent motion up to 12 seconds. These are procedural graphics. They do not synthesize realistic photographs or arbitrary video from learned visual weights.
+
+### Connect Gmail or Calendar
+
+1. In a Google Cloud project, enable Gmail API and/or Google Calendar API. Configure OAuth consent, add test users if applicable and create a Web application client. The app owner may need Google review before distributing restricted access.
+2. Add the exact authorized JavaScript origin shown under Plugin Hub, such as `https://thakur543.github.io` or `http://127.0.0.1:39326`. The origin includes other sites served by the same host. Use a dedicated trusted origin for sensitive accounts.
+3. Enter the web client ID in Plugin Hub. Never enter a client secret or account password in CORE AI. Continue with Google and choose an account in the separate consent window. Connection uses the [Google token model](https://developers.google.com/identity/oauth2/web/guides/use-token-model).
+4. Search in the panel, or ask “search Gmail for receipts” or “show my calendar”. Search requires a click. Gmail requests `gmail.readonly` and retrieves up to five message headers. Calendar requests `calendar.events.readonly` and displays up to five upcoming event titles and times. The granted scopes permit reading more than the fields this client requests. Nothing is sent, deleted or changed. The composer link opens Gmail.
+5. Only the public client ID persists. Tokens expire in memory, and Disconnect clears the local connection. To revoke the Google grant use [Google Account connections](https://myaccount.google.com/connections). Results stay outside the model, search, saved history and training. Locking or switching a CORE profile ends active sessions.
+
+### What changed in CORE-LM
+
+The existing browser answer checkpoint grew from 449,344 to 686,656 parameters. It retains the original embedding rows and decoder and adds 3,697 learned prompt rows and a 64 × 11 intent projection trained on 2,083 authored briefs. The intent signal helps interpret multilingual phrases and choose a storefront. Specialised tools enforce explicit constraints. The coding and technical checkpoints are unchanged. No additional chat model, private training corpus or user conversations were used. The earlier 516M experiment stays separate.
+
+The new head classified 44 of 45 development prompts correctly. It read “create a clip with mountains” as a picture. The explicit clip instruction still selects video. The original answer decoder reproduced 134 of 160 practiced answers with alternate wording. This does not measure open-ended reasoning. Test directly with your own briefs.
 
 ## Use CORE AI in a browser
 
@@ -11,7 +35,7 @@ Try these prompts in Assistant.
 - “Write a Python function to sum the squares of even numbers in a list.” Then ask “Now in JavaScript.”
 - “What do you remember about me?”
 
-Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser displays general code replies as text. The website builder runs its fixed interaction script inside isolated previews. The media editor only processes local files through browser APIs. Test generated code before using it. The browser supports sourced web lookups and a limited set of local operations. It cannot execute arbitrary tasks or guarantee correct code.
+Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser displays general code replies as text. The website builder runs its fixed interaction script inside isolated previews. The media editor uses local files and procedural artwork. Test generated code before using it. The browser supports sourced web lookups and a limited set of local operations. It cannot execute arbitrary tasks or guarantee correct code.
 
 ### Guided answers, custom code and media
 
@@ -19,7 +43,7 @@ Responses are labeled by source. CORE-LM predicts tokens from the prompt and pre
 - Try **Write an Apex before insert trigger on Account to set Rating to Hot if blank** or **Write SOQL for the first 8 Contacts with Email**. Support is limited to selected objects, operations and field names. Suggested Apex is a starting point for review.
 - Ask **Write a Python function total(price, qty, tax) that returns price * qty * (1 + tax / 100)**. Follow with **Now in JavaScript**. The local expression parser generates functions in Python, JavaScript, C++, Java and Apex. It accepts arithmetic, decimal constants, named parameters and parentheses. It calculates sample values without running generated source. Python and JavaScript also have four-operation calculators and Fibonacci examples.
 - Try **Explain quasars in detail** or **Compare quasars and pulsars**. Public research happens automatically. Answers can include selected passages, comparisons and attributed code with references underneath. When only snippets or undated search results are available, the assistant labels the limitation. There is no unrestricted access to paywalled, private, authenticated or browser-blocked pages.
-- Use **Attach** for one local JPEG, PNG, WebP or a browser-decodable MP4, WebM, Ogg or QuickTime video. Or type **Edit a photo** or **Trim a video** and choose the file in the reply. Try **Crop my photo to a square, increase brightness by 15% and add text "Summer"** or **Trim my video from 2 to 8 seconds, mute it and crop to 9:16**. Use the controls to adjust the preview. Prepare the PNG or render the WebM and download it before closing the thread. Rendering plays the clip in real time. Keep the tab visible. Export uses a maximum side of 4,096 pixels for photos and 1,920 for clips. Frame timing, audio support and codecs depend on the browser. The editor applies supported transformations locally. It does not interpret image content or generate new video scenes.
+- Use **Attach** for one local JPEG, PNG, WebP or a browser-decodable MP4, WebM, Ogg or QuickTime video. Or type **Edit a photo** or **Trim a video** and choose the file in the reply. Try **Crop my photo to a square, increase brightness by 15% and add text "Summer"** or **Trim my video from 2 to 8 seconds, mute it and crop to 9:16**. Use the controls to adjust the preview. Prepare the PNG or render the WebM and download it before closing the thread. Rendering plays the clip in real time. Keep the tab visible. Export uses a maximum side of 4,096 pixels for photos and 1,920 for clips. Frame timing, audio support and codecs depend on the browser. The editor applies supported transformations locally. It processes pixels without recognizing subjects.
 - A website brief can include multiple lists separated by semicolons or line breaks. Try **Build a developer website called Byte House with search, theme switch and contact. Projects: Atlas, Bloom; Skills: Apex, LWC; Pricing: Starter ₹1990, Pro ₹3099; FAQ: Where are you based? Jaipur**. Use **Sections in order** followed by a comma-separated list to put sections first. The builder checks the generated one-page prototype in two sandboxed viewports.
 
 The 0.11.0 browser worker adds an independent technical decoder with 166,272 parameters. It was trained from scratch on 869 public practice prompts across 28 topics. It reproduced 51 of 56 target answers exactly on different wordings. The more conservative local answer selection matched 37 of those targets, declined 14 and gave 5 other answers. The latter checks exercise the worker before the app’s specialist tools or public search. These are limited subject tests. The assistant cannot solve arbitrary programming, research or editing tasks.
@@ -56,15 +80,15 @@ Each response checks the source and runs the exact same document in two temporar
 
 ## How automatic startup works
 
-A dedicated worker fetches three release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 1,175,586 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
+A dedicated worker fetches three release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 1,574,800 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
 
 | Engine | How it starts | What it uses |
 | --- | --- | --- |
-| Browser | Automatically on the hosted site | 736,192 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
+| Browser | Automatically on the hosted site | 973,504 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
 | Desktop | Optional local launcher | 0.9.5 answer and coding models, 535,168 parameters combined |
 | Research | Explicit local preview only | Independent 515,956,224-parameter training experiment |
 
-The published browser files contain inference weights, tokens and checks for fixed public product examples. They are a fresh build from random weights. Personal chat data, project folders, private lessons, research checkpoints, training logs and optimizer state are excluded. The public model files can be downloaded by anyone. No chat is sent to a model server in Browser mode. Text attachments stay in the browser unless you choose another engine. Photo and video files always remain on this device. Browser agents process the task text only. Desktop prompt instructions and extensions depend on what the chosen model can interpret.
+The published browser files contain inference weights, tokens and checks for fixed public product examples. The base models began from random weights. The answer model now includes a trained intent extension. Personal chat data, project folders, private lessons, research checkpoints, training logs and optimizer state are excluded. The public model files can be downloaded by anyone. No chat is sent to a model server in Browser mode. Text attachments stay in the browser unless you choose another engine. Photo and video files always remain on this device. Browser agents process the task text only. Desktop prompt instructions and extensions depend on what the chosen model can interpret.
 
 Agent Studio, Plugin Hub, MCP Connections, Knowledge & Memory, Recent sessions and Starred sessions share the Projects typography and card styles. The modal dialogs for task profiles and connections use the workspace theme.
 
@@ -129,7 +153,7 @@ This earlier browser version lacked persistent profiles and active plugin execut
 This branch adds a shared navigation model with three connected areas:
 - **Assistant** for local CORE-LM conversations.
 - **Projects** for opening a folder explicitly selected by the user.
-- **Code Workspace** for browsing, opening, editing and saving supported text files inside that selected folder.
+- **Core Code** for browsing, opening, editing and saving supported text files inside that selected folder.
 
 ### Browser file access and safety
 - Requires a recent desktop version of Chrome on the HTTPS GitHub Pages origin.
@@ -145,9 +169,9 @@ This is an early code-workspace foundation, not a complete IDE. Language servers
 
 ## Browser project intelligence
 
-The Code Workspace includes an optional local project index, text search, a lightweight symbol outline for the active file, and a project overview. Scanning is user-triggered and limited to 2,500 supported text files; hidden folders and common dependency/build folders are skipped. Files larger than 1 MiB are not indexed for content search. Project context is off by default and is sent only to the user's local CORE-LM loopback runtime when explicitly enabled. Project files are not uploaded to GitHub Pages or a CORE AI server.
+The Core Code includes an optional local project index, text search, a lightweight symbol outline for the active file, and a project overview. Scanning is user-triggered and limited to 2,500 supported text files; hidden folders and common dependency/build folders are skipped. Files larger than 1 MiB are not indexed for content search. Project context is off by default and is sent only to the user's local CORE-LM loopback runtime when explicitly enabled. Project files are not uploaded to GitHub Pages or a CORE AI server.
 
-This remains a browser-based code workspace: it does not provide a terminal, code execution, language servers, debugging, Git operations, autonomous agents, plugin execution or MCP transport.
+Core Code runs in the browser does not provide a terminal, code execution, language servers, debugging, Git operations, autonomous agents, plugin execution or MCP transport.
 
 
 ## Remote Device Mode (phone to Windows laptop)

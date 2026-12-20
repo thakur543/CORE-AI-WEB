@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const catalog = {
+    gold: ['Aurum', 'Fine gold · Collection 01', 'Gold, in its purest forms.', 'Explore gold coins, bangles and rings by weight and purity. The prices in this demo are illustrations only.', 'The gold collection', 'Sun coin|24K gold · 1 gram · Sunburst relief|9500', 'Orbit bangle|22K gold · 8 grams · Polished finish|72000', 'Halo ring|18K gold · 3 grams · Sculpted band|23500', 'gold', 'products'],
+    goods: ['Market', 'Shop', 'Explore the collection.', 'Browse the collection and choose your favourites.', 'The collection', 'Original|Signature series.|899', 'Classic|Everyday collection.|1199', 'Limited|Special edition.|1599', 'teal', 'products'],
     studio: ['Fieldwork', 'Design studio', 'Good ideas take shape.', 'Identity, digital design and art direction for people building something of their own.', 'Selected work', 'Brand identity|A distinctive mark, a palette and a guide for putting them to work.', 'Digital design|Websites that read clearly on a laptop or a phone.', 'Art direction|A visual language for your next launch, from concept to campaign.', 'violet', 'work'],
     portfolio: ['Aria Sen', 'Independent designer', 'Hello, I’m', 'I design identities and digital experiences. Here are a few of the projects behind my practice.', 'Selected projects', 'Orbit|A flexible identity built around a single repeating shape.', 'Northbound|A field journal and a map of quiet places.', 'Index|An editorial system for stories about technology.', 'orange', 'work'],
     developer: ['Sam Rao', 'Software developer', 'Hello, I’m', 'I turn complex workflows into fast, accessible websites and useful software.', 'Projects', 'Pulse|A live dashboard for small software teams.', 'Trailhead|A trip planner with maps that work offline.', 'Loop|A visual library for reusable UI components.', 'cyan', 'work'],
@@ -79,11 +81,12 @@
     }
     return pairs;
   }
-  function parse(input,previous=null){
+  function parse(input,previous=null,intent=null){
     const text=input.normalize('NFKC').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim();
     const q=text.toLowerCase();
     const question=/^(?:please )?(?:tell me how|explain|what (?:is|are|does)|how (?:do|to|can i|would|does)|teach me|why|define|describe how|give me ideas)\b/i.test(q);
-    const newBuild=(target.test(q)||/\b(?:build|create|make|design|generate|write)\b.*\b(?:html (?:and )?css|e-?commerce|blog|web app|webshop|shopping page|html5 website|online shop)\b/.test(q)) && (start.test(q) || /^(?:(?:a|an|my|simple|personal|portfolio|business|ecommerce|responsive|modern|dark|new|store|restaurant|coffee|bakery|shopping|fashion|static|html|one.page) )*(?:website|web ?page|landing page|portfolio|online (?:store|shop))\b/.test(q));
+    const retailBuild=/\b(?:build|create|make|generate|launch|design|develop|set up)\b.{0,90}\b(?:shop|store|storefront|webshop|e-?commerce|marketplace)\b/.test(q)&&!/\b(?:database|function|script|class|schema|table|program|shopping list|app store|play store)\b/.test(q);
+    const newBuild=(target.test(q)||retailBuild||/\b(?:build|create|make|design|generate|write)\b.*\b(?:html (?:and )?css|e-?commerce|blog|web app|webshop|shopping page|html5 website|online shop)\b/.test(q)) && (start.test(q) || /^(?:(?:a|an|my|simple|personal|portfolio|business|ecommerce|responsive|modern|dark|new|store|restaurant|coffee|bakery|shopping|fashion|static|html|one.page) )*(?:website|web ?page|landing page|portfolio|online (?:store|shop))\b/.test(q));
     const update=previous && edit.test(q) && !/\b(?:new|another|different|second) (?:\w+ )?(?:website|site|landing page|portfolio|web page)\b/.test(q) &&
       (word(Object.keys(colors).join('|')+'|dark|light|black|white|theme|mode|font|colou?r|logo|align|hero|brand|title|background|name|headline|tagline|text|copy|button|cta|card|section|website|site|cart|basket|search|email|form|banner|footer|nav|toggle|headline|rounded|minimal|modern|elegant|bold|'+Object.values(sectionWords).join('|')).test(q) || /(?:#\w{3,6}\b|call it|rename it|make it (?:a|an)|show (?:the )?code|download it)/i.test(q));
     if (/^(?:remember|forget|teach|save) (?:that|this|my|the|an?|how)\b/.test(q)|| question || (!newBuild && !update) || /\b(?:don['’]?t|do not|never)\s+(?:make|build|generate|create)|\b(?:scrape|crawl|regex|open a website|unit test|python (?:script|function)|javascript function|function (?:to|that)|url validator)\b/.test(q))return null;
@@ -91,8 +94,28 @@
     const old=reuse?previous:null;
     const kindText=q.replace(/["“][^"”]*["”]/g,'').replace(/\b(?:add|include|with|including|featuring)\b.*$/s,'');
     const pick=s=>types.find(([,re])=>word(re.source).test(s))?.[0];
-    const kind=(old && !/\b(?:turn (?:it|this) into|make it (?:a|an) |change (?:it|this) to (?:a|an) )/.test(q)?old.kind:pick(kindText)||pick(q)) || old?.kind || 'studio';
-    const [name,label,headline,description,heading,a,b,c,color,main]=catalog[kind];
+    // A colour is not a product. Recognise selling verbs and preserve the item
+    // even when there is no dedicated catalogue for it.
+    const seller=kindText.match(/\b(?:sell(?:s|ing)?|sale of|buy(?:ing)?|marketplace for|shop for|store for|purchase)\s+(?:(?:my|our|some|the|a|an)\s+)?([^,;.!?\n]{1,65})/i)?.[1]?.split(/\s+(?:named|called|using|in|and (?:add|include)|on|online|that|which|where|at|to)\b/)[0]?.trim();
+    const retail=kindText.match(/\b(?:for |my |our |an? )((?:[\p{L}\d'-]+ ){1,3})(?:store|shop|boutique)\b/u)?.[1]?.trim()?.replace(/^(?:(?:an?|my|our|online|new|modern|simple|ecommerce|beautiful|luxury) )+/,'');
+    const merchandise=seller||((retail||'').split(' ').every(w=>colors[w]||['black','white','dark','online','new','simple','local','a','an','the','store','shop'].includes(w))?'':(!/^(?:online|new|ecommerce|shopping|local|simple|web|my|our|a|an|retail|the|e-commerce)$/.test(retail)?retail:''));
+    const learned=intent?.confidence>.78?intent.kind:'';
+    const precious=/\b(?:jewel(?:lery|ry|ery)|jewell?ers?|gold (?:e-?commerce|boutique|marketplace|storefront)|(?:store|shop|site|website) for gold)\b/.test(kindText)&&!/\b(?:silver|costume|diamond only|imitation|photography|blog|portfolio)\b/.test(kindText)||
+      /\b(?:bullion|goldsmith|gold (?:coins?|bars?|rings?|chains?|bangles?|jewel(?:lery|ry|ery))|(?:22|24|18)k gold|gold shop|gold store|gold dealership)\b/.test(kindText) ||
+      (/\bgold\b/.test(merchandise||'')&&!/\b(?:black and gold|gold (?:theme|colou?r))\b/.test(merchandise))||
+      (learned==='gold'&&/\b(?:jewell?er\w*|sone|sona|golden rings|bangles?|ornaments?)\b/.test(kindText));
+    const specific=pick(kindText);
+    const customSeller=merchandise&&!['clothing','shoes','books','food','cafe','bakery'].includes(specific);
+    const next=precious?'gold':customSeller?'goods':specific||pick(q)||(retailBuild?'store':'')||(learned==='retail'&&/\b(?:cart|order|purchase|buy|shop|sell|basket|checkout|sales)\b/.test(q)?'store':'');
+    const kind=(old && !/\b(?:turn (?:it|this) into|make it (?:a|an) |change (?:it|this) to (?:a|an) )/.test(q)?old.kind:next) || old?.kind || 'studio';
+    let [name,label,headline,description,heading,a,b,c,color,main]=catalog[kind];
+    const item=kind==='goods'?(old?.item||merchandise||'Products').slice(0,52):'';
+    if(item){
+      name=item[0].toUpperCase()+item.slice(1);
+      label='Shop · '+name;headline='Discover '+item+'.';
+      description='Explore our selection of '+item+' and choose your favourites.';
+      heading='Shop '+item;
+    }
     const base=old?.kind===kind?old:null;
     const sections=base?[...base.sections]:[main,...(kind==='developer'?['skills']:[]),'about','contact'];
     const custom=readItems(text),questions=readFAQ(text);
@@ -110,9 +133,10 @@
     const accentName=clean.match(word(Object.keys(colors).join('|')))?.[0].trim().replace(/^[^a-z]/,'');
     const accent=hex?'#'+(hex.length===3?hex.split('').map(x=>x+x).join(''):hex):contrast?'#9c9c9c':colors[accentName]||old?.accent||colors[color];
     const dark=/\b(?:light (?:mode|theme|background)|white background|light|white)\b/.test(clean)&&!/\b(?:dark|black)\b/.test(clean)?false:
-      /\b(?:dark|black|midnight|night mode)\b/.test(clean)?true:old?.dark??['developer','fitness','shoes','photo','app','event'].includes(kind);
+      /\b(?:dark|black|midnight|night mode)\b/.test(clean)?true:old?.dark??['gold','developer','fitness','shoes','photo','app','event'].includes(kind);
     const flag=(words,defaultValue)=>!denied(words)&&(word(words).test(clean)||Boolean(defaultValue));
-    const brand=readName(text)||base?.name||name;
+    const named=readName(text);
+    const brand=(['goods','gold'].includes(kind)&&!/\b(?:name|call|named|called|rename|brand)\b|["“]/i.test(text)?'':named)||base?.name||name;
     const title=quoted(text,'headline|heading|hero title|h1|slogan|main text')||base?.headline||headline;
     const cart=!denied('products|menu') && flag('cart|basket|checkout|shopping bag|ordering|online orders?|order online|place (?:an )?order|order (?:now|food|system|button|form)',base?.cart??main==='products');
     if(cart&&!sections.some(k=>['menu','products'].includes(k)))sections.unshift('products');
@@ -130,19 +154,19 @@
     const subject=!base && topic && !/^(?:portfolio|business|company|personal|website|project|brand|own|shop|store|work|product|self|family|website design)$/i.test(topic) && topic.length<=55 ? topic : '';
     const intro=quoted(text,'tagline|subtitle|description|intro|subheading')||base?.description||description;
     return Object.freeze({
-      name:brand,kind,main,heading,accent,dark,sections,cart:cart&&shop,email,
+      name:brand,item,kind,main,heading,accent,dark,sections,cart:cart&&shop,email,
       label:quoted(text,'eyebrow|label')||base?.label||subject||label,
       headline:title,description:intro,cta:quoted(text,'button(?: text)?|cta')||base?.cta||'',
-      serif:/\b(?:sans|bold|modern|tech)\b/.test(clean)?false:/\b(?:serif|elegant|classic|luxury)\b/.test(clean)?true:base?.serif??['cafe','bakery','food','travel','photo','blog'].includes(kind),
+      serif:/\b(?:sans|bold|modern|tech)\b/.test(clean)?false:/\b(?:serif|elegant|classic|luxury)\b/.test(clean)?true:base?.serif??['gold','cafe','bakery','food','travel','photo','blog'].includes(kind),
       center:/\b(?:left|split)\b/.test(clean)?false:flag('cent(?:er|re)(?:ed)?|central',base?.center),
       switcher:flag('(?:(?:dark|light) (?:mode )?)?(?:toggle|switcher)|theme switch',base?.switcher),
-      search:flag('search(?: bar)?|filters?',base?.search),
-      about:quoted(text,'about(?: us| me)?(?: text)?|our story')||base?.about||'',
+      search:flag('search(?: bar)?|filters?',base?.search??kind==='gold'),
+      about:quoted(text,'about(?: us| me)?(?: text)?|our story')||base?.about||(kind==='gold'?'Every piece in this collection shows its weight and karat rating. For current availability, pricing and making charges, contact us before placing an order.':''),
       questions:questions.length?questions:base?.questions,
       custom:own,skills:own.skills?.map(row=>row[0]),
-      items:[a,b,c].map(x=>{const [n,d,v]=x.split('|');return [n,d,Number(v)||0];}),
+      items:[a,b,c].map(x=>{const [n,d,v]=x.split('|');return [item?item+' · '+n:n,d,Number(v)||0];}),
       currency:/\$|\busd\b|dollars?/.test(text)?'$':/€|\beuro/.test(text)?'€':/£|\bgbp/.test(text)?'£':/₹|\binr|rupees/.test(text)?'₹':base?.currency||'₹',
-      notes:[...new Set([...(base?.notes||[]),...(/\b(?:payments?|stripe|razorpay|checkout|sign[- ]?in|login|user accounts?|database|backend|back-end|hosting|publish|server|wordpress|react|next\.?js|live chat|api|multiple pages|multi[- ]?page)\b/.test(q)?['This is a one-page HTML prototype. Hosting, frameworks, accounts, payments and server features are outside this build.']:[])])],
+      notes:[...new Set([...(['goods','gold'].includes(kind)?['Example inventory and prices only. Confirm your own catalogue before publishing.']:[]),...(base?.notes||[]),...(/\b(?:payments?|stripe|razorpay|checkout|sign[- ]?in|login|user accounts?|database|backend|back-end|hosting|publish|server|wordpress|react|next\.?js|live chat|api|multiple pages|multi[- ]?page)\b/.test(q)?['This is a one-page HTML prototype. Hosting, frameworks, accounts, payments and server features are outside this build.']:[])])],
       revision:old?old.revision+1:1
     });
   }

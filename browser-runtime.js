@@ -13,7 +13,7 @@
     if(boot)return boot;
     boot=new Promise((resolve,reject)=>{
       let w;
-      try{w=worker=new Worker('./lm-worker.js?v=0.11.0');}
+      try{w=worker=new Worker('./lm-worker.js?v=0.12.0');}
       catch{reject(Error(failure));return;}
       const timer=setTimeout(fail,36000);
       function fail(){
@@ -47,5 +47,5 @@
       worker.postMessage({id,input});
     });
   }
-  window.BrowserLM=Object.freeze({start,ask});
+  window.BrowserLM=Object.freeze({start,ask,intent:question=>ask({intentOnly:true,question:question.slice(0,500)})});
 })();

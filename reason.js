@@ -4,7 +4,44 @@ const CoreReason=(()=>{
   const result=(text,mode='Calculation')=>({text,mode});
   const fmt=x=>Number(x.toPrecision(13)).toString();
   const parseNum=x=>Number(x);
+  // Parse only complete requests and apply percentages in the stated order.
+  function basket(text,history=[]){
+    const clean=x=>x.toLowerCase().trim().replace(/(?<=\d),(?=\d{3}\b)/g,'').replace(/[?.!]+$/,'').replace(/\s+/g,' ');
+    let s=clean(text);
+    if(/^(?:and |now |then )?(?:add|apply|include|take off|split|divide)\b/.test(s)&&history.length){
+      const original=clean(history.at(-1));
+      s=original.replace(/[, ]*(?:what(?:'s| is) (?:the )?(?:total|final price)|how much (?:is it|do i pay))$/,'')+' then '+s.replace(/^(?:and |now |then )/,'');
+    }
+    s=s.replace(/^(?:please )?(?:calculate |find |what is |what's )?(?:(?:the )?(?:total|cost|final price)(?: of| for| if)? )?(?:if )?(?:i (?:buy|bought|order|have) )?/,'')
+      .replace(/[, ]*(?:what(?:'s| is) (?:the )?(?:total|final price)|how much (?:is it|do i pay))$/,'');
+    const match=s.match(/^(?:(\d{1,5})\s+(?:[a-z]{1,16} ){1,3}(?:at|for|costing|@)\s+)?(₹|\$|€|£|rs\.?|inr)?\s*(\d{1,8}(?:\.\d{1,2})?)(?: (each|per (?:item|piece|unit)))?(.*)$/);
+    if(!match||(!match[1]&&!match[5])||match[1]&&!match[4]&&s.split(match[3]).shift().includes(' for '))return;
+    let units=Number(match[1]||1),price=Math.round(Number(match[3])*100);
+    if(!units)return;
+    let total=price*units,tail=match[5],steps=[],split=0;
+    const money=n=>(match[2]||'').replace(/^(inr|rs\.?)$/,'₹')+(n/100).toFixed(2);
+    if(match[1])steps.push(units+' × '+money(price)+' = '+money(total));
+    for(let i=0;tail&&i<5;i++){
+      const op=tail.match(/^(?:,?\s+)(?:(?:with|and|after|then|plus|a|an|add|apply|include)\s+)*(?:(?:([\d]{1,3}(?:\.\d{1,2})?)\s*(?:%|percent) (discount|off|tax|gst|tip|vat|markup))|(?:(?:divide|split)(?: it| the bill)? (?:by|between|among) (\d{1,3})(?: (?:ways|people|friends))?))(?=[,\s]|$)/);
+      if(!op||split)return;
+      tail=tail.slice(op[0].length);
+      if(op[3]){split=Number(op[3]);if(!split)return;continue;}
+      const rate=Math.round(+op[1]*100),minus=['discount','off'].includes(op[2]);
+      if(rate>10000||!Number.isSafeInteger(total*rate))return;
+      const change=Math.round(total*rate/10000);
+      total+=minus?-change:change;
+      steps.push(op[1]+'% '+op[2]+' · '+(minus?'−':'+')+money(change)+' → '+money(total));
+    }
+    if(tail||!steps.length)return;
+    if(split){
+      const lo=Math.floor(total/split),remainder=total%split;
+      steps.push(remainder?remainder+(remainder===1?' pays ':' pay ')+money(lo+1)+' and '+(split-remainder)+(split-remainder===1?' pays ':' pay ')+money(lo)+'.':split+' shares of '+money(lo)+' each.');
+    }
+    return result('Total '+money(total)+'\n'+steps.join('\n'),'Step-by-step calculation');
+  }
   function calc(text,history=[]){
+    const shopping=basket(text,history);
+    if(shopping)return shopping;
     let s=text.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:please )?(?:calculate|solve|evaluate|compute|how much is|what is|what's|find)\s+/,'').trim();
     const follow=s.match(/^(?:now |then )?(add|subtract|multiply|divide) (?:it |that |the result )?(?:by )?(-?\d+(?:\.\d+)?)(?: (?:to|from) (?:it|that))?$/);
     if(follow&&history.length){

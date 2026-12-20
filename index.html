@@ -2,20 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#080b12">
 <meta name="description" content="CORE AI — your local-first personal intelligence workspace.">
-<title>CORE AI — Assistant & Code Workspace</title>
+<title>CORE AI — Assistant & Core Code</title>
 <link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
-<link rel="stylesheet" href="./styles.css?v=0.11.1">
-<link rel="stylesheet" href="./workspace-modules.css?v=0.11.1">
-<link rel="stylesheet" href="./learning.css?v=0.11.1">
-<link rel="stylesheet" href="./site-ui.css?v=0.11.1">
-<link rel="stylesheet" href="./live-ui.css?v=0.11.1">
+<link rel="stylesheet" href="./styles.css?v=0.12.0">
+<link rel="stylesheet" href="./workspace-modules.css?v=0.12.0">
+<link rel="stylesheet" href="./learning.css?v=0.12.0">
+<link rel="stylesheet" href="./site-ui.css?v=0.12.0">
+<link rel="stylesheet" href="./live-ui.css?v=0.12.0">
+<link rel="stylesheet" href="./studio.css?v=0.12.0">
 </head>
 <body>
 <div class="app-shell">
-  <aside class="sidebar">
+  <button type="button" aria-label="Close navigation" id="navShade" hidden></button>
+  <aside class="sidebar" id="navDrawer"><button type="button" id="navClose" class="quiet-button">Close menu ×</button>
     <div class="sidebar-top">
       <div class="sidebar-brand-row">
         <img class="brand-mark-img" src="./assets/core-ai-mark.svg" alt="CORE AI">
@@ -28,11 +30,11 @@
     <div class="workspace-select"><span class="workspace-dot"></span><span>Personal workspace</span><span class="chevron">⌄</span></div>
     <div class="side-label">WORKSPACE</div>
     <button class="side-link active" data-page="command"><span>✳</span> Assistant <kbd>1</kbd></button>
-    <button class="side-link" data-page="code"><span>⌘</span> Code Workspace</button>
+    <button class="side-link" data-page="code"><span>⌘</span> Core Code</button>
     <div class="side-label spaced">WORK</div>
     <button class="side-link" data-page="projects"><span>▤</span> Projects</button>
     <button class="side-link" data-page="agents"><span>◈</span> Agent Studio</button>
-    <button class="side-link" data-page="plugins"><span>▦</span> Plugin Hub <span class="side-count">Local</span></button>
+    <button class="side-link" data-page="plugins"><span>▦</span> Plugin Hub <span class="side-count">Apps</span></button>
     <button class="side-link" data-page="memory"><span>◉</span> Knowledge & Memory</button>
     <button class="side-link" data-page="mcp"><span>⌘</span> MCP Connections</button>
     <div class="side-label spaced">YOUR SPACE</div>
@@ -40,6 +42,7 @@
       <button class="side-link" data-page="sessions"><span>▤</span> Recent sessions</button>
       <button class="side-link" data-page="starred"><span>☆</span> Starred</button>
     </div>
+    <button type="button" class="side-link" data-page="settings" id="navSettings">⚙ Runtime settings</button>
     <div class="sidebar-bottom">
       <div class="local-card">
         <div class="local-card-head"><span class="pulse"></span> CORE-LM RUNTIME <span class="local-status" id="engineStatus">STARTING</span></div>
@@ -53,6 +56,7 @@
 
   <main class="main-area">
     <header class="topbar">
+      <button type="button" id="navOpen" aria-controls="navDrawer" aria-expanded="false" class="quiet-button">☰ CORE AI</button>
       <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">COMMAND CENTER</strong></div>
       <div class="top-actions"><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings">Runtime settings ⚙</button></div>
     </header>
@@ -89,7 +93,7 @@
                 </div>
                 <button class="tool-chip muted" type="button" id="attachButton" title="Attach text, code, JSON, Markdown or CSV files">＋ <span>Attach</span></button>
               </div>
-              <div class="send-controls"><button class="send-button" id="sendButton">Send <span>↗</span></button></div>
+              <div class="send-controls"><button type="button" data-voice="promptInput" class="talk" aria-label="Voice and language" title="Voice and language">Voice</button><button class="send-button" id="sendButton">Send <span>↗</span></button></div>
             </div>
             <div class="attachment-list" id="attachmentList" aria-live="polite"></div>
             <div class="composer-footnote">Attach text up to 256 KB each or one photo or video for local editing.<span class="web-notice"></span></div>
@@ -111,6 +115,7 @@
               <div class="inline-composer-row">
                 <button class="tool-chip muted" type="button" id="followupAttachButton" title="Attach text, a photo or a video">＋ Attach</button>
                 <textarea id="followupInput" rows="2" placeholder="Message CORE AI…" spellcheck="true"></textarea>
+                <button type="button" data-voice="followupInput" class="talk" aria-label="Voice and language" title="Voice and language">Voice</button>
                 <button class="send-button" id="followupSend">Send ↗</button>
               </div>
               <div class="composer-footnote">Photos and video stay local. Text attachments send up to 1,800 characters to the selected engine.<span class="web-notice"></span></div>
@@ -126,7 +131,7 @@
             <div class="agent-mini"><span class="agent-glyph code">⌘</span><span><b>Developer Agent</b><small>Code & engineering</small></span><span class="status-dot idle"></span></div>
             <div class="agent-mini"><span class="agent-glyph automate">⏵</span><span><b>Computer Automation</b><small>Desktop app only · not active here</small></span><span class="status-dot idle"></span></div>
           </div>
-          <div class="side-panel-section plugin-summary"><div class="side-panel-title">PLUGIN ECOSYSTEM <button data-page="plugins">MANAGE ↗</button></div><div class="plugin-summary-row"><span class="plugin-summary-icon">▦</span><span><b id="pluginCount">Preview modules</b><small>Built-ins & extensions</small></span><span class="arrow-light">→</span></div><div class="plugin-summary-note"><span class="shield-icon">◇</span> Plugins are not executed in this browser preview.</div></div>
+          <div class="side-panel-section plugin-summary"><div class="side-panel-title">PLUGIN ECOSYSTEM <button data-page="plugins">MANAGE ↗</button></div><div class="plugin-summary-row"><span class="plugin-summary-icon">▦</span><span><b id="pluginCount">Gmail &amp; Calendar</b><small>Built-ins & extensions</small></span><span class="arrow-light">→</span></div><div class="plugin-summary-note"><span class="shield-icon">◇</span> Google connections require your approval.</div></div>
           <div class="quote-card"><span class="quote-mark">“</span><p>Keep the answers that help. Teach CORE the ones it misses.</p><span>CORE AI PRINCIPLE 01</span></div>
         </aside>
       </div>
@@ -136,14 +141,32 @@
       <div class="content-page">
         <div class="page-intro page-intro-row"><div><div class="eyebrow">SHARED WORKSPACE</div><h1>Your <em>Projects</em></h1><p>Open a folder you choose on this computer. Project files stay in that folder. You can include an excerpt for the selected engine.</p></div><button class="primary-button" id="openProjectFromProjects">＋ Open project folder</button></div>
         <div class="settings-grid">
-          <div class="settings-card settings-card-wide"><div class="settings-card-icon">▤</div><h3 id="projectHomeTitle">NO PROJECT OPEN</h3><p id="projectHomeDescription">Choose a project folder to browse and edit its source files in Code Workspace.</p><div class="runtime-actions"><button class="primary-button" id="openCodeWorkspaceButton" disabled>Open Code Workspace ↗</button><button class="secondary-button" id="closeProjectButton" disabled>Close project</button></div></div>
+          <div class="settings-card settings-card-wide"><div class="settings-card-icon">▤</div><h3 id="projectHomeTitle">NO PROJECT OPEN</h3><p id="projectHomeDescription">Choose a project folder to browse and edit its source files in Core Code.</p><div class="runtime-actions"><button class="primary-button" id="openCodeWorkspaceButton" disabled>Open Core Code ↗</button><button class="secondary-button" id="closeProjectButton" disabled>Close project</button></div></div>
           <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>LOCAL FILE ACCESS</h3><p>CORE AI can access only the folder you explicitly select in Chrome. It does not scan other folders or execute project files.</p><span class="enabled-tag">● USER-SELECTED FOLDER ONLY</span></div>
         </div>
       </div>
     </section>
     <section class="page-view" id="page-code">
       <div class="content-page code-workspace-page">
-        <div class="page-intro page-intro-row"><div><div class="eyebrow">ENGINEERING WORKSPACE</div><h1>Code <em>Workspace</em></h1><p>Browse, inspect and edit text-based project files. Terminal execution and Git operations are not enabled yet.</p></div><button class="primary-button" id="openProjectFromCode">＋ Open project folder</button></div>
+        <div class="page-intro page-intro-row"><div><div class="eyebrow">ENGINEERING WORKSPACE</div><h1>Core <em>Code</em></h1><p>Queue website and coding tasks, review the results or work directly in a local folder.</p></div><button class="primary-button" id="openProjectFromCode">＋ Open project folder</button></div>
+        <section class="task-board" aria-label="Core Code tasks">
+          <div class="task-rail">
+            <div class="eyebrow">YOUR TASKS</div>
+            <label for="taskInput">What should I build?</label>
+            <textarea id="taskInput" rows="4" maxlength="4000" placeholder="Create a gold shop with a cart, search and a dark theme…"></textarea>
+            <div class="answer-actions"><button id="taskRun" class="primary-button">Run task ↗</button><button class="talk" data-voice="taskInput">Dictate</button></div>
+            <div class="answer-actions"><button class="quiet-button" id="taskAudit">Review open file</button><button class="quiet-button" id="taskClear">Clear</button></div>
+            <div id="taskList"></div>
+            <div class="answer-actions"><button class="quiet-button" id="taskExport">Export briefs</button>
+            <label class="quiet-button" for="taskImport" tabindex="0">Import briefs</label><input type="file" accept=".json" id="taskImport" hidden></div>
+            <small>Tasks run while this tab stays open. Export briefs to resume later. Project files stay on this device.</small>
+          </div>
+          <div class="task-stage">
+            <div class="task-heading"><span class="eyebrow">WORKBENCH</span><strong id="taskLabel" role="status">Ready</strong></div>
+            <div id="taskEmpty"><span class="orb-symbol" aria-hidden="true">⌘</span><h2>Start a task</h2><p>Describe a website, request a function, or open a project below for a static review.</p></div>
+            <div id="taskResults"></div>
+          </div>
+        </section>
         <div class="code-workspace">
           <div class="code-toolbar"><div class="code-project-name" id="codeProjectName">No project selected</div><div class="code-toolbar-actions"><button class="secondary-button" id="codeUpButton" disabled>↑ Up</button><button class="secondary-button" id="saveCodeFileButton" disabled>Save file</button></div></div>
           <div class="code-layout">
@@ -179,7 +202,7 @@
         <div class="runtime-actions">
           <label>Inference engine
             <select id="runtimeChoice">
-              <option value="browser">Browser · CORE-LM 0.11.0</option>
+              <option value="browser">Browser · CORE-LM 0.12.0</option>
               <option value="integrated">Desktop · checked 0.9.5 chat</option>
               <option value="legacy">Legacy WSL service · 39321</option>
             </select>
@@ -211,31 +234,47 @@
       <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>PRIVACY & PERMISSIONS</h3><p>The local controller and remote gateway bind only to 127.0.0.1. Remote mode uses an outbound HTTPS tunnel to a separate fixed-endpoint gateway protected by a random pairing token.</p><span class="enabled-tag">● CORS ORIGIN RESTRICTED</span></div>
     </div></div></section>
 
-    <footer class="app-footer"><span>CORE AI <b>WEB 0.11.1 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
+    <footer class="app-footer"><span>CORE AI <b>WEB 0.12.0 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
   </main>
 </div>
 <input id="attachmentInput" type="file" hidden multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.ogv,.txt,.md,.markdown,.csv,.json,.js,.cjs,.mjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.xml,.yml,.yaml,.toml,.sql,.log,.sh,.ps1,.bat,.cmd">
 <div class="toast" id="toast" role="status"></div>
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
-<script src="./lesson-engine.js?v=0.11.1"></script>
-<script src="./profile.js?v=0.11.1"></script>
-<script src="./memory-ui.js?v=0.11.1"></script>
-<script src="./browser-runtime.js?v=0.11.1"></script>
-<script src="./site-plan.js?v=0.11.1"></script>
-<script src="./site-art.js?v=0.11.1"></script>
-<script src="./site-styles.js?v=0.11.1"></script>
-<script src="./site-actions.js?v=0.11.1"></script>
-<script src="./site-build.js?v=0.11.1"></script>
-<script src="./site-ui.js?v=0.11.1"></script>
-<script src="./web-lookup.js?v=0.11.1"></script>
-<script src="./live-tools.js?v=0.11.1"></script>
-<script src="./code-extras.js?v=0.11.1"></script>
-<script src="./salesforce.js?v=0.11.1"></script>
-<script src="./compose-code.js?v=0.11.1"></script>
-<script src="./media-editor.js?v=0.11.1"></script>
-<script src="./live-ui.js?v=0.11.1"></script>
-<script src="./app.js?v=0.11.1"></script>
-<script src="./workspace-modules.js?v=0.11.1"></script>
+<script src="./lesson-engine.js?v=0.12.0"></script>
+<script src="./profile.js?v=0.12.0"></script>
+<script src="./memory-ui.js?v=0.12.0"></script>
+<script src="./browser-runtime.js?v=0.12.0"></script>
+<script src="./site-plan.js?v=0.12.0"></script>
+<script src="./site-art.js?v=0.12.0"></script>
+<script src="./site-styles.js?v=0.12.0"></script>
+<script src="./site-actions.js?v=0.12.0"></script>
+<script src="./site-build.js?v=0.12.0"></script>
+<script src="./site-ui.js?v=0.12.0"></script>
+<script src="./web-lookup.js?v=0.12.0"></script>
+<script src="./live-tools.js?v=0.12.0"></script>
+<script src="./code-extras.js?v=0.12.0"></script>
+<script src="./salesforce.js?v=0.12.0"></script>
+<script src="./compose-code.js?v=0.12.0"></script>
+<script src="./media-editor.js?v=0.12.0"></script>
+<script src="./live-ui.js?v=0.12.0"></script>
+<dialog id="voiceDialog" aria-labelledby="voiceTitle">
+  <div class="task-heading"><h2 id="voiceTitle">Voice &amp; language</h2><button class="quiet-button" type="button" id="voiceClose">Close ×</button></div>
+  <label for="voiceLang">Input and reply language</label>
+  <select id="voiceLang"><option value="">Automatic text · browser voice</option></select>
+  <p>Dictation fills the editor. Voice chat sends each phrase and listens again after the reply. Your browser may process speech online. End voice to stop.</p>
+  <div class="answer-actions"><button id="voiceDictate" class="quiet-button">Dictate</button><button class="primary-button" id="voiceChat">Start voice chat</button></div>
+  <p id="voiceNotice" role="status"></p>
+  <details><summary>Translation options</summary><p>Installed browser language packs can translate chat. Downloading a supported pair uses extra storage. Voice and translation support vary by device and language.</p>
+  <button class="quiet-button" id="voicePack">Prepare on-device translation</button></details>
+</dialog>
+<div id="voiceBar" hidden><span id="voiceState" role="status"></span><button id="voiceStop" class="quiet-button">End voice</button></div>
+<script src="./connections.js?v=0.12.0"></script>
+<script src="./languages.js?v=0.12.0"></script>
+<script src="./voice.js?v=0.12.0"></script>
+<script src="./art-studio.js?v=0.12.0"></script>
+<script src="./core-code.js?v=0.12.0"></script>
+<script src="./app.js?v=0.12.0"></script>
+<script src="./workspace-modules.js?v=0.12.0"></script>
 </body>
 </html>

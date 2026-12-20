@@ -68,7 +68,7 @@
       const cards=items.map(([n,d,v],i)=>{
         const price=Number(v)||[499,799,1099][i%3];
         const tag=pluralPrice(id)?`<strong>${plan.currency}${price.toLocaleString('en-IN')}</strong>`:'';
-        const illustration=id==='products'&&!['clothing','shoes','books'].includes(plan.kind)?'store':id==='work'?['developer','travel','studio'][i%3]:plan.kind;
+        const illustration=id==='products'&&!['gold','goods','clothing','shoes','books'].includes(plan.kind)?'store':id==='work'?['developer','travel','studio'][i%3]:plan.kind;
         const image=pictures?`<div class="image v${i%3}">${window.SiteArt(illustration,id+i,i%3)}</div>`:'';
         const article=id==='posts'?`<details><summary>Read story</summary><p>${esc(d)}</p></details>`:d?`<p>${esc(d)}</p>`:'';
         return `<article ${isSearch?'data-filter':''}>${image}<div class="item">

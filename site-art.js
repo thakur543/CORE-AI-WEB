@@ -61,8 +61,24 @@
       ${repeat(32,i=>`<ellipse cx="${203+i*7.6}" cy="${261+Math.sin(i/5)*23}" rx="${80+26*Math.cos(i/5)}" ry="${172+30*Math.cos(i/5)}" transform="rotate(${(i*3.2-44)+v*13} ${203+i*7.6} ${261+Math.sin(i/5)*23})" fill="url(#${id}foil)" stroke="#15101f" stroke-width="1.8"/>`)}
       </g>${star(109,130)}${star(511,401,.7)}${star(563,368,.36)}`;
   }
+  function bullion(id,v){
+    const metal='url(#'+id+'metal)';
+    const coin=`<g transform="translate(315 272) rotate(-16)">
+      <circle r="185" cy="12" fill="#75441c"/><circle r="185" fill="${metal}"/>
+      <circle r="170" fill="none" stroke="#63390b" stroke-width="2"/>
+      <circle r="151" fill="#c68b29" opacity=".4" stroke="#fff3bd" stroke-width="5"/>
+      ${repeat(48,i=>`<path transform="rotate(${7.5*i})" d="M0 -140v${i%2?21:36}" stroke="#ffedb5" stroke-width="3"/>`)}
+      <circle r="95" fill="${metal}"/><text text-anchor="middle" y="15" font-family="Georgia,serif" font-size="59" fill="#573616">24K</text>
+      <text text-anchor="middle" y="45" font-size="17" letter-spacing="4" fill="#573616">GOLD</text></g>`;
+    const band=(x,y,r,angle,w)=>`<g transform="translate(${x} ${y}) rotate(${angle})"><ellipse rx="${r}" ry="${r*.64}" fill="none" stroke="#704211" stroke-width="${w+6}"/><ellipse rx="${r}" ry="${r*.64}" cy="-6" fill="none" stroke="${metal}" stroke-width="${w}"/><ellipse rx="${r+w/2-4}" ry="${r*.64+w/2-4}" cy="-6" fill="none" stroke="#fff1af" stroke-width="3"/></g>`;
+    return `<defs><linearGradient id="${id}metal" x2="1" y2=".38">${['#844309','#edb43d','#fff4bf','#c98824','#fff4c0','#ab6d17'].map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/>`).join('')}</linearGradient></defs>
+      <rect width="640" height="540" fill="#172820"/><circle cx="110" cy="15" r="425" fill="#31493d"/>
+      <path d="M0 455Q320 190 640 312V540H0Z" fill="#101c16"/><ellipse cx="330" cy="456" rx="272" ry="54" fill="url(#${id}shade)"/>
+      ${v===0?coin:v===1?band(330,291,202,-30,39)+band(301,239,202,-30,31):band(322,282,154,35,76)+star(250,140,1.5)}
+      ${star(515,117,.8)}${star(542,168,.32)}${star(108,390,.6)}`;
+  }
   function art(kind,id,v=0){
-    const scene=['travel','photo','blog'].includes(kind)?hill(v):['cafe','food','bakery'].includes(kind)?food(kind,id):
+    const scene=kind==='gold'?bullion(id,v):['travel','photo','blog'].includes(kind)?hill(v):['cafe','food','bakery'].includes(kind)?food(kind,id):
       ['store','clothing','shoes','books'].includes(kind)?product(kind,id,v):shape(id,v);
     return `<svg class="art" viewBox="0 0 640 540" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <defs>
