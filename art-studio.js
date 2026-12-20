@@ -1,30 +1,92 @@
 // Scene graphics are painted from geometric layers, without a remote image service.
 (() => {
   'use strict';
-  function parse(q,intent){
-    if(/\b(?:website|web ?page|portfolio|html|code|script|python|javascript|photo gallery|teach|how|explain|what|why|do not|don['’]t|never|not|without|crop|edit|resize|trim|rotate|this (?:image|photo|video)|my (?:image|photo|video))\b/i.test(q))return;
-    if(!/\b(?:create|generate|make|animate|draw|illustrate|paint|design|render|produce)\b/i.test(q))return;
-    const video=/\b(?:animation|animated|animate|clip|video|movie|motion poster)\b/i.test(q);
-    if(!video&&!/\b(?:image|picture|photo|graphic|illustration|poster|wallpaper|artwork|draw|paint|illustrate)\b/i.test(q))return;
+  const scenes=['Street','City','Mountains','Ocean','Orbit','Gold','Forest','Desert','Abstract'];
+  const subjects=[
+    ['Street',/\b(?:street(?:s|scape)?|road(?:s|side|way)?|alleys?|boulevard|avenue|junction|crosswalk|traffic|sidewalk|pedestrians?|taxi(?:s)?|market(?:place)?|bazaar|bazar|sadak|gali|bheed)\b|सड़क|सड़क|बाज़ार|बाजार|calle\b|rue animée|شارع|街道|通り|தெரு/i],
+    ['Forest',/\b(?:forests?|woodlands?|pines?|woods|jungle|trees?)\b|जंगल|bosque|forêt|森林/i],
+    ['Desert',/\b(?:desert|dunes?|sahara|sand dunes?|cactus)\b|रेगिस्तान|desierto|沙漠/i],
+    ['City',/\b(?:cities|city|nightlife|skyline|skyscrapers?|buildings?|metropolis|cityscape)\b|शहर|ciudad|ville|مدينة|城市/i],
+    ['Mountains',/\b(?:mountains?|hills?|alps|peaks?|valleys?|highlands?|himalayas?|lakes?)\b|पहाड़|montaña|montagne|جبال|山/i],
+    ['Ocean',/\b(?:sea|water|beach|ocean|waves?|islands?|seaside|coast|seascape)\b|समुद्र|playa|mer\b|بحر|海/i],
+    ['Orbit',/\b(?:stars?|space|galaxy|moon|nebula|cosmos|orbit|planets?|saturn)\b|अंतरिक्ष|太空/i],
+    ['Gold',/\b(?:gold|rings?|jewel(?:lery|ry|ery)|bangles?)\b/i],
+    ['Ocean',/\b(?:sunset|sunrise)\b|सूर्यास्त/i],
+    ['Mountains',/\b(?:scenery|nature|landscape)\b/i],
+    ['Abstract',/\b(?:abstract|geometric|geometry|patterns?)\b/i]
+  ];
+  let lastSurprise='';
+  function surprise(){
+    const choices=scenes.filter(x=>x!==lastSurprise&&x!=='Abstract');
+    return lastSurprise=choices[Math.floor(Math.random()*choices.length)];
+  }
+  const newSeed=()=>Math.floor(Math.random()*4294967296);
+  function parse(raw,intent,previous=null){
+    const q=raw.normalize('NFKC').trim();
+    const body=q.replace(/["“][^"”\n]+["”]/g,' ');
+    if(/\b(?:website|web ?page|portfolio|html|code|script|python|javascript|photo gallery|teach|how|explain|what|why|do not|don['’]t|never|cannot|can['’]t|instead of|my (?:image|photo|video))\b/i.test(body)||/\b(?:not|without)\s+(?:making|drawing|creating|generating)\b/i.test(body))return;
+    if(/^(?:please )?(?:tell me|give me|create|generate|write|show me) (?:an? )?(?:image |picture )?(?:prompt|description|instructions?|captions?|ideas?|explanation|tutorial|list|lyrics|song|story|poem|essay|tags?|alt text)\b/i.test(body))return;
+    const media=/\b(?:images?|photos?|pictures?|pics?|photographs?|graphics?|illustrations?|posters?|wallpapers?|artwork|art|drawing|painting|sketch|videos?|clips?|animation|movie)\b/i.test(body);
+    const creation=/\b(?:create|generate|make|animate|draw|illustrate|paint|design|render|produce|sketch|give me|show me|i want|i need|craft|imagine|visualize)\b/i.test(body);
+    const composition=/\b(?:illustrate|generate|render|draw|paint|sketch)\b.{0,100}\b(?:streets?|scene|skyline|sunset|seascape|cityscape|landscape)\b/i.test(body)&&!/\b(?:function|map|itinerary|list|essay|story|poem|description|directions|prompt|route)\b/i.test(body);
+    const direct=/\b(?:draw|animate|paint|illustrate|sketch|imagine|visualize)\b/i.test(body);
+    const nonEnglish=/(?:तस्वीर|चित्र|फोटो|image|photo|tasveer|pic)\s*(?:को\s*)?(?:बना|bana)|(?:crea|genera) (?:una )?imagen|crée une image|ارسم|画一张|生成图片/i.test(body);
+    const again=/^(?:please )?(?:try again|regenerate(?: it)?|another(?: one| version| image| variation)?|one more(?: like this)?|do it again)[.!?]*$/i.test(q);
+    const follow=previous?.art&&!previous.video&&(again||(/^(?:(?:please|now|then|also|and)\s+)*(?:make (?:it|that|this|the (?:image|photo|street))|same (?:street|scene|picture|image)|change (?:it|that|this|the)|remove|add|turn it|more|less|fewer|no|without|at night|with|keep|switch to|set it)\b/i.test(body)&&
+      /\b(?:cars?|traffic|vehicles?|people|crowds?|busy|busier|crowded|empty|deserted|quiet|quieter|pedestrians?|rain(?:y|ing)?|dry|night|midnight|day(?:time)?|sunset|dawn|sunrise|evening|sunny|dark|blue|neon|market|shops?|taxis?|lights?|morning|square|portrait|landscape|street|buses|black and white|caption|title|grayscale)\b|(?:9:16|16:9|1:1|4:5)/i.test(body)));
+    const explicit=media&&/^(?:(?:a|an|random|another|beautiful|busy|realistic|detailed|hd|4k)\s+)*(?:photo|picture|image|poster|wallpaper|illustration|sketch) (?:of|showing|depicting)\b/i.test(body);
+    const short=media&&body.length<100&&/\b(?:image|photo|wallpaper|poster|picture|illustration|drawing)(?: please)?[.?!]*$/i.test(body)&&subjects.some(([,re])=>re.test(body))&&!/\b(?:is|was|are|find|download|search|where|describe|meaning|see|view|use|save|upload|my|this|existing|attached|delete|put|identify|analyze|review)\b/i.test(body);
+    if(!follow&&(/\b(?:crop|edit|resize|trim|rotate|this (?:image|photo|video)|my photo|attached|convert|flip|compress)\b/i.test(body)||
+       !((creation&&(media||direct))||composition||explicit||short||nonEnglish)))return;
+    const video=!follow&&/\b(?:animation|animated|animate|clip|video|movie|motion poster)\b/i.test(body);
+    const prior=follow?previous.art:null;
     const editor=window.CoreMedia.parse(q,video?'video':'image');
-    const scene=/\b(?:city|nightlife|skyline|skyscrapers?|buildings?)\b|शहर|ciudad|ville|مدينة|城市/i.test(q)?'City':
-      /\b(?:mountains?|hills?|alps|peaks?|valley)\b|पहाड़|montaña|montagne|جبال|山/i.test(q)?'Mountains':
-      /\b(?:sea|water|beach|ocean|waves?|sunset|sunrise|island)\b|समुद्र|सूर्यास्त|playa|mer|بحر|海/i.test(q)?'Ocean':
-      /\b(?:star[s]?|space|galaxy|moon|nebula|cosmos|planet)\b/i.test(q)?'Orbit':
-      /\b(?:gold|rings?|jewel(?:lery|ry|ery)|bangles?)\b/i.test(q)?'Gold':'Abstract';
-    const theme=/\b(?:night|moon|dark|midnight|stars)\b/i.test(q)?'Night':/\b(?:blue|azure|cool|ice)\b/i.test(q)?'Blue':
-      /\b(?:pink|purple|lavender|lilac|violet)\b/i.test(q)?'Violet':scene==='Orbit'?'Night':'Sunset';
+    const explicitScene=subjects.find(([,re])=>re.test(body))?.[0]||
+      (media&&/\b(?:crowded|rush hour|crowd of people|rush-hour)\b/i.test(body)?'Street':null);
+    const any=/\b(?:random|surprise me|anything|something random)\b/i.test(body)||/^(?:please )?(?:generate|draw|make|create|show me|give me) (?:me )?(?:an? )?(?:nice |cool |beautiful )?(?:image|photo|picture|wallpaper|illustration|poster|video|clip)(?: please)?[.?!]*$/i.test(q);
+    const random=prior?.random||(!explicitScene&&any);
+    const scene=prior&&!(again&&random)?prior.scene:explicitScene||(random?surprise():'Custom');
+    const theme=/\b(?:night|nighttime|moon|dark|midnight|stars|neon)\b|रात|raat\b|noche|nuit|夜/i.test(body)?'Night':
+      /\b(?:dusk|sunset|sunrise|dawn|evening|golden hour)\b/i.test(body)?'Sunset':
+      /\b(?:day|daylight|daytime|bright|sunny|morning|noon)\b/i.test(body)?'Day':
+      /\b(?:blue|azure|cool|ice)\b/i.test(body)?'Blue':/\b(?:pink|purple|lavender|lilac|violet)\b/i.test(body)?'Violet':
+      prior&&!again?prior.theme:random?['Sunset','Night','Blue','Violet','Day'][Math.floor(Math.random()*5)]:scene==='Orbit'?'Night':scene==='Street'?'Day':'Sunset';
     const duration=Number(q.match(/\b(\d{1,3})\s*(?:s|sec|seconds?)\b/i)?.[1]||4);
-    const title=q.match(/["“]([^"”\n]{1,72})["”]/)?.[1]||'';
-    let seed=11;for(const c of q.toLowerCase())seed=(seed*31+c.codePointAt(0))>>>0;
-    const poster=scene==='Abstract'&&!/abstract|geometr/i.test(q)?q.replace(/^.*?\b(?:photo|image|poster|video|illustration|picture|animation|draw|paint|graphic)\b\s*(?:(?:of|about|showing|for)\s+)?/i,'').split(/\s+(?:with|in|using)\s+/i)[0].slice(0,52):'';
-    return {...editor,art:{scene,theme,seed,duration:Math.max(1,Math.min(12,duration)),intent:intent?.kind},
+    const focus=body.toLowerCase();
+    const flag=(terms,base)=>{
+      if(new RegExp('\\b(?:no|without|remove|exclude|zero|free of|don.t include)\\s+(?:(?:any|all|the|visible)\\s+)*(?:'+terms+')\\b').test(focus))return false;
+      if(new RegExp('\\b(?:'+terms+')\\b').test(focus))return true;
+      return base;
+    };
+    const nobody=/\b(?:no|without|remove|exclude)(?: the| any| all)? (?:cars?|vehicles?|traffic|people|pedestrians?)\s+(?:and|or|nor)\s+(?:cars?|vehicles?|traffic|people|pedestrians?)\b/.test(focus);
+    const empty=/\b(?:empty|deserted|abandoned|uninhabited)\b/.test(focus);
+    const density=empty||/\b(?:quiet|quieter|peaceful|lonely|less busy|less crowded|sparse|fewer)\b/.test(focus)?'quiet':
+      /\b(?:busy|busy-looking|bustling|busier|crowded|packed|rush hour|congested|heavy traffic|market|lively|more|bheed|bhari|vyast)\b|भीड़|भीड़|व्यस्त|concurrida|animée|繁忙/i.test(body)?'busy':prior?.density||'normal';
+    const rain=/\b(?:dry|sunny|clear skies)\b/.test(focus)?false:flag('rain|rainy|raining|wet|monsoon|drizzle|stormy|baarish',prior?.rain||/बारिश|lluvia|pluie|雨/.test(body));
+    const people=!nobody&&flag('people|pedestrians?|person|crowds?|humans?|walkers?',!empty&&(prior?.people??true))&&!/\b(?:empty|no cars or people|no one)\b/.test(focus);
+    const traffic=!nobody&&flag('cars?|vehicles?|traffic|automobiles?',!empty&&(prior?.traffic??true))&&!/\b(?:car.free|pedestrian.only|no people or cars)\b/.test(focus);
+    const taxi=flag('taxi|taxis|cabs?',prior?.taxi??true);
+    const bus=flag('bus|buses',prior?.bus??density==='busy');
+    const market=flag('market|bazaar|bazar|fruit|stalls',prior?.market??false);
+    const title=editor.caption||(/\b(?:poster|caption|title|text|words|saying|label|write)\b/i.test(body)?q.match(/["“]([^"”\n]{1,72})["”]/)?.[1]:'');
+    if(editor.ratio==='Original'){
+      if(/\b(?:portrait|vertical|phone wallpaper)\b/i.test(q))editor.ratio='9:16';
+      else if(/\b(?:landscape orientation|horizontal|wide)\b/i.test(q))editor.ratio='16:9';
+      else if(prior&&!editor.width&&!editor.height){editor.width=previous.width;editor.height=previous.height;editor.ratio=previous.ratio;}
+    }
+    const prompt=prior?(again?prior.prompt:(prior.prompt+', '+q).slice(-4000)):q;
+    return {...editor,art:{scene,theme,seed:prior&&!again?prior.seed:newSeed(),duration:Math.max(1,Math.min(12,duration)),
+      intent:intent?.kind,prompt,density,people,traffic,bus,taxi,rain,market,random},
       start:0,end:0,mute:true,unsupported:duration>12||/\b(?:photorealistic|realistic|music|audio|4k|3d|speech)\b/i.test(q),
-      caption:editor.caption||title||poster};
+      gray:editor.gray||!!(prior&&previous.gray&&!/\bcolou?r\b/i.test(q)),
+      caption:/\b(?:remove|without|no) (?:the )?(?:title|text|caption)\b/i.test(q)?'':title||(prior?previous.caption:'')};
   }
   function paint(g,art,t){
     const {scene,theme,seed,duration}=art;
+    if(scene==='Street')return window.CoreStreet.paint(g,art,t);
+    if(scene==='Custom')throw Error('No matching local scene.');
     const palette={
+      Day:['#84c6e8','#b7ece6','#ffe8ba','#fff4c9','#3a6a80','#1b3653'],
       Sunset:['#3b286a','#ee7167','#ffd094','#fff6bc','#331940','#151330'],
       Blue:['#172865','#1c8fbb','#9ff9e6','#e8ffef','#124062','#08223c'],
       Night:['#080d26','#283469','#814e86','#ffecbc','#25244c','#0d1126'],
@@ -40,7 +102,7 @@
     const grad=g.createLinearGradient(0,0,0,405);
     grad.addColorStop(0,sky);grad.addColorStop(.6,mid);grad.addColorStop(1,edge);
     box(grad,0,0,960,540);
-    for(let i=1;i<=95;i++){
+    if(theme!=='Day')for(let i=1;i<=95;i++){
       g.globalAlpha=.45+.37*Math.sin(i+phase);
       circle(sun,rand(i)*960,rand(i+183)*248,.5+rand(i+42)*1.5);
     }
@@ -50,12 +112,12 @@
       if(gold)box('#102b26',0,0,960,540);
       const shine=g.createLinearGradient(260,100,650,400);
       [gold?'#af6514':edge,sun,gold?'#bf7217':mid,sun].forEach((c,i)=>shine.addColorStop(i/3,c));
-      g.save();g.translate(480,257);
+      g.save();g.translate(480,257);g.rotate((rand(61)-.5)*.68);
       if(scene==='Orbit')circle(shine,0,0,138);
       const n=gold?3:scene==='Orbit'?4:22;
       for(let i=0;i<n;i++){
         const tilt=gold?-.44+i*.41+.12*Math.sin(phase):scene==='Orbit'?-.38+i*.03:i*.14+phase*.5;
-        const radius=gold?170:168+i*(scene==='Orbit'?35:6);
+        const radius=gold?145+rand(62)*42:168+i*(scene==='Orbit'?35:6);
         g.strokeStyle=shine;g.lineWidth=gold?25:2.5;g.beginPath();
         g.ellipse(0,0,radius,75+27*Math.cos(phase+i*.17),tilt,0,2*Math.PI);g.stroke();
         if(!gold)circle(sun,radius*Math.cos(tilt),radius*Math.sin(tilt),scene==='Orbit'?6:2);
@@ -64,6 +126,33 @@
     }
     const sunX=352+rand(93)*260;
     circle(sun,sunX,226+24*Math.cos(phase),75);
+    if(scene==='Forest'||scene==='Desert'){
+      const forest=scene==='Forest';
+      for(let layer=0;layer<5;layer++){
+        const base=200+layer*62;
+        const color=(theme==='Night'?['#675184','#4a477e','#34305c','#222641','#121731']:
+          forest?['#8eab98','#5d918b','#377375','#1e505a','#0d303a']:['#ffc07c','#f9a15d','#cc6646','#923d44','#582947'])[layer];
+        const offset=Math.sin(phase)*layer*5;
+        const height=x=>base+43*Math.sin((x+offset)/160+layer*2+rand(22)*2)+17*Math.cos((x+offset)/79+layer);
+        g.fillStyle=color;g.beginPath();g.moveTo(-40,560);
+        for(let x=-40;x<=1010;x+=4)g.lineTo(x,height(x));
+        g.lineTo(1010,560);g.fill();
+        if(forest){
+          for(let j=0;j<48;j++){
+            const x=j*22+rand(j*4+layer)*25-45-offset,y=height(x)+4,h=(.32+.68*rand(j+31*layer))*(10+layer*layer*10);
+            box(color,x-h*.02,y-h*.4,h*.04,h*.4);
+            for(let k=0;k<3;k++){
+              const w=h*(.105+.053*k);
+              g.beginPath();g.moveTo(x,y-h+k*h*.2);g.lineTo(x+w,y-h*.6+k*h*.22);g.lineTo(x-w,y-h*.6+k*h*.22);g.fill();
+            }
+          }
+        }else{
+          g.strokeStyle='#ffcb9185';g.lineWidth=1.4;g.beginPath();
+          for(let x=-10;x<=970;x+=3)g.lineTo(x,height(x)+4+Math.sin(x/107)*4);g.stroke();
+        }
+      }
+      return;
+    }
     for(let l=0;l<3;l++){
       const drift=(l+1)*13*Math.sin(phase);
       g.globalAlpha=.45+.27*l;
@@ -91,5 +180,8 @@
       box(Math.abs(x-sunX)<95?sun:far,x+7*Math.sin(phase+j),y,8+rand(j)*54,1.3);
     }
   }
-  window.CoreArt=Object.freeze({parse,paint});
+  function vary(plan){
+    return {...plan,art:{...plan.art,seed:newSeed(),scene:plan.art.random?surprise():plan.art.scene}};
+  }
+  window.CoreArt=Object.freeze({parse,paint,vary,scenes:Object.freeze(scenes)});
 })();

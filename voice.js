@@ -65,8 +65,8 @@
     sending=false;
     if(privateView){stop();return;}
     source='followupInput';
-    const spoken=el.classList.contains('site-reply')?el.firstChild.textContent:el.querySelector?.('pre')?'The code is ready to review.':el.classList.contains('media-reply')?
-      'Open the preview and review the export settings.':el.firstChild?.textContent?.trim()||'Your result is ready.';
+    const spoken=el.dataset?.spoken||(el.classList.contains('site-reply')?el.firstChild.textContent:el.querySelector?.('pre')?'The code is ready to review.':el.classList.contains('media-reply')?
+      'Open the preview and review the export settings.':el.firstChild?.textContent?.trim()||'Your result is ready.');
     if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){stop();return;}
     const id=turn;
     const line=new SpeechSynthesisUtterance(spoken.replace(/https?:\/\/\S+/g,'').slice(0,950));

@@ -1,6 +1,6 @@
-# CORE AI Web 0.12.1
+# CORE AI Web 0.12.2
 
-## Changes in 0.12.1
+## Changes in 0.12.2
 
 **Try the original brief.** Ask “can u generate a code to create a website for selling gold”. A gold catalogue should appear with sample prices, search and a cart. Ask “Rename it to Sona and add an FAQ”. Review the items, download the HTML and replace the example prices before publication. No payment provider, market feed or backend is connected.
 
@@ -8,7 +8,13 @@
 
 **Voice** opens language options beside Send. Dictate fills the draft. Start voice chat submits a phrase and listens again after playback. End voice stops a session. Speech may be processed by your browser vendor. Do not dictate private information. Translation uses optional on-device browser packs when available. There are 48 selectable locales. The recognizer, installed voices, translation pairs and supported phrases vary. Some responses stay in English. On a phone use the menu at the top to switch views.
 
-**Art and motion.** Ask “Create a poster of an ocean at sunset with title "Tide"” or “Generate a 5 second video of a city at night”. Select a scene and palette, rebuild, edit the caption and crop, then prepare PNG or render WebM. Use double quotation marks for titles. Six geometric scene families support short silent motion up to 12 seconds. These are procedural graphics. They do not synthesize realistic photographs or arbitrary video from learned visual weights.
+**Instant images.** Enter “generate a busy street image” to see an original illustration directly in the conversation. Try “make it rainy at night”, “remove the cars” or “make it square”. Download PNG saves the result. New version varies it. Edit opens adjustments for that result. The file picker is reserved for working on an existing upload. “Generate a random image” picks a scene and a fresh composition. Image briefs stay out of stored chat history, web search and training.
+
+The built-in illustrator draws streets, cities, forests, deserts, mountains, oceans, planets, rings and abstract graphics locally. The software uses perspective, shapes, colour and procedural details. It does not emulate unrestricted photorealistic generation. For short, silent motion, try “Generate a 5 second video of a city at night”. The preview offers WebM export and optional adjustments.
+
+**Optional local image service.** If you already run an [AUTOMATIC1111-compatible image API](https://github.com/AUTOMATIC1111/stable-diffusion-webui/wiki/API) on the same device, enable Local image service under Runtime settings. It defaults to off. The service must accept requests from the exact site origin and your browser may ask for local network permission. Keep it bound to loopback. Avoid wildcard origins. The app sends the current image brief and related revision text to `http://127.0.0.1:7860/sdapi/v1/txt2img`, with image saving disabled in the request. Your service controls its own logs. No file attachments or other chat messages are included. This setting resets on reload or profile change. The built-in illustrator works without a download or account.
+
+**Navigation.** Use the mouse wheel, trackpad, touch or arrow keys when the sidebar has focus. Its scrollbar is hidden on desktop and mobile.
 
 ### Connect Gmail or Calendar
 

@@ -88,8 +88,8 @@
       return f;
     }
     if(plan.art){
-      field('Scene','scene','select',plan.art.scene,['Mountains','Ocean','City','Orbit','Gold','Abstract']);
-      field('Palette','theme','select',plan.art.theme,['Sunset','Violet','Blue','Night']);
+      field('Scene','scene','select',plan.art.scene,window.CoreArt.scenes);
+      field('Palette','theme','select',plan.art.theme,['Day','Sunset','Violet','Blue','Night']);
     }
     field('Centre crop','ratio','select',plan.ratio,['Original','1:1','16:9','9:16','4:3','4:5','3:2']);
     field('Rotate clockwise','rotate','select',String((plan.rotate+360)%360),['0','90','180','270']);
@@ -113,8 +113,17 @@
     const sample=make('button',plan.art?'Rebuild scene':video?'Try a sample clip':'Try a sample image');sample.type='button';sample.className='quiet-button';
     const remove=make('button','Clear file');remove.type='button';remove.className='quiet-button';
     const actions=make('div');actions.className='answer-actions';actions.append(save,cancel,out,sample,remove);
-    view.append(make('h3',plan.art?(video?'Motion studio':'Art studio'):video?'Edit a video clip':'Edit a photo'),make('p',(plan.art?'Original geometric illustration. Choose a scene and palette, then rebuild to change the artwork. Other subjects use an abstract title card. ':'')+'This runs in your browser. Your file stays on this device. '+(video?'The muted preview shows the first edited frame. WebM export runs in real time. Keep this tab open.':'Custom width and height centre-crop to fit. A single width keeps the selected proportions.')),
-      input,fields,canvas,status,actions);
+    if(plan.art){
+      const extra=make('details');
+      extra.append(make('summary','Adjust scene and export settings'),fields,sample);
+      view.append(make('h3','Motion studio'),canvas,status,actions,extra);
+      remove.hidden=true;
+    }else{
+      view.append(make('h3',video?'Edit a video clip':plan.fromResult?'Edit image':'Edit a photo'));
+      if(plan.fromResult){sample.hidden=remove.hidden=true;}
+      else view.append(make('p','This runs in your browser. Your file stays on this device. '+(video?'WebM export runs in real time. Keep this tab open.':'Custom width and height centre-crop to fit.')),input);
+      view.append(fields,canvas,status,actions);
+    }
     if(plan.unsupported)view.append(make('p','Some requested effects are unavailable. Only the edits shown in these controls are included.'));
     el.classList.add('media-reply');el.replaceChildren(view);
     const valid=()=>!disposed&&current();
@@ -276,6 +285,7 @@
         frame();
       }catch{fail('The browser could not export this media. For a video, try a short clip with Mute audio enabled.');}
     };
+    return dispose;
   }
   function reset(){for(const dispose of [...active])dispose();}
   window.CoreMedia=Object.freeze({parse,kind,layout,draw,open,reset});

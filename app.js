@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.12.1 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.12.2 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -69,7 +69,7 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM 0.12.1':'Browser engine';
+    $('#pulseModel').textContent=ready?'CORE-LM 0.12.2':'Browser engine';
     $('#pulseCaption').textContent=ready?'Three models verified on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.12.1 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.12.2 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -310,7 +310,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.12.1 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.12.2 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -407,7 +407,7 @@
     try {
       const connection=window.CoreConnections?.command(requestText);
       if(connection){
-        privateView=true;
+        window.CoreImages?.forget();privateView=true;
         window.CoreOnline?.forget();
         answer.textContent='';
         if(sentAttachments.length||window.LessonEngine.secret.test(requestText))answer.textContent='Remove attachments and any sensitive details first.';
@@ -419,7 +419,7 @@
         language=await window.CoreLanguages.prepare(requestText,!$('#includeProjectContext')?.checked);
         if(!current())return;
         if(language.text){
-          answer.textContent=language.text;
+          window.CoreImages?.forget();answer.textContent=language.text;
           history.push({role:'assistant',content:'',private:true});return;
         }
         requestText=language.question;
@@ -430,13 +430,19 @@
           history.push({role:'assistant',content:'',private:true});return;
         }
       }
-      // A website brief is a local tool request. Keep drafts out of memory and model prompts.
-      const edit=(!media&&window.CoreArt?.parse(requestText,language?.intent))||window.CoreMedia?.parse(requestText,window.CoreMedia?.kind(media));
+      // Art briefs have their own output. Only an edit request should ask for a file.
+      if(media)window.CoreImages?.forget();
+      const edit=(!media&&window.CoreImages?.parse(requestText,language?.intent))||window.CoreMedia?.parse(requestText,window.CoreMedia?.kind(media));
       if(edit){
         window.CoreOnline?.forget();
         if(window.LessonEngine.secret.test(requestText))answer.textContent='Remove sensitive details before editing a file.';
         else if(!media&&sentAttachments.length)answer.textContent='Media edits use the local file picker. Send the editing instructions without text attachments.';
-        else window.CoreMedia.open(answer,edit,current,media);
+        else if(edit.art&&!edit.video){
+          await window.CoreImages.open(answer,edit,current,!remoteMode&&!$('#includeProjectContext')?.checked);
+        }else if(edit.art?.scene==='Custom'){
+          answer.textContent='I can animate a street, city, forest, desert, mountains, ocean, planet or abstract design. This subject is outside the available scenes.';
+        }else window.CoreMedia.open(answer,edit,current,media);
+        if(!current())return;
         history.push({role:'assistant',content:'',private:true});
         answer.scrollIntoView?.({block:'nearest'});
         return;
@@ -1008,7 +1014,7 @@
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
       if(member!==window.CoreProfile.current())return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
-      window.CoreVoice?.stop();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
+      window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
       history = [];
       threadId = items[0].threadId || threadKey || newThreadId();
       $('#messages').replaceChildren();
@@ -1104,7 +1110,7 @@
     catch(error) { toast(error.message); }
   });
   function newThread(){
-    window.CoreVoice?.stop();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
+    window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
     attachments.splice(0, attachments.length); renderAttachments();

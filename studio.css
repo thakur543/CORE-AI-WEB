@@ -1,3 +1,7 @@
+/* Keep scrolling, keyboard focus and touch panning inside the navigation rail. */
+#navDrawer{scrollbar-width:none;-ms-overflow-style:none}
+#navDrawer::-webkit-scrollbar{display:none;width:0;height:0}
+#navDrawer:focus-visible{outline:1px solid #998cdb;outline-offset:-2px}
 #navSettings{display:none}
 @media(max-width:760px){#navSettings{display:flex}}
 @media(min-width:761px){
@@ -147,3 +151,28 @@
   .inline-composer-row{grid-template-columns:auto minmax(0,1fr) auto auto}
   .inline-composer-row #followupAttachButton,.inline-composer-row #followupSend,.inline-composer-row #followupInput,.inline-composer-row .talk{grid-area:auto}
 }
+
+/* The image is the first item in the reply. Editing remains optional. */
+.image-result{margin:0;max-width:100%;min-width:0;background:#101826;border:1px solid #2a354a;border-radius:16px;overflow:hidden;container-type:inline-size}
+.image-result [hidden],.image-result p:empty{display:none!important}
+.image-result img{display:block;width:100%;max-height:clamp(240px,calc(100dvh - 350px),680px);height:auto;object-fit:contain;background:#070d17;user-select:auto}
+.image-result figcaption{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px}
+.image-result strong,.image-result small{display:block;line-height:1.5}
+.image-result strong{font-size:14px;color:#f1f4ff;letter-spacing:-.12px}
+.image-result small{font-size:12px;color:#a3b5cd}
+.turn .image-result p[role=status]{margin:0;padding:12px 15px;font-size:14px;line-height:1.6;color:#b6c8df}
+.image-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.image-actions .quiet-button{font:600 12px/1.45 system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;min-height:40px;border:1px solid #37445a;border-radius:10px;background:#182136;color:#e2e5fc;text-decoration:none;cursor:pointer}
+.image-actions .quiet-button:hover{border-color:#a99be6}
+.image-actions .quiet-button:disabled{opacity:.5;cursor:progress}
+.image-actions a.quiet-button{background:#bca7ff;color:#160d2d;border-color:#cebcff}
+.image-actions a.quiet-button:hover{background:#d2c0ff}
+.image-reply .media-editor{margin-top:12px}
+.media-editor summary{cursor:pointer;color:#c9c2ff;margin-top:12px;font-size:14px}
+.media-editor canvas{display:block;margin:auto}
+@container(max-width:540px){
+  .image-result figcaption{padding:11px;gap:9px}
+  .image-actions{width:100%;gap:6px}
+  .image-actions .quiet-button{flex:1 0 auto;padding-inline:8px;min-height:44px}
+}
+@container(max-width:334px){.image-actions a.quiet-button{flex-basis:100%;order:-1}}
