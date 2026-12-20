@@ -4,47 +4,42 @@
   const lookup=window.CoreLookup,live=window.CoreLive;
   const $=s=>document.querySelector(s);
   const setting='coreai.webAuto.v1';
-  let enabled=true,pending=null,example='',clockTimer,cityPrompt=null;
+  let enabled=true,pending=null,example='',cityPrompt=null,context=null;
+  function forget(){example='';cityPrompt=null;context=null;}
   try{enabled=localStorage.getItem(setting)!=='off';}catch{}
   function reset(){
     pending?.abort();
     pending=null;
-    example='';cityPrompt=null;
+    forget();
     lookup.reset();
   }
   function refresh(){
-    for(const button of [$('#webToggle'),$('#webToggleSettings')]){
-      button.textContent=enabled?'Web · Auto':'Web · Off';
+    for(const button of [$('#webToggleSettings')]){
+      button.textContent=enabled?'Enabled':'Disabled';
       button.setAttribute('aria-pressed',String(enabled));
       button.title=enabled?'Web lookup is enabled. Click to turn it off.':'Turn on automatic public web lookup';
     }
     for(const el of document.querySelectorAll('.web-notice')){
-      el.textContent=enabled?'Web Auto may send public questions to external sources. Keep sensitive details out.':'Web off · Use the header switch to enable public search.';
+      el.textContent=enabled?'Public questions may be checked online. Keep private details out.':'Online sources are disabled.';
     }
-    $('#webStatus').textContent=enabled?'Automatic search is on':'Automatic search is off';
+    $('#webStatus').textContent=enabled?'Online sources enabled':'Online sources disabled';
   }
-  for(const el of [$('#webToggle'),$('#webToggleSettings')])el.addEventListener('click',()=>{
+  for(const el of [$('#webToggleSettings')])el.addEventListener('click',()=>{
     enabled=!enabled;
     if(!enabled)reset();
     try{localStorage.setItem(setting,enabled?'on':'off');}catch{}
     refresh();
   });
   refresh();
-  function showClock(active){
-    if(clockTimer)clearInterval(clockTimer);
-    if(!active)return;
-    const update=()=>{$('#liveClock').textContent=live.clock().text;};
-    update();
-    clockTimer=setInterval(update,1000);
-  }
   const note=(mode,text)=>({mode,text});
-  function plan(raw,{phase,blocked,research}){
+  function plan(raw,{phase,blocked}){
     const q=window.LessonEngine.key(raw);
-    if(blocked||!q||window.LessonEngine.secret.test(raw)){cityPrompt=null;example='';return null;}
+    if(blocked||!q||window.LessonEngine.secret.test(raw)){forget();return null;}
     if(phase==='device'){
       const follow=cityPrompt;
       cityPrompt=null;
       const job=live.type(raw);
+      if(job){context=null;example='';}
       if(!job&&follow&&enabled&&Date.now()-follow.when<90000&&lookup.publicText(raw)&&
           /^[\p{L}\p{M}.'’-]+(?:,? [\p{L}\p{M}.'’-]+){0,4}$/u.test(raw)&&
           !/^(?:hello|hii*|hlo|hey|forget|where|why|when|help|who|how|what|cancel|never mind|no|yes|ok|thank|thanks|sorry|i|stop|tell|give|only|write|please|find|start|new|show|weather|search|look|explain|not|none|don't|do)\b/i.test(q)){
@@ -52,14 +47,16 @@
       }
       if(job && ((!job.place||job.kind==='time'&&live.zone(job.place)) || lookup.publicText(raw)))return job;
       if(/^(?:(?:can|do|are) (?:u|you|core ai) (?:have |use |connected to |access |search |browse |have access to )?(?:the )?(?:internet|web|online|internet access)|(?:what|how) (?:can|could) (?:u|you) (?:do|help me))$/i.test(q))
-        return {reply:note('CORE AI · tools','I can answer familiar questions, use the device clock, write small programs and build a website from a brief. '+(enabled?'Web Auto is on. I can look up public topics, city coordinates, weather and coding references. Try “What is a quasar?”':'Web search is off. Use the Web switch in the header to enable it.'))};
+        return {reply:note('CORE AI · tools','I can answer familiar questions, use the device clock, write small programs and build a website from a brief. '+(enabled?'I check public sources when needed. I can also explain Salesforce navigation, generate Apex examples and edit local photos and video clips.':'Online sources are off in Runtime settings.'))};
       return null;
     }
     const explicit=lookup.explicit(q);
     if(phase==='first'){
-      const last=example;
-      example='';
+      const last=example,prior=context;
+      forget();
       if(!explicit){
+        const local=window.CoreCompose?.reply(raw,prior)||window.CoreApex?.reply(raw,prior);
+        if(local){context=local.context||null;return {reply:local};}
         const snippet=window.CoreCodeExtras.solve(raw,last);
         if(snippet){example=snippet.example;return {reply:snippet};}
       }
@@ -72,9 +69,10 @@
     const technical=lookup.technical(q);
     const question=/^(?:(?:hi+|hey|bro|please|can (?:you|u)|could you|pls|plz)[ ,]+)*(?:who|why|when|which|how|what|where|whose|whats|is|does|do|did|can|are|will|tell me about|give me information|facts about|explain|define|describe|compare|list|meaning of|information about)\b/i.test(q);
     const fresh=lookup.fresh(q)&&!/^now\b/i.test(q);
-    const wanted=explicit || research || fresh || (phase==='miss'&&(technical||question||/^[\p{L}\p{M} -]{2,50}\?$/u.test(raw)));
+    const detailed=/\b(?:in detail|detailed|in depth|in-depth|thoroughly|full explanation|complete explanation)\b/i.test(q);
+    const wanted=explicit || fresh || (enabled&&detailed&&question) || (phase==='miss'&&(technical||question||/^[\p{L}\p{M} -]{2,50}\?$/u.test(raw)));
     if(!wanted)return null;
-    if(!enabled)return explicit||research||fresh?{reply:live.paused()}:null;
+    if(!enabled)return explicit||fresh?{reply:live.paused()}:null;
     return {kind:'search'};
   }
   function showLocation(el,current){
@@ -101,11 +99,39 @@
     el.classList.add('browser-reply','live-answer');
     el.textContent=result.text;
     el.title=result.mode;
-    if(result.code){
+    if(result.code&&!result.parts){
       const pre=document.createElement('pre'),button=node('button','quiet-button','Copy code');
       pre.append(node('code','',result.code));button.type='button';
       button.onclick=async()=>{try{await navigator.clipboard.writeText(result.code);button.textContent='Copied ✓';}catch{toast('Select the code and copy it manually.');}};
       el.append(pre,button);
+    }
+    if(result.parts?.length){
+      const copy=(source,b)=>navigator.clipboard.writeText(source).then(()=>{b.textContent='Copied ✓';},()=>toast('Select the text and copy manually.'));
+      for(const part of result.parts){
+        const area=node('section','answer-part','');
+        if(part.title)area.append(node('h3','',part.title));
+        if(part.body)area.append(node('p','',part.body));
+        if(part.code){
+          const actions=node('div','answer-actions','');
+          const b=node('button','quiet-button','Copy code');
+          b.type='button';
+          b.onclick=()=>{if(navigator.clipboard)copy(part.code,b);else toast('Select the code and press Ctrl+C.');};
+          actions.append(node('span','',part.language||'Code'),b);
+          if(part.name&&/^[A-Za-z][A-Za-z0-9_]*\.(?:cls|apex|trigger|soql|py|js|cpp|java)$/.test(part.name)){
+            const save=node('button','quiet-button','Download '+part.name);
+            save.type='button';
+            save.onclick=()=>{
+              const url=URL.createObjectURL(new Blob([part.code+'\n'],{type:'text/plain;charset=utf-8'}));
+              const link=document.createElement('a');link.href=url;link.download=part.name;link.click();
+              setTimeout(()=>URL.revokeObjectURL(url),15000);
+            };
+            actions.append(save);
+          }
+          const pre=node('pre','answer-code','');pre.append(node('code','',part.code));
+          area.append(actions,pre);
+        }
+        el.append(area);
+      }
     }
     if(result.location)showLocation(el,current);
     if(result.notice)el.append(node('div','live-note',result.notice));
@@ -119,7 +145,7 @@
         a.href=url;a.target='_blank';a.rel='noopener noreferrer nofollow';a.referrerPolicy='no-referrer';
         links.append(a);
       }
-      el.append(links);
+      links.setAttribute('aria-label','References');el.append(links);
     }
     el.append(node('div','live-label',result.mode));
   }
@@ -132,17 +158,19 @@
     try{
       if(job.reply)result=job.reply;
       else {
-        el.textContent=job.kind==='search'?'Searching public sources…':'Checking time and place…';
+        el.textContent=job.kind==='search'?'Checking the answer…':'Checking time and place…';
         result=await (job.kind==='search'?lookup.search(raw,controller.signal):live.run(job,enabled,controller.signal));
       }
     }catch{result=note('Lookup unavailable','I couldn’t complete this lookup. Check the connection and try again.');}
     finally{if(pending===controller)pending=null;}
     if(!current())return true;
+    if(job.kind==='search'&&opts.phase==='first'&&!lookup.explicit(raw)&&!lookup.fresh(raw)&&!controller.signal.aborted&&
+       ['Web · related results','Web · no verified result'].includes(result.mode))return false;
     if(result.askCity&&!controller.signal.aborted&&['weather','time','coordinates'].includes(job.kind))
       cityPrompt={kind:job.kind,shift:job.shift,tomorrow:job.tomorrow,when:Date.now()};
     if(controller.signal.aborted)result=note('Stopped','Web lookup stopped.');
     render(el,result,toast,current);
     return true;
   }
-  window.CoreOnline=Object.freeze({handle,reset,showClock});
+  window.CoreOnline=Object.freeze({handle,reset,forget});
 })();

@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.10.1 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.11.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -69,12 +69,12 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM 0.9.8':'Browser engine';
-    $('#pulseCaption').textContent=ready?'Two models verified on this device':offlineHelp();
+    $('#pulseModel').textContent=ready?'CORE-LM 0.11.0':'Browser engine';
+    $('#pulseCaption').textContent=ready?'Three models verified on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
-    $('#coreLmStatusLine').textContent=ready?'Verified both models. Browser mode uses a small, independent CORE-LM with a limited range of topics.':offlineHelp();
-    $('#activeCheckpoints').textContent=ready?'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters across two models\nAnswers · '+data.run_id+'\nCode · '+data.coding.run:'';
+    $('#coreLmStatusLine').textContent=ready?'Verified all three models. Browser mode uses a small, independent CORE-LM with a limited range of topics.':offlineHelp();
+    $('#activeCheckpoints').textContent=ready?'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters across three models\nAnswers · '+data.run_id+'\nCode · ' +data.coding.run+'\nTechnical · '+data.technical:'';
     $('#researchTraining').textContent='Select Desktop to check the separate 515,956,224-parameter research model. It is inactive in browser chat.';
     $('#researchPreview').hidden=true;
     $('#startCoreLmFromChrome').hidden=true;
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.10.1 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.11.0 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -137,7 +137,6 @@
     general: {label:'General assistant', instruction:'You are CORE AI, a helpful general assistant. Answer clearly, accurately and honestly. State uncertainty when needed.'},
     code: {label:'Code assistant', instruction:'You are CORE AI in code mode. Give correct, secure, runnable code with concise explanations. Never claim tests were run unless they were.'},
     writing: {label:'Writing assistant', instruction:'You are CORE AI in writing mode. Produce clear, natural writing in the requested tone while preserving the intended meaning.'},
-    research: {label:'Research & analysis', instruction:'You are CORE AI in research and analysis mode. Organize facts, assumptions and uncertainty. Never claim a web search was performed by the local model.'}
   };
   let selectedMode = localStorage.getItem('coreai.assistantMode') || 'general';
   if (!MODE_PRESETS[selectedMode]) selectedMode = 'general';
@@ -224,6 +223,15 @@
   async function addAttachments(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
+    if(files.some(f=>window.CoreMedia?.kind(f))){
+      if(files.length!==1||attachments.length){toast('Choose one photo or video on its own.');return;}
+      const file=files[0];
+      attachments.push({id:newThreadId(),name:file.name,size:file.size,media:file});
+      renderAttachments();
+      toast('Ready for local editing. Describe the changes and press Send.');
+      return;
+    }
+    if(attachments.some(f=>f.media)){toast('Send the media edit first, or remove its attachment.');return;}
     let added = 0;
     for (const file of files) {
       const dot = file.name.lastIndexOf('.');
@@ -302,7 +310,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.10.1 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.11.0 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -367,12 +375,16 @@
     const message = input.value.trim();
     const sentAttachments = attachments.slice();
     if ((!message && !sentAttachments.length) || busy) return;
-    const requestText = message || 'Please review and summarize the attached file.';
-    if (requestText.length > 4000) { toast('Keep each message under 4,000 characters.'); return; }
+    const media=sentAttachments.find(a=>a.media)?.media;
+    const requestText = message || (media?'Edit this '+(window.CoreMedia.kind(media)==='video'?'video':'photo'):'Please review and summarize the attached file.');
+    if(requestText.length>12000){toast('Keep a brief under 12,000 characters.');return;}
+    if(requestText.length>4000&&!media&&!window.CoreSites?.request(requestText)){
+      toast('Use up to 4,000 characters for chat or 12,000 for a website brief.');return;
+    }
     const attachmentNames = sentAttachments.map(item => item.name);
     const userHistoryText = requestText + (attachmentNames.length ? '\n[Attached files: ' + attachmentNames.join(', ') + ']' : '');
     const displayText = userHistoryText;
-    const attachmentContext = buildAttachmentContext(sentAttachments);
+    const attachmentContext = media?'':buildAttachmentContext(sentAttachments);
 
     busy = true;
     choice.disabled=true;
@@ -392,8 +404,19 @@
     const answer = append('assistant','Checking local memory…');
     try {
       // A website brief is a local tool request. Keep drafts out of memory and model prompts.
+      const edit=window.CoreMedia?.parse(requestText,window.CoreMedia?.kind(media));
+      if(edit){
+        window.CoreOnline?.forget();
+        if(window.LessonEngine.secret.test(requestText))answer.textContent='Remove sensitive details before editing a file.';
+        else if(!media&&sentAttachments.length)answer.textContent='Media edits use the local file picker. Send the editing instructions without text attachments.';
+        else window.CoreMedia.open(answer,edit,current,media);
+        history.push({role:'assistant',content:'',private:true});
+        answer.scrollIntoView?.({block:'nearest'});
+        return;
+      }
       const site=window.CoreSites?.request(requestText);
       if(site){
+        window.CoreOnline?.forget();
         let summary;
         if(sentAttachments.length){
           summary='The website builder uses the text of your message. Please describe the site without attachments. No file was included.';
@@ -413,19 +436,20 @@
         if(!current())return true;
         const handled=await window.CoreOnline?.handle(requestText,{
           phase,blocked:Boolean(sentAttachments.length||$('#includeProjectContext')?.checked||remoteMode),
-          research:selectedMode==='research',el:answer,toast,current
+          el:answer,toast,current
         });
         if(!current())return true;
         if(!handled)return false;
         // Keep both sides of the lookup out of model context, history storage and training.
         history.push({role:'assistant',content:'',private:true});
-        answer.scrollIntoView?.({block:'nearest'});
+        answer.scrollIntoView?.({block:'start'});
         return true;
       };
       if(await tool('device'))return;
       const personal=await window.CoreProfile.answer(requestText);
       if(!current())return;
       if(personal){
+        window.CoreOnline?.forget();
         answer.classList.add('browser-reply');answer.textContent=personal.text;
         history.push({role:'assistant',content:personal.text,private:true});
         window.CoreMemoryUI.attach(answer,requestText,personal.text,personal);
@@ -559,7 +583,7 @@
       choice.disabled=remoteMode;
       $('#sendButton').disabled = false;
       $('#followupSend').disabled = false;
-      input.focus({preventScroll:answer.classList.contains('site-reply')});
+      input.focus({preventScroll:answer.classList.contains('site-reply')||answer.classList.contains('live-answer')||answer.classList.contains('media-reply')});
     }
   }
   let projectRootHandle = null;
@@ -910,10 +934,9 @@
     }
     document.querySelectorAll('.page-view').forEach(element => element.classList.toggle('active', element === target));
     document.querySelectorAll('[data-page]').forEach(element => element.classList.toggle('active', element.dataset.page === page));
-    const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',sessions:'RECENT SESSIONS',starred:'STARRED SESSIONS',settings:'SYSTEM SETTINGS'};
+    const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',sessions:'RECENT SESSIONS',starred:'STARRED SESSIONS',settings:'SYSTEM SETTINGS'};
     const breadcrumb = $('#pageCrumb');
     if (breadcrumb) breadcrumb.textContent = labels[page] || 'ASSISTANT';
-    window.CoreOnline?.showClock(page==='web');
     const onPageChange = window.CoreWorkspace?.onPageChange;
     if (typeof onPageChange === 'function') {
       Promise.resolve().then(() => onPageChange(page)).catch(error => {
@@ -933,7 +956,7 @@
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
       if(member!==window.CoreProfile.current())return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
-      window.CoreSites?.reset(); window.CoreOnline?.reset();
+      window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
       history = [];
       threadId = items[0].threadId || threadKey || newThreadId();
       $('#messages').replaceChildren();
@@ -991,12 +1014,6 @@
   });
   updateModeUi();
   renderAttachments();
-  document.querySelectorAll('[data-live-example]').forEach(button=>button.addEventListener('click',()=>{
-    setPage('command');
-    const input=$('#page-command').classList.contains('chat-active')?$('#followupInput'):$('#promptInput');
-    if(!input.value.trim())input.value=button.dataset.liveExample;
-    input.focus();
-  }));
   document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
   $$('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('#promptInput').value = b.dataset.prompt || ''; $('#promptInput').focus(); }));
   $('#sendButton').addEventListener('click', () => send('#promptInput'));
@@ -1035,7 +1052,7 @@
     catch(error) { toast(error.message); }
   });
   function newThread(){
-    window.CoreSites?.reset(); window.CoreOnline?.reset();
+    window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
     attachments.splice(0, attachments.length); renderAttachments();
@@ -1090,9 +1107,9 @@
     } catch(e) { output.textContent=e.message; toast(e.message); }
   });
 
-  const agents=[['Research Agent','INFORMATION DISCOVERY','Search integration is not connected in this browser build.','⌕'],['Developer Agent','CODE & ENGINEERING','Use CORE-LM chat for local code assistance.','⌘'],['Computer Automation','APPROVAL GATED','Desktop automation is not active in the hosted browser.','⏵'],['Knowledge Curator','MEMORY','Review local facts and corrected answers in Knowledge & Memory.','◉']];
+  const agents=[['Research Agent','INFORMATION DISCOVERY','Explore topics and compare evidence in the assistant.','⌕'],['Developer Agent','CODE & ENGINEERING','Use CORE-LM chat for local code assistance.','⌘'],['Computer Automation','APPROVAL GATED','Desktop automation is not active in the hosted browser.','⏵'],['Knowledge Curator','MEMORY','Review local facts and corrected answers in Knowledge & Memory.','◉']];
   $('#agentGrid').innerHTML=agents.map(a=>'<article class="agent-card"><span class="agent-glyph code">'+a[3]+'</span><h3>'+a[0]+'</h3><small>'+a[1]+'</small><p>'+a[2]+'</p></article>').join('');
-  const plugins=[['Web Research','Preview','Search provider not connected'],['MCP Bridge','Foundation','Tool transport not active'],['Computer Automation','Desktop only','No browser action broker'],['Developer Tools','Preview','Local model chat only']];
+  const plugins=[['MCP Bridge','Foundation','Tool transport not active'],['Computer Automation','Desktop only','No browser action broker'],['Developer Tools','Preview','Local model chat only']];
   $('#pluginGrid').innerHTML=plugins.map(p=>'<article class="plugin-card"><div class="plugin-card-top"><span class="plugin-icon">◇</span><div><h3>'+p[0]+'</h3><div class="plugin-category">'+p[1]+'</div></div><div class="plugin-toggle"><span class="coming-soon">PREVIEW</span></div></div><p>'+p[2]+'</p><div class="plugin-card-foot"><span class="plugin-note">NOT EXECUTING</span><span class="plugin-capability">BROWSER BUILD</span></div></article>').join('');
   $('#openProjectFromProjects')?.addEventListener('click', openProjectFolder);
   $('#openProjectFromCode')?.addEventListener('click', openProjectFolder);

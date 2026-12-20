@@ -102,7 +102,7 @@
     return {text:p.label+'\n'+data.join('\n'),mode:'Weather · Open-Meteo',notice:'Model estimate · '+String(tomorrow?pick('time')||'':c.time||pick('time')||'').replace('T',' ')+' '+(w.timezone||p.timezone||'local time'),sources:[weatherRef,...geoRefs]};
   }
   const missing=()=>({mode:'Place lookup',askCity:true,text:'Which city should I look up? Include the country or state if there are several matches.'});
-  const paused=()=>({mode:'Web off',text:'Web search is off. Turn on Web Auto in the header to look this up. The device clock and local tools still work offline.'});
+  const paused=()=>({mode:'Web off',text:'Web search is off. Enable online sources in Runtime settings to look this up. The device clock and local tools still work offline.'});
   function distance(a,b){
     const radians=x=>x*Math.PI/180;
     const dy=radians(b.latitude-a.latitude),dx=radians(b.longitude-a.longitude);

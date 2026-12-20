@@ -47,11 +47,11 @@
     let body='',layout='';
     if(id==='about'){
       layout='split';
-      body=`<div class="body-copy"><p>${esc(memo[plan.kind]||'The idea behind '+plan.name+' is simple. Give people a clear way to explore their options and help them find what fits. We welcome questions, feedback and new collaborations.')}</p>
+      body=`<div class="body-copy"><p>${esc(plan.about||memo[plan.kind]||'The idea behind '+plan.name+' is simple. Give people a clear way to explore their options and help them find what fits. We welcome questions, feedback and new collaborations.')}</p>
         ${plan.sections.includes('contact')?'<a class="text-link" href="#contact">Start a conversation ↗</a>':''}</div>`;
     }else if(id==='faq'){
       layout='split';
-      const entries=[['Where should I start?', 'Begin with the '+(labels[plan.sections[0]]||'home')+' section, then explore the rest of the page.'],
+      const entries=plan.questions||[['Where should I start?', 'Begin with the '+(labels[plan.sections[0]]||'home')+' section, then explore the rest of the page.'],
         [action||plan.cart?'Does the cart take payment?':'Can I ask about a custom request?',plan.cart?'This cart lets you compare items and calculate your subtotal. You can discuss an order directly with the team.':'Yes. Share the details, timing and any constraints so we can review the options.'],
         ['How can I get in touch?',plan.email?'Email '+plan.email+'.':plan.sections.includes('contact')?'Use the contact section to put together your message.':'Contact the team directly for more information.']];
       body='<div>'+entries.map(([q,a])=>`<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n')+'</div>';

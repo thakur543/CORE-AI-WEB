@@ -1,6 +1,7 @@
 'use strict';
 const CoreEngine=(()=>{
   const files={
+    tech:'de76b134671e666e3991f7b91a80c05d5da517b85f45d2155ca75cbbe7a0d92c',
     qa:'9156c14d0584ebf291987f5e03f97ab379041131e92fa9f410c658c6a4594477',
     code:'9912eb3b4b534610fdf6e55bbe7ba3b1b350d21c4b8360c3656214177657a624'
   };
@@ -21,11 +22,14 @@ const CoreEngine=(()=>{
     if(pack.meta.task!==task)throw Error('Unexpected model identity.');
     return pack;
   }
-  function build(qaPack,codePack){
+  function build(qaPack,codePack,techPack){
+    const tech=techPack?new CoreDecoder.Model(techPack,techPack.filler):null;
     const qa=new CoreDecoder.Model(qaPack,qaPack.filler),code=new CoreDecoder.Model(codePack,qaPack.filler);
-    const count=qa.meta.parameters+code.meta.parameters;
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.9.8',contract:'core-browser/1',chat_parameters:count,
-        checkpoint:files.qa,run_id:files.qa.slice(0,12),coding:{run:files.code.slice(0,12)}};
+    const count=qa.meta.parameters+code.meta.parameters+(tech?.meta.parameters||0);
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.11.0',contract:'core-browser/1',chat_parameters:count,
+        technical:tech?files.tech.slice(0,12):'',checkpoint:files.qa,run_id:files.qa.slice(0,12),coding:{run:files.code.slice(0,12)}};
+    if(tech&&!CoreDecoder.match(tech.decode('what is a hash map'),tech.topics.find(x=>x.tag==='hashmap').target))
+      throw Error('Technical model self-test failed.');
     if(!CoreDecoder.match(qa.decode('hello'),qa.topics.find(x=>x.tag==='hello').target)||
        !CoreDecoder.match(code.decode('pyfunc pyfunc pyfunc add two numbers'),code.ref['python.add']))
       throw Error('Model self-test failed.');
@@ -101,6 +105,33 @@ const CoreEngine=(()=>{
       const text=qa.text(match?ids:topic.target);
       return {text,mode:match?'CORE-LM · answer':'Checked lesson',topic:topic.tag};
     }
+    // Use a technical answer only if the generated text and the subject both agree.
+    const topics={
+      sfcrm:/\b(?:salesforce|crm)\b/i,sfclass:/\bapex\b.*\b(?:method|class)\b|\b(?:method|class)\b.*\bapex\b/i,
+      sfconsole:/developer console|salesforce (?:code )?editor/i,sfanon:/anonymous (?:apex|block)|execute anonymous/i,
+      sftest:/\bapex\b.*\btest|salesforce unit test/i,sfbulk:/bulkifi|bulk (?:apex|trigger)/i,
+      sflwc:/\blwc\b|lightning (?:web )?components?/i,sfdml:/\bdml\b|data manipulation language/i,
+      sfsandbox:/sandbox|trailhead playground|development org/i,
+      sfnav:/\b(?:apex|salesforce)\b.*\b(?:code|programming)\b/i,sftrigger:/apex trigger|salesforce trigger|trigger\.new/i,
+      sfquery:/\bsoql\b|salesforce quer/i,unittesting:/\bunit test/i,exceptions:/\bexceptions?\b|try catch|\bcatch\b.*\bcode\b/i,
+      loopsrec:/call stack|stack frame/i,sqljoin:/\b(?:sql|left|inner) joins?\b|\bjoins?\b.*\bsql\b/i,bigoh:/big o\b|time complexity|algorithmic complexity/i,
+      hashmap:/hash (?:map|table)|\bhashmap|\bmap keys?\b/i,cssgrid:/\bcss\b.*\bgrid\b|grid layout|\bgrid\b.*\bcss\b/i,responsive:/\bresponsive\b/i,
+      frame:/frame rate|frames per second|\bfps\b/i,aspect:/aspect ratio/i,research:/fact.checking|checking sources|source verification/i,
+      jsonparse:/json pars|parsing json|decoding json|read.*json|json string/i,csvdata:/\bcsv\b|comma separated/i,
+      gitpull:/pull request|code review/i,validationweb:/\b(?:form|input) validation|validating web forms/i,httpstatus:/http status|response codes?/i
+    };
+    function technicalAnswer(q){
+      if(!tech||q.length>160||!Object.values(topics).some(re=>re.test(q))||
+        /\b(?:write|create|design|build|implement|develop|make|generate|sample|example|debug|error|latest|current|versus|vs|difference|compare|fix|when did|who|price|how many|history|pros and cons|steps?|not)\b/i.test(q))return;
+      const ids=tech.decode(q);
+      const row=tech.topics.find(t=>topics[t.tag]?.test(q)&&CoreDecoder.match(ids,t.target));
+      if(!row)return;
+      const accepted=new Set([...row.all,...CoreDecoder.words(tech.text(ids))].map(stem));
+      const extra=CoreDecoder.words(q).filter(k=>!soft.has(k)&&!loose.has(k)&&!accepted.has(stem(k))&&!/^(?:does|work|which|may|make|measured|inputs|would|mean|explain|should|why|matters|examples?|materials?|different|purpose|beginner|exactly|may|does|includes?|good|useful|like|need|do|really|know|use|when|learn|into|before|after)$/.test(k));
+      if(extra.length>4||extra.length>Math.ceil(CoreDecoder.words(q).length*.55))return;
+      if(/\b(?:soql|apex|salesforce)\b/i.test(q)&&!row.tag.startsWith('sf'))return;
+      return {mode:'CORE-LM · technical model',topic:row.tag,text:tech.text(ids)};
+    }
     function reply({question,history=[],context='',mode='general'}){
       let q=String(question||'').trim().slice(0,4000);
       const turns=history.filter(t=>typeof t==='string').slice(-4);
@@ -145,11 +176,12 @@ const CoreEngine=(()=>{
       if(/^(?:hi+|hlo+|hello+|hey+|good (?:morning|evening|afternoon))(?:[ ,!]+(?:there|core|ai|bro|dude|buddy|friend|raj|sir))*[.!? ]*$/i.test(q))q='hello';
       if(/^(?:(?:hello|hi+|hlo|hey)(?: core)?[!, ]+)?how (?:are|r) (?:u|you)(?: (?:doing|today|bro|now|feeling))*[.!? ]*$/i.test(q))q='how are you';
       if(/^who (?:are|r) (?:u|you)[?!. ]*$/i.test(q))q='who are you';
-      const lesson=classify(q);
+      const previous=classify(q);
+      const lesson=['pr','try'].includes(previous?.topic)?previous:technicalAnswer(q)||previous;
       if(program&&!['firstcode','form','fizz','try','loop','pyread','sql','unittest','hello','help','askdebug','jsmap','map','htmlcss','refactor','learnpy','soql','trigger','apex'].includes(lesson?.topic))return program;
       return lesson||program||unavailable();
     }
-    return {reply,ready,qa,code};
+    return {reply,ready,qa,code,tech};
   }
-  return {build,start:async()=>build(...await Promise.all([read('qa'),read('code')]))};
+  return {build,start:async()=>build(...await Promise.all([read('qa'),read('code'),read('tech')]))};
 })();

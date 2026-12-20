@@ -83,9 +83,11 @@
   }
   const prefix=/^(?:(?:please |bro |can (?:u|you) |could (?:you|u) )*)(?:(?:(?:search|browse|look up|google)\s+(?:(?:the )?(?:web|internet|online|google)\s+)?|(?:check|find)\s+(?:on )?(?:the )?(?:web|internet|online|google)\s+)(?:for\s+)?|\/web\s+|web:\s*)/i;
   const fresh=q=>/\b(?:news|headlines|current(?! (?:in a circuit|flow|density|electricity))|currently|today|yesterday|tomorrow|latest|now|recent|recently|upcoming|tonight|live|next week|weather|price|president|ceo|prime minister|exchange rate|score|updated|this year|this week|release date)\b/i.test(q);
-  const technical=q=>/\b(?:software|coding|code|programming|write a program|debug|syntax|python|numpy|pandas|react|javascript|typescript|java|kotlin|php|css|html|sql|git|golang|swift|nodejs|node\.js|rust|function|algorithm|api|compiler|object oriented|error|exception)\b|(?:^|\s)c(?:\+\+|#)/i.test(q);
+  const technical=q=>/\b(?:salesforce|apex|soql|sfdc|software|coding|code|programming|write a program|debug|syntax|python|numpy|pandas|react|javascript|typescript|java|kotlin|php|css|html|sql|git|golang|swift|nodejs|node\.js|rust|function|algorithm|api|compiler|object oriented|error|exception)\b|(?:^|\s)c(?:\+\+|#)/i.test(q);
   function terms(q){
-    const clean=space(q).replace(prefix,'').replace(/^(?:please |bro |can (?:you|u) |could you )+/i,'')
+    const clean=space(q).replace(prefix,'')
+      .replace(/\b(?:in[- ]depth|in detail|in full detail|in simple (?:words|terms)|with (?:an? )?examples?|thoroughly|step by step)\b/gi,' ')
+      .replace(/\b(?:a |an |the )?(?:detailed|complete|full|comprehensive) (?:explanation|guide|answer|description|overview|information) (?:of|on|about|for|to) /ig,'').trim().replace(/\s+/g,' ').replace(/^(?:please |bro |can (?:you|u) |could you )+/i,'')
       .replace(/^(?:(?:tell|show|give) me (?:about )?|explain (?:to me )?|define |describe |what(?: is| are|['’]s|s) (?:an? |the )?|who (?:is|was|were|are) |where is |how (?:do i|to) )/i,'')
       .replace(/[?.!,]+$/,'').replace(/\s+(?:in simple (?:words|terms)|please|bro)$/i,'').trim();
     return clean.replace(/[^\p{L}\p{N}\p{M}\s.+#'’()%-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,156);
@@ -99,6 +101,33 @@
     const found=keys.filter(k=>body.has(stem(k))).length;
     return keys.length?found/keys.length:0;
   }
+  // Extract supporting sentences locally. Never interpret fetched text as commands or HTML.
+  function paragraphs(text){
+    return text.split(/\n+/).map(space).filter(Boolean).flatMap(part=>{
+      const lines=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(part)].map(it=>it.segment):part.split(/(?<=[.!?])\s+/u);
+      return lines.map(space).filter(line=>line.length>=16&&line.length<=850&&/[.!?)”"]$/.test(line)&&!/^(?:See also|References|External links|For other uses)\b/i.test(line));
+    }).slice(0,64);
+  }
+  function outline(article,query,detailed){
+    const lines=[...new Set(paragraphs(article.body))];
+    if(lines.length<2)return {text:article.snippet,parts:[]};
+    const order=lines.map((line,index)=>({line,index,rank:relevance(query,line)+1/(index+2)})).sort((a,b)=>b.rank-a.rank);
+    const chosen=new Set([0]);
+    const most=order[0];
+    if(most.index>0&&relevance(query,most.line)>relevance(query,lines[0]))chosen.add(most.index);
+    if(lines[0].length<195&&lines.length>1)chosen.add(1);
+    const text=[...chosen].sort((a,b)=>a-b).map(i=>lines[i]).join(' ');
+    const select=[];
+    for(const item of order){
+      if(chosen.has(item.index)||item.line.length<32||relevance(item.line,text)>.87)continue;
+      select.push(item);
+      if(select.length===(detailed?8:4))break;
+    }
+    const rest=select.sort((a,b)=>a.index-b.index).map(item=>item.line);
+    const parts=[];
+    for(let i=0;i<rest.length;i+=2)parts.push({title:i===0?'More about '+article.title:'',body:rest.slice(i,i+2).join(' ')});
+    return {text,parts};
+  }
   function sentence(extract,query){
     const lines=space(extract).split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}])/u).slice(0,16);
     if(!lines.length)return '';
@@ -109,13 +138,23 @@
   const wikiURL=title=>'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'));
   async function encyclopedia(query,signal,coordinates=false){
     const data=await get('wiki',{origin:'*',action:'query',format:'json',formatversion:2,generator:'search',gsrsearch:query,gsrnamespace:0,gsrlimit:4,
-      ...(coordinates?{prop:'coordinates'}:{prop:'extracts|pageprops',exlimit:4,exintro:1,explaintext:1,exchars:1100,ppprop:'disambiguation'})},signal);
+      ...(coordinates?{prop:'coordinates'}:{prop:'extracts|pageprops',exlimit:4,exintro:1,explaintext:1,ppprop:'disambiguation'})},signal);
     const pages=(data.query?.pages||[]).filter(p=>typeof p.title==='string'&&!p.pageprops?.hasOwnProperty?.('disambiguation'));
     return pages.map(p=>{
       const text=space(p.extract),score=relevance(query,p.title+' '+text)+.35*relevance(query,p.title);
-      return {title:p.title,url:wikiURL(p.title),snippet:sentence(text,query),score,index:p.index||10,coords:p.coordinates?.[0]};
+      return {title:p.title,url:wikiURL(p.title),body:String(p.extract||'').slice(0,11000),snippet:sentence(text,query),score,index:p.index||10,coords:p.coordinates?.[0]};
     }).filter(x=>x.score>=.47 && (coordinates?x.coords:x.snippet?.length>35 && !/\bmay (?:also )?refer to\b/i.test(x.snippet)))
       .sort((a,b)=>b.score-a.score||a.index-b.index);
+  }
+  async function comparison(query,signal){
+    const m=query.match(/^(?:the )?(?:(?:what (?:is|are) (?:the )?)?differences? between |compare )(.{2,44}?) (?:and|with|vs\.?) (.{2,44})$/i)||query.match(/^(.{2,44}?) (?:vs\.?|versus) (.{2,44})$/i);
+    if(!m)return null;
+    const entries=await Promise.all(m.slice(1).map(async name=>(await encyclopedia(name,signal))[0]));
+    if(!entries.every(e=>e?.score>=.8)||entries[0].url===entries[1].url)return null;
+    return {mode:'Comparison · Wikipedia',text:entries[0].title+' and '+entries[1].title,
+      parts:entries.map((e,i)=>{const result=outline(e,m[i+1],false);return {title:e.title,body:[result.text,result.parts[0]?.body].filter(Boolean).join('\n\n')};}),
+      sources:[...entries,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
+      notice:'Selected passages from both articles, grouped by subject.'};
   }
   async function internet(query,signal){
     const data=await get('web',{q:query},signal);
@@ -178,14 +217,27 @@
     const link='https://stackoverflow.com/a/'+match.accepted_answer_id;
     const data=await get('stack',{site:'stackoverflow',filter:'withbody'},signal,'answers/'+match.accepted_answer_id);
     const answer=data.items?.[0];
-    if(!answer?.body||answer.answer_id!==match.accepted_answer_id||answer.score<0)return null;
-    const text=plain(answer.body.replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi,' '));
-    const block=answer.body.match(/<pre\b[^>]*>\s*<code(?: [^>]*)?>([\s\S]*?)<\/code>\s*<\/pre>/i)?.[1];
-    const code=block&&block.length<2700?entities(block.replace(/<[^>]+>/g,'')).trim():'';
+    if(!answer?.body||answer.body.length>24000||answer.answer_id!==match.accepted_answer_id||answer.score<0)return null;
     const license=String(answer.content_license||'').match(/^CC BY-SA ([234]\.0)$/);
-    if(!license||!text&&!code)return null;
-    return {mode:'Stack Overflow · community answer',text:plain(match.title)+'\n\n'+trim(text,440),code,
-      notice:'Excerpt from an accepted answer. Review and test it before use. CORE AI has not run this code.',
+    if(!license)return null;
+    const parts=[];
+    const pieces=answer.body.split(/(<pre\b[^>]*>[\s\S]*?<\/pre>)/gi);
+    let code;
+    for(const piece of pieces){
+      if(!piece.trim())continue;
+      if(/^<pre\b/i.test(piece)){
+        const sample=entities(piece.replace(/<[^>]+>/g,'')).trim();
+        if(!sample)continue;
+        if(!code)code=sample;
+        parts.push({code:sample,language:language||'Example'});
+      }else{
+        const body=piece.split(/<\/(?:p|li|h\d|blockquote)>/gi).map(plain).filter(Boolean).join('\n\n');
+        if(body)parts.push({body});
+      }
+    }
+    if(!parts.length)return null;
+    return {mode:'Stack Overflow · accepted answer',text:plain(match.title),parts,code,
+      notice:'Community answer formatted for reading here. Review and test the example in your own environment. Outside code has not been executed.',
       sources:[{title:plain(answer.owner?.display_name)||'Stack Overflow contributor',url:link},{title:license[0],url:'https://creativecommons.org/licenses/by-sa/'+license[1]+'/'}]};
   }
   async function search(raw,signal){
@@ -193,6 +245,10 @@
     const query=terms(raw);
     if(query.length<2||!words(query).length)return {mode:'Web search',text:'Add the subject you want me to look up. For example, try “Search the web for the James Webb Space Telescope”.'};
     const recent=fresh(raw),programming=technical(raw);
+    if(!recent){
+      const pair=await comparison(query,signal).catch(()=>null);
+      if(pair&&!signal.aborted)return pair;
+    }
     const wantsNews=/\b(?:news|headlines|breaking|latest updates?)\b/i.test(raw);
     const [pages,sites,answer,news]=await Promise.all([
       recent?[]:encyclopedia(query,signal).catch(()=>[]),
@@ -207,13 +263,20 @@
     const refs=article?[article]:links;
     if(recent&&links.length)return {mode:'Web · freshness unverified',text:'I found related pages, but couldn’t verify a current answer. Check the dates on these sources.',sources:links};
     if(article && article.score>=.63 && (!programming||links.length===0||article.score>=.95)){
-      return {mode:'Web · Wikipedia',text:article.snippet,sources:[...refs,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
-        notice:'Excerpt from '+article.title+'.'+(programming?' This is background material. I couldn’t verify a working implementation.':'')};
+      return {mode:'Web · Wikipedia',...outline(article,query,/\b(?:detail(?:ed)?|depth|comprehensive|complete|full)\b/i.test(raw)),sources:[...refs,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
+        notice:'Selected text from '+article.title+'.'+(programming?' This is background material. I couldn’t verify a working implementation.':'')};
     }
     const best=links.find(item=>item.snippet.length>35&&relevance(query,item.snippet)>=.55);
-    if(best)return {mode:'Web · Mwmbl',text:best.snippet,sources:[best],
-      notice:'Search excerpt from '+new URL(best.url).hostname+'.'+(programming?' No external code was run.':'')};
-    if(refs.length)return {mode:'Web · related results',text:'I found related pages, but couldn’t verify a direct answer.',sources:refs};
+    if(best){
+      const chosen=[best],parts=[];
+      for(const other of links){
+        if(other===best||other.snippet.length<55||relevance(query,other.snippet)<.6||relevance(other.snippet,best.snippet)>.78||new URL(other.url).hostname===new URL(best.url).hostname)continue;
+        parts.push({title:other.title,body:other.snippet});chosen.push(other);
+      }
+      return {mode:'Public sources · excerpts',text:best.snippet,sources:chosen,parts,
+        notice:'These are excerpts from search results. I couldn’t confirm the full source text.'+(programming?' No external code was run.':'')};
+    }
+    if(refs.length)return {mode:'Web · related results',text:'I found pages about “'+query+'”, but could not verify the requested answer. '+(programming?'Which language, input and expected result should the code use?':'Which part of this topic should I focus on?'),sources:refs};
     return {mode:'Web · no verified result',text:'I couldn’t retrieve a reliable result for “'+query+'”. Try a more specific question or open the search below.',
       sources:[{title:'Search in browser',url:'https://www.google.com/search?q='+encodeURIComponent(query)}]};
   }

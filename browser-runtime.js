@@ -13,7 +13,7 @@
     if(boot)return boot;
     boot=new Promise((resolve,reject)=>{
       let w;
-      try{w=worker=new Worker('./lm-worker.js?v=0.9.8');}
+      try{w=worker=new Worker('./lm-worker.js?v=0.11.0');}
       catch{reject(Error(failure));return;}
       const timer=setTimeout(fail,36000);
       function fail(){

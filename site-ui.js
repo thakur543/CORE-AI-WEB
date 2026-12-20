@@ -161,12 +161,13 @@
     report.append(make('p','','Source · Expected sections, scripts and links verified.'));
     for(const r of checks)report.append(make('p','',r.width+' px · '+r.tests.map(x=>x[0]).join(', ')+'.'));
     const note=make('div','site-note');
-    const info=['This draft uses sample content. Download before leaving this thread.'];
+    const info=['Unspecified text and images use sample content. Download before leaving this thread.'];
     if(plan.cart)info.push('Cart totals are local. No checkout is connected.');
     if(plan.sections.some(id=>['contact','newsletter'].includes(id)))info.push('Forms create drafts only.');
     note.textContent=info.concat(plan.notes).join(' ');
     box.append(status,title,tools,v.area,code,report,note);
-    const summary=(plan.revision===1?'I built ':'I updated ')+plan.name+' with '+plan.sections.map(k=>window.SiteBuild.labels[k]).join(', ')+'.';
+    const extras=[plan.cart&&'cart totals',plan.switcher&&'theme switch',plan.search&&'search',plan.email&&'contact address'].filter(Boolean);
+    const summary=(plan.revision===1?'I built ':'I updated ')+plan.name+' with '+plan.sections.map(k=>window.SiteBuild.labels[k]).join(', ')+'.'+(extras.length?' Included '+extras.join(', ')+'.':'');
     el.replaceChildren(make('p','',summary),box,make('div','site-hint','Try “Make it dark blue, add pricing and an FAQ” or “Rename it to River Studio”.'));
     el.classList.add('site-reply');
     return {summary,dispose:v.dispose};

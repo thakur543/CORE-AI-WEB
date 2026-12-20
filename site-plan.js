@@ -55,14 +55,29 @@
     return value.slice(0,52);
   }
   function readItems(text){
-    const row=text.match(/(?:^|[\s;])(items|products|services|projects|menu|courses|skills|dishes)(?: are| include)?\s*[:=]\s*([^\n;.!]+)/i);
-    if(!row)return null;
-    const items=row[2].split(/,|\||\s+and\s+/i).slice(0,12).map(item=>{
-      const m=item.trim().match(/^(.+?)\s*(?:[-–:]\s*)?(?:(?:₹|\$|€|£|rs\.?|inr)\s*)?(\d{1,6})$/i);
-      return [String(m?.[1]||item).trim().slice(0,55),'',m ? Number(m[2]):0];
-    }).filter(i=>i[0]);
-    const key=row[1].toLowerCase();
-    return items.length?{id:({items:'',projects:'work',dishes:'menu'})[key]??key,items}:null;
+    const groups=[];
+    const fields='items|products|services|projects|menu|courses|skills|dishes|features|prices|pricing|plans|team|schedule|classes|trips';
+    const headings=new RegExp('(?:^|[\\s;])('+fields+')(?: are| include)?\\s*[:=]\\s*','gi');
+    const matches=[...text.matchAll(headings)];
+    for(const [i,m] of matches.entries()){
+      const value=text.slice(m.index+m[0].length,matches[i+1]?.index??text.length).split(/[;\n!?]|\.(?=\s|$)/)[0].trim();
+      const items=value.replace(/(\d),(?=\d{3}\b)/g,'$1').split(/,|\||\s+and\s+/i).slice(0,12).map(item=>{
+        const [head,...about]=item.split(/\s+(?:—|::)\s+/);
+        const price=head.trim().match(/^(.+?)\s*(?:[-–:]\s*)?(?:(?:₹|\$|€|£|rs\.?|inr)\s*)?(\d{1,7}(?:\.\d{1,2})?)$/i);
+        const priceSection=/^(?:products|menu|items|courses|prices|pricing|plans|dishes|trips)$/i.test(m[1]);
+        return [String(priceSection&&price?price[1]:head).trim().slice(0,65),about.join(' ').trim().slice(0,170),priceSection&&price?Number(price[2]):0];
+      }).filter(row=>row[0]);
+      const key=m[1].toLowerCase();
+      if(items.length)groups.push({id:({items:'',projects:'work',dishes:'menu',plans:'pricing',prices:'pricing'})[key]??key,items});
+    }
+    return groups;
+  }
+  function readFAQ(text){
+    const pairs=[];
+    for(const m of text.matchAll(/(?:^|[;\s])(?:FAQ|Q)\s*[:=]\s*([^?\n]{2,140}\?)\s*(?:A(?:nswer)?\s*[:=]\s*)?([^;\n]{1,300})/gi)){
+      pairs.push([m[1].trim(),m[2].trim()]);if(pairs.length===8)break;
+    }
+    return pairs;
   }
   function parse(input,previous=null){
     const text=input.normalize('NFKC').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim();
@@ -80,12 +95,12 @@
     const [name,label,headline,description,heading,a,b,c,color,main]=catalog[kind];
     const base=old?.kind===kind?old:null;
     const sections=base?[...base.sections]:[main,...(kind==='developer'?['skills']:[]),'about','contact'];
-    const custom=readItems(text);
+    const custom=readItems(text),questions=readFAQ(text);
     const clean=q.replace(/["“][^"”]*["”]/g,'').replace(/\b(?:products|services|menu|items|courses|projects|skills)\s*:[^;\n.]+/g,'');
     const denied=pattern=>new RegExp('\\b(?:without|no|remove|hide|delete|drop|exclude|don[’\\x27]?t (?:include|add|want))\\s+(?:(?:an?|the|any)\\s+)?(?:'+pattern+')(?![a-z0-9])','i').test(clean);
     for(const [id,words] of Object.entries(sectionWords)){
       if(denied(words)){if(sections.includes(id))sections.splice(sections.indexOf(id),1);continue;}
-      if((!word(words).test(clean)&&custom?.id!==id)||sections.includes(id))continue;
+      if((!word(words).test(clean)&&!custom.some(group=>group.id===id)&&!(id==='faq'&&questions.length))||sections.includes(id))continue;
       if((id==='posts'&&kind==='blog') || (id==='work'&&/\bfor (?:work|a project)\b/.test(clean)))continue;
       const pos=sections.indexOf('contact');
       sections.splice(pos===-1?sections.length:pos,0,id);
@@ -104,7 +119,13 @@
     const email=text.match(/\b[a-z0-9][a-z0-9._+-]{0,60}@[a-z0-9.-]{1,90}\.[a-z]{2,16}\b/i)?.[0]||old?.email||'';
     const shop=sections.some(k=>['menu','products'].includes(k));
     const own=old?.custom?{...old.custom}:{};
-    if(custom)own[custom.id||main]=custom.items;
+    for(const group of custom)own[group.id||main]=group.items;
+    const order=text.match(/(?:section order|sections in order|sections in this order|order of sections)\s*[:=]\s*([^;\n.]+)/i)?.[1];
+    if(order){
+      const ids=order.split(/,|→|>|\|/).map(k=>Object.keys(sectionWords).find(id=>word(sectionWords[id]).test(k.trim()))).filter(id=>id&&sections.includes(id));
+      const arranged=[...new Set([...ids,...sections])];
+      sections.splice(0,sections.length,...arranged);
+    }
     const topic=cut(text.match(/\bfor\s+(?:my |our |an? |the )([^,;.!?\n]+)/i)?.[1]);
     const subject=!base && topic && !/^(?:portfolio|business|company|personal|website|project|brand|own|shop|store|work|product|self|family|website design)$/i.test(topic) && topic.length<=55 ? topic : '';
     const intro=quoted(text,'tagline|subtitle|description|intro|subheading')||base?.description||description;
@@ -116,6 +137,8 @@
       center:/\b(?:left|split)\b/.test(clean)?false:flag('cent(?:er|re)(?:ed)?|central',base?.center),
       switcher:flag('(?:(?:dark|light) (?:mode )?)?(?:toggle|switcher)|theme switch',base?.switcher),
       search:flag('search(?: bar)?|filters?',base?.search),
+      about:quoted(text,'about(?: us| me)?(?: text)?|our story')||base?.about||'',
+      questions:questions.length?questions:base?.questions,
       custom:own,skills:own.skills?.map(row=>row[0]),
       items:[a,b,c].map(x=>{const [n,d,v]=x.split('|');return [n,d,Number(v)||0];}),
       currency:/\$|\busd\b|dollars?/.test(text)?'$':/€|\beuro/.test(text)?'€':/£|\bgbp/.test(text)?'£':/₹|\binr|rupees/.test(text)?'₹':base?.currency||'₹',
