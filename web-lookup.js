@@ -126,7 +126,8 @@
     const rest=select.sort((a,b)=>a.index-b.index).map(item=>item.line);
     const parts=[];
     for(let i=0;i<rest.length;i+=2)parts.push({title:i===0?'More about '+article.title:'',body:rest.slice(i,i+2).join(' ')});
-    return {text,parts};
+    const remaining=lines.filter((line,i)=>!chosen.has(i)&&!rest.includes(line)&&line.length>35&&relevance(line,text)<.8).slice(0,8);
+    return {text,parts,remaining};
   }
   function sentence(extract,query){
     const lines=space(extract).split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}])/u).slice(0,16);

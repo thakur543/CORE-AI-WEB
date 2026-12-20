@@ -165,6 +165,7 @@ console.log(fibonacci(7));`
   function reply(raw,previous){
     const q=raw.trim().replace(/[.?!]+$/,'');
     const lang=languageOf(q);
+    if(/\b(?:ruby|php|scala|swift|haskell|go|golang|rust|typescript|kotlin|bash|perl|powershell|matlab|r programming)\b|\bc(?:#(?!\w)|\s+(?:language|program|function))/i.test(q))return null;
     const follow=lang&&previous?.domain==='formula'&&/^(?:(?:now|same|do it|again|and|what about|convert it to|show it|in) )*(?:py|python|js|javascript|java|cpp|c\+\+|apex)(?: instead)?$/i.test(q);
     if(follow)return generate(previous.name,previous.expr,previous.args,lang);
     if(!lang&&!/\b(program|code|function|implement)\b/i.test(q)||/\b(?:how do i install|use recursion|with recursion|recursive|debug|compare|fix|explain why|website|ui|gui|react|html|css|scientific|complex|compound|game|database|animation|web app|without|don't)\b/i.test(q))return null;

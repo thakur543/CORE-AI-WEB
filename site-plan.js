@@ -114,7 +114,7 @@
     const flag=(words,defaultValue)=>!denied(words)&&(word(words).test(clean)||Boolean(defaultValue));
     const brand=readName(text)||base?.name||name;
     const title=quoted(text,'headline|heading|hero title|h1|slogan|main text')||base?.headline||headline;
-    const cart=!denied('products|menu') && flag('cart|basket|checkout|shopping bag|order(?:ing)?|online orders?',base?.cart??main==='products');
+    const cart=!denied('products|menu') && flag('cart|basket|checkout|shopping bag|ordering|online orders?|order online|place (?:an )?order|order (?:now|food|system|button|form)',base?.cart??main==='products');
     if(cart&&!sections.some(k=>['menu','products'].includes(k)))sections.unshift('products');
     const email=text.match(/\b[a-z0-9][a-z0-9._+-]{0,60}@[a-z0-9.-]{1,90}\.[a-z]{2,16}\b/i)?.[0]||old?.email||'';
     const shop=sections.some(k=>['menu','products'].includes(k));

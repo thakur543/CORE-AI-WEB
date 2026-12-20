@@ -32,10 +32,15 @@
   });
   refresh();
   const note=(mode,text)=>({mode,text});
+  function usingBrowserEngine(){return $('#runtimeChoice')?.value==='browser';}
   function plan(raw,{phase,blocked}){
     const q=window.LessonEngine.key(raw);
     if(blocked||!q||window.LessonEngine.secret.test(raw)){forget();return null;}
     if(phase==='device'){
+      if(/^(?:(?:what|which) (?:model|version|checkpoint) (?:are you (?:using|running)|is (?:active|running))|(?:how many )?parameters (?:are|do) you (?:using|have)|how many parameters (?:does core ai have|do you have))$/i.test(q)){
+        forget();
+        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'Browser mode uses three local CORE-LM decoders. The answer model has 449,344 parameters, the coding model has 120,576 and the technical model has 166,272. Together that is 736,192. The 516M experiment is separate from this chat.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
+      }
       const follow=cityPrompt;
       cityPrompt=null;
       const job=live.type(raw);
@@ -55,6 +60,12 @@
       const last=example,prior=context;
       forget();
       if(!explicit){
+        if(prior?.domain==='research'&&/^(?:please |can (?:u|you) )?(?:more|continue|explain more|explain (?:it |this )?in detail|more details?|tell me more|go on|expand(?: on that)?|give me more (?:details?|information))$/i.test(q)){
+          const [first,...rest]=prior.remaining;
+          if(!first)return {reply:note('Follow-up','I’ve covered the relevant material I could verify from this source. Ask about a specific part of '+prior.topic+' for a more focused answer.')};
+          context={...prior,remaining:rest.slice(3)};
+          return {reply:{mode:'Follow-up · '+prior.topic,text:first,parts:rest.slice(0,3).map(body=>({body})),sources:prior.sources,notice:'Additional selected text from the same article.'}};
+        }
         const local=window.CoreCompose?.reply(raw,prior)||window.CoreApex?.reply(raw,prior);
         if(local){context=local.context||null;return {reply:local};}
         const snippet=window.CoreCodeExtras.solve(raw,last);
@@ -166,6 +177,9 @@
     if(!current())return true;
     if(job.kind==='search'&&opts.phase==='first'&&!lookup.explicit(raw)&&!lookup.fresh(raw)&&!controller.signal.aborted&&
        ['Web · related results','Web · no verified result'].includes(result.mode))return false;
+    if(!controller.signal.aborted&&result.mode==='Web · Wikipedia'&&result.sources?.[0]){
+      context={domain:'research',topic:result.sources[0].title,remaining:result.remaining||[],sources:result.sources.map(({title,url})=>({title,url}))};
+    }
     if(result.askCity&&!controller.signal.aborted&&['weather','time','coordinates'].includes(job.kind))
       cityPrompt={kind:job.kind,shift:job.shift,tomorrow:job.tomorrow,when:Date.now()};
     if(controller.signal.aborted)result=note('Stopped','Web lookup stopped.');

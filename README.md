@@ -1,4 +1,4 @@
-# CORE AI Web 0.11.0
+# CORE AI Web 0.11.1
 
 ## Use CORE AI in a browser
 

@@ -118,7 +118,7 @@
       const p={video};
       for(const [key,f] of Object.entries(controls))p[key]=f.type==='checkbox'?f.checked:f.type==='number'||key==='rotate'?Number(f.value):f.value;
       if(p.height&&!p.width){const target=layout(source.videoWidth||source.naturalWidth,source.videoHeight||source.naturalHeight,p);p.width=Math.round(p.height*target.w/target.h);}
-      if(video&&!p.end)p.end=source.duration;
+      if(video&&!p.end)p.end=Number.isFinite(source.duration)?source.duration:0;
       return p;
     };
     function revoke(){if(url)URL.revokeObjectURL(url);url='';out.removeAttribute('href');out.hidden=true;}
@@ -151,7 +151,7 @@
           if(video&&Math.abs(source.currentTime-p.start)>.02){source.currentTime=p.start;return;}
           const g=draw(canvas,source,p);canvas.hidden=false;save.disabled=false;
           status.textContent=g.w+' × '+g.h+' px'+(video?' · '+(p.end-p.start).toFixed(2)+' s · '+(p.mute?'Muted':'Keep audio'):' · PNG');
-        }else{save.disabled=true;status.textContent='Check the dimensions, settings and time range'+(video?' (duration '+source.duration.toFixed(2)+' s)':'')+'.';}
+        }else{save.disabled=true;status.textContent='Check the dimensions, settings and time range'+(video?(Number.isFinite(source.duration)?' (duration '+source.duration.toFixed(2)+' s)':' (enter an explicit end time in seconds)'):'')+'.';}
       }catch{status.textContent='Preview failed. Check the file and try an ordinary RGB image or a supported video.';save.disabled=true;}
     }
     fields.oninput=event=>{if(event.target===controls.ratio)controls.height.value='';preview();};
