@@ -7,10 +7,11 @@
 <meta name="description" content="CORE AI — your local-first personal intelligence workspace.">
 <title>CORE AI — Assistant & Code Workspace</title>
 <link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
-<link rel="stylesheet" href="./styles.css?v=0.9.9">
-<link rel="stylesheet" href="./workspace-modules.css?v=0.9.9">
-<link rel="stylesheet" href="./learning.css?v=0.9.9">
-<link rel="stylesheet" href="./site-ui.css?v=0.9.9.1">
+<link rel="stylesheet" href="./styles.css?v=0.10.0">
+<link rel="stylesheet" href="./workspace-modules.css?v=0.10.0">
+<link rel="stylesheet" href="./learning.css?v=0.10.0">
+<link rel="stylesheet" href="./site-ui.css?v=0.10.0">
+<link rel="stylesheet" href="./live-ui.css?v=0.10.0">
 </head>
 <body>
 <div class="app-shell">
@@ -28,6 +29,7 @@
     <div class="side-label">WORKSPACE</div>
     <button class="side-link active" data-page="command"><span>✳</span> Assistant <kbd>1</kbd></button>
     <button class="side-link" data-page="code"><span>⌘</span> Code Workspace</button>
+    <button class="side-link" data-page="web"><span>◎</span> Web Research</button>
     <div class="side-label spaced">WORK</div>
     <button class="side-link" data-page="projects"><span>▤</span> Projects</button>
     <button class="side-link" data-page="agents"><span>◈</span> Agent Studio</button>
@@ -53,7 +55,7 @@
   <main class="main-area">
     <header class="topbar">
       <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">COMMAND CENTER</strong></div>
-      <div class="top-actions"><div class="privacy-pill"><span class="privacy-dot"></span> LOCAL-FIRST</div><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings">Runtime settings ⚙</button></div>
+      <div class="top-actions"><button type="button" class="web-toggle" id="webToggle" aria-pressed="true">Web · Auto</button><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings">Runtime settings ⚙</button></div>
     </header>
 
     <section class="page-view active" id="page-command">
@@ -84,7 +86,7 @@
                     <button type="button" class="mode-option selected" data-mode="general"><b>General assistant</b><small>Everyday questions and explanations</small></button>
                     <button type="button" class="mode-option" data-mode="code"><b>Code assistant</b><small>Code, debugging and technical reasoning</small></button>
                     <button type="button" class="mode-option" data-mode="writing"><b>Writing assistant</b><small>Drafting, editing and clearer wording</small></button>
-                    <button type="button" class="mode-option" data-mode="research"><b>Research & analysis</b><small>Structured analysis; live web search is not connected</small></button>
+                    <button type="button" class="mode-option" data-mode="research"><b>Research & analysis</b><small>Search public sources first when Web Auto is on</small></button>
                   </div>
                 </div>
                 <button class="tool-chip muted" type="button" id="attachButton" title="Attach text, code, JSON, Markdown or CSV files">＋ <span>Attach</span></button>
@@ -92,7 +94,7 @@
               <div class="send-controls"><button class="send-button" id="sendButton">Send <span>↗</span></button></div>
             </div>
             <div class="attachment-list" id="attachmentList" aria-live="polite"></div>
-            <div class="composer-footnote">Text/code/Markdown/CSV/JSON · max 256 KB each · a 1,800-character excerpt is included in your CORE-LM prompt</div>
+            <div class="composer-footnote">Text/code/Markdown/CSV/JSON · max 256 KB each · up to 1,800 characters sent to the selected engine<span class="web-notice"></span></div>
           </div>
 
           <div class="section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>Choose a direction</h2></div><span class="section-note">Your workspace, your workflow</span></div>
@@ -113,7 +115,7 @@
                 <textarea id="followupInput" rows="2" placeholder="Message CORE AI…" spellcheck="true"></textarea>
                 <button class="send-button" id="followupSend">Send ↗</button>
               </div>
-              <div class="composer-footnote">Text attachments only. The selected engine receives an excerpt of up to 1,800 characters.</div>
+              <div class="composer-footnote">Text attachments only. The selected engine receives an excerpt of up to 1,800 characters.<span class="web-notice"></span></div>
             </div>
           </div>
         </div>
@@ -122,7 +124,7 @@
           <div class="panel-head"><span class="eyebrow">SYSTEM PULSE</span><span class="live-indicator"><i></i> LOCAL</span></div>
           <div class="pulse-card"><div class="pulse-label">CORE-LM STATUS</div><div class="pulse-value" id="pulseModel">Starting CORE-LM</div><div class="pulse-caption" id="pulseCaption">Checking the selected local runtime</div><div class="pulse-meter"><span id="pulseMeter"></span></div><div class="pulse-foot"><span>LOCAL RUNTIME</span><span id="pulseProvider">CORE-LM</span></div></div>
           <div class="side-panel-section"><div class="side-panel-title">AGENT NETWORK <button data-page="agents">VIEW ALL ↗</button></div>
-            <div class="agent-mini"><span class="agent-glyph research">⌕</span><span><b>Research Agent</b><small>Information discovery · preview</small></span><span class="status-dot idle"></span></div>
+            <div class="agent-mini"><span class="agent-glyph research">⌕</span><span><b>Research Agent</b><small>Public sources in Assistant</small></span><span class="status-dot idle"></span></div>
             <div class="agent-mini"><span class="agent-glyph code">⌘</span><span><b>Developer Agent</b><small>Code & engineering</small></span><span class="status-dot idle"></span></div>
             <div class="agent-mini"><span class="agent-glyph automate">⏵</span><span><b>Computer Automation</b><small>Desktop app only · not active here</small></span><span class="status-dot idle"></span></div>
           </div>
@@ -162,14 +164,30 @@
         <div class="notice-card"><span class="notice-icon">⛨</span><div><b>Safety boundary</b><p>Saving writes only to the file you opened inside the folder you selected. CORE AI does not run code, scripts or terminal commands in this browser workspace.</p></div></div>
       </div>
     </section>
-    <section class="page-view" id="page-web"><div class="content-page"><div class="page-intro"><div class="eyebrow">LIVE INTERNET CONNECTIVITY</div><h1>Web <em>Research</em></h1><p>The browser build is focused on local CORE-LM chat. Web search and page-reading tools are not connected in this preview.</p></div><div class="notice-card"><span class="notice-icon">⌕</span><div><b>Web Intelligence preview</b><p>Search provider integration is planned separately. This page does not send queries to a cloud AI model.</p></div></div></div></section>
+    <section class="page-view" id="page-web">
+      <div class="content-page">
+        <div class="page-intro"><div class="eyebrow">ASSISTANT TOOLS</div><h1>Web <em>Research</em></h1>
+          <p>Ask in Assistant. CORE AI uses the clock for time, looks up named places and checks public sources for new topics. Start with “Search the web for” to request a search directly.</p>
+        </div>
+        <div class="web-controls"><strong id="webStatus">Automatic search is on</strong><button type="button" class="web-toggle" id="webToggleSettings" aria-pressed="true">Web · Auto</button></div>
+        <div class="live-grid">
+          <section><div class="eyebrow">DEVICE CLOCK</div><h2 id="liveClock"></h2><p>Time follows your device clock and time zone. For your own coordinates, choose “Use my location once” in chat. The coordinates stay on this device.</p>
+            <div class="live-examples"><button class="quiet-button" data-live-example="What time is it in Tokyo?">Tokyo time ↗</button><button class="quiet-button" data-live-example="What are my coordinates?">My coordinates ↗</button></div>
+          </section>
+          <section><div class="eyebrow">PUBLIC SOURCES</div><h2>Check the original</h2><p>Read linked excerpts from Wikipedia, Mwmbl and Stack Overflow. Look up cities and weather with Open-Meteo. Coverage varies. Check dates and review outside code before using it.</p>
+            <div class="live-examples"><button class="quiet-button" data-live-example="What is a quasar?">What is a quasar? ↗</button><button class="quiet-button" data-live-example="Weather in Jaipur today">Jaipur weather ↗</button></div>
+          </section>
+        </div>
+        <div class="notice-card"><span class="notice-icon">◎</span><div><b>What leaves this browser</b><p>Web Auto can send search terms from your current question, including the whole question, to external services. A weather request uses a city’s public coordinates. Keep private information out of searches. Web lookups exclude attachments, project context, saved memory and prior messages. Switch Web off for local answers only.</p></div></div>
+      </div>
+    </section>
     <section class="page-view" id="page-agents"><div class="content-page"><div class="page-intro"><div class="eyebrow">ORCHESTRATION LAYER</div><h1>Agent <em>Studio</em></h1><p>Specialized collaborators with focused responsibilities, tools and permission boundaries.</p></div><div class="agent-grid" id="agentGrid"></div><div class="notice-card"><span class="notice-icon">✳</span><div><b>Agent profiles are available in this browser preview</b><p>You can save focused prompt profiles and run one task at a time with the connected CORE-LM model. Multi-agent planning, delegation and tool execution are not active here.</p></div></div></div></section>
     <section class="page-view" id="page-plugins"><div class="content-page"><div class="page-intro"><div class="eyebrow">EXTENSIBILITY LAYER</div><h1>Plugin <em>Hub</em></h1><p>Give your AI new tools, connections and capabilities.</p></div><div class="plugin-grid" id="pluginGrid"></div><div class="notice-card"><span class="notice-icon">◇</span><div><b>Prompt extensions only — no executable plugin installation</b><p>Enabled prompt extensions can add instructions to new local-model requests. Arbitrary JavaScript, shell commands and third-party plugin packages are not executed in this browser build.</p></div></div></div></section>
     <section class="page-view" id="page-memory"></section>
     <section class="page-view" id="page-sessions"><div class="content-page"><div class="page-intro"><div class="eyebrow">YOUR SPACE</div><h1>Recent <em>sessions</em></h1><p>Your saved conversations in this browser profile.</p></div><div id="sessionList" class="wm-list"><p class="wm-note">Loading recent sessions…</p></div></div></section>
     <section class="page-view" id="page-starred"><div class="content-page"><div class="page-intro"><div class="eyebrow">YOUR SPACE</div><h1>Starred <em>sessions</em></h1><p>Conversations you marked for quick access.</p></div><div id="starredSessionList" class="wm-list"><p class="wm-note">Loading starred sessions…</p></div></div></section>
     <section class="page-view" id="page-mcp"><div class="content-page"><div class="page-intro"><div class="eyebrow">OPEN TOOL CONNECTIVITY</div><h1>MCP <em>Connections</em></h1><p>Connect external tool servers through the Model Context Protocol.</p></div><div class="mcp-card"><div class="mcp-symbol">⌘</div><div><h2>MCP discovery probe</h2><p>This browser preview can store an HTTP endpoint and test a basic tools/list request where CORS permits it. Full MCP initialization, sessions, pagination, tools/call, OAuth and STDIO are not implemented.</p></div><span class="mcp-status">ROADMAP</span></div></div></section>
-    <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><div class="eyebrow">PREFERENCES & CONTROL</div><h1>System <em>Settings</em></h1><p>CORE AI runs your experimental model locally. Cloud providers are not connected in this browser build.</p></div><div class="settings-grid">
+    <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><div class="eyebrow">PREFERENCES & CONTROL</div><h1>System <em>Settings</em></h1><p>CORE AI runs your experimental model locally. Web Auto can use external search services for public questions.</p></div><div class="settings-grid">
       <div class="settings-card settings-card-wide runtime-settings">
         <h3>Chat runtime</h3>
         <p>Browser starts automatically on the website. No installation or Python service is required. Use Desktop for your own saved checkpoints and training status. Changes apply to this visit.</p>
@@ -204,28 +222,32 @@
 <div class="settings-card remote-device-card"><div class="settings-card-icon">⇄</div><h3>REMOTE DEVICE MODE</h3><p>Use your Android phone while CORE-LM runs on your Windows laptop. Start the secure outbound tunnel on the laptop, then pair your phone with its temporary HTTPS URL and token.</p><div class="remote-mode-status" id="remoteModeStatus">LOCAL DEVICE MODE · this computer</div><div class="remote-pair-form"><label for="remoteUrlInput">Laptop tunnel URL</label><input id="remoteUrlInput" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com" autocomplete="url"><label for="remoteTokenInput">Pairing token</label><input id="remoteTokenInput" type="password" placeholder="Paste the token shown on your laptop" autocomplete="off"><div class="runtime-actions"><button class="primary-button" id="connectRemoteDeviceButton">Connect to laptop</button><button class="secondary-button" id="disconnectRemoteDeviceButton">Disconnect</button></div></div><div class="remote-laptop-actions"><b>On your Windows laptop</b><p>Run <code>chrome-extension\START-CORE-AI-REMOTE.ps1</code> from your CORE AI bundle. It installs Cloudflare Tunnel if needed and prints the temporary URL and pairing token.</p><button class="secondary-button" id="startRemoteAccessButton">Start / show laptop pairing details</button><div class="remote-pair-output" id="remotePairOutput" aria-live="polite">No remote tunnel details loaded.</div></div><small class="companion-install-note">The laptop must stay awake and online. Remote access is temporary and protected by a random bearer token. Stop it from the laptop controller when finished. Do not share the token publicly.</small></div>
             <div class="settings-card"><div class="settings-card-icon">⌁</div><h3>LEGACY WINDOWS CONTROLLER</h3><p>Windows Scheduled Tasks start WSL at sign-in and keep the local Linux service available. The standard-library-only controller accepts fixed status, start and stop actions over loopback.</p><div class="settings-value">INSTALL-CORE-AI-WSL-RUNTIME.bat</div><span class="enabled-tag">● PYTHON + TASK SCHEDULER · LOOPBACK ONLY</span></div>
       <div class="settings-card"><div class="settings-card-icon">◇</div><h3>CHROME LOOPBACK PERMISSION</h3><p>Desktop mode connects to 127.0.0.1. Browser mode does not need loopback access. Chrome may prompt the first time. Allow Loopback Network only for the CORE AI website.</p><span class="coming-soon">EXPLICIT USER APPROVAL</span></div>
-      <div class="settings-card"><div class="settings-card-icon">☁</div><h3>OPTIONAL CLOUD AI</h3><p>No cloud provider or API key is configured. Browser inference stays in this tab. Desktop and paired modes use the selected endpoint.</p><span class="enabled-tag">● CLOUD OFF · LOCAL ONLY</span></div>
+      <div class="settings-card"><div class="settings-card-icon">☁</div><h3>OPTIONAL CLOUD AI</h3><p>No external AI model is configured. Web Auto uses public data services. Desktop and paired modes use the selected endpoint.</p><span class="enabled-tag">● LOCAL MODEL</span></div>
       <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>PRIVACY & PERMISSIONS</h3><p>The local controller and remote gateway bind only to 127.0.0.1. Remote mode uses an outbound HTTPS tunnel to a separate fixed-endpoint gateway protected by a random pairing token.</p><span class="enabled-tag">● CORS ORIGIN RESTRICTED</span></div>
     </div></div></section>
 
-    <footer class="app-footer"><span>CORE AI <b>WEB 0.9.9 · SITE BUILDER</b></span><span>BUILT LOCAL-FIRST <i>·</i> YOUR DATA STAYS YOURS</span></footer>
+    <footer class="app-footer"><span>CORE AI <b>WEB 0.10.0 · LIVE TOOLS</b></span><span>BUILT LOCAL-FIRST <i>·</i> OPTIONAL WEB LOOKUP</span></footer>
   </main>
 </div>
 <input id="attachmentInput" type="file" hidden multiple accept=".txt,.md,.markdown,.csv,.json,.js,.cjs,.mjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.xml,.yml,.yaml,.toml,.sql,.log,.sh,.ps1,.bat,.cmd">
 <div class="toast" id="toast" role="status"></div>
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
-<script src="./lesson-engine.js?v=0.9.9"></script>
-<script src="./profile.js?v=0.9.9"></script>
-<script src="./memory-ui.js?v=0.9.9"></script>
-<script src="./browser-runtime.js?v=0.9.9"></script>
-<script src="./site-plan.js?v=0.9.9"></script>
-<script src="./site-art.js?v=0.9.9"></script>
-<script src="./site-styles.js?v=0.9.9"></script>
-<script src="./site-actions.js?v=0.9.9.1"></script>
-<script src="./site-build.js?v=0.9.9"></script>
-<script src="./site-ui.js?v=0.9.9.1"></script>
-<script src="./app.js?v=0.9.9"></script>
-<script src="./workspace-modules.js?v=0.9.9"></script>
+<script src="./lesson-engine.js?v=0.10.0"></script>
+<script src="./profile.js?v=0.10.0"></script>
+<script src="./memory-ui.js?v=0.10.0"></script>
+<script src="./browser-runtime.js?v=0.10.0"></script>
+<script src="./site-plan.js?v=0.10.0"></script>
+<script src="./site-art.js?v=0.10.0"></script>
+<script src="./site-styles.js?v=0.10.0"></script>
+<script src="./site-actions.js?v=0.10.0"></script>
+<script src="./site-build.js?v=0.10.0"></script>
+<script src="./site-ui.js?v=0.10.0"></script>
+<script src="./web-lookup.js?v=0.10.0"></script>
+<script src="./live-tools.js?v=0.10.0"></script>
+<script src="./code-extras.js?v=0.10.0"></script>
+<script src="./live-ui.js?v=0.10.0"></script>
+<script src="./app.js?v=0.10.0"></script>
+<script src="./workspace-modules.js?v=0.10.0"></script>
 </body>
 </html>

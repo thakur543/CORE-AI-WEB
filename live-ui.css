@@ -1,0 +1,20 @@
+.web-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:20px;white-space:nowrap;letter-spacing:.4px;font:inherit;font-size:11px;font-weight:600;padding:8px 12px;background:#101623;color:#b9c4d7;border:1px solid #344058;cursor:pointer}
+.web-toggle:before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
+.web-toggle[aria-pressed=true]{background:#0e2226;color:#7bdfc4;border-color:#23504f}
+.web-toggle:hover,.live-sources a:hover,.live-examples button:hover{border-color:#a499ff;color:#efeaff}
+.web-notice{font-size:10.5px;color:#a2b2ca;line-height:1.55;display:block;margin-top:5px;letter-spacing:0}
+.web-controls,.live-examples{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.web-controls{justify-content:space-between;padding:16px 20px;background:#101724;border:1px solid var(--line);border-radius:14px;font-size:14px}
+.live-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+.live-grid section{padding:22px;background:linear-gradient(130deg,#121929,#0f1621);border:1px solid var(--line);border-radius:15px;min-width:0}
+.live-grid h2{font-size:18px;font-weight:650;letter-spacing:-.25px;margin:9px 0}
+.live-grid p{font-size:13px;line-height:1.65;color:#a7b6cc;margin:0 0 16px}
+#liveClock{white-space:pre-line;font-size:16px;line-height:1.55;font-variant-numeric:tabular-nums}
+.live-answer{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.live-answer .quiet-button{display:block;margin-top:9px;font-size:12px}
+.live-note,.live-label{font-size:12px;color:#a6b7d0;margin-top:10px;line-height:1.55}
+.live-label{color:#86d9c5;font-size:11px;letter-spacing:.24px}
+.live-sources{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.live-sources a{display:inline-block;max-width:100%;padding:7px 10px;color:#cac6ff;background:#191b33;border:1px solid #39395c;border-radius:9px;text-decoration:none;font-size:12px;line-height:1.45;white-space:normal}
+.live-examples button{font-size:12px;padding:9px 12px;text-align:left}
+@media(max-width:900px){.live-grid{grid-template-columns:1fr}.web-toggle{font-size:10px;padding:7px 9px}.web-notice{font-size:10px}.topbar{flex-wrap:wrap;height:auto;min-height:56px;padding:7px 0;gap:6px}}

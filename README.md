@@ -1,4 +1,4 @@
-# CORE AI Web 0.9.9
+# CORE AI Web 0.10.0
 
 ## Use CORE AI in a browser
 
@@ -11,7 +11,21 @@ Try these prompts in Assistant.
 - “Write a Python function to sum the squares of even numbers in a list.” Then ask “Now in JavaScript.”
 - “What do you remember about me?”
 
-Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser displays general code replies as text. Only the site builder’s fixed interaction script runs inside its isolated previews. Test generated code before using it. The browser does not have live search, unrestricted agent execution, general purpose reasoning or reliable arbitrary code generation.
+Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser displays general code replies as text. Only the site builder’s fixed interaction script runs inside its isolated previews. Test generated code before using it. The browser supports sourced web lookups and a limited set of local operations. It cannot execute arbitrary tasks or guarantee correct code.
+
+### Time, places and web answers
+
+In **Assistant**, try these requests.
+
+- “What is the time now?” or “What time is it in Tokyo?” The local clock and built-in time zones work after the page loads, even if you disconnect. Check your device clock if a result looks wrong.
+- “Latitude and longitude of Paris, France” or “Weather in Jaipur tomorrow”. The first matching location is shown, so check the city and country. Named locations use a representative point. Weather data is a model estimate.
+- “Where am I?” Choose **Use my location once** for the browser permission prompt. CORE AI displays coordinates in this thread without saving them to your profile or using them in search requests. Location precision depends on your device and browser.
+- “What is a quasar?” When a public question has no supported local answer, the assistant can search and display a source excerpt with links. “Search the web for James Webb Space Telescope” or **Research & analysis** requests a search directly. Recent topics take priority over local lessons.
+- “Write a C++ function for binary search” followed by “Now in JS”. Local examples cover binary search, bubble sort and a primality check in Python, JavaScript and C++. Unsupported coding questions may return a relevant Stack Overflow answer with attribution. Check code before use. Outside code never runs automatically.
+
+**Web · Auto** is enabled by default. Click the switch in the header or open **Web Research** to turn it off. The setting belongs to this browser. Public search terms may include your full current question. Leave out sensitive data. A filter blocks common identifiers, raw code and personal requests, but cannot recognize every private detail. Attachments, project context, saved memory, prior messages and remote pairing credentials are excluded. Web tools are disabled on turns with attachments, selected project context or paired remote mode. Web results are kept outside saved chat history and training. A bounded cache in this tab clears on a new thread or when Web is disabled. Use a local page and switch Web off to work without external data services.
+
+The browser contacts [Mwmbl](https://developer.mwmbl.org/), [English Wikipedia](https://en.wikipedia.org/), [Stack Exchange](https://api.stackexchange.com/) or [Open-Meteo](https://open-meteo.com/) directly. Providers receive network metadata such as your IP. Weather uses public city coordinates from Open-Meteo and GeoNames. Availability, freshness, browser policy, free quotas and licensing conditions vary. Check provider terms before commercial use. Wikipedia and Stack Overflow excerpts link to their sources and licenses. Search excerpts can be incomplete or outdated. A search link offered after a failure opens only on click. CORE AI cannot browse arbitrary authenticated pages or guarantee an answer.
 
 ### Create and download a website
 
@@ -69,7 +83,7 @@ For optional desktop chat run CONNECT-GITHUB.bat on the same computer, choose De
 
 ## Evaluation limits
 
-The raw browser decoder reproduced 134 of 160 practiced answer targets and 96 of 96 normalized function targets. The complete assistant matched 102 of the answer references exactly, declined 49 and gave 9 other replies. The checked coding tests covered 36 Python and 36 JavaScript cases. These are narrow project tests. They do not establish general intelligence or unrestricted programming ability.
+The raw browser decoder reproduced 134 of 160 practiced answer targets and 96 of 96 normalized function targets. In offline model tests the assistant matched 102 of the answer references exactly, declined 49 and gave 9 other replies. The checked coding tests covered 36 Python and 36 JavaScript cases. These are narrow project tests. They do not establish general intelligence or unrestricted programming ability.
 
 ## Legacy WSL installation and historical notes
 
@@ -136,10 +150,10 @@ Cloudflare Quick Tunnels are temporary, have no uptime guarantee, and their host
 ## CORE AI Web 0.8.4 — assistant conversation and composer
 
 - Assistant replies render in a centered conversation view with safe basic Markdown formatting (headings, lists, links, inline code and fenced code blocks).
-- **General assistant**, **Code assistant**, **Writing assistant**, and **Research & analysis** are response-style prompt presets. They all use the selected CORE-LM checkpoint; they are not separate models or autonomous agents.
+- Assistant offers general, code, writing and research modes. Each keeps the selected local engine for model replies.
 - The model dropdown was removed because the browser currently exposes one CORE-LM generation endpoint and no user-selectable model list. Runtime connection/status remains visible in the sidebar and top bar.
 - Attachments are read in the browser and included as text excerpts in the next CORE-LM prompt. Supported types are plain text, Markdown, CSV, JSON and common source/config files; up to five files, 256 KiB each. The combined excerpt is capped at 1,800 characters. PDF, DOCX, images and audio are not parsed by this text-only browser integration. Attachments are not uploaded to GitHub Pages; in Remote Device Mode, the prompt is sent to the explicitly paired CORE-LM laptop.
-- The Research & analysis preset helps structure questions from model knowledge but does **not** perform live internet search. A search-provider backend is not connected in this browser build; it must not present answers as freshly searched or sourced from live web results.
+- Research & analysis can request a public search in Assistant when Web Auto is enabled.
 
 This web build remains an experimental interface to the local CORE-LM model. Formatting and controls do not change the model's generation quality or provide ChatGPT-scale capabilities.
 

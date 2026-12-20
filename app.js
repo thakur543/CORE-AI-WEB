@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.9.9 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.10.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.9.9 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.10.0 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -137,7 +137,7 @@
     general: {label:'General assistant', instruction:'You are CORE AI, a helpful general assistant. Answer clearly, accurately and honestly. State uncertainty when needed.'},
     code: {label:'Code assistant', instruction:'You are CORE AI in code mode. Give correct, secure, runnable code with concise explanations. Never claim tests were run unless they were.'},
     writing: {label:'Writing assistant', instruction:'You are CORE AI in writing mode. Produce clear, natural writing in the requested tone while preserving the intended meaning.'},
-    research: {label:'Research & analysis', instruction:'You are CORE AI in research and analysis mode. Organize facts, assumptions and uncertainty. Live web search is not connected in this browser build; never claim to have searched the web.'}
+    research: {label:'Research & analysis', instruction:'You are CORE AI in research and analysis mode. Organize facts, assumptions and uncertainty. Never claim a web search was performed by the local model.'}
   };
   let selectedMode = localStorage.getItem('coreai.assistantMode') || 'general';
   if (!MODE_PRESETS[selectedMode]) selectedMode = 'general';
@@ -302,7 +302,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.9.9 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.10.0 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -409,6 +409,20 @@
         answer.scrollIntoView?.({block:'start'});
         return;
       }
+      const tool=async phase=>{
+        if(!current())return true;
+        const handled=await window.CoreOnline?.handle(requestText,{
+          phase,blocked:Boolean(sentAttachments.length||$('#includeProjectContext')?.checked||remoteMode),
+          research:selectedMode==='research',el:answer,toast,current
+        });
+        if(!current())return true;
+        if(!handled)return false;
+        // Keep both sides of the lookup out of model context, history storage and training.
+        history.push({role:'assistant',content:'',private:true});
+        answer.scrollIntoView?.({block:'nearest'});
+        return true;
+      };
+      if(await tool('device'))return;
       const personal=await window.CoreProfile.answer(requestText);
       if(!current())return;
       if(personal){
@@ -418,17 +432,22 @@
         $('#messages').scrollTop=$('#messages').scrollHeight;
         return;
       }
+      if(await tool('first'))return;
       if(inBrowser()){
         answer.textContent=loaded?'Generating on this device…':'Loading browser models…';
         const health=await checkRuntime(false);
         if(!current()||!inBrowser())return;
-        if(!health?.loaded)throw Error(offlineHelp());
+        if(!health?.loaded){
+          if(await tool('miss'))return;
+          throw Error(offlineHelp());
+        }
         const project=$('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
         const context=[attachmentContext,project].filter(Boolean).join('\n');
         if(!current()||!inBrowser())return;
         const previous=history.slice(-10,-1).filter(t=>!t.private&&t.role==='user').map(t=>t.content);
         const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
         if(!current()||!inBrowser())return;
+        if(['Needs more information','Clarification'].includes(result.mode)&&await tool('miss'))return;
         displayBrowserReply(answer,result);
         userTurn.private=Boolean(context);
         history.push({role:'assistant',content:result.text,private:Boolean(context)});
@@ -453,6 +472,7 @@
           window.CoreMemoryUI.attach(answer,requestText,'',{source:'Built-in greeting · model offline'});
           return;
         }
+        if(integrated()&&await tool('miss'))return;
         throw new Error(offlineHelp());
       }
       if (!h.loaded) throw new Error('The server is running, but no checkpoint is loaded.');
@@ -484,6 +504,7 @@
       if (!r.ok) throw new Error(result.detail || result.error || ('CORE-LM returned HTTP ' + r.status));
       if(!current())return;
       confirmModel(h,result,url);
+      if(integrated()&&['unsure','unavailable'].includes(result.mode)&&await tool('miss'))return;
       const responseText = typeof result.text === 'string' ? result.text.trim() : '';
       if (!responseText) throw new Error('CORE-LM returned no text. Check the checkpoint and local server log.');
       if(integrated() && ['code model','code composition'].includes(result.mode)){
@@ -892,6 +913,7 @@
     const labels = {command:'ASSISTANT',code:'CODE WORKSPACE',projects:'PROJECTS',web:'WEB RESEARCH',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',sessions:'RECENT SESSIONS',starred:'STARRED SESSIONS',settings:'SYSTEM SETTINGS'};
     const breadcrumb = $('#pageCrumb');
     if (breadcrumb) breadcrumb.textContent = labels[page] || 'ASSISTANT';
+    window.CoreOnline?.showClock(page==='web');
     const onPageChange = window.CoreWorkspace?.onPageChange;
     if (typeof onPageChange === 'function') {
       Promise.resolve().then(() => onPageChange(page)).catch(error => {
@@ -911,7 +933,7 @@
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
       if(member!==window.CoreProfile.current())return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
-      window.CoreSites?.reset();
+      window.CoreSites?.reset(); window.CoreOnline?.reset();
       history = [];
       threadId = items[0].threadId || threadKey || newThreadId();
       $('#messages').replaceChildren();
@@ -969,6 +991,12 @@
   });
   updateModeUi();
   renderAttachments();
+  document.querySelectorAll('[data-live-example]').forEach(button=>button.addEventListener('click',()=>{
+    setPage('command');
+    const input=$('#page-command').classList.contains('chat-active')?$('#followupInput'):$('#promptInput');
+    if(!input.value.trim())input.value=button.dataset.liveExample;
+    input.focus();
+  }));
   document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
   $$('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('#promptInput').value = b.dataset.prompt || ''; $('#promptInput').focus(); }));
   $('#sendButton').addEventListener('click', () => send('#promptInput'));
@@ -1007,7 +1035,7 @@
     catch(error) { toast(error.message); }
   });
   function newThread(){
-    window.CoreSites?.reset();
+    window.CoreSites?.reset(); window.CoreOnline?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
     attachments.splice(0, attachments.length); renderAttachments();
