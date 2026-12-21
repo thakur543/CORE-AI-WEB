@@ -404,7 +404,7 @@
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
     let language=null,privateView=!!sentAttachments.length;
-    let ticket,transcript='',localFollowup=false;
+    let ticket,transcript='',localFollowup=false,drawing=null;
     const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
     answer.setAttribute('dir','auto');
     try {
@@ -446,8 +446,9 @@
         if(window.LessonEngine.secret.test(requestText))answer.textContent='Remove sensitive details before editing a file.';
         else if(!media&&sentAttachments.length)answer.textContent='Media edits use the local file picker. Send the editing instructions without text attachments.';
         else if(edit.art&&!edit.video){
-          await window.CoreImages.open(answer,edit,current,!remoteMode&&!$('#includeProjectContext')?.checked);
+          drawing=await window.CoreImages.open(answer,edit,current,!remoteMode&&!$('#includeProjectContext')?.checked);
           transcript=answer.dataset.spoken||answer.textContent||'Image request';
+          if(drawing)transcript=transcript.split('. Download the PNG')[0];
         }else if(edit.art?.scene==='Custom'){
           answer.textContent='I can animate a street, city, forest, desert, mountains, ocean, planet or abstract design. This subject is outside the available scenes.';
           transcript=answer.textContent;
@@ -641,7 +642,7 @@
     }
     finally {
       if(ticket&&current()){
-        try{await window.CoreProfile.finish(ticket,transcript,localFollowup);}catch{saveError();}
+        try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing);}catch{saveError();}
       }
       busy = false;
       choice.disabled=remoteMode;
@@ -1058,7 +1059,15 @@
         history.push({role:'assistant',content:String(item.assistant||''),private:true});
         const past=append('assistant','');
         past.textContent=String(item.assistant||'');
-        window.CoreMemoryUI.attach(past,item.user,item.assistant,null);
+        if(item.drawing?.art){
+          const restore=document.createElement('button');
+          restore.type='button';restore.className='quiet-button';restore.textContent='Show illustration';
+          const valid=()=>member===window.CoreProfile.current()&&threadKey===threadId&&past.isConnected;
+          restore.onclick=()=>{
+            if(valid())window.CoreImages.open(past,item.drawing,valid,false,true);
+          };
+          past.append(document.createElement('br'),restore);
+        }else window.CoreMemoryUI.attach(past,item.user,item.assistant,null);
       }
       if(match){
         match.classList.add('found-turn');match.scrollIntoView?.({block:'start'});

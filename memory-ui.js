@@ -116,7 +116,7 @@
       controls('restore','Restore')+controls('unlock','Unlock')+controls('create','Create profile',true);
     box().innerHTML='<div class="content-page wm-page learn-page"><div class="wm-head page-intro"><div><div class="eyebrow">ON THIS DEVICE</div><h1>Knowledge <em>&amp; Memory</em></h1></div><div class="learn-controls">'+profileButtons+'</div></div>'+
       '<section class="learn-summary"><div><span class="learn-state">'+esc(label(s))+'</span><h2>'+n+' saved '+(n===1?'item':'items')+'</h2><p>'+(s.profile?'Your facts and answers are encrypted at rest. Inactive profiles lock after 15 minutes.':'Memory lasts until this tab closes or reloads. Create a profile to keep it across visits.')+'</p></div>'+
-      '<div class="learn-metrics"><div><b>'+s.lessons.length+'</b>Answers</div><div><b>'+learned.docs.length+'</b>Wordings</div><div><b>'+s.turns.length+'</b>Saved chats</div></div></section>'+
+      '<div class="learn-metrics"><div><b>'+s.lessons.length+'</b>Answers</div><div><b>'+learned.docs.length+'</b>Wordings</div><div><b>'+new Set(s.turns.map(t=>t.threadId)).size+'</b>Chats</div></div></section>'+
       '<div class="learn-layout"><div><nav class="learn-tabs" aria-label="Memory types">'+[['facts','Facts'],['lessons','Answers'],['turns','Chat history']].map(([id,text])=>controls('tab',text,false,' data-group="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav>'+
       '<div class="learn-filter"><input id="learnSearch" type="search" aria-label="Search memory" placeholder="Search this list" value="'+esc(search)+'">'+
       (tab==='turns'?'':controls('new',tab==='facts'?'+ Add fact':'+ Teach answer',true))+'</div>'+
@@ -154,7 +154,7 @@
   function refresh(){
     const state=P.view();
     const b=$('#learnStatus');
-    if(b)b.textContent=state.profile?(state.settings.history?'Encrypted on this device':'Chat saving paused'):'Temporary · Create profile';
+    if(b)b.textContent=state.profile?(state.settings.history?'Saved locally':'Saving off'):'This tab only';
     const lock=$('#lockQuick');
     if(lock){
       lock.hidden=!state.profile&&!state.turns.length;

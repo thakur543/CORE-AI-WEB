@@ -122,7 +122,8 @@
     try{return {...await png(source,service?{...plan,caption:''}:plan),service,failed,google};}
     finally{if(service)source.close();else source.width=source.height=1;}
   }
-  async function open(el,first,current,allow=true){
+  async function open(el,first,current,allow=true,restoring=false){
+    let drawing=null;
     let plan=first,objectURL='',request=null,editor=null,disposed=false,blob=null;
     const created=session;
     const valid=()=>!disposed&&current();
@@ -172,7 +173,12 @@
         const url=URL.createObjectURL(output.blob);
         closeEditor();if(objectURL)URL.revokeObjectURL(objectURL);
         objectURL=url;blob=output.blob;
-        if(isRecent&&(!blob||!recent||recent===plan))recent=next;
+        if(!restoring&&isRecent&&(!recent||recent===plan))recent=next;
+        // Persist the local renderer settings only. Drop the original and revised prompts.
+        if(!output.service){
+          const {prompt,intent,...art}=next.art;
+          drawing={...next,art};
+        }
         plan=next;
         pic.alt=output.service?'Generated image':label(next.art);
         pic.width=output.width;pic.height=output.height;pic.src=url;pic.hidden=false;
@@ -195,6 +201,7 @@
     el.classList.add('media-reply','image-reply');el.replaceChildren(box,panel);
     jobs.add(dispose);
     await render(first);
+    return drawing;
   }
   window.CoreImages=Object.freeze({open,parse,forget,reset,illustrate,requestImage,brief});
 })();

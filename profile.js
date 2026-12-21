@@ -106,7 +106,9 @@
   }
   function checkTime(){if(timerEnd&&now()>=timerEnd)lock();}
   if(bus)bus.onmessage=e=>{
-    if(account && e.data?.id===account.id && e.data.revision!==account.revision)lock();
+    if(!account)return;
+    if(e.data?.opened&&e.data.id!==account.id){lock();return;}
+    if(e.data?.id===account.id && e.data.revision!==account.revision)lock();
   };
   for(const ev of ['keydown','pointerdown','input'])window.addEventListener(ev,touch,{passive:true});
   window.addEventListener('pagehide',lock);
@@ -144,6 +146,7 @@
         if(restore){ensure(g);await replace(id,null,r);}
       }
       ensure(g);data=prune(state);account=next;generation++;touch();emit(true);
+      bus?.postMessage({opened:true,id:next.id,revision:next.revision});
     });
   }
   function change(fn){
@@ -229,7 +232,7 @@
       return ticket;
     }).then(id=>{if(id&&id.generation===generation)touch();return id;});
   }
-  function finish(ticket,answer,local=false){
+  function finish(ticket,answer,local=false,drawing=null){
     if(!ticket||ticket.generation!==current())return;
     return change(d=>{
       const i=d.turns.findIndex(t=>t.id===ticket.id);
@@ -238,6 +241,7 @@
       d.turns[i].assistant=String(answer);
       // Only ordinary local questions may re-enter on-device follow-up context.
       d.turns[i].local=!!local;
+      if(drawing)d.turns[i].drawing=drawing;
     });
   }
   function log(x){
