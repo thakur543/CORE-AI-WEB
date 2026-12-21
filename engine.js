@@ -13,9 +13,18 @@ const CoreEngine=(()=>{
   const unavailable=()=>({mode:'Needs more information',text:"I don’t have a reliable answer for that yet. Try a specific concept, a short calculation, or a Python or JavaScript function with an example. Use Feedback to save a correction."});
   async function read(task){
     const path='./core-'+task+'.json?v='+files[task].slice(0,12);
-    const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)});
-    if(!res.ok)throw Error('Model file missing.');
-    const buf=await res.arrayBuffer();
+    // A short network outage should retry only the missing pack. Never bypass
+    // content checks or fall back to a previous checkpoint.
+    let buf;
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',
+          cache:attempt?'reload':'default',signal:AbortSignal.timeout(attempt?35000:18000)});
+        if(!res.ok)throw Error('Model file missing.');
+        buf=await res.arrayBuffer();
+        break;
+      }catch(error){if(attempt)throw error;}
+    }
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),c=>c.toString(16).padStart(2,'0')).join('');
     if(digest!==files[task])throw Error('Model integrity check failed.');
     const pack=JSON.parse(new TextDecoder().decode(buf));

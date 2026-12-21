@@ -456,7 +456,9 @@
         if(!current())return;
       }
       if(!sentAttachments.length&&inBrowser()&&!window.LessonEngine.secret.test(requestText)&&window.CoreLanguages){
-        language=await window.CoreLanguages.prepare(requestText,!$('#includeProjectContext')?.checked);
+        // A complete local website brief can run while the first download is in flight.
+        const localSite=!loaded&&window.CoreSites?.request(requestText);
+        language=localSite?{question:requestText}:await window.CoreLanguages.prepare(requestText,!$('#includeProjectContext')?.checked);
         if(!current())return;
         if(language.text){
           window.CoreImages?.forget();answer.textContent=transcript=language.text;
@@ -1302,9 +1304,7 @@
     if(first?.loaded||remoteMode)return;
     if(inBrowser()){
       // One automatic retry for slow first visits. BrowserLM still verifies the weights.
-      if(navigator.onLine!==false)setTimeout(()=>{
-        if(inBrowser()&&!loaded&&!busy)checkRuntime(false);
-      },1800);
+      if(navigator.onLine!==false)setTimeout(recoverBrowser,1800);
       return;
     }
     if(choice.value==='legacy'){
@@ -1314,5 +1314,13 @@
       } catch(error) { toast(error.message); }
     } else if(!first?.ok) toast(offlineHelp());
   }
+  function recoverBrowser(){
+    if(inBrowser()&&!remoteMode&&!loaded){
+      browserFailure='';
+      status(null);
+      return checkRuntime(false);
+    }
+  }
+  window.addEventListener('online',recoverBrowser);
   connect();
 })();

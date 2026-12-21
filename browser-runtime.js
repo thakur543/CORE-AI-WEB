@@ -13,9 +13,9 @@
     if(boot)return boot;
     boot=new Promise((resolve,reject)=>{
       let w;
-      try{w=worker=new Worker('./lm-worker.js?v=0.14.0');}
+      try{w=worker=new Worker('./lm-worker.js?v=0.14.0&rev=2');}
       catch{reject(Error(failure));return;}
-      const timer=setTimeout(fail,36000);
+      const timer=setTimeout(fail,65000);
       function fail(){
         clearTimeout(timer);
         if(worker!==w)return;
