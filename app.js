@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.13.0 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.14.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -69,7 +69,7 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM 0.13.0':'Browser engine';
+    $('#pulseModel').textContent=ready?'CORE-LM 0.14.0':'Browser engine';
     $('#pulseCaption').textContent=ready?'Three models verified on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.13.0 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.14.0 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -310,7 +310,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.13.0 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.14.0 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -352,7 +352,10 @@
     content.className = 'message ' + role + (error ? ' error' : '');
     if (role === 'assistant' && !error) content.innerHTML = renderMarkdown(text);
     else content.textContent = text;
-    row.append(avatar, content);
+    if(role==='assistant'&&document.createElementNS){
+      const body=document.createElement('div');body.className='response-body';
+      body.append(content);row.append(avatar,body);
+    }else row.append(avatar, content);
     $('#messages').appendChild(row);
     $('#messages').scrollTop = $('#messages').scrollHeight;
     return content;
@@ -370,10 +373,39 @@
     }else el.textContent=reply.text;
     el.title=reply.mode;
   }
-  async function send(inputId) {
+  async function showSite(answer,site,valid,ticket){
+    let plan=site;
+    const summary=await window.CoreSites.create(answer,site,toast,valid,async next=>{
+      plan=next;
+      if(!ticket||!valid())return;
+      try{
+        if(!await window.CoreProfile.updateSite(ticket,next)&&valid())toast('Chat saving is paused. Download HTML to keep your changes.');
+      }catch{if(valid())toast('Could not save the catalogue. Download HTML to keep your changes.');}
+    });
+    if(valid()&&answer.classList.contains('site-reply')){
+      const open=document.createElement('button');open.className='quiet-button';open.textContent='Continue in Core Code';
+      open.onclick=()=>{if(valid()){setPage('code');board?.openSite(plan);}};
+      answer.append(open);
+    }
+    return summary;
+  }
+  function toolsForReply(el,question,text,ticket,valid,options={}){
+    if(!question||window.LessonEngine.secret.test(question)||window.CoreConnections?.command(question))return;
+    window.CoreMemoryUI.actions(el,{question,text,ticket,valid,canLearn:!options.special,
+      retry:()=>{
+        if(busy)return toast('Wait for this reply to finish.');
+        if(options.attachment)return toast('Attach the original file and send the request again.');
+        if($('#includeProjectContext')?.checked)return toast('Turn off project context before retrying a saved request.');
+        if(window.LessonEngine.intent(question)?.kind==='forget')return toast('Send the request yourself to remove a saved fact.');
+        const latest=ticket&&window.CoreProfile.view().turns.find(t=>t.id===ticket.id);
+        send('#followupInput',{question,site:latest?.site||options.site});
+      }
+    });
+  }
+  async function send(inputId,retry=null) {
     const input = $(inputId);
-    const message = input.value.trim();
-    const sentAttachments = attachments.slice();
+    const message = retry?.question||input.value.trim();
+    const sentAttachments = retry?[]:attachments.slice();
     if ((!message && !sentAttachments.length) || busy) return;
     const media=sentAttachments.find(a=>a.media)?.media;
     let requestText = message || (media?'Edit this '+(window.CoreMedia.kind(media)==='video'?'video':'photo'):'Please review and summarize the attached file.');
@@ -399,12 +431,12 @@
     history.push(userTurn);
     window.CoreNav?.select(threadId);
     append('user',displayText);
-    input.value = '';
+    if(!retry)input.value = '';
     attachments.splice(0, sentAttachments.length);
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
     let language=null,privateView=!!sentAttachments.length;
-    let ticket,transcript='',localFollowup=false,drawing=null;
+    let ticket,transcript='',localFollowup=false,drawing=null,sitePlan=null,learned='';
     const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
     answer.setAttribute('dir','auto');
     try {
@@ -461,7 +493,11 @@
         answer.scrollIntoView?.({block:'nearest'});
         return;
       }
-      const site=window.CoreSites?.request(requestText,language?.intent);
+      const prefs=window.CoreProfile.preferences();
+      let site=retry?.site?{...retry.site,revision:retry.site.revision+1}:window.CoreSites?.request(requestText,language?.intent);
+      if(!retry&&site&&site.revision===1&&prefs.theme&&!/\b(?:dark|light|bright|white|black|midnight|night|theme)\b/i.test(requestText)){
+        site={...site,dark:prefs.theme==='dark'};learned='Applied your '+prefs.theme+' theme preference.';
+      }
       if(site){
         window.CoreOnline?.forget();
         let summary;
@@ -472,11 +508,9 @@
           summary='Please remove any credentials or sensitive identifiers from the site description before building a downloadable page.';
           answer.textContent=summary;
         }else{
-          summary=await window.CoreSites.create(answer,site,toast,current);
+          summary=await showSite(answer,site,current,ticket);
           if(current()&&answer.classList.contains('site-reply')){
-            const open=document.createElement('button');open.className='quiet-button';open.textContent='Continue in Core Code';
-            open.onclick=()=>{setPage('code');board?.openSite(site);};
-            answer.append(open);
+            sitePlan=site;
             if(language?.localBrief)answer.append(document.createTextNode(' Basic translation only. Check the design and item details.'));
           }
         }
@@ -521,6 +555,11 @@
           return;
         }
       }
+      if(!sentAttachments.length&&inBrowser()&&prefs.code&&/\b(?:write|create|make|give me|generate|implement)\b.*\b(?:code|function)\b/i.test(requestText)&&
+         !/\b(?:in|using|with|python|javascript|js|py|java|html|php|apex|typescript|ruby|go|c|cpp|rust|sql|language|bash|swift|kotlin|dart|scala|hindi)\b/i.test(requestText)){
+        requestText=requestText.replace(/\b(function|code)\b/i,prefs.code+' $1');
+        learned='Applied your '+(prefs.code==='python'?'Python':'JavaScript')+' preference.';
+      }
       if(await tool('first'))return;
       if(inBrowser()){
         answer.textContent=loaded?'Generating on this device…':'Loading browser models…';
@@ -554,7 +593,7 @@
       if(!current())return;
       if (!h || !h.ok) {
         if(!sentAttachments.length && /^(?:hi+|hello|hey|hlo)(?: core(?: ai)?)?$/.test(window.LessonEngine.key(requestText))){
-          answer.textContent='Hi! The model is offline. You can still use local memory and teach answers. '+offlineHelp();
+          answer.textContent='Hi! The model is offline. You can still use local memory and save corrections. '+offlineHelp();
           window.CoreMemoryUI.attach(answer,requestText,'',{source:'Built-in greeting · model offline'});
           return;
         }
@@ -642,7 +681,7 @@
     }
     finally {
       if(ticket&&current()){
-        try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing);}catch{saveError();}
+        try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing,sitePlan);}catch{saveError();}
       }
       busy = false;
       choice.disabled=remoteMode;
@@ -650,7 +689,15 @@
       $('#followupSend').disabled = false;
       if(current()){
         if(!privateView)await window.CoreLanguages?.render(answer,language,current).catch(()=>{});
-        if(current())window.CoreVoice?.finish(answer,privateView);
+        if(current()){
+          window.CoreVoice?.finish(answer,privateView);
+          if(learned){
+            const hint=document.createElement('small');hint.className='site-hint';hint.textContent=learned;answer.append(hint);
+          }
+          toolsForReply(answer,message,transcript,ticket,current,{attachment:sentAttachments.length,site:sitePlan,
+            special:privateView||!!sitePlan||!!drawing||answer.classList.contains('live-answer')||answer.classList.contains('media-reply')});
+          if(!answer.classList.contains('site-reply')&&!answer.classList.contains('live-answer')&&!answer.classList.contains('media-reply'))$('#messages').scrollTop=$('#messages').scrollHeight;
+        }
       }
       if(current()&&!window.matchMedia?.('(pointer: coarse)').matches)input.focus({preventScroll:answer.classList.contains('site-reply')||answer.classList.contains('live-answer')||answer.classList.contains('media-reply')});
     }
@@ -1059,7 +1106,21 @@
         history.push({role:'assistant',content:String(item.assistant||''),private:true});
         const past=append('assistant','');
         past.textContent=String(item.assistant||'');
-        if(item.drawing?.art){
+        const live=()=>member===window.CoreProfile.current()&&threadKey===threadId&&past.isConnected!==false;
+        // Version 0.13 stored only a text summary. Rebuild these locally from the original brief.
+        const legacy=!item.site&&/^I (?:built|updated) .{1,90} with .+\./.test(item.assistant||'');
+        const plan=item.site||(legacy&&window.CoreSites.request(item.user));
+        if(plan){
+          const saved={id:item.id,generation:member};
+          await showSite(past,plan,live,saved);
+          if(!live())return;
+          if(past.classList.contains('site-reply')&&legacy){
+            const hint=document.createElement('small');
+            hint.textContent='Rebuilt from your earlier website request.';past.append(hint);
+            try{await window.CoreProfile.updateSite(saved,plan);}catch{if(live())toast('Could not save the restored website.');}
+            if(!live())return;
+          }
+        }else if(item.drawing?.art){
           const restore=document.createElement('button');
           restore.type='button';restore.className='quiet-button';restore.textContent='Show illustration';
           const valid=()=>member===window.CoreProfile.current()&&threadKey===threadId&&past.isConnected;
@@ -1068,6 +1129,7 @@
           };
           past.append(document.createElement('br'),restore);
         }else window.CoreMemoryUI.attach(past,item.user,item.assistant,null);
+        toolsForReply(past,item.user,item.assistant,{id:item.id,generation:member},live,{site:plan,special:!!(plan||item.drawing)});
       }
       if(match){
         match.classList.add('found-turn');match.scrollIntoView?.({block:'start'});

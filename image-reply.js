@@ -5,36 +5,20 @@
   const setting=document.querySelector('#imageLocal');
   const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
   const button=(text,fn)=>{const b=make('button',text,'quiet-button');b.type='button';b.onclick=fn;return b;};
-  let recent=null,useService=false,pair='',session=0;
-  const cloud=document.querySelector('#imageGoogle'),code=document.querySelector('#imagePair'),notice=document.querySelector('#imageNote');
+  let recent=null,useService=false,session=0;
   const forget=()=>{recent=null;};
   function reset(){forget();for(const dispose of [...jobs])dispose();}
-  function change(next,token=''){
+  function change(next){
     for(const request of pending)request.abort();
-    session++;useService=next;pair=token;
-    if(cloud){
-      cloud.textContent=token?'Enabled':'Disabled';
-      cloud.setAttribute('aria-pressed',String(!!token));
-      code.value='';code.disabled=!!token;
-      notice.textContent=token?'Enabled for this tab. Pairing is checked on the first image.':'';
-    }
+    session++;useService=next;
     if(setting){
-      setting.textContent=next&&!token?'Enabled':'Disabled';
-      setting.setAttribute('aria-pressed',String(next&&!token));
+      setting.textContent=next?'Enabled':'Disabled';
+      setting.setAttribute('aria-pressed',String(next));
     }
     if(!next)for(const request of pending)request.abort();
     forget();
   }
-  if(setting)setting.onclick=()=>change(!useService||!!pair);
-  if(cloud)cloud.onclick=()=>{
-    if(pair){change(false);return;}
-    const token=code.value.trim();
-    if(!/^pic_[A-Za-z0-9_-]{24}$/.test(token)){
-      notice.textContent='Use the pic_ pairing code shown by your CORE AI launcher.';
-      code.focus();return;
-    }
-    change(true,token);
-  };
+  if(setting)setting.onclick=()=>change(!useService);
   window.addEventListener('coreprofile',e=>{if(e.detail.reset){change(false);reset();}});
   window.addEventListener('pagehide',()=>{change(false);});
   function parse(q,intent){
@@ -43,6 +27,7 @@
     return window.CoreArt.parse(q,intent,prior);
   }
   function label(a){
+    if(a.scene==='Phone')return 'Smartphone · '+a.finish+' · '+(a.views==='pair'?'front and back':a.views);
     const sky=a.theme==='Night'?' at night':a.theme==='Sunset'?' at sunset':'';
     if(a.scene==='Street'){
       const density=a.density==='busy'?'Busy':a.density==='quiet'?'Quiet':'City';
@@ -78,19 +63,17 @@
     const note=plan.art.realistic?'\nPhotographic rendering with natural textures, realistic depth, coherent light and physically plausible shadows.':'';
     return prompt+note+(prompt.includes('\nRevision: ')?'\nUse the latest revision for any changed details. Preserve the other instructions.':'');
   }
-  async function requestImage(plan,signal,request=fetch,token=''){
+  async function requestImage(plan,signal,request=fetch){
     const q=brief(plan);
     if(!q||window.LessonEngine.secret.test(q))throw Error('Private brief');
     const fraction=plan.ratio==='Original'?16/9:plan.ratio.split(':').map(Number).reduce((a,b)=>a/b);
     const aspect=plan.width&&plan.height?plan.width/plan.height:fraction;
     const dim=v=>Math.max(384,Math.min(896,Math.round(v/64)*64));
-    const near=[1,3/4,4/3,4/5,5/4,16/9,9/16,3/2,2/3].map(x=>Math.abs(Math.log(x/aspect)));
-    const ratio=['1:1','3:4','4:3','4:5','5:4','16:9','9:16','3:2','2:3'][near.indexOf(Math.min(...near))];
-    const address=token?'http://127.0.0.1:39326/images/generate':'http://127.0.0.1:7860/sdapi/v1/txt2img';
+    const address='http://127.0.0.1:7860/sdapi/v1/txt2img';
     const res=await request(address,{
       method:'POST',signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(token?{prompt:q,ratio,token}:{prompt:q,width:dim(640*Math.sqrt(aspect)),height:dim(640/Math.sqrt(aspect)),steps:22,
+      body:JSON.stringify({prompt:q,width:dim(640*Math.sqrt(aspect)),height:dim(640/Math.sqrt(aspect)),steps:22,
         seed:-1,batch_size:1,n_iter:1,send_images:true,save_images:false,do_not_save_samples:true,do_not_save_grid:true})
     });
     if(!res.ok||Number(res.headers.get('content-length'))>24000000)throw Error('No local response');
@@ -102,12 +85,11 @@
   }
   async function image(plan,controller,allow){
     let source,service=false,failed=false;
-    const google=allow&&!!pair;
     if(allow&&useService){
       pending.add(controller);
       const timer=setTimeout(()=>controller.abort(),90000);
       try{
-        const file=await requestImage(plan,controller.signal,fetch,pair);
+        const file=await requestImage(plan,controller.signal);
         source=await createImageBitmap(file);
         if(source.width>4096||source.height>4096){source.close();source=null;throw Error('Oversized image');}
         service=true;
@@ -115,11 +97,11 @@
       finally{clearTimeout(timer);pending.delete(controller);}
     }
     if(!source){
-      if(controller.signal.aborted)return {failed,google};
-      if(plan.art.scene==='Custom'||google)return {failed,google};
+      if(controller.signal.aborted)return {failed};
+      if(plan.art.scene==='Custom')return {failed};
       source=illustrate(plan);
     }
-    try{return {...await png(source,service?{...plan,caption:''}:plan),service,failed,google};}
+    try{return {...await png(source,service?{...plan,caption:''}:plan),service,failed};}
     finally{if(service)source.close();else source.width=source.height=1;}
   }
   async function open(el,first,current,allow=true,restoring=false){
@@ -166,8 +148,8 @@
         const output=await image(next,job,allow);
         if(!valid()||job!==request)return;
         if(!output.blob){
-          state.textContent=output.google?'Nano Banana did not return an image. Check your image pairing code, model access, quota and launcher.':output.failed?'The local image service did not return an image. Your prompt stayed on this device.':
-            'I can’t illustrate this subject accurately with the built-in tools yet. I can draw street scenes, skylines, mountains, forests, deserts, oceans, planets and gold rings. For realistic or custom images, enable a local image model or Nano Banana in Runtime settings.';
+          state.textContent=output.failed?'The local image service did not return an image. Your prompt stayed on this device.':
+            'I can’t illustrate this subject accurately with the built-in tools yet. I can draw street scenes, skylines, mountains, forests, deserts, oceans, planets, phones and gold rings. For realistic or custom images, enable a local image model in Runtime settings.';
           return;
         }
         const url=URL.createObjectURL(output.blob);
@@ -184,9 +166,9 @@
         pic.width=output.width;pic.height=output.height;pic.src=url;pic.hidden=false;
         download.href=url;download.download='CORE-'+(output.service?'image':next.art.scene.toLowerCase())+'-'+next.art.seed+'.png';
         name.textContent=pic.alt;
-        info.textContent=(output.google?'Nano Banana':output.service?'Local image model':'Local illustration')+' · '+output.width+' × '+output.height;
+        info.textContent=(output.service?'Local image model':'Local illustration')+' · '+output.width+' × '+output.height;
         state.textContent=output.failed?'The local image service was unavailable. I drew this illustration in your browser.':
-          !output.service&&next.art.realistic?'This is a browser illustration. To render a photograph, enable a local image service or Nano Banana in Runtime settings and send the request again.':
+          !output.service&&next.art.realistic?'This is a browser illustration. To render a photograph, enable a local image service in Runtime settings and send the request again.':
           !output.service&&next.unsupported?'This is a stylized illustration. Some requested effects aren’t available.':'';
         el.dataset.spoken=pic.alt+' · '+info.textContent+'. Download the PNG before leaving this conversation.';
       }catch{

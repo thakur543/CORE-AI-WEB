@@ -77,8 +77,29 @@
       ${v===0?coin:v===1?band(330,291,202,-30,39)+band(301,239,202,-30,31):band(322,282,154,35,76)+star(250,140,1.5)}
       ${star(515,117,.8)}${star(542,168,.32)}${star(108,390,.6)}`;
   }
+  function handset(id,v){
+    const skin=['#212b38','#75463b','#2f605d'][v%3];
+    return `<defs>
+      <linearGradient id="${id}finish" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".52"/><stop offset=".55" stop-color="${skin}"/><stop offset="1" stop-color="#0c111b"/></linearGradient>
+      <linearGradient id="${id}wall" x2=".4" y2="1"><stop stop-color="#181e48"/><stop offset=".45" stop-color="var(--accent)"/><stop offset="1" stop-color="#080c23"/></linearGradient>
+      <clipPath id="${id}glass"><rect width="196" height="406" rx="29"/></clipPath></defs>
+      <ellipse cx="314" cy="470" rx="265" ry="42" fill="url(#${id}shade)"/>
+      <g transform="translate(112 84) rotate(-12 100 200)">
+        <rect width="207" height="406" rx="34" fill="${skin}" stroke="#101322" stroke-width="6"/>
+        <rect width="207" height="406" rx="34" fill="url(#${id}finish)" stroke="#e4eaf7" stroke-width="2"/>
+        <rect x="14" y="16" width="102" height="112" rx="26" fill="${skin}"/>
+        ${[[44,47],[44,98],[87,73]].map(([x,y])=>`<g transform="translate(${x} ${y})"><circle r="21" fill="#0b0d18" stroke="#b3b9ca" stroke-width="3"/><circle r="13" stroke="#304666" fill="#111628"/><circle r="6" cx="-4" cy="-5" fill="#6378af" opacity=".65"/></g>`).join('')}
+        <circle cx="88" cy="35" r="9" fill="#ffe9ca"/>
+      </g>
+      <g transform="translate(293 61) rotate(11 100 200)">
+        <rect x="-7" y="-7" width="210" height="420" rx="36" fill="#0e1117" stroke="#cbcdda" stroke-width="3"/>
+        <g clip-path="url(#${id}glass)"><rect width="196" height="406" fill="url(#${id}wall)"/>
+        ${repeat(12,i=>`<ellipse transform="rotate(-33 80 210)" cx="80" cy="${168+i*10}" rx="140" ry="${65+i*3}" fill="none" stroke="#d5f4ff" opacity="${.88-i*.061}" stroke-width="${1+i*.48}"/>`)}
+        </g><rect x="66" y="9" width="64" height="16" rx="8" fill="#090c16"/>
+      </g>`;
+  }
   function art(kind,id,v=0){
-    const scene=kind==='gold'?bullion(id,v):['travel','photo','blog'].includes(kind)?hill(v):['cafe','food','bakery'].includes(kind)?food(kind,id):
+    const scene=kind==='phones'?handset(id,v):kind==='gold'?bullion(id,v):['travel','photo','blog'].includes(kind)?hill(v):['cafe','food','bakery'].includes(kind)?food(kind,id):
       ['store','clothing','shoes','books'].includes(kind)?product(kind,id,v):shape(id,v);
     return `<svg class="art" viewBox="0 0 640 540" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <defs>

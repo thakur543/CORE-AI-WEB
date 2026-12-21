@@ -38,6 +38,41 @@
       ${plan.email?`<a hidden data-mail="${esc(plan.email)}">Open email app ↗</a>`:''}
     </form>`;
   }
+  const picture=s=>typeof s==='string'&&s.length<=300000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(s);
+  function inventory(rows){
+    if(!Array.isArray(rows)||rows.length>60)return false;
+    let size=0;
+    for(const r of rows){
+      if(!Array.isArray(r)||r.length<3||r.length>4)return false;
+      const [name,desc,amount,photo]=r;
+      if(typeof name!=='string'||!name.trim()||name.length>140||typeof desc!=='string'||desc.length>500||
+        !Number.isFinite(amount)||amount<0.01||amount>999999999||photo&&!picture(photo))return false;
+      size+=photo?.length||0;
+    }
+    return size<=4000000;
+  }
+  function editor(plan,items){
+    const stock=items.map(([n,d,v,img],i)=>[n,d||'',Number(v)||[499,799,1099][i%3],img||'']);
+    if(!inventory(stock))throw Error('Check the product details and photo sizes.');
+    const art=[0,1,2].map(i=>`<template id="stock-art-${i}">${window.SiteArt(plan.kind,'stock'+i,i)}</template>`).join('');
+    return `<div class="stock-tools">
+      <button class="pill" type="button" id="add-product">+ Add product</button>
+      <button type="button" id="save-store" hidden>Save HTML copy</button>
+      <span id="catalog-status" role="status">Local catalogue · Changes are visible only in your copy.</span>
+    </div>
+    <dialog id="product-editor" aria-labelledby="product-heading">
+      <div class="row"><h3 id="product-heading">Add product</h3><button id="cancel-product">Cancel</button></div>
+      <label>Product name<input id="product-name" required maxlength="140" placeholder="Model and storage"></label>
+      <label>Price (${esc(plan.currency)})<input id="product-price" type="number" min="0.01" max="999999999" step="0.01" required inputmode="decimal"></label>
+      <label>Details<textarea id="product-details" rows="2" maxlength="500"></textarea></label>
+      <label>Product photo<input id="product-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      <small>Optional · JPG, PNG or WebP up to 8 MB. Large photos are resized locally.</small>
+      <label id="clear-label" hidden><input type="checkbox" id="clear-photo"> Remove existing photo</label>
+      <p id="product-warning" role="alert"></p>
+      <div class="row"><button class="pill" id="save-product">Save product</button><button id="delete-product" hidden>Delete</button></div>
+    </dialog>
+    ${art}<div id="catalog-grid" class="grid" data-currency="${esc(plan.currency)}" data-stock="${esc(JSON.stringify(stock))}"></div>`;
+  }
   function section(plan,id,index) {
     const primary=plan.main===id, name=esc(plan.name);
     const title=primary?esc(plan.heading):({contact:'Get in touch',faq:'Common questions',reviews:'What people say',about:'About '+name,newsletter:'Stay in touch',team:'Our team',posts:'From the journal',products:'Shop the collection'}[id]||labels[id]);
@@ -68,7 +103,7 @@
       const cards=items.map(([n,d,v],i)=>{
         const price=Number(v)||[499,799,1099][i%3];
         const tag=pluralPrice(id)?`<strong>${plan.currency}${price.toLocaleString('en-IN')}</strong>`:'';
-        const illustration=id==='products'&&!['gold','goods','clothing','shoes','books'].includes(plan.kind)?'store':id==='work'?['developer','travel','studio'][i%3]:plan.kind;
+        const illustration=id==='products'&&!['gold','phones','goods','clothing','shoes','books'].includes(plan.kind)?'store':id==='work'?['developer','travel','studio'][i%3]:plan.kind;
         const image=pictures?`<div class="image v${i%3}">${window.SiteArt(illustration,id+i,i%3)}</div>`:'';
         const article=id==='posts'?`<details><summary>Read story</summary><p>${esc(d)}</p></details>`:d?`<p>${esc(d)}</p>`:'';
         return `<article ${isSearch?'data-filter':''}>${image}<div class="item">
@@ -79,7 +114,7 @@
         </div></article>`;
       });
       body=(isSearch?`<label class="finder">Search<input id="search" type="search" placeholder="Search ${labels[id].toLowerCase()}…"></label><span id="search-status" role="status"></span>`:'')+
-        `<div class="grid ${id==='menu'||id==='posts'?'list':''}">${cards.join('\n')}</div>`;
+        (id==='products'&&plan.editor?editor(plan,items):`<div class="grid ${id==='menu'||id==='posts'?'list':''}">${cards.join('\n')}</div>`);
     }
     return `<section id="${id}" class="${layout}">
     <div class="heading"><div class="cap"><i></i> ${String(index+1).padStart(2,'0')} / ${labels[id]}</div><h2>${title}</h2>
@@ -90,6 +125,7 @@
   }
   async function build(p) {
     if(!/^#[0-9a-f]{6}$/.test(p.accent)||!p.sections.every(id=>Object.hasOwn(labels,id)))throw Error('Invalid theme or section.');
+    if(!['₹','$','£','€'].includes(p.currency)||!['gold','phones','goods','studio','portfolio','developer','photo','cafe','bakery','food','store','books','shoes','clothing','app','travel','fitness','education','blog','event','business'].includes(p.kind))throw Error('Invalid store settings.');
     const source=window.SiteActions;
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
     const hash=btoa(String.fromCharCode(...new Uint8Array(bytes)));
@@ -133,6 +169,7 @@ ${window.SiteStyles}
         <h1>${heading}</h1>
         <p>${esc(p.description)}</p>
         ${first?`<a class="pill" href="#${first}">${esc(p.cta||mainLink[first]||'Explore '+labels[first])} <span>↘</span></a>`:''}
+        ${p.editor?'<a class="text-link edit-fast" href="#products">Manage products ↘</a>':''}
       </div>
       <figure class="image visual">${window.SiteArt(p.kind,'hero')}</figure>
     </div>
@@ -145,5 +182,5 @@ ${window.SiteStyles}
 </html>
 `;
   }
-  window.SiteBuild=Object.freeze({build,labels});
+  window.SiteBuild=Object.freeze({build,labels,inventory});
 })();

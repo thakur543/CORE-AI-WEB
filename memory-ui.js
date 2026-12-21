@@ -119,12 +119,12 @@
       '<div class="learn-metrics"><div><b>'+s.lessons.length+'</b>Answers</div><div><b>'+learned.docs.length+'</b>Wordings</div><div><b>'+new Set(s.turns.map(t=>t.threadId)).size+'</b>Chats</div></div></section>'+
       '<div class="learn-layout"><div><nav class="learn-tabs" aria-label="Memory types">'+[['facts','Facts'],['lessons','Answers'],['turns','Chat history']].map(([id,text])=>controls('tab',text,false,' data-group="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav>'+
       '<div class="learn-filter"><input id="learnSearch" type="search" aria-label="Search memory" placeholder="Search this list" value="'+esc(search)+'">'+
-      (tab==='turns'?'':controls('new',tab==='facts'?'+ Add fact':'+ Teach answer',true))+'</div>'+
+      (tab==='turns'?'':controls('new',tab==='facts'?'+ Add fact':'+ Add answer',true))+'</div>'+
       '<div id="learnList"></div></div><aside><section class="learn-side"><h3>Learning controls</h3>'+
       flag('recall','Use memory','Recall facts and approved corrections.',s.settings.recall)+
-      flag('auto','Learn simple facts','Save statements like “My project is Atlas” automatically.',s.settings.auto,!s.settings.recall)+
+      flag('auto','Learn from chats','Save simple facts. Use an explicit preference, a helpful rating or two consistent chats for a website theme or coding language. Applies only here.',s.settings.auto,!s.settings.recall)+
       flag('history','Save chats','Keep conversations encrypted in this browser, including image requests and web results. Files, private tools and sensitive details are excluded. No automatic training.',s.settings.history,!s.profile)+
-      '<p>Try “Remember my project is CORE AI” and ask “What is my project?” in a new thread. Teach answer lets you correct a reply.</p></section>'+
+      '<p>Try “Remember my project is CORE AI” and ask “What is my project?” in a new thread. Use Feedback below a reply to save a correction.</p></section>'+
       '<section class="learn-side"><h3>Lesson exchange</h3><p>Review one shared lesson at a time. Use Export on a general answer to share it yourself. Facts and chats stay private.</p>'+
       controls('import','Review lesson file')+'<input type="file" id="learnFile" accept=".json" hidden></section>'+
       '<section class="learn-side"><h3>Local storage</h3><p>'+size(bytes(s))+' before encryption. Facts and answers use '+size(bytes([s.facts,s.lessons]))+'. Chats use '+size(bytes(s.turns))+'.</p><small id="learnQuota"></small><p>Browser storage can be cleared or evicted. Back up your profile regularly. Local and hosted pages have separate storage.</p>'+
@@ -168,12 +168,59 @@
     if(reply){
       const trace=document.createElement('span');trace.textContent=reply.source;bar.append(trace);
       if(reply.suggest)btn('Save fact',()=>editFact(reply.suggest));
-      if(reply.lesson)btn('Edit answer',()=>editLesson(reply.lesson));
+
     }else if(canTeach){
       if(traceText){const trace=document.createElement('span');trace.textContent=traceText;bar.append(trace);}
-      btn('Teach answer',()=>editLesson({question:q,answer:['Needs more information','Clarification'].includes(traceText)?'':text}));
+
     }
     if(bar.children.length)el.append(bar);
+  }
+  function feedback(question,ticket,canLearn,btn){
+    const state=P.view(),g=state.generation;
+    const stored=ticket&&state.turns.find(t=>t.id===ticket.id);
+    const lesson=canLearn&&state.settings.recall&&question.length<=400&&!E.intent(question)&&!E.secret.test(question);
+    const existing=lesson&&state.lessons.find(row=>E.key(row.question)===E.key(question));
+    modal('Feedback on this reply',
+      '<p>Feedback stays '+(state.profile?'in your private profile.':'in this temporary tab.')+'</p>'+
+      '<div class="reply-rating"><label><input type="radio" name="vote" value="helpful" '+(stored?.feedback==='helpful'?'checked':'')+' required> Helpful</label>'+
+      '<label><input type="radio" name="vote" value="poor" '+(stored?.feedback==='poor'?'checked':'')+'> Needs work</label></div>'+
+      (lesson?'<label>Correction (optional)<textarea id="replyFix" maxlength="2400" rows="4" placeholder="Write the answer you expect"></textarea></label><p>Adding a correction teaches this profile the answer for similar questions. Edit or delete it in Knowledge &amp; Memory.</p>':'')+
+      (stored?'':'<p>This reply is outside chat history. The rating lasts until you leave this conversation.</p>'),
+      'Save feedback',async()=>{
+        const vote=$('#learnForm input[name=vote]:checked')?.value;
+        const text=$('#replyFix')?.value.trim();
+        if(g!==P.current())return;
+        if(lesson&&text)await P.teach({question,answer:text,aliases:existing?.aliases||[]},existing?.id||'','Chat feedback');
+        if(g!==P.current())return;
+        if(stored)await P.rate(ticket,vote);
+        if(g===P.current()){btn.classList.add('rated');btn.title=vote==='helpful'?'Helpful':'Needs work';note(text?'Correction saved in your answers.':stored?'Feedback saved.':'Feedback marked for this conversation.');renderIfOpen();}
+      });
+  }
+  function actions(el,{question,text,ticket,retry,valid,canLearn=true}){
+    if(!el?.parentElement||!document.createElementNS||el.parentElement.querySelector('.reply-actions'))return;
+    const bar=document.createElement('div');bar.className='reply-actions';
+    el.parentElement.append(bar);
+    const add=(name,path,fn)=>{
+      const btn=document.createElement('button');btn.type='button';btn.title=name;btn.setAttribute('aria-label',name);
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+      const line=document.createElementNS(svg.namespaceURI,'path');line.setAttribute('d',path);svg.append(line);btn.append(svg);
+      btn.onclick=async()=>{
+        if(!valid())return;
+        try{await fn(btn);}catch(err){if(valid()&&err.name!=='AbortError')note('Could not '+name.toLowerCase()+'. Check browser permissions.');}
+      };
+      bar.append(btn);
+    };
+    const body=()=>text||el.dataset.spoken||el.innerText.trim();
+    const copy=async()=>{await navigator.clipboard.writeText(body());if(valid())note('Reply copied.');};
+    add('Copy','M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2',copy);
+    add('Share','M12 15V3m-5 5 5-5 5 5M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6',async()=>{
+      const content=body();
+      if(navigator.share)await navigator.share({title:'CORE AI',text:content});
+      else modal('Share this reply','<p>Copy the reply below and choose where to share it. Your other messages stay private.</p><textarea readonly rows="7">'+esc(content)+'</textarea>','Copy to share',copy);
+    });
+    add('Feedback','M8 11V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2v4l-4-4H9M4 9H3v12l4-4h2M12 8h5m-5 4h3',btn=>feedback(question,ticket,canLearn,btn));
+    add('Regenerate','M4 10a8 8 0 0 1 14-4l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 4l-2-3m0 6v-6h6',retry);
   }
   const panel=box();
   panel.addEventListener('input',e=>{if(e.target.id==='learnSearch'){search=e.target.value;list();}});
@@ -219,6 +266,6 @@
     }
     refresh();
   });
-  window.CoreMemoryUI=Object.freeze({render,attach,refresh,note,profile});
+  window.CoreMemoryUI=Object.freeze({render,attach,actions,refresh,note,profile});
   refresh();
 })();

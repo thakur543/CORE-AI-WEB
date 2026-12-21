@@ -1,12 +1,19 @@
+.turn.assistant .response-body{flex:1;min-width:0;max-width:100%}
+.response-body>.message.assistant{width:100%;max-width:100%}
+.reply-actions{display:flex;align-items:center;gap:2px;margin:7px 0 10px -6px}
+.reply-actions button{display:grid;place-items:center;background:none;border:none;color:#a1abbd;padding:8px;border-radius:9px;width:35px;height:34px}
+.reply-actions svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.reply-actions button:is(:hover,:focus-visible){background:#ffffff12;color:#fff}
+.reply-actions .rated{color:var(--violet)}
+.reply-rating{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-bottom:12px}
+#learnForm .reply-rating label{display:flex;align-items:center;gap:8px}
+#learnForm .reply-rating input{width:18px;margin:0;accent-color:var(--violet)}
+@media(max-width:760px){.reply-actions button{width:42px;height:42px}}
 #navDrawer #learnStatus:before{display:none}
 #navDrawer #lockQuick:not([hidden]){border:0;padding:0}
 #navDrawer .nav-user{gap:1px}
 #navDrawer .nav-user .nav-icon{width:32px}
 #navDrawer .nav-person small{font-size:11.5px}
-#imagePair{border-radius:8px;border:1px solid #3b4560;background:#0d1321;color:inherit;width:min(100%,300px);min-width:0;font:inherit;padding:10px}
-#imageCloud>div{min-width:0;overflow-wrap:anywhere}
-#imageNote{color:#bcaff7}
-.found-turn{outline:1px solid #b7a4fd;scroll-margin-top:8px}
 /* One scroll area. Brand and account stay reachable, even in a short window. */
 #navDrawer{background:#0c0f16;overflow:hidden;height:100dvh;padding:0 7px;border-right:1px solid #ffffff0d;color:#dde1ec;font-size:14px;line-height:1.36}
 #navDrawer .sidebar-top{display:flex;align-items:center;justify-content:space-between;padding:max(env(safe-area-inset-top),12px) 5px 13px 9px;margin:0}

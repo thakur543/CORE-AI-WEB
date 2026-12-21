@@ -81,7 +81,9 @@ const CoreDecoder=(()=>{
       for(let i=0;i<D;i++)h[i]=Math.tanh(h[i]/Math.sqrt(sum));
       const scores=project(h,this.p.intent,vector(this.intents.length));
       const best=Math.max(...scores);
-      return {kind:this.intents[scores.indexOf(best)],confidence:1/scores.reduce((a,x)=>a+Math.exp(x-best),0),coverage:hits/Math.max(1,new Set(ws).size)};
+      const raw=this.intents[scores.indexOf(best)];
+      const scene=raw.startsWith('image.')?raw.slice(6):undefined;
+      return {kind:scene?'picture':raw,scene,confidence:1/scores.reduce((a,x)=>a+Math.exp(x-best),0),coverage:hits/Math.max(1,new Set(ws).size)};
     }
     condition(ws){
       const counts=new Map();

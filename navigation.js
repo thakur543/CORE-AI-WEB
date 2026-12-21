@@ -14,7 +14,7 @@
     ['Projects','projects','folder local files directory open close project'],
     ['Recents','sessions','chat history recent sessions saved conversations'],
     ['Agent Studio','agents','create run edit agents project planner software engineer research analyst'],
-    ['Knowledge & Memory','memory','profile login lock unlock create user teach answers lessons recall facts preferences save chats privacy export backup restore delete'],
+    ['Knowledge & Memory','memory','profile login lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
     ['MCP Connections','mcp','servers model context protocol'],
     ['Starred','starred','favorites bookmarks star saved chats'],
     ['Runtime settings','settings','engines models browser inference status desktop core lm local legacy system'],
@@ -24,9 +24,9 @@
     ['Project intelligence','code','index overview symbols search include project context','projectIntelStatus'],
     ['Website builder','code','create page shop preview test design build site generate code','taskInput'],
     ['Online sources','settings','web search internet research time weather coordinates location','webToggleSettings'],
-    ['Image generation','settings','art drawing pictures photos realistic local renderer nano banana gemini','imageLocal'],
+    ['Image generation','settings','art drawing pictures photos realistic local renderer photography artwork','imageLocal'],
     ['Photo & video editor','attach','media attachment upload image crop trim rotate resize edit text files'],
-    ['Nano Banana','settings','google gemini realistic photos pictures image generation pairing code','imagePair'],
+
     ['Desktop runtime','settings','windows chrome loopback permission legacy wsl service connection start status browser inference','runtimeChoice'],
     ['Training','settings','research 516m checkpoints preview model','researchTraining'],
     ['Remote device','settings','mobile pair laptop url token tunnel','remoteUrlInput']

@@ -39,13 +39,13 @@
     if(phase==='device'){
       if(/^(?:(?:what|which) (?:model|version|checkpoint) (?:are you (?:using|running)|is (?:active|running))|(?:how many )?parameters (?:are|do) you (?:using|have)|how many parameters (?:does core ai have|do you have))$/i.test(q)){
         forget();
-        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'Browser mode uses three local CORE-LM decoders. The answer model has 734,144 parameters, the coding model has 120,576 and the technical model has 166,272. Together that is 1,020,992. The 516M experiment is separate from this chat.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
+        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'Browser mode uses three local CORE-LM decoders. The answer model has 928,256 parameters, the coding model has 120,576 and the technical model has 166,272. Together that is 1,215,104. The 516M experiment is separate from this chat.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
       }
       if(/^(?:(?:do|can) (?:you|u) (?:use|know|speak|understand)|what|which) (?:all |different |other )?languages?\b|^how many languages\b/i.test(q)){
         forget();return {reply:note('CORE AI · language','Use Voice beside Send to select a language for dictation or spoken replies. Short local phrases work in several languages. On supported devices you can prepare optional browser translation packs. Vocabulary, translation and voice support vary by language.')};
       }
       if(/^(?:what|which) (?:model|language model)(?: do you use| is this| are you| do u use)$/.test(q)){
-        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM runs here in a browser worker. The general answer model includes an intent head and has 734,144 parameters. The coding and technical decoders bring the total to 1,020,992. The 516M research experiment does not power this chat.':'Open Runtime settings to check the selected engine.')};
+        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM runs here in a browser worker. The general answer model includes an intent head and has 928,256 parameters. The coding and technical decoders bring the total to 1,215,104. The 516M research experiment does not power this chat.':'Open Runtime settings to check the selected engine.')};
       }
       const follow=cityPrompt;
       cityPrompt=null;

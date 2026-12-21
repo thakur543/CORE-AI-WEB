@@ -232,7 +232,7 @@
       return ticket;
     }).then(id=>{if(id&&id.generation===generation)touch();return id;});
   }
-  function finish(ticket,answer,local=false,drawing=null){
+  function finish(ticket,answer,local=false,drawing=null,site=null){
     if(!ticket||ticket.generation!==current())return;
     return change(d=>{
       const i=d.turns.findIndex(t=>t.id===ticket.id);
@@ -242,7 +242,59 @@
       // Only ordinary local questions may re-enter on-device follow-up context.
       d.turns[i].local=!!local;
       if(drawing)d.turns[i].drawing=drawing;
+      if(site)d.turns[i].site=structuredClone(site);
     });
+  }
+  function updateSite(ticket,plan){
+    if(!ticket||ticket.generation!==current())return Promise.resolve(false);
+    return change(d=>{
+      if(account&&!d.settings.history)return false;
+      const t=d.turns.find(x=>x.id===ticket.id);
+      if(!t)return false;
+      t.site=structuredClone(plan);
+      return true;
+    });
+  }
+  function rate(ticket,value){
+    if(!ticket||ticket.generation!==current()||!['helpful','poor'].includes(value))return Promise.resolve(false);
+    return change(d=>{
+      const t=d.turns.find(x=>x.id===ticket.id);
+      if(!t)return false;
+      t.feedback=value;return true;
+    });
+  }
+  // Only a bounded set of preferences can influence output. Never splice past text into an API request.
+  function preferences(){
+    checkTime();
+    if(!data.settings.recall||!data.settings.auto)return {};
+    const prefs={};
+    const facts=data.facts.filter(x=>live(x)&&['preference','programming language','language','website theme','theme','tools'].includes(x.label))
+      .sort((a,b)=>b.updated-a.updated);
+    for(const fact of facts){
+      const value=fact.value.toLowerCase();
+      if(/\b(?:not|avoid|except|never|don't|no)\b/.test(value))continue;
+      const lang=value.match(/\b(python|javascript|js)\b/)?.[1];
+      if(lang&&!prefs.code)prefs.code=lang==='js'?'javascript':lang;
+      const theme=value.match(/\b(light|dark)(?: mode| theme| websites?| background)\b/)?.[1];
+      if(theme&&!prefs.theme)prefs.theme=theme;
+    }
+    if(!data.settings.history||!account)return prefs;
+    const recent=data.turns.filter(x=>x.feedback!=='poor'&&x.assistant!=='Reply interrupted.').slice(-20).reverse();
+    for(const key of ['code','theme']){
+      if(prefs[key])continue;
+      const seen=new Set();
+      let guessed;
+      for(const t of recent){
+        if(seen.has(t.threadId)||/\b(?:no|without|except|not|don't)\b/i.test(t.user))continue;
+        const lang=t.local&&/\b(?:def |function\s+\w+\()/i.test(t.assistant)?t.user.match(/\b(python|javascript|js)\b/i)?.[1].toLowerCase():null;
+        const value=key==='theme'&&t.site?t.user.match(/\b(dark|light)\b/i)?.[1].toLowerCase():key==='code'?(lang==='js'?'javascript':lang):null;
+        if(!value)continue;
+        if(guessed&&guessed!==value)break;
+        guessed=value;seen.add(t.threadId);
+        if(t.feedback==='helpful'||seen.size>=2){prefs[key]=guessed;break;}
+      }
+    }
+    return prefs;
   }
   function log(x){
     checkTime();
@@ -293,5 +345,5 @@
     }
     return hit?local(hit.row.answer,hit.route,{lesson:hit.row}):null;
   }
-  window.CoreProfile=Object.freeze({current,view,open,lock,backup,erase,configure,fact,teach,remove,answer,begin,finish,log,star});
+  window.CoreProfile=Object.freeze({current,view,open,lock,backup,erase,configure,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
 })();

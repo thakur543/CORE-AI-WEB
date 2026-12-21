@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const catalog = {
+    phones: ['Signal', 'Mobile phones', 'Find your next phone.', 'Browse phones by model, storage and price. Compare everyday essentials and flagship features.', 'Shop phones', 'Nova S|128 GB · 6.3 inch OLED · Midnight|19999','Arc Pro|256 GB · Triple camera · Graphite|34999','Air Mini|128 GB · Compact display · Glacier|14999','blue','products'],
     gold: ['Aurum', 'Fine gold · Collection 01', 'Gold, in its purest forms.', 'Explore gold coins, bangles and rings by weight and purity. The prices in this demo are illustrations only.', 'The gold collection', 'Sun coin|24K gold · 1 gram · Sunburst relief|9500', 'Orbit bangle|22K gold · 8 grams · Polished finish|72000', 'Halo ring|18K gold · 3 grams · Sculpted band|23500', 'gold', 'products'],
     goods: ['Market', 'Shop', 'Explore the collection.', 'Browse the collection and choose your favourites.', 'The collection', 'Original|Signature series.|899', 'Classic|Everyday collection.|1199', 'Limited|Special edition.|1599', 'teal', 'products'],
     studio: ['Fieldwork', 'Design studio', 'Good ideas take shape.', 'Identity, digital design and art direction for people building something of their own.', 'Selected work', 'Brand identity|A distinctive mark, a palette and a guide for putting them to work.', 'Digital design|Websites that read clearly on a laptop or a phone.', 'Art direction|A visual language for your next launch, from concept to campaign.', 'violet', 'work'],
@@ -86,9 +87,10 @@
     const q=text.toLowerCase();
     const question=/^(?:please )?(?:tell me how|explain|what (?:is|are|does)|how (?:do|to|can i|would|does)|teach me|why|define|describe how|give me ideas)\b/i.test(q);
     const retailBuild=/\b(?:build|create|make|generate|launch|design|develop|set up|give me|want|need|write)\b.{0,90}\b(?:shop|store|storefront|webshop|e-?commerce|marketplace)\b/.test(q)&&!/\b(?:database|function|script|class|schema|table|program|shopping list|app store|play store)\b/.test(q);
-    const newBuild=(target.test(q)||retailBuild||/\b(?:build|create|make|design|generate|write)\b.*\b(?:html (?:and )?css|e-?commerce|blog|web app|webshop|shopping page|html5 website|online shop)\b/.test(q)) && (start.test(q) || /^(?:(?:a|an|my|simple|personal|portfolio|business|ecommerce|responsive|modern|dark|new|store|restaurant|coffee|bakery|shopping|fashion|static|html|one.page) )*(?:website|web ?page|landing page|portfolio|online (?:store|shop))\b/.test(q));
+    const newBuild=(target.test(q)||retailBuild||/\b(?:build|create|make|design|generate|write)\b.*\b(?:html (?:and )?css|e-?commerce|blog|web app|webshop|shopping page|html5 website|online shop)\b/.test(q)) && (start.test(q) || /^(?:(?:a|an|my|simple|personal|portfolio|business|ecommerce|responsive|modern|dark|new|store|restaurant|coffee|bakery|shopping|fashion|static|html|one.page) )*(?:website|site|web ?page|landing page|portfolio|online (?:store|shop))\b/.test(q));
+    const ownerEdit=/\b(?:add|edit|manage|enter|upload|change|update|set|remove|list|adjust|modify|maintain|adding|uploading|editing|manag(?:ing|e)|manual(?:ly)?|seller|admin)\b.{0,90}\b(?:products?|items?|(?:my |the )?inventory|prices?|pricing|catalog(?:ue)?|listings?|stock|product photos?)\b|\b(?:product|price|catalog(?:ue)?|inventory|stock)\s+(?:management|editor|manager|upload|entry)|\b(?:items?|products?|prices?|inventory)\b.{0,65}\b(?:manually|myself|editable)\b/s.test(q);
     const update=previous && edit.test(q) && !/\b(?:new|another|different|second) (?:\w+ )?(?:website|site|landing page|portfolio|web page)\b/.test(q) &&
-      (word(Object.keys(colors).join('|')+'|dark|light|black|white|theme|mode|font|colou?r|logo|align|hero|brand|title|background|name|headline|tagline|text|copy|button|cta|card|section|website|site|cart|basket|search|email|form|banner|footer|nav|toggle|headline|rounded|minimal|modern|elegant|bold|'+Object.values(sectionWords).join('|')).test(q) || /(?:#\w{3,6}\b|call it|rename it|make it (?:a|an)|show (?:the )?code|download it)/i.test(q));
+      (word(Object.keys(colors).join('|')+'|dark|light|black|white|theme|mode|font|colou?r|logo|align|hero|brand|title|background|name|headline|tagline|text|copy|button|cta|card|section|website|site|cart|basket|search|email|form|banner|footer|nav|toggle|headline|rounded|minimal|modern|elegant|bold|'+Object.values(sectionWords).join('|')).test(q) || ownerEdit || /(?:#\w{3,6}\b|call it|rename it|make it (?:a|an)|show (?:the )?code|download it)/i.test(q));
     if (/^(?:remember|forget|teach|save) (?:that|this|my|the|an?|how)\b/.test(q)|| question || (!newBuild && !update) || /\b(?:don['’]?t|do not|never)\s+(?:make|build|generate|create)|\b(?:scrape|crawl|regex|open a website|unit test|python (?:script|function)|javascript function|function (?:to|that)|url validator)\b/.test(q))return null;
     const reuse=Boolean(update && (!newBuild || /\b(?:this|the|my|that|same|existing) (?:web ?site|site|page)|\bit\b/.test(q)));
     const old=reuse?previous:null;
@@ -104,9 +106,13 @@
       /\b(?:bullion|goldsmith|gold (?:coins?|bars?|rings?|chains?|bangles?|jewel(?:lery|ry|ery))|(?:22|24|18)k gold|gold shop|gold store|gold dealership)\b/.test(kindText) ||
       (/\bgold\b/.test(merchandise||'')&&!/\b(?:black and gold|gold (?:theme|colou?r))\b/.test(merchandise))||
       (learned==='gold'&&/\b(?:jewell?er\w*|sone|sona|golden rings|bangles?|ornaments?)\b/.test(kindText));
+    const devices=/\b(?:(?:smart|cell|mobile|android|flip|feature|camera|used)[ -]?phones?|cellular phones?|smartphones?|mobiles?|iphones?|handsets?|phones?)\b/.test(q);
+    const commercial=/\b(?:sell(?:ing)?|sales?|retail|shop|market(?:place)?|store(?:front)?|dealership|deals?|catalog(?:ue)?|e-?commerce|stock|showroom|purchase|buy|trade|trading|order|resell(?:ing)?|outlet|prices?|products?|inventory|listings?|bechne|dukan|dukaan)\b/.test(q);
+    const phone=devices&&(commercial||learned==='phones'||/\b(?:for|about) (?:mobile phones?|smart ?phones?|iphones?)\b/.test(q))&&
+      !/\b(?:phone (?:numbers?|repair|cases?|covers?|accessories|photography|comparison|reviews? blog)|mobile (?:app|responsive|friendly|repair|accessories)|mobile-friendly|contact phone|android app|screen repair)\b/.test(q);
     const specific=pick(kindText);
     const customSeller=merchandise&&!['clothing','shoes','books','food','cafe','bakery'].includes(specific);
-    const next=precious?'gold':customSeller?'goods':specific||pick(q)||(retailBuild?'store':'')||(learned==='retail'&&/\b(?:cart|order|purchase|buy|shop|sell|basket|checkout|sales)\b/.test(q)?'store':'');
+    const next=phone?'phones':precious?'gold':customSeller?'goods':specific||pick(q)||(retailBuild?'store':'')||(learned==='retail'&&/\b(?:cart|order|purchase|buy|shop|sell|basket|checkout|sales)\b/.test(q)?'store':'');
     const kind=(old && !/\b(?:turn (?:it|this) into|make it (?:a|an) |change (?:it|this) to (?:a|an) )/.test(q)?old.kind:next) || old?.kind || 'studio';
     let [name,label,headline,description,heading,a,b,c,color,main]=catalog[kind];
     const item=kind==='goods'?(old?.item||merchandise||'Products').slice(0,52):'';
@@ -117,11 +123,15 @@
       heading='Shop '+item;
     }
     const base=old?.kind===kind?old:null;
+    const editor=(main==='products'||ownerEdit&&/\b(?:products?|listings?|inventory)\b/.test(q))&&
+      !/\b(?:no|without|remove|disable) (?:the |any )?(?:product editor|editor|admin|manual entry|product management)\b/.test(q)&&
+      (kind==='phones'||ownerEdit||base?.editor||/\b(?:editable|manage) (?:shop|store|products?|inventory|prices?)\b/.test(q));
     const sections=base?[...base.sections]:[main,...(kind==='developer'?['skills']:[]),'about','contact'];
     const custom=readItems(text),questions=readFAQ(text);
     const clean=q.replace(/["“][^"”]*["”]/g,'').replace(/\b(?:products|services|menu|items|courses|projects|skills)\s*:[^;\n.]+/g,'');
     const denied=pattern=>new RegExp('\\b(?:without|no|remove|hide|delete|drop|exclude|don[’\\x27]?t (?:include|add|want))\\s+(?:(?:an?|the|any)\\s+)?(?:'+pattern+')(?![a-z0-9])','i').test(clean);
     for(const [id,words] of Object.entries(sectionWords)){
+      if(editor&&id==='gallery'&&!/\bgallery\b/.test(clean))continue;
       if(denied(words)){if(sections.includes(id))sections.splice(sections.indexOf(id),1);continue;}
       if((!word(words).test(clean)&&!custom.some(group=>group.id===id)&&!(id==='faq'&&questions.length))||sections.includes(id))continue;
       if((id==='posts'&&kind==='blog') || (id==='work'&&/\bfor (?:work|a project)\b/.test(clean)))continue;
@@ -136,13 +146,13 @@
       /\b(?:dark|black|midnight|night mode)\b/.test(clean)?true:old?.dark??['gold','developer','fitness','shoes','photo','app','event'].includes(kind);
     const flag=(words,defaultValue)=>!denied(words)&&(word(words).test(clean)||Boolean(defaultValue));
     const named=readName(text);
-    const brand=(['goods','gold'].includes(kind)&&!/\b(?:name|call|named|called|rename|brand)\b|["“]/i.test(text)?'':named)||base?.name||name;
+    const brand=(['goods','gold','phones'].includes(kind)&&!/\b(?:name|call|named|called|rename|brand)\b|["“]/i.test(text)?'':named)||base?.name||name;
     const title=quoted(text,'headline|heading|hero title|h1|slogan|main text')||base?.headline||headline;
     const cart=!denied('products|menu') && flag('cart|basket|checkout|shopping bag|ordering|online orders?|order online|place (?:an )?order|order (?:now|food|system|button|form)',base?.cart??main==='products');
     if(cart&&!sections.some(k=>['menu','products'].includes(k)))sections.unshift('products');
     const email=text.match(/\b[a-z0-9][a-z0-9._+-]{0,60}@[a-z0-9.-]{1,90}\.[a-z]{2,16}\b/i)?.[0]||old?.email||'';
     const shop=sections.some(k=>['menu','products'].includes(k));
-    const own=old?.custom?{...old.custom}:{};
+    const own=base?.custom?{...old.custom}:{};
     for(const group of custom)own[group.id||main]=group.items;
     const order=text.match(/(?:section order|sections in order|sections in this order|order of sections)\s*[:=]\s*([^;\n.]+)/i)?.[1];
     if(order){
@@ -154,19 +164,19 @@
     const subject=!base && topic && !/^(?:portfolio|business|company|personal|website|project|brand|own|shop|store|work|product|self|family|website design)$/i.test(topic) && topic.length<=55 ? topic : '';
     const intro=quoted(text,'tagline|subtitle|description|intro|subheading')||base?.description||description;
     return Object.freeze({
-      name:brand,item,kind,main,heading,accent,dark,sections,cart:cart&&shop,email,
-      label:quoted(text,'eyebrow|label')||base?.label||subject||label,
+      name:brand,item,kind,main,heading,accent,dark,sections,editor:!!editor&&sections.includes('products'),cart:cart&&shop,email,
+      label:quoted(text,'eyebrow|label')||base?.label||(kind==='phones'?label:subject||label),
       headline:title,description:intro,cta:quoted(text,'button(?: text)?|cta')||base?.cta||'',
       serif:/\b(?:sans|bold|modern|tech)\b/.test(clean)?false:/\b(?:serif|elegant|classic|luxury)\b/.test(clean)?true:base?.serif??['gold','cafe','bakery','food','travel','photo','blog'].includes(kind),
       center:/\b(?:left|split)\b/.test(clean)?false:flag('cent(?:er|re)(?:ed)?|central',base?.center),
       switcher:flag('(?:(?:dark|light) (?:mode )?)?(?:toggle|switcher)|theme switch',base?.switcher),
-      search:flag('search(?: bar)?|filters?',base?.search??kind==='gold'),
+      search:flag('search(?: bar)?|filters?',base?.search??['gold','phones'].includes(kind)),
       about:quoted(text,'about(?: us| me)?(?: text)?|our story')||base?.about||(kind==='gold'?'Every piece in this collection shows its weight and karat rating. For current availability, pricing and making charges, contact us before placing an order.':''),
       questions:questions.length?questions:base?.questions,
       custom:own,skills:own.skills?.map(row=>row[0]),
       items:[a,b,c].map(x=>{const [n,d,v]=x.split('|');return [item?item+' · '+n:n,d,Number(v)||0];}),
       currency:/\$|\busd\b|dollars?/.test(text)?'$':/€|\beuro/.test(text)?'€':/£|\bgbp/.test(text)?'£':/₹|\binr|rupees/.test(text)?'₹':base?.currency||'₹',
-      notes:[...new Set([...(['goods','gold'].includes(kind)?['Example inventory and prices only. Confirm your own catalogue before publishing.']:[]),...(base?.notes||[]),...(/\b(?:payments?|stripe|razorpay|checkout|sign[- ]?in|login|user accounts?|database|backend|back-end|hosting|publish|server|wordpress|react|next\.?js|live chat|api|multiple pages|multi[- ]?page)\b/.test(q)?['This is a one-page HTML prototype. Hosting, frameworks, accounts, payments and server features are outside this build.']:[])])],
+      notes:[...new Set([...(['goods','gold','phones'].includes(kind)?['Example inventory and prices only. Confirm your own catalogue before publishing.']:[]),...(base?.notes||[]),...(/\b(?:payments?|stripe|razorpay|checkout|sign[- ]?in|login|user accounts?|database|backend|back-end|hosting|publish|server|wordpress|react|next\.?js|live chat|api|multiple pages|multi[- ]?page)\b/.test(q)?['This is a one-page HTML prototype. Hosting, frameworks, accounts, payments and server features are outside this build.']:[])])],
       revision:old?old.revision+1:1
     });
   }

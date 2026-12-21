@@ -2,7 +2,7 @@
 const CoreEngine=(()=>{
   const files={
     tech:'de76b134671e666e3991f7b91a80c05d5da517b85f45d2155ca75cbbe7a0d92c',
-    qa:'6d8cd51f2b33715e2eb0d2494b2503600b7281db7136b84db5ca8c7cc7483c97',
+    qa:'1ffe46936a480423fec4e11e980c372c8fed311e6e3b8360d55bf8fa274ec04c',
     code:'9912eb3b4b534610fdf6e55bbe7ba3b1b350d21c4b8360c3656214177657a624'
   };
   const soft=new Set(('a an are at be bro can could did do does for give hey how i in is it me my of on please tell the to what what\'s whats would you your explain show about briefly simple simply that this with help write example short may language words terms easy basic clearly describe define meaning means u exactly kindly plain english understand detail details little useful small today one and used use mean').split(' '));
@@ -10,7 +10,7 @@ const CoreEngine=(()=>{
   const loose=new Set(('a an aap aur bhai like works work working going doing today these simple simply actually terms easy plain why use used need want usage understand define help more please concept little basics brief briefly core in detail way words example examples real life purpose mean stands stand full form common meaning best too you u ur me hello hi hii friend there many soon point learn learning step steps calculate find how which when where who hows come what makes causes role importance from into got getting has kind close improve prepare first quick describe using show tell give sentence important look basic know new beginner beginners child list write say much appear made create about build through different differences difference compare comparison compares versus compared vs between than related to together typical general called practical short statement result again talk answer questions previous name yours introduction guide should matter daily everyday make run start saved useful any function problem word quickly change really occur happen explain provide something suggest usually having required keep better').split(' '));
   const stem=w=>w.length>4?w.replace(/(?:ing|ed|es|s)$/,''):w;
   const critical=new Set('not no never except unlike without other least another before after instead excluding cannot don\'t isn\'t false opposite negative current live today tomorrow yesterday latest now first next last previous near news cost price'.split(' '));
-  const unavailable=()=>({mode:'Needs more information',text:"I don’t have a reliable answer for that yet. Try a specific concept, a short calculation, or a Python or JavaScript function with an example. You can also teach a checked answer."});
+  const unavailable=()=>({mode:'Needs more information',text:"I don’t have a reliable answer for that yet. Try a specific concept, a short calculation, or a Python or JavaScript function with an example. Use Feedback to save a correction."});
   async function read(task){
     const path='./core-'+task+'.json?v='+files[task].slice(0,12);
     const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(30000)});
@@ -26,7 +26,7 @@ const CoreEngine=(()=>{
     const tech=techPack?new CoreDecoder.Model(techPack,techPack.filler):null;
     const qa=new CoreDecoder.Model(qaPack,qaPack.filler),code=new CoreDecoder.Model(codePack,qaPack.filler);
     const count=qa.meta.parameters+code.meta.parameters+(tech?.meta.parameters||0);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.13.0',contract:'core-browser/1',chat_parameters:count,
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.14.0',contract:'core-browser/1',chat_parameters:count,
         technical:tech?files.tech.slice(0,12):'',checkpoint:files.qa,run_id:files.qa.slice(0,12),coding:{run:files.code.slice(0,12)}};
     if(tech&&!CoreDecoder.match(tech.decode('what is a hash map'),tech.topics.find(x=>x.tag==='hashmap').target))
       throw Error('Technical model self-test failed.');
@@ -102,6 +102,7 @@ const CoreEngine=(()=>{
       if(!best)return;
       const {topic,rank,match,exact}=best;
       if(!exact&&rank-second<.04)return;
+      if(topic.tag==='teach')return {text:'Select Feedback under a reply and save a correction. For personal preferences, open Knowledge & Memory and turn on Learn from chats.',mode:'Workspace help',topic:topic.tag};
       const text=qa.text(match?ids:topic.target);
       return {text,mode:match?'CORE-LM · answer':'Checked lesson',topic:topic.tag};
     }

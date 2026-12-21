@@ -52,10 +52,10 @@
     if(!lang||lang==='en'||!intent||intent.confidence<.84)return null;
     const tag=intent.kind;
     if(/\b(?:create|generate|make|build|develop|code)\b.+\b(?:website|web page|online store|site|portfolio)\b/i.test(q))return null;
-    if(['gold','retail','page'].includes(tag)&&/(?:site|sitio web|página|tienda|वेबसाइट|साइट|website|dukaan|dukan|दुकान|网页|网站|商店|サイト|متجر|موقع|வலைத்தளம்|ওয়েবসাইট|ویب سائٹ|loja|ショップ)/i.test(q)&&
+    if(['phones','gold','retail','page'].includes(tag)&&/(?:site|sitio web|página|tienda|वेबसाइट|साइट|website|dukaan|dukan|दुकान|网页|网站|商店|サイト|متجر|موقع|வலைத்தளம்|ওয়েবসাইট|ویب سائٹ|loja|ショップ)/i.test(q)&&
       /(?:banao|bana do|बन|crea|crée|erstelle|crie|أنشئ|اعمل|创建|作って|உருவாக்கு|বানাও|بنائیں|build|generate|create|make)/i.test(q)&&
       !/(?:\bno\b|नहीं|मत |nahi|不要|لا )/i.test(q)){
-      const detail=tag==='gold'?'selling gold':tag==='retail'?'an online store':'a portfolio';
+      const detail=tag==='phones'?'selling smartphones':tag==='gold'?'selling gold':tag==='retail'?'an online store':'a portfolio';
       return {question:'Create a website for '+detail+(/(?:cart|carrito|कार्ट)/i.test(q)?' with cart':'')+(/(?:dark|negro|black|काला)/i.test(q)?' dark theme':'')};
     }
     if(['picture','motion'].includes(tag)&&/(?:banao|बना|crea |genera |crée |erstelle|crie|ارسم|أنشئ|画一|生成|作って|உருவாக்கு|বানাও)/i.test(q))

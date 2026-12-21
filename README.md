@@ -1,6 +1,6 @@
-# CORE AI Web 0.13.0
+# CORE AI Web 0.14.0
 
-## Changes in 0.13.0
+## Changes in 0.14.0
 
 **Find your work.** Start with New chat, Universal search, Core Code or Plugins. Hover over More, tap it or use the right arrow to open the side panel. Use the plus beside Projects to pick a local folder on supported browsers. Recents shows one row per conversation, ordered by the last message. Use Ctrl+K or ⌘K to search both sides of conversations, your open project name, tools and settings. The query stays in this tab. Search results only include the current guest session or unlocked profile.
 
@@ -8,16 +8,19 @@
 
 **Pattern reasoning.** Try “What comes next in 1, 4, 9, 16?” and “next two”. The local solver checks proposed steps against the sequence, explains its assumption and asks for another term when no supported rule fits. Other rules could fit the same examples. The classifier now has a sequence class and more photo examples.
 
-### Realistic image generation
+### Reopen a generated site
 
-A compatible local image model or the optional [Google Nano Banana API](https://ai.google.dev/gemini-api/docs/image-generation) can generate photos from text. The built-in offline renderer makes illustrations. Google model weights and training data are outside this package.
+Ask for a **website for mobile phone sale, brand name Thakur, with manual products, photos and prices**. Open **Manage products → + Add product** in the preview. Enter the name and price. Add details and a product photo if you want one. **Edit product** changes an existing entry and offers a two-step delete. Search and the local cart use the current catalogue. Editing products clears the cart.
 
-1. Set `GEMINI_API_KEY` in the environment that runs the **desktop** launcher. For WSL, make the variable available to the Ubuntu Python process. Keep it out of source control, chat, pairing forms and shared terminals.
-2. Start `CONNECT-GITHUB.bat` for the hosted workspace or `START-CORE-AI.bat` for the local page. Keep the process open. This optional service requires the updated desktop files on the same machine as the browser.
-3. In **More → Runtime settings → Nano Banana**, enter the temporary `pic_` code printed by the launcher and select the enable button. It pairs one browser session. The Google key stays on the desktop. Disable it, lock or reload to disconnect. Restart the launcher to invalidate old codes.
-4. Try “Create a realistic 9:16 photograph of two cyclists on a rain-soaked Mumbai street at sunset, no cars.” Follow up with “Make it early morning with softer lighting.” Revisions combine the brief and new instructions. They generate a new picture and can change visual details. Download the result before leaving.
+Return through **Recents** to reopen the preview, code and download. With chat saving enabled, the profile keeps the plan and catalogue, including resized product photos. Reopening a chat re-renders each saved plan and checks the result. Older entries with just a website summary are rebuilt from the original message where possible. An old summary cannot recover content that was never stored. Guest drafts last only for this tab session.
 
-The Google option sends an image brief and aspect ratio through a fixed local endpoint to `gemini-nano-banana-3`. Requests set `store` to false. Google still processes this input under its own terms. Use an eligible API project, check pricing and quota, and keep sensitive material out. Cancelling in the browser may not stop a request Google has received. CORE AI does not retry a failed paid request automatically. If the service is unavailable, check the code and the launcher's environment.
+**Download HTML** includes the current catalogue and photos. In a standalone download, use **Save HTML copy** after editing to save a new file. Review images and prices before sharing. This is a static prototype with local edits, up to 60 items and a combined photo limit of 4 million encoded characters. Publishing a real shop needs authentication, a shared inventory service and checkout.
+
+### Replies and images
+
+Use **Copy**, **Share**, **Feedback** or **Regenerate** under a reply. Sharing sends only the selected response text through the device share sheet or lets you copy it. Regenerate sends the request again and keeps the earlier version. Repeating a request can produce the same result.
+
+The hosted image connector was removed. The new examples teach the existing prompt classifier to separate image requests, store requests and scenes. The local illustrator can draw a smartphone, including a requested colour, background and camera count. These examples were written for CORE AI. They contain no photo training pairs or proprietary Google dataset. No third-party image service starts automatically.
 
 ### Other workspace tools
 
@@ -29,7 +32,7 @@ The Google option sends an image brief and aspect ratio through a fixed local en
 
 **Instant images.** Enter “generate a busy street image” to see an original illustration directly in the conversation. Try “make it rainy at night”, “remove the cars” or “make it square”. Download PNG saves the result. New version varies it. Edit opens adjustments for that result. The file picker is reserved for working on an existing upload. “Generate a random image” picks a scene and a fresh composition. Image requests and result descriptions appear in Recents. Choose **Show illustration** in a reopened chat to redraw a built-in scene from its original settings. The profile stores no PNG files. Download external image results before leaving. Reopening a chat never sends another generation request.
 
-The built-in illustrator draws streets, cities, forests, deserts, mountains, oceans, planets, rings and abstract graphics locally. The software uses perspective, shapes, colour and procedural details. It does not emulate unrestricted photorealistic generation. For short, silent motion, try “Generate a 5 second video of a city at night”. The preview offers WebM export and optional adjustments.
+The built-in illustrator draws streets, cities, forests, deserts, mountains, oceans, planets, rings, phones and abstract graphics locally. The software uses perspective, shapes, colour and procedural details. It does not emulate unrestricted photorealistic generation. For short, silent motion, try “Generate a 5 second video of a city at night”. The preview offers WebM export and optional adjustments.
 
 **Optional local image service.** If you already run an [AUTOMATIC1111-compatible image API](https://github.com/AUTOMATIC1111/stable-diffusion-webui/wiki/API) on the same device, enable Local image service under Runtime settings. It defaults to off. The service must accept requests from the exact site origin and your browser may ask for local network permission. Keep it bound to loopback. Avoid wildcard origins. The app sends the current image brief and related revision text to `http://127.0.0.1:7860/sdapi/v1/txt2img`, with image saving disabled in the request. Your service controls its own logs. No file attachments or other chat messages are included. This setting resets on reload or profile change. The built-in illustrator works without a download or account.
 
@@ -45,9 +48,9 @@ The built-in illustrator draws streets, cities, forests, deserts, mountains, oce
 
 ### What changed in CORE-LM
 
-The existing browser answer checkpoint grew from 449,344 to 734,144 parameters. It retains the original embedding rows and decoder and adds 4,438 learned prompt rows and a 64 × 12 intent projection trained on 2,371 examples from authored prompts and their variations. The intent signal helps interpret multilingual phrases and choose a storefront. Specialised tools enforce explicit constraints. The coding and technical checkpoints are unchanged. No additional chat model, private training corpus or user conversations were used. The earlier 516M experiment stays separate.
+The same browser answer checkpoint grew from 734,144 to 928,256 parameters. The intent classifier continued from its existing weights for 100 optimization steps on 9,031 authored and generated prompt variations. These include 1,820 labelled image scene prompts. The model now has 7,461 prompt feature rows beyond the original 2,399 and a 64 × 22 classification matrix. The base decoder, code and technical weights were preserved. Together the three browser components have 1,215,104 parameters. The earlier desktop 516M research experiment stays separate.
 
-The new head classified 44 of 45 development prompts correctly. It read “create a clip with mountains” as a picture. The explicit clip instruction still selects video. The original answer decoder reproduced 134 of 160 practiced answers with alternate wording. This does not measure open-ended reasoning. Test directly with your own briefs.
+The intent classifier matched 45/45 development prompts and 17/17 additional checks. These small tests measure prompt categories. In a separate response test, the base decoder reproduced 134/160 general answers, 96/96 normalized code templates and 51/56 technical answers. The coding test covers limited patterns. The assistant can still miss requirements and give incorrect answers.
 
 ## Use CORE AI in a browser
 
@@ -97,19 +100,19 @@ In **Assistant**, type **can u create a website** or use the **Build a website**
 
 Try a follow-up like **Make it light, change the colour to #117755 and remove the gallery**. You can also say **Rename it to River House**, **Set the headline to "Made in Jaipur"** or **Add pricing, a theme toggle and an FAQ**. A fresh website request starts another draft. An edit uses the latest successful version in this thread.
 
-The builder generates a self-contained index.html with HTML, CSS, JavaScript and inline SVG artwork. Open **Preview**, **Phone**, **Expand**, **View code**, **Copy code** or **Download HTML** in the result. The downloaded file opens in a browser without CORE AI, a server or internet access. Review the sample content and prices before publishing. Download before reloading, starting another thread or locking your profile. Drafts live only in the current page. They are excluded from model prompts, training and saved chats. Only the typed brief is supported. Attachments and project files are excluded.
+The builder generates a self-contained index.html with HTML, CSS, JavaScript and inline SVG artwork. Open **Preview**, **Phone**, **Expand**, **View code**, **Copy code** or **Download HTML** in the result. The downloaded file opens in a browser without CORE AI, a server or internet access. Review the sample content and prices before publishing. Download a copy before leaving a guest session or a thread with chat saving paused. Only the typed brief is supported. Attachments and project files are excluded.
 
-The site builder is a deterministic tool with a collection of layouts, sections and editable fields. It reads common English phrases, colour names, hex colours, quoted headlines, brand names, lists of items and prices, plus an optional public contact email. It may miss details, choose a default theme or use sample text and illustrations. The underlying CORE-LM models are unchanged. The builder produces responsive one-page sites. Forms prepare drafts, and any cart calculates a local subtotal. Publishing, payment processing, user accounts, remote data, email delivery and server-side features require separate development.
+The site builder is a deterministic tool with a collection of layouts, sections and editable fields. It reads common English phrases, colour names, hex colours, quoted headlines, brand names, lists of items and prices, plus an optional public contact email. It may miss details, choose a default theme or use sample text and illustrations. The builder produces responsive one-page sites. Forms prepare drafts, and any cart calculates a local subtotal. Publishing, payment processing, user accounts, remote data, email delivery and server-side features require separate development.
 
 Each response checks the source and runs the exact same document in two temporary sandboxed frames at 360 and 1280 CSS pixels. **View checks** lists the results. The checks cover markup, section links, visible navigation, overflow and available interactions such as draft validation, search, cart actions and FAQ expansion. A failed test prevents a verified download. These checks do not establish factual accuracy, complete accessibility, support for every device or fitness for production. The sandbox has an opaque origin, no parent DOM access and a content policy that permits only the fixed action script by its digest. Prompt values are text and validated theme inputs. Editing the exported script by hand requires updating its digest in the document policy.
 
 ## How automatic startup works
 
-A dedicated worker fetches three release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 1,574,800 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
+A dedicated worker fetches three release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 1,967,416 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
 
 | Engine | How it starts | What it uses |
 | --- | --- | --- |
-| Browser | Automatically on the hosted site | 1,020,992 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
+| Browser | Automatically on the hosted site | 1,215,104 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
 | Desktop | Optional local launcher | 0.9.5 answer and coding models, 535,168 parameters combined |
 | Research | Explicit local preview only | Independent 515,956,224-parameter training experiment |
 
@@ -120,9 +123,9 @@ Agent Studio, Plugin Hub, MCP Connections, Knowledge & Memory, Recent sessions a
 ## Local learning
 
 1. Open **More → Knowledge & Memory → Create profile** before saving details you want to keep. Use a unique name and a strong passphrase of at least 12 characters. Open **Unlock** on later visits. Temporary mode clears its facts when you reload or leave the page.
-2. Say **Remember that my project is CORE AI**. Choose **New thread** and ask **What am I building?**. Try **What do you remember about me?** or **Forget my project**. Explicit requests save a fact. Ordinary statements like “My editor is VS Code” offer a preview. Turn on **Learn simple facts** to skip approval for recognized statements. Avoid sensitive messages.
-3. Use **Teach answer** under a reply, correct the answer and optionally add alternative questions. You can even teach from a connection error. Use **Answers → Edit** to correct a lesson, choose an expiry or delete it. These saved replies and facts work in a loaded page when the model server is offline.
-4. **Save chats** starts on for new profiles. Existing settings stay unchanged. You can pause it in Knowledge & Memory. Threads include ordinary text and code, tool responses, website descriptions and image briefs. Attachments, enabled project context, saved facts, private app requests, device location results and detected secrets are excluded. File and image downloads are separate. Keep credentials out of chat.
+2. Say **Remember that my project is CORE AI**. Choose **New thread** and ask **What am I building?**. Try **What do you remember about me?** or **Forget my project**. Explicit requests save a fact. Ordinary statements like “My editor is VS Code” offer a preview. Enable **Learn from chats** to save recognized statements. With a private profile and chat saving enabled, a helpful rating or two recent matching threads can supply a default theme or coding language. Explicit requests take priority. Avoid sensitive messages.
+3. Open **Feedback** below an ordinary text reply. Rate it, optionally add the corrected answer, then choose **Save feedback**. Review or remove saved corrections in **Knowledge & Memory → Answers**. A rating is private to the current conversation history. A correction can be recalled in other chats in the same profile.
+4. **Save chats** starts on for new profiles. Existing settings stay unchanged. You can pause it in Knowledge & Memory. Threads include ordinary text and code, tool responses, website plans, product photos and image briefs. Attachments, enabled project context, saved facts, private app requests, device location results and detected secrets are excluded. File and image downloads are separate. Keep credentials out of chat.
 5. To contribute one general answer, select **Answers → Export**, inspect the contents, remove private information, confirm you have permission and download the readable JSON file. Send it yourself to the recipient. They choose **Review lesson file**, inspect it and decide whether to approve it. Files are untrusted text. No owner upload, central training service or automatic import is involved. A permission field cannot verify ownership or accuracy.
 
 ### What learning means here
