@@ -149,5 +149,50 @@ const CoreReason=(()=>{
     if(!best.length)return result('I could not find a matching passage in the excerpt. Try asking about a specific term.','Text search');
     return result((summary?'Key sentences from your text':'Closest lines in your excerpt')+'\n\n'+best.map(r=>'• '+r.line.slice(0,420)).join('\n\n'),'Extractive reading');
   }
-  return {calc,logic,passage};
+  // Accept a proposed rule only after replaying it over all supplied observations.
+  function pattern(raw,history=[],intent=null){
+    let q=raw.normalize('NFKC').trim();
+    const follow=/^(?:please )?(?:why|how (?:did you (?:get|calculate) (?:it|that)|so)|explain (?:it|that|the (?:rule|pattern))|(?:what (?:are|is) |give me |show me )?(?:the )?next (?:[1-9]|one|two|three|four|five)(?: numbers?| terms?| letters?)?)[.?!]*$/i.test(q);
+    const request=q;
+    if(follow&&history.length)q=String(history.at(-1));
+    if(q.length>520||/\b(?:function|python|javascript|calculate the mean|average|html|code|sort|program|plot|phone|address|date|password|pin|coordinate|sum|order|csv|vector|median)\b/i.test(q))return;
+    const cue=/\b(?:next|series|sequence|pattern|continue|progression|follows|term|comes after|agla|complete)\b|श्रृंखला|अगला/i.test(q)||intent?.kind==='pattern'&&intent.confidence>.9;
+    const match=q.match(/(?:^|[\s:[(])((?:[+-]?\d+(?:\.\d+)?|[a-z])(?:\s*(?:,|→|->|;|\s)\s*(?:[+-]?\d+(?:\.\d+)?|[a-z])\b){2,})(?!\w)/i);
+    if(!match)return;
+    const rest=q.replace(match[1],'').replace(/^[\s.:,\-()[\]→?…]+|[\s.:,\-()[\]→?…]+$/g,'');
+    if(!cue&&(rest||!/[?…]|\.\.\./.test(q)))return;
+    if(/\d/.test(rest.replace(/\bnext\s+[1-9]\b/ig,''))||/\b(?:missing|nth|previous|before)\b/i.test(rest))return;
+    const terms=match[1].split(/\s*(?:,|→|->|;|\s)\s*/);
+    const letters=terms.every(t=>/^[a-z]$/i.test(t));
+    const values=terms.map(t=>letters?t.toUpperCase().charCodeAt(0)-64:Number(t));
+    if(values.length>48||!values.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e12))return;
+    const same=(a,b)=>Math.abs(a-b)<1e-9*Math.max(1,Math.abs(a),Math.abs(b));
+    const delta=a=>a.slice(1).map((x,i)=>x-a[i]),sum=a=>a.at(-1)+a.at(-2);
+    const d=delta(values),ratio=values[1]/values[0],acc=delta(d);
+    const rules=[];
+    function rule(n,fn,explanation){
+      if(values.length<n+2)return;
+      if(values.slice(n).every((x,i)=>same(x,fn(values.slice(0,i+n)))))rules.push({fn,explanation});
+    }
+    rule(1,a=>a.at(-1)+d[0],d[0]===0?'Each term stays the same.':(d[0]>0?'Add ':'Subtract ')+fmt(Math.abs(d[0]))+' each time.');
+    if(!letters&&Number.isFinite(ratio))rule(1,a=>a.at(-1)*ratio,'Multiply each term by '+fmt(ratio)+'.');
+    if(!letters)rule(2,sum,'Each term is the sum of the previous two.');
+    rule(2,a=>2*a.at(-1)-a.at(-2)+acc[0],'The differences are '+d.map(fmt).join(', ')+'. They change by '+fmt(acc[0])+' each time.');
+    if(values.length>=5)rule(1,a=>a.at(-1)+d[(a.length-1)%2],'The steps alternate between '+fmt(d[0])+' and '+fmt(d[1])+'.');
+    if(values.length>=6)rule(2,a=>a.at(-2)+values[a.length%2+2]-values[a.length%2],
+      'Odd positions step by '+fmt(values[2]-values[0])+' and even positions step by '+fmt(values[3]-values[1])+'.');
+    if(!rules.length)return result('I can’t identify a consistent rule for all these terms. Can you give another term or a hint?','Pattern check');
+    const want=request.toLowerCase().match(/\bnext\s+(\d+|one|two|three|four|five)\b/)?.[1]||1;
+    const count=Number(want)||['','one','two','three','four','five'].indexOf(want);
+    if(count<1||count>9)return result('Ask for one to nine terms at a time.','Pattern check');
+    const rule0=rules[0],next=[];
+    for(let i=0;i<count;i++){
+      const x=rule0.fn(values);
+      if(!Number.isFinite(x)||Math.abs(x)>Number.MAX_SAFE_INTEGER||letters&&(!Number.isInteger(x)||x<1||x>26))
+        return result('This rule goes outside the supported range. Can you specify how to continue?','Pattern check');
+      next.push(letters?String.fromCharCode(64+x):fmt(x));values.push(x);
+    }
+    return result('A likely continuation is '+next.join(', ')+'.\n\n'+(letters?'Using A = 1 through Z = 26, the positions are '+values.slice(0,-count).join(', ')+'. ':'')+rule0.explanation,'Pattern check');
+  }
+  return {calc,logic,passage,pattern};
 })();

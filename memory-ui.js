@@ -55,7 +55,7 @@
   function profile(action){
     const state=P.view(),create=action==='create',restore=action==='restore';
     const heading=create?'Create a private profile':restore?'Restore a profile':'Unlock your profile';
-    modal(heading,'<p>'+(create?'Use a unique label and a private passphrase of at least 12 characters. Your data stays encrypted on this browser. There is no password reset.':
+    modal(heading,'<p>'+(create?'New chats save automatically in this browser. You can pause saving. Pick a private name and a unique passphrase of at least 12 characters. There is no password reset.':
       restore?'Choose your encrypted backup and enter its original name and passphrase. Existing profiles will not be overwritten.':'Your profile stays on this browser. It locks after 15 minutes without activity.')+'</p>'+
       (restore?'<label>Encrypted backup<input id="vaultFile" type="file" accept=".json" required></label>':'')+
       '<label>Profile name<input id="vaultName" required maxlength="50" placeholder="Choose a nickname" autocapitalize="off" spellcheck="false"></label>'+
@@ -66,7 +66,7 @@
         const name=$('#vaultName').value,pw=$('#vaultPass').value;
         if(create&&pw!==$('#vaultAgain').value)throw Error('The passphrases differ.');
         const backup=restore?await loadFile($('#vaultFile'),64*1024*1024):null;
-        if((state.facts.length||state.lessons.length)&&!confirm('Discard the temporary facts and answers in this tab?'))return;
+        if((state.facts.length||state.lessons.length||state.turns.length)&&!confirm('Opening a private profile clears the guest chats and memory in this tab. Continue?'))return;
         await P.open(name,pw,action,backup);
         note('Private profile ready. Memory and chat history have separate controls.');
       });
@@ -123,13 +123,13 @@
       '<div id="learnList"></div></div><aside><section class="learn-side"><h3>Learning controls</h3>'+
       flag('recall','Use memory','Recall facts and approved corrections.',s.settings.recall)+
       flag('auto','Learn simple facts','Save statements like “My project is Atlas” automatically.',s.settings.auto,!s.settings.recall)+
-      flag('history','Save chats','Keep regular text replies here. Try “Search my chats for Python”. No automatic training.',s.settings.history,!s.profile)+
+      flag('history','Save chats','Keep conversations encrypted in this browser, including image requests and web results. Files, private tools and sensitive details are excluded. No automatic training.',s.settings.history,!s.profile)+
       '<p>Try “Remember my project is CORE AI” and ask “What is my project?” in a new thread. Teach answer lets you correct a reply.</p></section>'+
       '<section class="learn-side"><h3>Lesson exchange</h3><p>Review one shared lesson at a time. Use Export on a general answer to share it yourself. Facts and chats stay private.</p>'+
       controls('import','Review lesson file')+'<input type="file" id="learnFile" accept=".json" hidden></section>'+
       '<section class="learn-side"><h3>Local storage</h3><p>'+size(bytes(s))+' before encryption. Facts and answers use '+size(bytes([s.facts,s.lessons]))+'. Chats use '+size(bytes(s.turns))+'.</p><small id="learnQuota"></small><p>Browser storage can be cleared or evicted. Back up your profile regularly. Local and hosted pages have separate storage.</p>'+
-      (s.profile?'<div class="learn-controls">'+controls('previous','Copy earlier chats')+controls('erase','Delete profile')+'</div>':controls('erase','Clear temporary memory'))+
-      '<p>Earlier 0.9.6 history stays on this origin in its previous unencrypted database. Only copy your own chats. Profiles protect new facts, lessons and chat history. Projects, agents and plugins are separate. Use separate browser accounts on a shared device.</p></section></aside></div></div>';
+      (s.profile?'<div class="learn-controls">'+controls('erase','Delete profile')+'</div>':controls('erase','Clear temporary memory'))+
+      '<p>Earlier 0.9.6 history stays on this origin in its previous unencrypted database. It is excluded from profile search and import. Profiles protect new facts, lessons and chat history. Projects, agents and plugins are separate. Use separate browser accounts on a shared device.</p></section></aside></div></div>';
     list();
     const quota=$('#learnQuota');
     if(quota && navigator.storage?.estimate)navigator.storage.estimate().then(({usage,quota:limit})=>{
@@ -154,8 +154,13 @@
   function refresh(){
     const state=P.view();
     const b=$('#learnStatus');
-    if(b)b.textContent=state.settings.recall?label(state):'Memory paused';
-    if($('#lockQuick'))$('#lockQuick').hidden=!state.profile;
+    if(b)b.textContent=state.profile?(state.settings.history?'Encrypted on this device':'Chat saving paused'):'Temporary · Create profile';
+    const lock=$('#lockQuick');
+    if(lock){
+      lock.hidden=!state.profile&&!state.turns.length;
+      lock.title=state.profile?'Lock private profile':'End guest session';
+      lock.setAttribute('aria-label',lock.title);
+    }
   }
   function attach(el,q,text,reply,canTeach=true,traceText=''){
     const bar=document.createElement('div');bar.className='learn-inline';
@@ -199,14 +204,11 @@
       if(action==='delete'&&row&&confirm('Remove this entry? Other history, facts and backups are separate.')){await P.remove(tab,id);render();}
       if(action==='clear'&&confirm('Clear ALL entries in this list, including hidden search results? Backups and other lists are unaffected.')){await P.remove(tab);render();}
       if(action==='erase'&&confirm('Remove this entire '+(s.profile?'encrypted profile':'temporary memory')+' and its local history? Backups are separate. This cannot be undone.'))await P.erase();
-      if(action==='previous'&&confirm('Only proceed if all earlier unencrypted chats in this browser profile belong to you. Copy them into your current encrypted history? Originals will remain unchanged.')){
-        const old=await window.CoreWorkspace.readEarlierHistory();
-        if(P.current()!==s.generation)return;
-        const count=await P.importOld(old);tab='turns';render();note(count+' earlier chats copied. No lessons were created.');
-      }
     }catch(err){note(err.message);}
   });
-  $('#lockQuick').addEventListener('click',()=>P.lock());
+  $('#lockQuick').addEventListener('click',()=>{
+    if(P.view().profile||confirm('Clear guest conversations, temporary memory and drafts in this tab?'))P.lock();
+  });
   $('#learnDialog').addEventListener('cancel',()=>$('#learnDialog').replaceChildren());
   window.addEventListener('coreprofile',e=>{
     if(e.detail.reset){
@@ -217,6 +219,6 @@
     }
     refresh();
   });
-  window.CoreMemoryUI=Object.freeze({render,attach,refresh,note});
+  window.CoreMemoryUI=Object.freeze({render,attach,refresh,note,profile});
   refresh();
 })();

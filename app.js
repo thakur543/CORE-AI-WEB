@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.12.2 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.13.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -69,7 +69,7 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM 0.12.2':'Browser engine';
+    $('#pulseModel').textContent=ready?'CORE-LM 0.13.0':'Browser engine';
     $('#pulseCaption').textContent=ready?'Three models verified on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.12.2 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.13.0 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -310,7 +310,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.12.2 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.13.0 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -397,12 +397,15 @@
     const current=()=>member===window.CoreProfile.current() && thread===threadId;
     const userTurn={role:'user',content:userHistoryText,private:true};
     history.push(userTurn);
+    window.CoreNav?.select(threadId);
     append('user',displayText);
     input.value = '';
     attachments.splice(0, sentAttachments.length);
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
     let language=null,privateView=!!sentAttachments.length;
+    let ticket,transcript='',localFollowup=false;
+    const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
     answer.setAttribute('dir','auto');
     try {
       const connection=window.CoreConnections?.command(requestText);
@@ -415,11 +418,16 @@
         history.push({role:'assistant',content:'',private:true});
         return;
       }
+      // Record the original question before inference, even if the user leaves mid-reply.
+      if(!sentAttachments.length&&!$('#includeProjectContext')?.checked){
+        try{ticket=await window.CoreProfile.begin(thread,message);}catch{saveError();}
+        if(!current())return;
+      }
       if(!sentAttachments.length&&inBrowser()&&!window.LessonEngine.secret.test(requestText)&&window.CoreLanguages){
         language=await window.CoreLanguages.prepare(requestText,!$('#includeProjectContext')?.checked);
         if(!current())return;
         if(language.text){
-          window.CoreImages?.forget();answer.textContent=language.text;
+          window.CoreImages?.forget();answer.textContent=transcript=language.text;
           history.push({role:'assistant',content:'',private:true});return;
         }
         requestText=language.question;
@@ -439,9 +447,14 @@
         else if(!media&&sentAttachments.length)answer.textContent='Media edits use the local file picker. Send the editing instructions without text attachments.';
         else if(edit.art&&!edit.video){
           await window.CoreImages.open(answer,edit,current,!remoteMode&&!$('#includeProjectContext')?.checked);
+          transcript=answer.dataset.spoken||answer.textContent||'Image request';
         }else if(edit.art?.scene==='Custom'){
           answer.textContent='I can animate a street, city, forest, desert, mountains, ocean, planet or abstract design. This subject is outside the available scenes.';
-        }else window.CoreMedia.open(answer,edit,current,media);
+          transcript=answer.textContent;
+        }else {
+          window.CoreMedia.open(answer,edit,current,media);
+          transcript=edit.video?'Video workspace opened.':'Image editor opened.';
+        }
         if(!current())return;
         history.push({role:'assistant',content:'',private:true});
         answer.scrollIntoView?.({block:'nearest'});
@@ -467,6 +480,7 @@
           }
         }
         if(!current())return;
+        transcript=summary;
         history.push({role:'assistant',content:summary,private:true});
         answer.scrollIntoView?.({block:'start'});
         return;
@@ -475,11 +489,11 @@
         if(!current())return true;
         const handled=await window.CoreOnline?.handle(requestText,{
           phase,blocked:Boolean((language?.lang&&!language?.translated)||sentAttachments.length||$('#includeProjectContext')?.checked||remoteMode),
-          el:answer,toast,current
+          el:answer,toast,current,record:text=>{transcript=text;}
         });
         if(!current())return true;
         if(!handled)return false;
-        // Keep both sides of the lookup out of model context, history storage and training.
+        // Keep both sides of the lookup out of model context and training.
         history.push({role:'assistant',content:'',private:true});
         answer.scrollIntoView?.({block:'start'});
         return true;
@@ -496,6 +510,16 @@
         $('#messages').scrollTop=$('#messages').scrollHeight;
         return;
       }
+      if(!sentAttachments.length&&!$('#includeProjectContext')?.checked){
+        const last=history.slice(0,-1).reverse().find(x=>x.role==='user');
+        const sequence=CoreReason.pattern(requestText,last&&(!last.private||last.local)?[last.content]:[],language?.intent);
+        if(sequence){
+          transcript=sequence.text;localFollowup=true;
+          displayBrowserReply(answer,sequence);userTurn.private=true;userTurn.local=true;
+          history.push({role:'assistant',content:sequence.text,private:true});
+          return;
+        }
+      }
       if(await tool('first'))return;
       if(inBrowser()){
         answer.textContent=loaded?'Generating on this device…':'Loading browser models…';
@@ -508,7 +532,7 @@
         const project=$('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
         const context=[attachmentContext,project].filter(Boolean).join('\n');
         if(!current()||!inBrowser())return;
-        const previous=history.slice(-10,-1).filter(t=>!t.private&&t.role==='user').map(t=>t.content);
+        const previous=history.slice(-10,-1).filter(t=>(!t.private||t.local)&&t.role==='user').map(t=>t.content);
         const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
         if(!current()||!inBrowser())return;
         if(['Needs more information','Clarification'].includes(result.mode)&&await tool('miss'))return;
@@ -517,10 +541,7 @@
         history.push({role:'assistant',content:result.text,private:Boolean(context)});
         if(!context){
           window.CoreMemoryUI.attach(answer,requestText,result.text,null,true,result.mode);
-          if(!['Needs more information','Clarification'].includes(result.mode)){
-            try{await window.CoreProfile.log({threadId:thread,user:requestText,assistant:result.text});}
-            catch{toast('This answer could not be saved to history.');}
-          }
+          transcript=result.text;localFollowup=true;
         }else window.CoreMemoryUI.attach(answer,requestText,'',{source:result.mode});
         if(!current())return;
         verifiedRun=modelKey(health);inferenceVerified=true;status(health);
@@ -581,8 +602,7 @@
       if(!sentAttachments.length){
         window.CoreMemoryUI.attach(answer,requestText,responseText,null);
         $('#messages').scrollTop=$('#messages').scrollHeight;
-        try{await window.CoreProfile.log({threadId:thread,user:requestText,assistant:responseText});}
-        catch{toast('Answer shown. Could not save this chat. Check profile storage or unlock again.');}
+        transcript=responseText;
       }
       if(!current())return;
       if(url===runtimeUrl('/generate')) { verifiedRun=modelKey(h); inferenceVerified=true; status(h); }
@@ -616,9 +636,13 @@
       if(!sentAttachments.length && !window.LessonEngine.intent(requestText) && !window.LessonEngine.secret.test(requestText)){
         window.CoreMemoryUI.attach(answer,requestText,'',null);
       }
+      transcript=message;
       toast(message);
     }
     finally {
+      if(ticket&&current()){
+        try{await window.CoreProfile.finish(ticket,transcript,localFollowup);}catch{saveError();}
+      }
       busy = false;
       choice.disabled=remoteMode;
       $('#sendButton').disabled = false;
@@ -644,6 +668,7 @@
   }
   function updateProjectHome() {
     const open = Boolean(projectRootHandle);
+    window.CoreNav?.project(projectRootHandle?.name||'');
     const title = $('#projectHomeTitle');
     if (title) title.textContent = open ? projectRootHandle.name : 'NO PROJECT OPEN';
     const desc = $('#projectHomeDescription');
@@ -979,11 +1004,12 @@
   window.matchMedia?.('(min-width: 761px)').addEventListener?.('change',()=>drawer(false));
   $('#navOpen').onclick=()=>drawer(true);
   $('#navClose').onclick=$('#navShade').onclick=()=>{drawer(false);$('#navOpen').focus();};
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]'))drawer(false);});
   function setPage(name) {
     drawer(false);
     window.CoreVoice?.stop();
     const page = name || 'command';
+    window.CoreNav?.select(page==='command'?threadId:null);
     const target = $('#page-' + page);
     if (!target) {
       console.warn('CORE AI: unknown workspace page:', page);
@@ -1008,29 +1034,35 @@
     }
   }
   window.CoreChat = Object.freeze({
-    async openThread(threadKey) {
-      if(busy)return;
+    async openThread(threadKey,turnId) {
+      if(busy){toast('Wait for the current reply to finish.');return;}
       const member=window.CoreProfile.current();
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
       if(member!==window.CoreProfile.current())return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
       window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
       history = [];
+      attachments.splice(0);renderAttachments();
+      $('#promptInput').value='';$('#followupInput').value='';
       threadId = items[0].threadId || threadKey || newThreadId();
       $('#messages').replaceChildren();
       $('#chatPanel').classList.remove('hidden');
       $('#page-command').classList.add('chat-active');
       $('#chatTitle').textContent = String(items[0].user || 'Saved conversation').slice(0,46);
       setPage('command');
+      let match;
       for (const item of items) {
-        history.push({role:'user',content:String(item.user||''),private:true});
-        append('user',String(item.user||''));
+        history.push({role:'user',content:String(item.user||''),private:true,local:item.local===true});
+        const bubble=append('user',String(item.user||''));
+        if(turnId&&item.id===turnId)match=bubble;
         history.push({role:'assistant',content:String(item.assistant||''),private:true});
         const past=append('assistant','');
         past.textContent=String(item.assistant||'');
         window.CoreMemoryUI.attach(past,item.user,item.assistant,null);
       }
-      $('#messages').scrollTop = $('#messages').scrollHeight;
+      if(match){
+        match.classList.add('found-turn');match.scrollIntoView?.({block:'start'});
+      }else $('#messages').scrollTop = $('#messages').scrollHeight;
     }
   });
 
@@ -1112,11 +1144,13 @@
   function newThread(){
     window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
+    window.CoreNav?.select(threadId);
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
     attachments.splice(0, attachments.length); renderAttachments();
     $('#chatTitle').textContent='New conversation';
     $('#promptInput').value=''; $('#followupInput').value='';
   }
+  window.CoreNav?.bind({page:setPage,drawer,chat:()=>{newThread();setPage('command');$('#promptInput').focus();}});
   $('#newThreadButton').addEventListener('click',()=>{newThread();$('#promptInput').focus();});
   window.addEventListener('coreprofile',e=>{
     if(!e.detail.reset)return;

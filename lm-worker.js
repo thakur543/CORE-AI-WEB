@@ -1,5 +1,5 @@
 'use strict';
-importScripts('./decoder.js?v=0.12.2','./programs.js?v=0.12.2','./reason.js?v=0.12.2','./engine.js?v=0.12.2');
+importScripts('./decoder.js?v=0.13.0','./programs.js?v=0.13.0','./reason.js?v=0.13.0','./engine.js?v=0.13.0');
 const engine=CoreEngine.start();
 engine.then(x=>self.postMessage({type:'ready',health:x.ready})).catch(()=>self.postMessage({type:'failed'}));
 self.onmessage=async({data})=>{

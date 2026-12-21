@@ -23,21 +23,26 @@
   const newSeed=()=>Math.floor(Math.random()*4294967296);
   function parse(raw,intent,previous=null){
     const q=raw.normalize('NFKC').trim();
-    const body=q.replace(/["“][^"”\n]+["”]/g,' ');
+    const body=q.replace(/\b(?:do not|don['’]t) (?:include|show|add|use)\b/gi,'without').replace(/["“][^"”\n]+["”]/g,' ');
     if(/\b(?:website|web ?page|portfolio|html|code|script|python|javascript|photo gallery|teach|how|explain|what|why|do not|don['’]t|never|cannot|can['’]t|instead of|my (?:image|photo|video))\b/i.test(body)||/\b(?:not|without)\s+(?:making|drawing|creating|generating)\b/i.test(body))return;
     if(/^(?:please )?(?:tell me|give me|create|generate|write|show me) (?:an? )?(?:image |picture )?(?:prompt|description|instructions?|captions?|ideas?|explanation|tutorial|list|lyrics|song|story|poem|essay|tags?|alt text)\b/i.test(body))return;
-    const media=/\b(?:images?|photos?|pictures?|pics?|photographs?|graphics?|illustrations?|posters?|wallpapers?|artwork|art|drawing|painting|sketch|videos?|clips?|animation|movie)\b/i.test(body);
+    const media=/\b(?:images?|photos?|pictures?|pics?|photographs?|photography|portraits?|headshots?|product shots?|graphics?|illustrations?|posters?|wallpapers?|artwork|art|drawing|painting|sketch|videos?|clips?|animation|movie)\b/i.test(body);
     const creation=/\b(?:create|generate|make|animate|draw|illustrate|paint|design|render|produce|sketch|give me|show me|i want|i need|craft|imagine|visualize)\b/i.test(body);
     const composition=/\b(?:illustrate|generate|render|draw|paint|sketch)\b.{0,100}\b(?:streets?|scene|skyline|sunset|seascape|cityscape|landscape)\b/i.test(body)&&!/\b(?:function|map|itinerary|list|essay|story|poem|description|directions|prompt|route)\b/i.test(body);
     const direct=/\b(?:draw|animate|paint|illustrate|sketch|imagine|visualize)\b/i.test(body);
     const nonEnglish=/(?:तस्वीर|चित्र|फोटो|image|photo|tasveer|pic)\s*(?:को\s*)?(?:बना|bana)|(?:crea|genera) (?:una )?imagen|crée une image|ارسم|画一张|生成图片/i.test(body);
     const again=/^(?:please )?(?:try again|regenerate(?: it)?|another(?: one| version| image| variation)?|one more(?: like this)?|do it again)[.!?]*$/i.test(q);
     const follow=previous?.art&&!previous.video&&(again||(/^(?:(?:please|now|then|also|and)\s+)*(?:make (?:it|that|this|the (?:image|photo|street))|same (?:street|scene|picture|image)|change (?:it|that|this|the)|remove|add|turn it|more|less|fewer|no|without|at night|with|keep|switch to|set it)\b/i.test(body)&&
-      /\b(?:cars?|traffic|vehicles?|people|crowds?|busy|busier|crowded|empty|deserted|quiet|quieter|pedestrians?|rain(?:y|ing)?|dry|night|midnight|day(?:time)?|sunset|dawn|sunrise|evening|sunny|dark|blue|neon|market|shops?|taxis?|lights?|morning|square|portrait|landscape|street|buses|black and white|caption|title|grayscale)\b|(?:9:16|16:9|1:1|4:5)/i.test(body)));
+      /\b(?:cars?|traffic|vehicles?|people|crowds?|busy|busier|crowded|empty|deserted|quiet|quieter|pedestrians?|rain(?:y|ing)?|dry|night|midnight|day(?:time)?|sunset|dawn|sunrise|evening|sunny|dark|blue|neon|market|shops?|taxis?|lights?|morning|square|portrait|landscape|street|bus(?:es)?|photorealistic|realistic|lifelike|photo|studio|background|bokeh|lighting|natural light|lens|wide angle|sharper|macro|cinematic|warmer|cooler|red|orange|green|yellow|purple|monochrome|black and white|caption|title|grayscale)\b|(?:9:16|16:9|1:1|4:5)/i.test(body)));
+    const photoBrief=/^(?:please )?(?:(?:take|give me|make|generate|render|create|shoot) )?(?:(?:a|an|the|cinematic|natural|macro|studio|close-up|photorealistic|realistic|lifelike|wide|product|beautiful|4k|high-resolution)\s+)*(?:shot|photo|portrait|photograph|headshot|picture|closeup) (?:of|showing|depicting)\b/i.test(body);
+    const learned=intent?.kind==='picture'&&intent.confidence>.87&&
+      /^(?:please )?(?:render|imagine|illustrate|generate|create|paint|visualize|make)\b/i.test(body)&&
+      /\b(?:photoreal(?:istic)?|cinematic|photographic|[0-9]+mm|bokeh|lifelike|macro|hyperrealistic|realistic)\b/i.test(body)&&
+      !/\b(?:text|story|logo description|prompt|instructions|timetable|plan|budget|timeline|poem|example|advice|scenario|dialogue|recipe|character sheet|model|forecast|simulation)\b/i.test(body);
     const explicit=media&&/^(?:(?:a|an|random|another|beautiful|busy|realistic|detailed|hd|4k)\s+)*(?:photo|picture|image|poster|wallpaper|illustration|sketch) (?:of|showing|depicting)\b/i.test(body);
     const short=media&&body.length<100&&/\b(?:image|photo|wallpaper|poster|picture|illustration|drawing)(?: please)?[.?!]*$/i.test(body)&&subjects.some(([,re])=>re.test(body))&&!/\b(?:is|was|are|find|download|search|where|describe|meaning|see|view|use|save|upload|my|this|existing|attached|delete|put|identify|analyze|review)\b/i.test(body);
     if(!follow&&(/\b(?:crop|edit|resize|trim|rotate|this (?:image|photo|video)|my photo|attached|convert|flip|compress)\b/i.test(body)||
-       !((creation&&(media||direct))||composition||explicit||short||nonEnglish)))return;
+       !((creation&&(media||direct))||composition||explicit||short||nonEnglish||photoBrief||learned)))return;
     const video=!follow&&/\b(?:animation|animated|animate|clip|video|movie|motion poster)\b/i.test(body);
     const prior=follow?previous.art:null;
     const editor=window.CoreMedia.parse(q,video?'video':'image');
@@ -74,9 +79,11 @@
       else if(/\b(?:landscape orientation|horizontal|wide)\b/i.test(q))editor.ratio='16:9';
       else if(prior&&!editor.width&&!editor.height){editor.width=previous.width;editor.height=previous.height;editor.ratio=previous.ratio;}
     }
-    const prompt=prior?(again?prior.prompt:(prior.prompt+', '+q).slice(-4000)):q;
+    const prompt=prior?(again?prior.prompt:(prior.prompt.slice(0,2400)+'\nRevision: '+q.slice(0,1550))):q;
+    const realistic=/\b(?:photoreal(?:istic)?|photo[- ]?realism|hyperrealistic|realistic|lifelike|photograph(?:y)?|photos?|headshots?|dslr|bokeh|\d{2,3}mm)\b/i.test(prompt)
+      &&!/\b(?:not realistic|non[- ]realistic|watercolou?r|cartoon|illustration|anime|pencil sketch|painting|line art)\b/i.test(prompt);
     return {...editor,art:{scene,theme,seed:prior&&!again?prior.seed:newSeed(),duration:Math.max(1,Math.min(12,duration)),
-      intent:intent?.kind,prompt,density,people,traffic,bus,taxi,rain,market,random},
+      intent:intent?.kind,prompt,realistic,density,people,traffic,bus,taxi,rain,market,random},
       start:0,end:0,mute:true,unsupported:duration>12||/\b(?:photorealistic|realistic|music|audio|4k|3d|speech)\b/i.test(q),
       gray:editor.gray||!!(prior&&previous.gray&&!/\bcolou?r\b/i.test(q)),
       caption:/\b(?:remove|without|no) (?:the )?(?:title|text|caption)\b/i.test(q)?'':title||(prior?previous.caption:'')};

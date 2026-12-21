@@ -96,7 +96,7 @@
   const bus=typeof BroadcastChannel==='function'?new BroadcastChannel('core-ai-learning-v1'):null;
   const emit=reset=>window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset}}));
   function touch(){
-    if(!account)return;
+    if(!account&&!data.turns.length)return;
     if(timerEnd && now()>=timerEnd){lock();return;}
     clearTimeout(timer);timerEnd=now()+IDLE;timer=setTimeout(lock,IDLE);
   }
@@ -104,7 +104,7 @@
     generation++; clearTimeout(timer); timerEnd=0;
     data=fresh(); account=null; emit(true);
   }
-  function checkTime(){if(account&&now()>=timerEnd)lock();}
+  function checkTime(){if(timerEnd&&now()>=timerEnd)lock();}
   if(bus)bus.onmessage=e=>{
     if(account && e.data?.id===account.id && e.data.revision!==account.revision)lock();
   };
@@ -131,7 +131,7 @@
         if(existing)throw Error('This profile name is taken. Unlock it or pick another name.');
         const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
         next={name,id,salt,key:await derive(pass,salt)};
-        state=fresh();
+        state=fresh();state.settings.history=true;
         const r=await seal(next,state);
         ensure(g); await replace(id,null,r);next.revision=r.revision;
       }else{
@@ -216,6 +216,30 @@
     if(!['facts','lessons','turns'].includes(group))throw Error('Invalid group.');
     return change(d=>{d[group]=d[group].filter(x=>id&&x.id!==id);});
   }
+  // The generation is a session boundary, even when the same profile unlocks again.
+  // Guests use only this document's RAM. A profile must never inherit a guest session.
+  function begin(threadId,user){
+    checkTime();
+    if((account&&!data.settings.history)||E.secret.test(user)||E.intent(user))return;
+    const ticket={generation,id:uid()};
+    const when=new Date().toISOString();
+    return change(d=>{
+      if(account&&!d.settings.history)return;
+      d.turns.push({id:ticket.id,threadId,user,assistant:'Reply interrupted.',time:when,starred:false});
+      return ticket;
+    }).then(id=>{if(id&&id.generation===generation)touch();return id;});
+  }
+  function finish(ticket,answer,local=false){
+    if(!ticket||ticket.generation!==current())return;
+    return change(d=>{
+      const i=d.turns.findIndex(t=>t.id===ticket.id);
+      if(i<0)return;
+      if(!answer||E.secret.test(answer)||(account&&!d.settings.history)){d.turns.splice(i,1);return;}
+      d.turns[i].assistant=String(answer);
+      // Only ordinary local questions may re-enter on-device follow-up context.
+      d.turns[i].local=!!local;
+    });
+  }
   function log(x){
     checkTime();
     if(!data.settings.history||!account||E.secret.test(x.user+' '+x.assistant))return Promise.resolve();
@@ -228,20 +252,6 @@
       const turns=d.turns.filter(x=>x.threadId===threadId);
       const value=!turns.some(t=>t.starred);
       turns.forEach(t=>{t.starred=value;});
-    });
-  }
-  function importOld(rows){
-    if(!account)throw Error('Unlock your profile first.');
-    return change(d=>{
-      let added=0;
-      const known=new Set(d.turns.map(x=>x.id));
-      for(const x of rows){
-        const id='old-'+x.id;
-        if(!x.id||known.has(id)||typeof x.user!=='string'||typeof x.assistant!=='string'||E.secret.test(x.user+' '+x.assistant))continue;
-        d.turns.push({id,threadId:'legacy-'+String(x.threadId||x.id),user:x.user,assistant:x.assistant,time:String(x.time||''),starred:!!x.starred});
-        known.add(id);added++;
-      }
-      return added;
     });
   }
   async function answer(question){
@@ -279,5 +289,5 @@
     }
     return hit?local(hit.row.answer,hit.route,{lesson:hit.row}):null;
   }
-  window.CoreProfile=Object.freeze({current,view,open,lock,backup,erase,configure,fact,teach,remove,answer,log,star,importOld});
+  window.CoreProfile=Object.freeze({current,view,open,lock,backup,erase,configure,fact,teach,remove,answer,begin,finish,log,star});
 })();

@@ -60,7 +60,7 @@ function sessionCards(threads){
 }
 async function sessions(){
  const g=window.CoreProfile.current(), threads=await groupedThreads();if(g!==window.CoreProfile.current())return;
- page('sessions','<div class="wm-head page-intro"><div><div class="eyebrow">YOUR SPACE</div><h1>Recent <em>sessions</em></h1><p>Saved conversations stored in this browser profile.</p></div></div><div class="wm-grid">'+sessionCards(threads)+'</div><p class="wm-note">Session history is stored locally in this browser. It does not sync between devices.</p>');
+ page('sessions','<div class="wm-head page-intro"><div><div class="eyebrow">YOUR SPACE</div><h1>Recent <em>sessions</em></h1><p>Guest chats last for this tab. Chats saved in a private profile stay encrypted in this browser.</p></div></div><div class="wm-grid">'+sessionCards(threads)+'</div><p class="wm-note">Session history is stored locally in this browser. It does not sync between devices.</p>');
 }
 async function starred(){
  const g=window.CoreProfile.current(), threads=(await groupedThreads()).filter(x=>x.starred);if(g!==window.CoreProfile.current())return;
@@ -92,6 +92,6 @@ if(t.dataset.deleteMcp){await del('servers',t.dataset.deleteMcp);await mcp();}
 if(t.dataset.discoverMcp){const s=(await all('servers')).find(x=>x.id===t.dataset.discoverMcp);const r=await fetch(s.url,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json, text/event-stream','MCP-Protocol-Version':'2025-11-25'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list',params:{}})});const data=await r.json();$('#wm-tools-'+s.id).textContent=JSON.stringify(data.result?.tools||data,null,2);}
 }catch(err){toast(err.message||String(err));}});
 document.addEventListener('change',async e=>{const id=e.target.dataset.togglePlugin;if(id){const p=(await all('plugins')).find(x=>x.id===id);await put('plugins',{...p,enabled:e.target.checked});}});
-window.CoreWorkspace={onPageChange,buildPromptContext:context,readEarlierHistory:()=>all('memory'),getThreadMessages,getCapabilities:()=>({agents:'local profiles',plugins:'prompt extensions',memory:'IndexedDB',mcp:'HTTP tools/list probe only',sessions:'IndexedDB thread history',starred:'local session flags'})};
+window.CoreWorkspace={onPageChange,buildPromptContext:context,getThreadMessages,getCapabilities:()=>({agents:'local profiles',plugins:'prompt extensions',memory:'IndexedDB',mcp:'HTTP tools/list probe only',sessions:'IndexedDB thread history',starred:'local session flags'})};
 db().then(seed).catch(e=>console.warn('Workspace storage unavailable',e));
 })();

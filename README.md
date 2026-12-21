@@ -1,6 +1,25 @@
-# CORE AI Web 0.12.2
+# CORE AI Web 0.13.0
 
-## Changes in 0.12.2
+## Changes in 0.13.0
+
+**Find your work.** Start with New chat, Universal search, Core Code or Plugins. Hover over More, tap it or use the right arrow to open the side panel. Use the plus beside Projects to pick a local folder on supported browsers. Recents shows one row per conversation, ordered by the last message. Use Ctrl+K or ⌘K to search both sides of conversations, your open project name, tools and settings. The query stays in this tab. Search results only include the current guest session or unlocked profile.
+
+**Save chats on your device.** Select the profile area at the bottom and create a private profile before starting your first saved chat. On a shared device, each person needs their own name and passphrase. Lock before handing over the device. Guest history exists only in this tab and clears on reload, session end, idle timeout or profile change. Guest chats never move into a private profile. Private conversations use encrypted browser storage on this device. Back up your profile before clearing site data.
+
+**Pattern reasoning.** Try “What comes next in 1, 4, 9, 16?” and “next two”. The local solver checks proposed steps against the sequence, explains its assumption and asks for another term when no supported rule fits. Other rules could fit the same examples. The classifier now has a sequence class and more photo examples.
+
+### Realistic image generation
+
+A compatible local image model or the optional [Google Nano Banana API](https://ai.google.dev/gemini-api/docs/image-generation) can generate photos from text. The built-in offline renderer makes illustrations. Google model weights and training data are outside this package.
+
+1. Set `GEMINI_API_KEY` in the environment that runs the **desktop** launcher. For WSL, make the variable available to the Ubuntu Python process. Keep it out of source control, chat, pairing forms and shared terminals.
+2. Start `CONNECT-GITHUB.bat` for the hosted workspace or `START-CORE-AI.bat` for the local page. Keep the process open. This optional service requires the updated desktop files on the same machine as the browser.
+3. In **More → Runtime settings → Nano Banana**, enter the temporary `pic_` code printed by the launcher and select the enable button. It pairs one browser session. The Google key stays on the desktop. Disable it, lock or reload to disconnect. Restart the launcher to invalidate old codes.
+4. Try “Create a realistic 9:16 photograph of two cyclists on a rain-soaked Mumbai street at sunset, no cars.” Follow up with “Make it early morning with softer lighting.” Revisions combine the brief and new instructions. They generate a new picture and can change visual details. Download the result before leaving.
+
+The Google option sends an image brief and aspect ratio through a fixed local endpoint to `gemini-nano-banana-3`. Requests set `store` to false. Google still processes this input under its own terms. Use an eligible API project, check pricing and quota, and keep sensitive material out. Cancelling in the browser may not stop a request Google has received. CORE AI does not retry a failed paid request automatically. If the service is unavailable, check the code and the launcher's environment.
+
+### Other workspace tools
 
 **Try the original brief.** Ask “can u generate a code to create a website for selling gold”. A gold catalogue should appear with sample prices, search and a cart. Ask “Rename it to Sona and add an FAQ”. Review the items, download the HTML and replace the example prices before publication. No payment provider, market feed or backend is connected.
 
@@ -8,7 +27,7 @@
 
 **Voice** opens language options beside Send. Dictate fills the draft. Start voice chat submits a phrase and listens again after playback. End voice stops a session. Speech may be processed by your browser vendor. Do not dictate private information. Translation uses optional on-device browser packs when available. There are 48 selectable locales. The recognizer, installed voices, translation pairs and supported phrases vary. Some responses stay in English. On a phone use the menu at the top to switch views.
 
-**Instant images.** Enter “generate a busy street image” to see an original illustration directly in the conversation. Try “make it rainy at night”, “remove the cars” or “make it square”. Download PNG saves the result. New version varies it. Edit opens adjustments for that result. The file picker is reserved for working on an existing upload. “Generate a random image” picks a scene and a fresh composition. Image briefs stay out of stored chat history, web search and training.
+**Instant images.** Enter “generate a busy street image” to see an original illustration directly in the conversation. Try “make it rainy at night”, “remove the cars” or “make it square”. Download PNG saves the result. New version varies it. Edit opens adjustments for that result. The file picker is reserved for working on an existing upload. “Generate a random image” picks a scene and a fresh composition. Image requests and result descriptions appear in Recents. The image files stay outside the profile. Reopening a chat never sends another generation request.
 
 The built-in illustrator draws streets, cities, forests, deserts, mountains, oceans, planets, rings and abstract graphics locally. The software uses perspective, shapes, colour and procedural details. It does not emulate unrestricted photorealistic generation. For short, silent motion, try “Generate a 5 second video of a city at night”. The preview offers WebM export and optional adjustments.
 
@@ -26,7 +45,7 @@ The built-in illustrator draws streets, cities, forests, deserts, mountains, oce
 
 ### What changed in CORE-LM
 
-The existing browser answer checkpoint grew from 449,344 to 686,656 parameters. It retains the original embedding rows and decoder and adds 3,697 learned prompt rows and a 64 × 11 intent projection trained on 2,083 authored briefs. The intent signal helps interpret multilingual phrases and choose a storefront. Specialised tools enforce explicit constraints. The coding and technical checkpoints are unchanged. No additional chat model, private training corpus or user conversations were used. The earlier 516M experiment stays separate.
+The existing browser answer checkpoint grew from 449,344 to 734,144 parameters. It retains the original embedding rows and decoder and adds 4,438 learned prompt rows and a 64 × 12 intent projection trained on 2,371 examples from authored prompts and their variations. The intent signal helps interpret multilingual phrases and choose a storefront. Specialised tools enforce explicit constraints. The coding and technical checkpoints are unchanged. No additional chat model, private training corpus or user conversations were used. The earlier 516M experiment stays separate.
 
 The new head classified 44 of 45 development prompts correctly. It read “create a clip with mountains” as a picture. The explicit clip instruction still selects video. The original answer decoder reproduced 134 of 160 practiced answers with alternate wording. This does not measure open-ended reasoning. Test directly with your own briefs.
 
@@ -64,7 +83,7 @@ In **Assistant**, try these requests.
 - “What is a quasar?” When a public question has no supported local answer, the assistant can search and display a source excerpt with links. “Search the web for James Webb Space Telescope” requests a search directly. Recent topics take priority over local lessons. For a news topic such as “Latest NASA news”, the app checks [GDELT](https://www.gdeltproject.org/) for English headlines indexed in the last 48 hours. Times show when the index saw the article. When current coverage is unavailable, read the dated source before relying on it.
 - “Write a C++ function for binary search” followed by “Now in JS”. Local examples cover binary search, bubble sort and a primality check in Python, JavaScript and C++. “How to parse JSON in Python?” and its JavaScript equivalent also work locally. Unsupported coding questions may return a relevant Stack Overflow answer with attribution. Check code before use. Outside code never runs automatically.
 
-**Online sources** is enabled by default. Open **Runtime settings** to turn it off. The setting belongs to this browser. Public search terms may include your full current question. Leave out sensitive data. A filter blocks common identifiers, raw code and personal requests, but cannot recognize every private detail. Attachments, project context, saved memory, prior messages and remote pairing credentials are excluded. Web tools are disabled on turns with attachments, selected project context or paired remote mode. Web results are kept outside saved chat history and training. A bounded cache in this tab clears on a new thread or when Web is disabled. Use a local page and disable online sources to work without external data services.
+**Online sources** is enabled by default. Open **Runtime settings** to turn it off. The setting belongs to this browser. Public search terms may include your full current question. Leave out sensitive data. A filter blocks common identifiers, raw code and personal requests, but cannot recognize every private detail. Attachments, project context, saved memory, prior messages and remote pairing credentials are excluded. Web tools are disabled on turns with attachments, selected project context or paired remote mode. Text results and public source links can appear in chat history. They are excluded from training. A bounded cache in this tab clears on a new thread or when Web is disabled. Use a local page and disable online sources to work without external data services.
 
 The browser contacts [Mwmbl](https://developer.mwmbl.org/), [English Wikipedia](https://en.wikipedia.org/), [Stack Exchange](https://api.stackexchange.com/), [GDELT](https://www.gdeltproject.org/) or [Open-Meteo](https://open-meteo.com/) directly. Providers receive network metadata such as your IP. Weather uses public city coordinates from Open-Meteo and GeoNames. Availability, freshness, browser policy, free quotas and licensing conditions vary. Check provider terms before commercial use. Wikipedia and Stack Overflow excerpts link to their sources and licenses. Search excerpts can be incomplete or outdated. A search link offered after a failure opens only on click. CORE AI cannot browse arbitrary authenticated pages or guarantee an answer.
 
@@ -90,7 +109,7 @@ A dedicated worker fetches three release files from the same website, verifies S
 
 | Engine | How it starts | What it uses |
 | --- | --- | --- |
-| Browser | Automatically on the hosted site | 973,504 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
+| Browser | Automatically on the hosted site | 1,020,992 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
 | Desktop | Optional local launcher | 0.9.5 answer and coding models, 535,168 parameters combined |
 | Research | Explicit local preview only | Independent 515,956,224-parameter training experiment |
 
@@ -100,10 +119,10 @@ Agent Studio, Plugin Hub, MCP Connections, Knowledge & Memory, Recent sessions a
 
 ## Local learning
 
-1. Open **Knowledge & Memory → Create profile** before saving details you want to keep. Use a unique name and a strong passphrase of at least 12 characters. Open **Unlock** on later visits. Temporary mode clears its facts when you reload or leave the page.
+1. Open **More → Knowledge & Memory → Create profile** before saving details you want to keep. Use a unique name and a strong passphrase of at least 12 characters. Open **Unlock** on later visits. Temporary mode clears its facts when you reload or leave the page.
 2. Say **Remember that my project is CORE AI**. Choose **New thread** and ask **What am I building?**. Try **What do you remember about me?** or **Forget my project**. Explicit requests save a fact. Ordinary statements like “My editor is VS Code” offer a preview. Turn on **Learn simple facts** to skip approval for recognized statements. Avoid sensitive messages.
 3. Use **Teach answer** under a reply, correct the answer and optionally add alternative questions. You can even teach from a connection error. Use **Answers → Edit** to correct a lesson, choose an expiry or delete it. These saved replies and facts work in a loaded page when the model server is offline.
-4. **Save chats** is off initially. It saves regular model turns with no attachments in an unlocked profile. Memory commands, saved answers, errors and sensitive matches are excluded. Ask **Search my chats for Python** to see up to three matches, or review **Chat history → Teach from chat**. Recalled answers can contain mistakes. History alone never becomes training data.
+4. **Save chats** starts on for new profiles. Existing settings stay unchanged. You can pause it in Knowledge & Memory. Threads include ordinary text and code, tool responses, website descriptions and image briefs. Attachments, enabled project context, saved facts, private app requests, device location results and detected secrets are excluded. File and image downloads are separate. Keep credentials out of chat.
 5. To contribute one general answer, select **Answers → Export**, inspect the contents, remove private information, confirm you have permission and download the readable JSON file. Send it yourself to the recipient. They choose **Review lesson file**, inspect it and decide whether to approve it. Files are untrusted text. No owner upload, central training service or automatic import is involved. A permission field cannot verify ownership or accuracy.
 
 ### What learning means here
@@ -114,9 +133,9 @@ The browser stores facts by label. It matches approved questions exactly and ran
 
 Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Profile contents are encrypted in IndexedDB. Names are looked up by hash and can be guessed. The browser holds the key while unlocked. There is no passphrase reset. Lock after use. An idle profile locks after 15 minutes. Locking clears the visible chat and unsent drafts. Profiles do not isolate project editors, plugins, agent definitions or legacy settings. Use separate OS and browser accounts on shared machines. Prefer the local launcher for personal work. Other pages and scripts on the same origin are part of your trust boundary.
 
-Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore** needs the original name, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. **Copy earlier chats** is optional and for your own old history only. It leaves the older, unencrypted database intact. Secret and personal-text filters are limited heuristics. Check exported content yourself.
+Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore** needs the original name, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. The earlier unencrypted 0.9.6 chat database, if present, remains on disk. The profile interface excludes it from search and import. Secret and personal-text filters are limited heuristics. Check exported content yourself.
 
-The app handles memory queries locally and excludes those turns and reopened history from model prompts. In Browser mode, inference runs in this browser. In Desktop or paired mode, ordinary messages, recent ordinary turns and selected excerpts can reach that endpoint. Check permissions first.
+The app handles memory queries locally. Reopened ordinary browser questions can provide context for follow-ups on this device. Reopening a thread does not send history to a remote engine. In Browser mode, inference runs in this browser. In Desktop or paired mode, ordinary messages, recent ordinary turns and selected excerpts can reach that endpoint. Check permissions first.
 
 ## Desktop connection
 

@@ -7,56 +7,72 @@
 <meta name="description" content="CORE AI — your local-first personal intelligence workspace.">
 <title>CORE AI — Assistant & Core Code</title>
 <link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
-<link rel="stylesheet" href="./styles.css?v=0.12.2">
-<link rel="stylesheet" href="./workspace-modules.css?v=0.12.2">
-<link rel="stylesheet" href="./learning.css?v=0.12.2">
-<link rel="stylesheet" href="./site-ui.css?v=0.12.2">
-<link rel="stylesheet" href="./live-ui.css?v=0.12.2">
-<link rel="stylesheet" href="./studio.css?v=0.12.2">
+<link rel="stylesheet" href="./styles.css?v=0.13.0">
+<link rel="stylesheet" href="./workspace-modules.css?v=0.13.0">
+<link rel="stylesheet" href="./learning.css?v=0.13.0">
+<link rel="stylesheet" href="./site-ui.css?v=0.13.0">
+<link rel="stylesheet" href="./live-ui.css?v=0.13.0">
+<link rel="stylesheet" href="./studio.css?v=0.13.0">
+<link rel="stylesheet" href="./navigation.css?v=0.13.0">
 </head>
 <body>
 <div class="app-shell">
   <button type="button" aria-label="Close navigation" id="navShade" hidden></button>
-  <aside class="sidebar" id="navDrawer" tabindex="0" aria-label="Workspace navigation"><button type="button" id="navClose" class="quiet-button">Close menu ×</button>
+  <aside class="sidebar" id="navDrawer" tabindex="0" aria-label="Workspace navigation">
     <div class="sidebar-top">
       <div class="sidebar-brand-row">
         <img class="brand-mark-img" src="./assets/core-ai-mark.svg" alt="CORE AI">
         <div class="sidebar-brand-copy">
           <div class="wordmark">CORE <span>AI</span></div>
-          <div class="edition">PERSONAL INTELLIGENCE WORKSPACE</div>
         </div>
       </div>
+      <button id="navCollapse" class="nav-icon" aria-label="Collapse sidebar" title="Collapse sidebar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16"/></svg></button>
+      <button id="navClose" class="nav-icon" aria-label="Close menu"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
     </div>
-    <div class="workspace-select"><span class="workspace-dot"></span><span>Personal workspace</span><span class="chevron">⌄</span></div>
-    <div class="side-label">WORKSPACE</div>
-    <button class="side-link active" data-page="command"><span>✳</span> Assistant <kbd>1</kbd></button>
-    <button class="side-link" data-page="code"><span>⌘</span> Core Code</button>
-    <div class="side-label spaced">WORK</div>
-    <button class="side-link" data-page="projects"><span>▤</span> Projects</button>
-    <button class="side-link" data-page="agents"><span>◈</span> Agent Studio</button>
-    <button class="side-link" data-page="plugins"><span>▦</span> Plugin Hub <span class="side-count">Apps</span></button>
-    <button class="side-link" data-page="memory"><span>◉</span> Knowledge & Memory</button>
-    <button class="side-link" data-page="mcp"><span>⌘</span> MCP Connections</button>
-    <div class="side-label spaced">YOUR SPACE</div>
-    <div id="recentHistory">
-      <button class="side-link" data-page="sessions"><span>▤</span> Recent sessions</button>
-      <button class="side-link" data-page="starred"><span>☆</span> Starred</button>
+    <div class="nav-scroll">
+      <nav aria-label="Main">
+        <button type="button" class="nav-item" id="navNew"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M17 3l4 4M9 15l4-1L22 5l-3-3-9 9z"/></svg>New chat</button>
+        <button type="button" class="nav-item" id="navFind" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10.5a7 7 0 1 0-14 0 7 7 0 1 0 14 0M15 16l6 6"/></svg>Universal search<span class="nav-key" aria-hidden="true">Ctrl K</span></button>
+        <button type="button" class="nav-item" data-page="code"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Core Code</button>
+        <button type="button" class="nav-item" data-page="plugins"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8M7.5 5.5l9 5"/></svg>Plugins</button>
+        <button type="button" class="nav-item" id="navMore" aria-controls="morePanel" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0m12 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0m12 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>More<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      </nav>
+      <section class="nav-group" aria-label="Projects">
+        <div class="nav-heading"><button data-page="projects">Projects</button><button class="nav-icon" id="navFolder" aria-label="Open project folder" title="Open project folder"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg></button></div>
+        <button id="navProject" class="nav-item"><span>No projects</span></button>
+      </section>
+      <section class="nav-group" aria-label="Recent chats">
+        <div class="nav-heading"><button data-page="sessions">Recents</button></div>
+        <div id="recentHistory"></div>
+      </section>
     </div>
-    <button type="button" class="side-link" data-page="settings" id="navSettings">⚙ Runtime settings</button>
-    <div class="sidebar-bottom">
-      <div class="local-card">
-        <div class="local-card-head"><span class="pulse"></span> CORE-LM RUNTIME <span class="local-status" id="engineStatus">STARTING</span></div>
-        <div class="local-engine-name">CORE-LM · Local model</div>
-        <div class="local-engine-sub" id="engineSub">Checking the selected local runtime…</div>
-        <div class="local-engine-sub runtime-auto-note">Switch engines in Runtime settings.</div>
-      </div>
-      <div class="learn-identity"><button type="button" data-page="memory" id="learnStatus">Temporary memory</button><button id="lockQuick" type="button" hidden>Lock</button></div>
+    <div class="nav-user">
+      <button type="button" id="navProfile" data-page="memory" title="Create, unlock or manage a private profile">
+        <span id="navAvatar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0"/></svg></span>
+        <span class="nav-person"><strong id="navName">Guest</strong><small id="learnStatus">This tab only</small></span>
+      </button>
+      <button id="lockQuick" type="button" class="nav-icon" title="Lock private profile" aria-label="Lock private profile" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></svg></button>
+      <button id="navUnlock" type="button" class="nav-icon" title="Unlock profile" aria-label="Unlock profile"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
   </aside>
+  <nav id="morePanel" aria-label="More tools" hidden>
+        <button type="button" class="nav-item" data-page="agents"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2 7 7 3-7 2-2 8-2-8-8-2 8-3z"/></svg>Agent Studio</button>
+        <button type="button" class="nav-item" data-page="memory"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5C7 2 3 4 3 4v15s5-2 9 1c4-3 9-1 9-1V4s-4-2-9 1zm0 0v15"/></svg>Knowledge &amp; Memory</button>
+        <button type="button" class="nav-item" data-page="mcp"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14l4-4m-6 2-3 3a4 4 0 0 0 6 6l4-4M9 7l4-4a4 4 0 0 1 6 6l-3 3"/></svg>MCP Connections</button>
+        <button type="button" class="nav-item" data-page="starred"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>Starred</button>
+        <button type="button" class="nav-item" data-page="settings"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></svg>Runtime settings</button>
+  </nav>
+  <dialog id="searchPanel" aria-label="Universal search">
+    <div class="find-bar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10.5a7 7 0 1 0-14 0 7 7 0 1 0 14 0M15 16l6 6"/></svg><input type="search" id="searchInput" placeholder="Search chats, projects and tools" aria-label="Search chats, projects and tools" autocomplete="off" spellcheck="false" maxlength="180" autofocus>
+    <button class="nav-icon" id="findClose" aria-label="Close search"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
+    <div id="findResults"></div>
+    <div class="find-info" id="findInfo" role="status"></div>
+  </dialog>
 
   <main class="main-area">
     <header class="topbar">
       <button type="button" id="navOpen" aria-controls="navDrawer" aria-expanded="false" class="quiet-button">☰ CORE AI</button>
+      <button id="navExpand" class="nav-icon" aria-label="Open sidebar" title="Open sidebar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16"/></svg></button>
       <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">COMMAND CENTER</strong></div>
       <div class="top-actions"><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings">Runtime settings ⚙</button></div>
     </header>
@@ -202,7 +218,7 @@
         <div class="runtime-actions">
           <label>Inference engine
             <select id="runtimeChoice">
-              <option value="browser">Browser · CORE-LM 0.12.2</option>
+              <option value="browser">Browser · CORE-LM 0.13.0</option>
               <option value="integrated">Desktop · checked 0.9.5 chat</option>
               <option value="legacy">Legacy WSL service · 39321</option>
             </select>
@@ -218,6 +234,21 @@
             <p>Built-in illustrations work automatically. Enable this only if you run a compatible text-to-image service on this device. For this tab, new image briefs go to 127.0.0.1:7860, including related image edits. Files and other chat messages stay out of the request. Your service may keep logs.</p>
           </div>
           <button type="button" class="web-toggle" id="imageLocal" aria-label="Use local image service" aria-pressed="false">Disabled</button>
+        </div>
+      <div class="local-card">
+        <div class="local-card-head"><span class="pulse"></span> CORE-LM RUNTIME <span class="local-status" id="engineStatus">STARTING</span></div>
+        <div class="local-engine-name">CORE-LM · Local model</div>
+        <div class="local-engine-sub" id="engineSub">Checking the selected local runtime…</div>
+        <div class="local-engine-sub runtime-auto-note">Switch engines in Runtime settings.</div>
+      </div>
+        <div class="privacy-choice" id="imageCloud">
+          <div><strong>Nano Banana · optional</strong>
+            <p>For realistic pictures, run the updated desktop launcher with GEMINI_API_KEY set. Use CONNECT-GITHUB.bat for the hosted page. Enter the image pairing code printed by the launcher. Never enter a Google API key here.</p>
+            <p>When enabled, new image requests and related revisions go to Google through this device. Charges may apply. Files, other messages and chat history stay out of the request. Locking or reloading disconnects it.</p>
+            <input id="imagePair" type="password" autocomplete="off" placeholder="Desktop image pairing code" aria-label="Desktop image pairing code" maxlength="64">
+            <p id="imageNote" role="status"></p>
+          </div>
+          <button type="button" class="web-toggle" id="imageGoogle" aria-label="Use Nano Banana" aria-pressed="false">Disabled</button>
         </div>
         <h3>Training on this computer</h3>
         <p id="researchTraining">Run TRAIN-516M.bat to start the research model. It has its own checkpoints and stays out of chat.</p>
@@ -236,34 +267,35 @@
 <div class="settings-card remote-device-card"><div class="settings-card-icon">⇄</div><h3>REMOTE DEVICE MODE</h3><p>Use your Android phone while CORE-LM runs on your Windows laptop. Start the secure outbound tunnel on the laptop, then pair your phone with its temporary HTTPS URL and token.</p><div class="remote-mode-status" id="remoteModeStatus">LOCAL DEVICE MODE · this computer</div><div class="remote-pair-form"><label for="remoteUrlInput">Laptop tunnel URL</label><input id="remoteUrlInput" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com" autocomplete="url"><label for="remoteTokenInput">Pairing token</label><input id="remoteTokenInput" type="password" placeholder="Paste the token shown on your laptop" autocomplete="off"><div class="runtime-actions"><button class="primary-button" id="connectRemoteDeviceButton">Connect to laptop</button><button class="secondary-button" id="disconnectRemoteDeviceButton">Disconnect</button></div></div><div class="remote-laptop-actions"><b>On your Windows laptop</b><p>Run <code>chrome-extension\START-CORE-AI-REMOTE.ps1</code> from your CORE AI bundle. It installs Cloudflare Tunnel if needed and prints the temporary URL and pairing token.</p><button class="secondary-button" id="startRemoteAccessButton">Start / show laptop pairing details</button><div class="remote-pair-output" id="remotePairOutput" aria-live="polite">No remote tunnel details loaded.</div></div><small class="companion-install-note">The laptop must stay awake and online. Remote access is temporary and protected by a random bearer token. Stop it from the laptop controller when finished. Do not share the token publicly.</small></div>
             <div class="settings-card"><div class="settings-card-icon">⌁</div><h3>LEGACY WINDOWS CONTROLLER</h3><p>Windows Scheduled Tasks start WSL at sign-in and keep the local Linux service available. The standard-library-only controller accepts fixed status, start and stop actions over loopback.</p><div class="settings-value">INSTALL-CORE-AI-WSL-RUNTIME.bat</div><span class="enabled-tag">● PYTHON + TASK SCHEDULER · LOOPBACK ONLY</span></div>
       <div class="settings-card"><div class="settings-card-icon">◇</div><h3>CHROME LOOPBACK PERMISSION</h3><p>Desktop mode connects to 127.0.0.1. Browser mode does not need loopback access. Chrome may prompt the first time. Allow Loopback Network only for the CORE AI website.</p><span class="coming-soon">EXPLICIT USER APPROVAL</span></div>
-      <div class="settings-card"><div class="settings-card-icon">☁</div><h3>OPTIONAL CLOUD AI</h3><p>No external AI model is configured. Public sources are available to the assistant. Desktop and paired modes use the selected endpoint.</p><span class="enabled-tag">● LOCAL MODEL</span></div>
+      <div class="settings-card"><div class="settings-card-icon">☁</div><h3>OPTIONAL CLOUD AI</h3><p>Image requests can use Nano Banana when paired. Public sources are available to the assistant. Desktop and paired modes use the selected endpoint.</p><span class="enabled-tag">● LOCAL MODEL</span></div>
       <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>PRIVACY & PERMISSIONS</h3><p>The local controller and remote gateway bind only to 127.0.0.1. Remote mode uses an outbound HTTPS tunnel to a separate fixed-endpoint gateway protected by a random pairing token.</p><span class="enabled-tag">● CORS ORIGIN RESTRICTED</span></div>
     </div></div></section>
 
-    <footer class="app-footer"><span>CORE AI <b>WEB 0.12.2 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
+    <footer class="app-footer"><span>CORE AI <b>WEB 0.13.0 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
   </main>
 </div>
 <input id="attachmentInput" type="file" hidden multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.ogv,.txt,.md,.markdown,.csv,.json,.js,.cjs,.mjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.xml,.yml,.yaml,.toml,.sql,.log,.sh,.ps1,.bat,.cmd">
 <div class="toast" id="toast" role="status"></div>
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
-<script src="./lesson-engine.js?v=0.12.2"></script>
-<script src="./profile.js?v=0.12.2"></script>
-<script src="./memory-ui.js?v=0.12.2"></script>
-<script src="./browser-runtime.js?v=0.12.2"></script>
-<script src="./site-plan.js?v=0.12.2"></script>
-<script src="./site-art.js?v=0.12.2"></script>
-<script src="./site-styles.js?v=0.12.2"></script>
-<script src="./site-actions.js?v=0.12.2"></script>
-<script src="./site-build.js?v=0.12.2"></script>
-<script src="./site-ui.js?v=0.12.2"></script>
-<script src="./web-lookup.js?v=0.12.2"></script>
-<script src="./live-tools.js?v=0.12.2"></script>
-<script src="./code-extras.js?v=0.12.2"></script>
-<script src="./salesforce.js?v=0.12.2"></script>
-<script src="./compose-code.js?v=0.12.2"></script>
-<script src="./media-editor.js?v=0.12.2"></script>
-<script src="./live-ui.js?v=0.12.2"></script>
+<script src="./lesson-engine.js?v=0.13.0"></script>
+<script src="./profile.js?v=0.13.0"></script>
+<script src="./memory-ui.js?v=0.13.0"></script>
+<script src="./reason.js?v=0.13.0"></script>
+<script src="./browser-runtime.js?v=0.13.0"></script>
+<script src="./site-plan.js?v=0.13.0"></script>
+<script src="./site-art.js?v=0.13.0"></script>
+<script src="./site-styles.js?v=0.13.0"></script>
+<script src="./site-actions.js?v=0.13.0"></script>
+<script src="./site-build.js?v=0.13.0"></script>
+<script src="./site-ui.js?v=0.13.0"></script>
+<script src="./web-lookup.js?v=0.13.0"></script>
+<script src="./live-tools.js?v=0.13.0"></script>
+<script src="./code-extras.js?v=0.13.0"></script>
+<script src="./salesforce.js?v=0.13.0"></script>
+<script src="./compose-code.js?v=0.13.0"></script>
+<script src="./media-editor.js?v=0.13.0"></script>
+<script src="./live-ui.js?v=0.13.0"></script>
 <dialog id="voiceDialog" aria-labelledby="voiceTitle">
   <div class="task-heading"><h2 id="voiceTitle">Voice &amp; language</h2><button class="quiet-button" type="button" id="voiceClose">Close ×</button></div>
   <label for="voiceLang">Input and reply language</label>
@@ -275,14 +307,15 @@
   <button class="quiet-button" id="voicePack">Prepare on-device translation</button></details>
 </dialog>
 <div id="voiceBar" hidden><span id="voiceState" role="status"></span><button id="voiceStop" class="quiet-button">End voice</button></div>
-<script src="./connections.js?v=0.12.2"></script>
-<script src="./languages.js?v=0.12.2"></script>
-<script src="./voice.js?v=0.12.2"></script>
-<script src="./street.js?v=0.12.2"></script>
-<script src="./art-studio.js?v=0.12.2"></script>
-<script src="./image-reply.js?v=0.12.2"></script>
-<script src="./core-code.js?v=0.12.2"></script>
-<script src="./app.js?v=0.12.2"></script>
-<script src="./workspace-modules.js?v=0.12.2"></script>
+<script src="./connections.js?v=0.13.0"></script>
+<script src="./languages.js?v=0.13.0"></script>
+<script src="./voice.js?v=0.13.0"></script>
+<script src="./street.js?v=0.13.0"></script>
+<script src="./art-studio.js?v=0.13.0"></script>
+<script src="./image-reply.js?v=0.13.0"></script>
+<script src="./core-code.js?v=0.13.0"></script>
+<script src="./navigation.js?v=0.13.0"></script>
+<script src="./app.js?v=0.13.0"></script>
+<script src="./workspace-modules.js?v=0.13.0"></script>
 </body>
 </html>

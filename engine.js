@@ -2,7 +2,7 @@
 const CoreEngine=(()=>{
   const files={
     tech:'de76b134671e666e3991f7b91a80c05d5da517b85f45d2155ca75cbbe7a0d92c',
-    qa:'bc087c99b95524ec10fa87decfff2c31d9059309e29a8ae06eebebcb8cb01667',
+    qa:'6d8cd51f2b33715e2eb0d2494b2503600b7281db7136b84db5ca8c7cc7483c97',
     code:'9912eb3b4b534610fdf6e55bbe7ba3b1b350d21c4b8360c3656214177657a624'
   };
   const soft=new Set(('a an are at be bro can could did do does for give hey how i in is it me my of on please tell the to what what\'s whats would you your explain show about briefly simple simply that this with help write example short may language words terms easy basic clearly describe define meaning means u exactly kindly plain english understand detail details little useful small today one and used use mean').split(' '));
@@ -26,7 +26,7 @@ const CoreEngine=(()=>{
     const tech=techPack?new CoreDecoder.Model(techPack,techPack.filler):null;
     const qa=new CoreDecoder.Model(qaPack,qaPack.filler),code=new CoreDecoder.Model(codePack,qaPack.filler);
     const count=qa.meta.parameters+code.meta.parameters+(tech?.meta.parameters||0);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.12.2',contract:'core-browser/1',chat_parameters:count,
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.13.0',contract:'core-browser/1',chat_parameters:count,
         technical:tech?files.tech.slice(0,12):'',checkpoint:files.qa,run_id:files.qa.slice(0,12),coding:{run:files.code.slice(0,12)}};
     if(tech&&!CoreDecoder.match(tech.decode('what is a hash map'),tech.topics.find(x=>x.tag==='hashmap').target))
       throw Error('Technical model self-test failed.');
@@ -149,7 +149,7 @@ const CoreEngine=(()=>{
       }
       const passage=CoreReason.passage(q,context);
       if(passage)return passage;
-      let task=CoreReason.calc(q,turns)||CoreReason.logic(q);
+      let task=CoreReason.pattern(q,turns)||CoreReason.calc(q,turns)||CoreReason.logic(q);
       if(task)return task;
       if(/^(?:what is |explain |describe )?(?:the )?(?:difference between )?(?:html and css|css and html)[?.!]*$/i.test(q))q='how do html and css work together';
       const big=q.match(/^(?:what (?:is|are)|explain|define|tell me about) (?:the difference between )?(.{2,45}?) (?:and|vs\.?|versus) (.{2,45}?)\??$/i);
