@@ -116,7 +116,7 @@
   function render(){
     const s=P.view(),n=s.facts.length+s.lessons.length,learned=new E.Classifier(s.lessons);
     const bytes=items=>utf.encode(JSON.stringify(items)).length;
-    const profileButtons=s.profile?controls('backup','Back up')+controls('lock','Lock profile',true):
+    const profileButtons=s.profile?controls('backup','Back up')+controls('lock','Log out',true):
       controls('restore','Restore profile')+controls('unlock','Profile name')+
       (window.CoreAccountUI?controls('account','Sign in',true):controls('create','Create profile',true));
     box().innerHTML='<div class="content-page wm-page learn-page"><div class="wm-head page-intro"><div><div class="eyebrow">ON THIS DEVICE</div><h1>Knowledge <em>&amp; Memory</em></h1></div><div class="learn-controls">'+profileButtons+'</div></div>'+
@@ -162,9 +162,15 @@
     if(b)b.textContent=state.profile?(state.settings.history?'Saved locally':'Saving off'):'This tab only';
     const lock=$('#lockQuick');
     if(lock){
-      lock.hidden=!state.profile&&!state.turns.length&&!state.facts.length&&!state.lessons.length&&!state.workspace;
-      lock.title=state.profile?'Sign out and lock':'End guest session';
+      lock.hidden=false;
+      lock.title=state.profile?'Log out':'End guest session';
       lock.setAttribute('aria-label',lock.title);
+      $('#exitCaption').textContent=state.profile?'Log out':'End guest';
+      $('#settingsLogout').textContent=lock.title;
+      $('#sessionHeading').textContent=state.profile?'Signed in · '+state.profile:'Guest session';
+      $('#sessionDescription').textContent=state.profile?
+        'Log out of this tab. Your saved chats and preferences stay encrypted on this device.':
+        'Leaving clears temporary chats and drafts from this tab.';
     }
   }
   function attach(el,q,text,reply,canTeach=true,traceText=''){
@@ -248,7 +254,7 @@
       if(action==='tab'){tab=b.dataset.group;search='';render();}
       if(['create','unlock','restore'].includes(action))profile(action);
       if(action==='account')window.CoreAccountUI?.open();
-      if(action==='lock')P.lock();
+      if(action==='lock')leaveSession();
       if(action==='backup')download('CORE-AI-encrypted-backup.json',await P.backup());
       if(action==='import')$('#learnFile').click();
       if(action==='new'||action==='edit')tab==='facts'?editFact(row):editLesson(row);
@@ -259,9 +265,15 @@
       if(action==='erase'&&confirm('Remove this entire '+(s.profile?'encrypted profile':'temporary memory')+' and its local history? Backups are separate. This cannot be undone.'))await P.erase();
     }catch(err){note(err.message);}
   });
-  $('#lockQuick').addEventListener('click',()=>{
-    if(P.view().profile||confirm('Clear guest conversations, temporary memory and drafts in this tab?'))P.lock();
-  });
+  function leaveSession(){
+    const state=P.view();
+    if(!state.profile&&!confirm('End this guest session? Chats, temporary memory and drafts in this tab will be cleared.'))return;
+    // Synchronously revoke the unlocked session and invalidate outstanding replies.
+    // The account dialog reopens via coreprofile. No encrypted record is erased.
+    P.lock();
+  }
+  $('#lockQuick').addEventListener('click',leaveSession);
+  $('#settingsLogout').addEventListener('click',leaveSession);
   $('#learnDialog').addEventListener('cancel',()=>$('#learnDialog').replaceChildren());
   window.addEventListener('coreprofile',e=>{
     if(e.detail.reset){

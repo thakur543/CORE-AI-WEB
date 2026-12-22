@@ -8,14 +8,14 @@
 <meta name="description" content="CORE AI — your local-first personal intelligence workspace.">
 <title>CORE AI — Assistant & Core Code</title>
 <link rel="icon" type="image/svg+xml" href="./assets/core-ai-mark.svg">
-<link rel="stylesheet" href="./styles.css?v=0.16.0">
-<link rel="stylesheet" href="./workspace-modules.css?v=0.16.0">
-<link rel="stylesheet" href="./learning.css?v=0.16.0">
-<link rel="stylesheet" href="./site-ui.css?v=0.16.0">
-<link rel="stylesheet" href="./live-ui.css?v=0.16.0">
-<link rel="stylesheet" href="./studio.css?v=0.16.0">
-<link rel="stylesheet" href="./navigation.css?v=0.16.0">
-<link rel="stylesheet" href="./accounts.css?v=0.16.0">
+<link rel="stylesheet" href="./styles.css?v=0.16.1">
+<link rel="stylesheet" href="./workspace-modules.css?v=0.16.1">
+<link rel="stylesheet" href="./learning.css?v=0.16.1">
+<link rel="stylesheet" href="./site-ui.css?v=0.16.1">
+<link rel="stylesheet" href="./live-ui.css?v=0.16.1">
+<link rel="stylesheet" href="./studio.css?v=0.16.1">
+<link rel="stylesheet" href="./navigation.css?v=0.16.1">
+<link rel="stylesheet" href="./accounts.css?v=0.16.1">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -54,7 +54,10 @@
         <span id="navAvatar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0"/></svg></span>
         <span class="nav-person"><strong id="navName">Guest</strong><small id="learnStatus">This tab only</small></span>
       </button>
-      <button id="lockQuick" type="button" class="nav-icon" title="Lock private profile" aria-label="Lock private profile" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2"/></svg></button>
+      <button id="lockQuick" type="button" class="session-exit" title="End guest session">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg>
+        <span id="exitCaption">End guest</span>
+      </button>
       <button id="navUnlock" type="button" class="nav-icon" title="Sign in" aria-label="Sign in"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
   </aside>
@@ -212,6 +215,10 @@
     <section class="page-view" id="page-mcp"><div class="content-page"><div class="page-intro"><div class="eyebrow">OPEN TOOL CONNECTIVITY</div><h1>MCP <em>Connections</em></h1><p>Connect external tool servers through the Model Context Protocol.</p></div><div class="mcp-card"><div class="mcp-symbol">⌘</div><div><h2>MCP discovery probe</h2><p>This browser preview can store an HTTP endpoint and test a basic tools/list request where CORS permits it. Full MCP initialization, sessions, pagination, tools/call, OAuth and STDIO are not implemented.</p></div><span class="mcp-status">ROADMAP</span></div></div></section>
     <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><div class="eyebrow">PREFERENCES & CONTROL</div><h1>System <em>Settings</em></h1><p>CORE AI runs your experimental model locally. Public questions can be checked online automatically.</p></div><div class="settings-grid">
       <div class="settings-card settings-card-wide runtime-settings">
+        <div class="privacy-choice session-row"><div><strong id="sessionHeading">Guest session</strong>
+          <p id="sessionDescription">Leaving clears temporary chats and drafts from this tab.</p></div>
+          <button class="secondary-button" id="settingsLogout" type="button">End guest session</button>
+        </div>
         <h3>Chat runtime</h3>
         <div class="privacy-choice"><div><strong id="webStatus">Online sources</strong>
           <p>When enabled, public questions may go to Wikipedia, Mwmbl, GDELT, Open-Meteo or Stack Exchange. Never include private details. Saved memories, project context, attachments and media edits are excluded. This preference stays in this browser.</p></div>
@@ -221,7 +228,7 @@
         <div class="runtime-actions">
           <label>Inference engine
             <select id="runtimeChoice">
-              <option value="browser">Browser · CORE-LM 0.16.0</option>
+              <option value="browser">Browser · CORE-LM 0.16.1</option>
             </select>
           </label>
           <button class="secondary-button" id="connectCoreLmButton">Check status</button>
@@ -263,36 +270,36 @@
       <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>PRIVACY & PERMISSIONS</h3><p>The local controller and remote gateway bind only to 127.0.0.1. Remote mode uses an outbound HTTPS tunnel to a separate fixed-endpoint gateway protected by a random pairing token.</p><span class="enabled-tag">● CORS ORIGIN RESTRICTED</span></div>
     </div></div></section>
 
-    <footer class="app-footer"><span>CORE AI <b>WEB 0.16.0 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
+    <footer class="app-footer"><span>CORE AI <b>WEB 0.16.1 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
   </main>
 </div>
 <input id="attachmentInput" type="file" hidden multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.ogv,.txt,.md,.markdown,.csv,.json,.js,.cjs,.mjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.xml,.yml,.yaml,.toml,.sql,.log,.sh,.ps1,.bat,.cmd">
 <div class="toast" id="toast" role="status"></div>
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
-<script src="./lesson-engine.js?v=0.16.0"></script>
-<script src="./profile.js?v=0.16.0"></script>
-<script src="./auth-config.js?v=0.16.0"></script>
-<script src="./accounts.js?v=0.16.0"></script>
-<script src="./memory-ui.js?v=0.16.0"></script>
-<script src="./reason.js?v=0.16.0"></script>
-<script src="./study.js?v=0.16.0"></script>
-<script src="./workbench.js?v=0.16.0"></script>
-<script src="./context.js?v=0.16.0"></script>
-<script src="./browser-runtime.js?v=0.16.0"></script>
-<script src="./site-plan.js?v=0.16.0"></script>
-<script src="./site-art.js?v=0.16.0"></script>
-<script src="./site-styles.js?v=0.16.0"></script>
-<script src="./site-actions.js?v=0.16.0"></script>
-<script src="./site-build.js?v=0.16.0"></script>
-<script src="./site-ui.js?v=0.16.0"></script>
-<script src="./web-lookup.js?v=0.16.0"></script>
-<script src="./live-tools.js?v=0.16.0"></script>
-<script src="./code-extras.js?v=0.16.0"></script>
-<script src="./salesforce.js?v=0.16.0"></script>
-<script src="./compose-code.js?v=0.16.0"></script>
-<script src="./media-editor.js?v=0.16.0"></script>
-<script src="./live-ui.js?v=0.16.0"></script>
+<script src="./lesson-engine.js?v=0.16.1"></script>
+<script src="./profile.js?v=0.16.1"></script>
+<script src="./auth-config.js?v=0.16.1"></script>
+<script src="./accounts.js?v=0.16.1"></script>
+<script src="./memory-ui.js?v=0.16.1"></script>
+<script src="./reason.js?v=0.16.1"></script>
+<script src="./study.js?v=0.16.1"></script>
+<script src="./workbench.js?v=0.16.1"></script>
+<script src="./context.js?v=0.16.1"></script>
+<script src="./browser-runtime.js?v=0.16.1"></script>
+<script src="./site-plan.js?v=0.16.1"></script>
+<script src="./site-art.js?v=0.16.1"></script>
+<script src="./site-styles.js?v=0.16.1"></script>
+<script src="./site-actions.js?v=0.16.1"></script>
+<script src="./site-build.js?v=0.16.1"></script>
+<script src="./site-ui.js?v=0.16.1"></script>
+<script src="./web-lookup.js?v=0.16.1"></script>
+<script src="./live-tools.js?v=0.16.1"></script>
+<script src="./code-extras.js?v=0.16.1"></script>
+<script src="./salesforce.js?v=0.16.1"></script>
+<script src="./compose-code.js?v=0.16.1"></script>
+<script src="./media-editor.js?v=0.16.1"></script>
+<script src="./live-ui.js?v=0.16.1"></script>
 <dialog id="voiceDialog" aria-labelledby="voiceTitle">
   <div class="task-heading"><h2 id="voiceTitle">Voice &amp; language</h2><button class="quiet-button" type="button" id="voiceClose">Close ×</button></div>
   <label for="voiceLang">Input and reply language</label>
@@ -304,17 +311,17 @@
   <button class="quiet-button" id="voicePack">Prepare on-device translation</button></details>
 </dialog>
 <div id="voiceBar" hidden><span id="voiceState" role="status"></span><button id="voiceStop" class="quiet-button">End voice</button></div>
-<script src="./connections.js?v=0.16.0"></script>
-<script src="./languages.js?v=0.16.0"></script>
-<script src="./voice.js?v=0.16.0"></script>
-<script src="./street.js?v=0.16.0"></script>
-<script src="./art-studio.js?v=0.16.0"></script>
-<script src="./brand-art.js?v=0.16.0"></script>
-<script src="./image-reply.js?v=0.16.0"></script>
-<script src="./core-code.js?v=0.16.0"></script>
-<script src="./navigation.js?v=0.16.0"></script>
-<script src="./app.js?v=0.16.0"></script>
-<script src="./workspace-modules.js?v=0.16.0"></script>
-<script src="./account-ui.js?v=0.16.0"></script>
+<script src="./connections.js?v=0.16.1"></script>
+<script src="./languages.js?v=0.16.1"></script>
+<script src="./voice.js?v=0.16.1"></script>
+<script src="./street.js?v=0.16.1"></script>
+<script src="./art-studio.js?v=0.16.1"></script>
+<script src="./brand-art.js?v=0.16.1"></script>
+<script src="./image-reply.js?v=0.16.1"></script>
+<script src="./core-code.js?v=0.16.1"></script>
+<script src="./navigation.js?v=0.16.1"></script>
+<script src="./app.js?v=0.16.1"></script>
+<script src="./workspace-modules.js?v=0.16.1"></script>
+<script src="./account-ui.js?v=0.16.1"></script>
 </body>
 </html>

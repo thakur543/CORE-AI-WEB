@@ -29,7 +29,29 @@
       const site=byName.at(-1)||others.findLast(t=>t.site);
       if(site)items=others.filter(t=>t.threadId===site.threadId);
     }
-    return {here,items,others,explicit,saved,site:items.findLast(t=>t.site)?.site,last:items.at(-1)};
+    // Resolve the nearest compatible visual subject. Do not carry a
+    // generated logo, caption or prompt from another thread without a request.
+    let subject;
+    for(let i=items.length-1;i>=0;i--){
+      const t=items[i];
+      if(t.site){subject=t.site;break;}
+      if(t.drawing?.art?.scene==='Logo'){
+        const a=t.drawing.art;subject={name:a.brand,kind:a.kind,accent:a.accent};break;
+      }
+      const label=brandName(t.user);
+      if(label){subject={name:label};break;}
+    }
+    // A name volunteered for this task may be present only in the open
+    // conversation. Keep it out of saved facts, searches and other threads.
+    if(!explicit){
+      const lastDesign=history.findLast(t=>t.brandInChat||t.turn?.site||t.turn?.drawing?.art?.scene==='Logo');
+      if(lastDesign?.brandInChat)subject={name:lastDesign.brandInChat};
+    }
+    return {here,items,others,explicit,saved,subject,site:items.findLast(t=>t.site)?.site,last:items.at(-1)};
+  }
+  function brandName(text){
+    const m=tidy(text).match(/^(?:(?:actually|correction|update|for this chat)[,:]?\s+)?(?:(?:my|our|the) (?:business|company|brand|app|shop|store|product|cafe|project)(?: name)? (?:is(?: called| named)?|will be called)|(?:call|name|rename) (?:it|my brand|the brand|our brand) (?:to )?)\s*["“]?([\p{L}\p{N}][\p{L}\p{N}&.' -]{0,43}?)["”]?[.!]?$/iu)?.[1];
+    return m&&!/\b(?:and|want|going|would|should|called|from|working|not|unknown|new|that|to|rename|now)\b/i.test(m)?m.trim():null;
   }
   function rank(pool,q){
     const wanted=meaningful(q);
@@ -48,6 +70,15 @@
   function recall(raw,c){
     const q=lower(raw);
     const match=window.LessonEngine.intent(raw);
+    const brand=brandName(raw);
+    if(brand&&(!match||match.kind==='offered'&&/^(?:brand|store|business|shop|company|cafe|app)(?: name)?$/.test(match.label))){
+      return {...reply('I’ll use “'+brand+'” in this open chat. You can ask for a logo or a short brand brief.','This chat'),brandInChat:brand};
+    }
+    if(/^(?:what(?: is| was|’s|'s)|remind me of) (?:our|the|my) (?:brand|store|business)(?: name)?(?: called)?[.!?]*$/.test(q)&&c.subject?.name&&(!match||match.kind==='ask'))return reply('The name we used was '+c.subject.name+'.','This chat');
+    if(c.subject?.name&&/^(?:(?:please|can (?:you|u)) )?(?:(?:make|write|create|prepare|draft|give me) )?(?:a |the )?(?:short )?brand brief(?: for (?:it|that|this|the (?:shop|store|brand)))?[?.!]*$/.test(q)){
+      const b=c.subject;
+      return reply('Brand brief · '+b.name+'\n\n'+(b.kind==='phones'?'Audience — phone buyers comparing condition, specifications and price. Lead with clear photography and transparent pricing.':'Audience — define the first group you want to reach and their most common problem.')+'\n\nIdentity — a legible wordmark and a compact icon'+(b.accent?' using '+b.accent:'')+'. Keep the name readable on a phone screen.\n\nDeliverables — a transparent PNG, a square avatar and a light and dark preview. Test at 32 pixels and at full size.','Draft · this chat');
+    }
     const summary=/\b(?:recap|summari[sz]e|summary|remind me|what (?:have|did|were) we (?:discuss|discussing|talk|talked|cover|working)|what were we doing|where did we leave off)\b/.test(q);
     const about=/\b(?:about|regarding|for)\s+(.+?)\s*(?:in (?:my |the |our )?(?:last|previous|old|earlier) (?:conversation|chat))?[.!?]*$/.exec(q)?.[1];
     const asksSite=/\b(?:site|website|brand|shop|store|business|project)\b/.test(q)&&/^(?:what|which|remind|do you remember|tell me|can you recall|recall)/.test(q)&&/\b(?:name|called|build|built|made|create|created|working on|choose|chose|did we|was my|did i)\b/.test(q)&&!/\b(?:should|suggest|could|ideas|can i|how to)\b/.test(q);

@@ -15,7 +15,7 @@
     if(!follow&&(!noun||/\b(?:add|place|insert|put|include|embed) (?:a |the |this |my )?(?:new )?(?:logo|favicon)\b.*\b(?:on|to|in)\b|\b(?:build|make|design|create|generate)\b.{0,20}\b(?:website|page|shop|store)\b.*\b(?:with|including|and|has)\b/i.test(q)))return;
     if(!follow&&!/^(?:a |an )?(?:logo|monogram|wordmark|emblem|favicon)|\b(?:create|generate|make|need|design|craft|give|draw|want|produce|prepare|sketch|render|build|bana|genrate|generate|show)\b|बनाओ/i.test(q)&&!(intent?.kind==='logo'&&intent.confidence>.8))return;
     const old=follow?prior.art:null;
-    const site=context.site;
+    const site=context.subject||context.site;
     const quoted=q.match(/["“]([^”"]{1,52})["”]/)?.[1];
     let named=q.match(/\b(?:called|named|reading|named as|brand name(?: is)?|for (?:the |my |our )?(?:brand |company |store |shop )?|text[: ]+)\s*([\p{L}\p{N}][\p{L}\p{N} '&.-]{0,53})/iu)?.[1];
     named=named?.split(/\s+(?:with|called|in|using|as|for|on|to|make|but|and|transparent|a|png|logo|please|that|at|size|from|without)\b/i)[0].replace(/[. ]+$/g,'').trim();

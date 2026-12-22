@@ -1,6 +1,6 @@
 'use strict';
 const CoreEngine=(()=>{
-  const checkpoint='7da182e77d701f6906bd0c491406c7619d008c95393fb227ff3356cddd66c940';
+  const checkpoint='778214ebc970d9634497527b85d2ff251df881059c5c52a504d5b80ed42a1644';
   const soft=new Set(('a an are at be bro can could did do does for give hey how i in is it me my of on please tell the to what what\'s whats would you your explain show about briefly simple simply that this with help write example short may language words terms easy basic clearly describe define meaning means u exactly kindly plain english understand detail details little useful small today one and used use mean').split(' '));
   // Discourse words may vary without changing a technical subject.
   const loose=new Set(('a an aap aur bhai like works work working going doing today these simple simply actually terms easy plain why use used need want usage understand define help more please concept little basics brief briefly core in detail way words example examples real life purpose mean stands stand full form common meaning best too you u ur me hello hi hii friend there many soon point learn learning step steps calculate find how which when where who hows come what makes causes role importance from into got getting has kind close improve prepare first quick describe using show tell give sentence important look basic know new beginner beginners child list write say much appear made create about build through different differences difference compare comparison compares versus compared vs between than related to together typical general called practical short statement result again talk answer questions previous name yours introduction guide should matter daily everyday make run start saved useful any function problem word quickly change really occur happen explain provide something suggest usually having required keep better').split(' '));
@@ -38,7 +38,7 @@ const CoreEngine=(()=>{
   }
   function build(pack){
     const qa=new CoreDecoder.Model(pack,pack.filler);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.0',contract:'core-browser/1',
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.1',contract:'core-browser/1',
       chat_parameters:qa.meta.parameters,checkpoint,run_id:checkpoint.slice(0,12)};
     if(!CoreDecoder.match(qa.decode('techbrief what is a hash map'),qa.technical.find(x=>x.tag==='hashmap').target))
       throw Error('Technical self-test failed.');
@@ -177,7 +177,11 @@ const CoreEngine=(()=>{
       const education=study?.respond(q,qa,turns);
       if(education){
         if(education.mode?.startsWith('Related explanation')){
-          const precise=technicalAnswer(q)||classify(q);
+          // A validated decoder answer with an explicit subject is stronger
+          // evidence than two overlapping terms in an unrelated lesson.
+          const verified=technicalAnswer(q);
+          if(verified)return verified;
+          const precise=classify(q);
           if(precise&&/\b(?:call stack|stack frame|salesforce|apex|unmatched|trigger|css|git|database|html|python)\b/i.test(q))return precise;
         }
         return education;

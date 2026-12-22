@@ -78,3 +78,22 @@
   .nav-heading{font-size:13px}
   #searchPanel{max-height:78dvh;margin-top:max(12px,env(safe-area-inset-top))}
 }
+
+/* Text stays visible even on narrow drawers. The account name truncates first. */
+#navDrawer .nav-user{gap:4px}
+#navDrawer #navProfile .nav-person :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#navDrawer #lockQuick.session-exit:not([hidden]){
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:36px;width:auto;padding:0 10px;white-space:nowrap;
+  color:#c9cede;border:1px solid #303848;background:#131a26;border-radius:10px;
+  font:inherit;font-size:12.5px;font-weight:500;cursor:pointer
+}
+#navDrawer #lockQuick.session-exit:is(:hover,:focus-visible){background:#242a3d;border-color:#645b94;color:#fff}
+#navDrawer #lockQuick.session-exit:focus-visible,#settingsLogout:focus-visible{outline:2px solid #bba5ff;outline-offset:2px}
+.session-row :is(strong,p){overflow-wrap:anywhere}
+.session-row #settingsLogout{white-space:nowrap;flex:none}
+@media(max-width:760px){
+  #navDrawer #lockQuick.session-exit:not([hidden]),#settingsLogout{min-height:44px}
+  .session-row{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:340px){#navDrawer .session-exit svg{display:none}}

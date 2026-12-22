@@ -1,10 +1,14 @@
-# CORE AI Web 0.16.0
+# CORE AI Web 0.16.1
 
 [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/). Choose a guest tab or unlock a private account. Wait for **BROWSER · READY**. If the older release is cached, save any guest work before refreshing.
 
 ## One shared CORE-LM
 
-The website and the current local launcher use the same `core-lm.json` (2,850,795 bytes). A browser worker verifies the file and runs a single decoder with 1,740,416 learned parameters including the prompt, intent and study layers. Runtime settings shows the first 12 digits of the file digest, `7da182e77d70`. Installation and model training are unnecessary for a hosted visit.
+The website and the current local launcher use the same `core-lm.json` (3,562,907 bytes). A browser worker verifies the file and runs a single decoder with 2,266,560 learned parameters including the prompt, intent and study layers. Runtime settings shows the first 12 digits of the file digest, `778214ebc970`. Installation and model training are unnecessary for a hosted visit.
+
+### What changed
+
+Training expanded the spelling and topic layers from 277 to 306 subjects. The one shared decoder still handles short chat, code and technical completions. Try “What is a hash map?” or “Write a Python function to count the frequency of each word” followed by “Now in JavaScript”. To keep designing in the current chat, say “My brand is Misty River”, then “Create a PNG logo for it” or “Write a brand brief for it”.
 
 ### Things to try
 
@@ -20,7 +24,7 @@ This is an experimental small model. Its short completions are combined with che
 1. Choose **Use as guest** to keep chats, memory, custom agents, plugins and server definitions in this page’s memory. Closing or reloading the tab, switching to a private account, ending the session or a 15-minute idle lock clears that guest workspace. On a shared device, end your guest session before handing it to anyone. Any person using an already-open session can read the screen.
 2. Choose **Create a local account** for private storage. Select email or phone, use a unique passphrase of at least 12 characters and select **Allow device storage**. Local email addresses and international phone numbers are usernames. The passphrase protects the data and cannot be reset. This does not verify ownership of an address or phone.
 3. Return to the same site in the same browser profile on the same device. Choose **Sign in** with the same method and credentials. You must allow storage before CORE AI opens your records. Your browser may grant or decline persistent status silently. For another device, take an encrypted backup in **More → Knowledge & Memory**, then select **Restore backup** on the destination. The local launcher and GitHub Pages use different storage.
-4. Already have a named profile? Select **Use profile name** to unlock it. Restore older encrypted backups in **Knowledge & Memory → Restore profile**. Use the lock icon to sign out. Save edits before locking because project handles and unsaved editor text are cleared.
+4. Already have a named profile? Select **Use profile name** to unlock it. Restore older encrypted backups in **Knowledge & Memory → Restore profile**. Select **Log out** in the sidebar or **Runtime settings**. In guest mode choose **End guest** and confirm to discard the tab’s temporary work. Save edits before locking because project handles and unsaved editor text are cleared.
 
 ### Study and calculation tools
 

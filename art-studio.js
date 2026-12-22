@@ -250,6 +250,7 @@
     }
   }
   function vary(plan){
+    if(plan.art.scene==='Logo')return {...plan,art:{...plan.art,seed:(plan.art.seed||0)+1}};
     return {...plan,art:{...plan.art,seed:newSeed(),scene:plan.art.random?surprise():plan.art.scene}};
   }
   window.CoreArt=Object.freeze({parse,paint,vary,scenes:Object.freeze(scenes)});

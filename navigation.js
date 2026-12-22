@@ -14,7 +14,7 @@
     ['Projects','projects','folder local files directory open close project'],
     ['Recents','sessions','chat history recent sessions saved conversations'],
     ['Agent Studio','agents','create run edit agents project planner software engineer research analyst'],
-    ['Knowledge & Memory','memory','profile account email phone login sign in sign out guest lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
+    ['Knowledge & Memory','memory','profile account email phone login sign in log out logout sign out end guest session lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
     ['MCP Connections','mcp','servers model context protocol'],
     ['Starred','starred','favorites bookmarks star saved chats'],
     ['Runtime settings','settings','engines models browser inference status desktop core lm local legacy system'],

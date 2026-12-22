@@ -310,6 +310,47 @@ const CoreWorkbench=(()=>{
     if(/\bIndexError: (?:list|tuple|string) index out of range/i.test(raw))return result('The index is outside this sequence. Check its length and the index at the failing line. A sequence with n items accepts indices from −n to n−1. An empty sequence has no valid index. Test the empty case and the last item.','Static review · no execution');
     if(/\bNameError: name ['"][\w]{1,60}['"] is not defined/i.test(raw))return result('Python could not resolve the name at this line. Check its spelling, imports and scope, then check that every control path assigns it before use. A variable assigned only in a conditional may be missing when the condition is false.','Static review · no execution');
   }
+  function frequency(raw,history){
+    if(raw.length>230)return;
+    const follow=raw.trim().match(/^(?:(?:do it|do that|convert it|now|and|same|try) )?(?:to |in )?(python|javascript|js|py|typescript|ts)\b[?.! ]*$/i);
+    const q=follow?history.at(-1)||'':raw;
+    if(!/\b(?:counts?|counting|frequenc(?:y|ies)|tally|histogram|occurr?ences?)\b/i.test(q)||
+       !/\b(?:each|every|frequenc(?:y|ies)|histogram|occurr?ences?|tally)\b/i.test(q)||
+       !/\b(?:write|implement|function|program|script|code|generate|in (?:python|javascript|js|typescript|ts))\b/i.test(q)||
+       /\b(?:unique only|top|most|least|duplicates?|sorted?|excluding|except|ignore punctuation|files?|parallel|lines?|nested|substring|sentences?|two lists|letters only|every second|recursive|without|don't|not|numbers only|consecutive|calculation)\b/i.test(q))return;
+    const words=/\bwords?\b/i.test(q);
+    const chars=/\b(?:characters?|chars?|letters?)\b/i.test(q);
+    const items=/\b(?:elements?|items?|arrays?|lists?|values?|numbers?)\b/i.test(q);
+    if(!words&&!chars&&!items||words&&chars)return;
+    const lang=(follow?.[1]||q.match(/\b(?:python|py|javascript|js|typescript|ts)\b/i)?.[0]||'').toLowerCase();
+    if(!lang)return result('Which language should I use for the frequency table? I can write Python, JavaScript or TypeScript.','Clarification');
+    const name=q.match(/\b(?:named|called)\s+([a-zA-Z_]\w{0,35})\b/)?.[1]||(words?'countWords':chars?'countCharacters':'countValues');
+    if(/^(?:def|if|else|try|print|const|new|in|return|for|while|class|delete|function|var|let|Map|import|__.*)$/.test(name))return result('Choose a function name that is not reserved by the language.','Clarification');
+    const fold=/\b(?:case[- ]insensitive|ignore case|ignoring case|lowercase)\b/i.test(q);
+    const key=words||chars?'text':'values';
+    const suffix=words?'Whitespace-separated words · punctuation stays attached':chars?'Unicode code points · spaces count':'A frequency per value';
+    if(fold&&!words&&!chars)return result('Are you counting words or individual characters?','Clarification');
+    if(lang==='python'||lang==='py'){
+      const source=key+(fold?'.casefold()':'')+(words?'.split()':'');
+      return result(`def ${name}(${key}):
+    counts = {}
+    for value in ${source}:
+        counts[value] = counts.get(value, 0) + 1
+    return counts`,suffix,'python');
+    }
+    const typed=['ts','typescript'].includes(lang);
+    const typ=chars||words?'string':'T';
+    const declaration=typed?'function '+name+(typ==='T'?'<T>':'')+'('+key+': '+(typ==='T'?'readonly T[]':'string')+'): Map<'+typ+', number>':'function '+name+'('+key+')';
+    const seq=key+(fold?'.toLowerCase()':'')+(words?'.trim().split(/\\s+/u).filter(Boolean)':'');
+    return result(`${declaration} {
+  const counts = new Map${typed?'<'+typ+', number>':''}();
+  for (const value of ${seq}) {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+}`,suffix,typed?'typescript':'javascript');
+  }
+
   function collections(raw){
     const q=raw.trim().toLowerCase().replace(/\b(?:dupliactes|dupicates|duplciates|duplicats)\b/g,'duplicates').replace(/\b(?:pyhton|pyt hon|pyton)\b/g,'python');
     if(q.length>290||!/\b(?:code|implement|program|function|method|write|generate|create|show|in|using|how to)\b/.test(q)||/\b(?:without|no |objects?|dataframe|sql|descending|unsorted|case insensitive|multiple|recursive|in place|linked|strings?|files?|columns?|keys?|tuples?|last occurrence|remove all occurrences|don't|avoid|explain only|database)\b/.test(q))return;
@@ -427,6 +468,10 @@ size_t ${name}(const int *a, size_t n, int *out) {
   }
   function respond(q,history=[],context=''){
     const blocked=policy(q,context);if(blocked)return blocked;
+    const counted=!context&&frequency(q,history);if(counted)return counted;
+    if(!context&&/^(?:(?:please |help me |can (?:you|u) |how (?:can|do|to|should) (?:i |we )?|where (?:is|can i find) (?:the )?)?)(?:log ?out|sign ?out|end (?:my |the )?guest session)(?: (?:of |from )?(?:my account|core ai|this device|button|option|here))?[?.! ]*$/i.test(q.trim())){
+      return result('Open the sidebar and choose Log out next to your account, or open Runtime settings and choose Log out. Saved private chats stay encrypted on this device. In a guest session choose End guest and confirm to clear the tab.','Account help');
+    }
     const follow=q.match(/^(?:now |and |show it |do it |what about )?(?:in )?(javascript|python|java|typescript|c\+\+|go|rust|js|ts|py|c)[?.!]*$/i);
     if(follow){
       const op=[...history].reverse().find(t=>/\b(?:duplicates?|deduplicate|merge|combine|binary search)\b/i.test(t));
