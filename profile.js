@@ -25,6 +25,12 @@
     for(const f of v.facts){E.valid(f.label,48);E.valid(f.value,240);}
     for(const l of v.lessons)E.lesson(l.question,l.answer,l.aliases);
     for(const t of v.turns) if(typeof t.user!=='string'||typeof t.assistant!=='string'||typeof t.threadId!=='string')throw Error('Invalid history.');
+    if(v.workspace){
+      for(const [group,rows] of Object.entries(v.workspace)){
+        if(!['agents','plugins','servers'].includes(group)||!Array.isArray(rows)||
+           rows.some(x=>!x||typeof x.id!=='string'||typeof x.name!=='string'))throw Error('Invalid workspace.');
+      }
+    }
     return v;
   }
   let dbPromise;
@@ -59,9 +65,9 @@
       tx.onabort=()=>fail(Error(conflict?'Profile changed in another tab. Lock, then unlock to refresh.':'Cannot save. Check browser storage space.'));
     });
   }
-  async function ident(name) {
+  async function ident(name,scope) {
     if(!crypto.subtle)throw Error('Open via HTTPS or the local CORE AI launcher for private profiles.');
-    return b64(await crypto.subtle.digest('SHA-256',utf.encode('CORE AI profile 1 '+E.clean(name).toLowerCase())));
+    return b64(await crypto.subtle.digest('SHA-256',utf.encode(scope?'CORE AI account 1 '+scope:'CORE AI profile 1 '+E.clean(name).toLowerCase())));
   }
   async function derive(pass,salt) {
     const base=await crypto.subtle.importKey('raw',utf.encode(pass),'PBKDF2',false,['deriveKey']);
@@ -96,7 +102,7 @@
   const bus=typeof BroadcastChannel==='function'?new BroadcastChannel('core-ai-learning-v1'):null;
   const emit=reset=>window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset}}));
   function touch(){
-    if(!account&&!data.turns.length)return;
+    if(!account&&!data.turns.length&&!data.facts.length&&!data.lessons.length&&!data.workspace)return;
     if(timerEnd && now()>=timerEnd){lock();return;}
     clearTimeout(timer);timerEnd=now()+IDLE;timer=setTimeout(lock,IDLE);
   }
@@ -121,13 +127,22 @@
     queue=task.catch(()=>{});
     return task;
   }
-  async function open(name,pass,action,backup=null) {
+  function open(name,pass,action,backup=null){
+    return unlock(name,pass,action,backup,null);
+  }
+  async function openAccount({scope,label},pass,action,backup,allowed){
+    if(allowed!==true)throw Error('Allow local storage to open an account.');
+    if(!/^(?:email|phone|verified):[^\s]{5,320}$/u.test(scope)||!label)throw Error('Check the sign-in details.');
+    return unlock(label,pass,action,backup,scope);
+  }
+  async function unlock(name,pass,action,backup,scope) {
+    if(!['create','unlock','restore'].includes(action))throw Error('Choose an account action.');
     name=E.clean(name);
     if(!name||name.length>50||!pass||pass.length>512)throw Error('Enter a profile name and passphrase.');
     if(action==='create'&&pass.length<12)throw Error('Use at least 12 characters for the passphrase.');
     return serialize(async g=>{
       if(account)throw Error('Lock this profile before switching.');
-      const id=await ident(name),existing=await get(id);
+      const id=await ident(name,scope),existing=await get(id);
       let next,state;
       if(action==='create'){
         if(existing)throw Error('This profile name is taken. Unlock it or pick another name.');
@@ -138,6 +153,7 @@
         ensure(g); await replace(id,null,r);next.revision=r.revision;
       }else{
         const restore=action==='restore';
+        if(scope&&!restore&&!existing)throw Error('No matching account in this browser. Check the sign-in method, create an account or restore a backup.');
         if(restore&&existing)throw Error('This profile already exists. Restore in a fresh browser profile to avoid overwriting it.');
         const r=restore?backup:existing;
         const result=await decode(r,id,pass);
@@ -158,7 +174,7 @@
         ensure(g);await replace(record.id,prior,record);ensure(g);
         account.revision=record.revision;publish(record.id,record.revision);
       }
-      ensure(g);data=next;emit(false);
+      ensure(g);data=next;touch();emit(false);
       return out;
     });
   }
@@ -345,5 +361,23 @@
     }
     return hit?local(hit.row.answer,hit.route,{lesson:hit.row}):null;
   }
-  window.CoreProfile=Object.freeze({current,view,open,lock,backup,erase,configure,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
+  // Keep per-user agent instructions and tool definitions inside the same vault.
+  // Never assign old unowned workspace rows to the next person to log in.
+  function workspace(group,defaults=[]){
+    checkTime();
+    if(!['agents','plugins','servers'].includes(group))throw Error('Unknown workspace list.');
+    return structuredClone(data.workspace?.[group]||defaults);
+  }
+  function updateWorkspace(group,defaults,value,remove=false){
+    const current=workspace(group,defaults);
+    return change(d=>{
+      d.workspace??={};
+      const rows=d.workspace[group]??current;
+      if(!value?.id)throw Error('A workspace ID is required.');
+      const copy=rows.filter(x=>x.id!==value.id);
+      if(!remove)copy.push(structuredClone(value));
+      d.workspace[group]=copy;
+    }).then(touch);
+  }
+  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock,backup,erase,configure,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
 })();

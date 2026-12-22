@@ -127,6 +127,7 @@
     if(host)for(const key of Object.keys(services))panel(host,key);
   }
   function command(q){
+    if(/[\n\r{}`]|^.{0,48}:\s/i.test(q))return null;
     const key=/\b(?:gmail|my (?:emails?|inbox|mail|messages))\b/i.test(q)?'gmail':/\b(?:google calendar|my (?:schedule|calendar|events|meetings))\b/i.test(q)?'calendar':'';
     if(!key||/^(?:what is|explain|how (?:do|can) i (?:write|code))/i.test(q))return null;
     return {key,term:q.match(/\b(?:for|matching|about)\s+(.+)/i)?.[1]?.slice(0,140)||(/\bunread\b/i.test(q)?'is:unread':'')};

@@ -67,6 +67,10 @@
         if(create&&pw!==$('#vaultAgain').value)throw Error('The passphrases differ.');
         const backup=restore?await loadFile($('#vaultFile'),64*1024*1024):null;
         if((state.facts.length||state.lessons.length||state.turns.length)&&!confirm('Opening a private profile clears the guest chats and memory in this tab. Continue?'))return;
+        if(!confirm('Allow CORE AI to use encrypted storage in this browser for your private profile?'))throw Error('Storage permission declined.');
+        const owner=P.current();
+        try{await navigator.storage?.persist?.();}catch{}
+        if(owner!==P.current()||!$('#learnDialog').open)return;
         await P.open(name,pw,action,backup);
         note('Private profile ready. Memory and chat history have separate controls.');
       });
@@ -113,7 +117,8 @@
     const s=P.view(),n=s.facts.length+s.lessons.length,learned=new E.Classifier(s.lessons);
     const bytes=items=>utf.encode(JSON.stringify(items)).length;
     const profileButtons=s.profile?controls('backup','Back up')+controls('lock','Lock profile',true):
-      controls('restore','Restore')+controls('unlock','Unlock')+controls('create','Create profile',true);
+      controls('restore','Restore profile')+controls('unlock','Profile name')+
+      (window.CoreAccountUI?controls('account','Sign in',true):controls('create','Create profile',true));
     box().innerHTML='<div class="content-page wm-page learn-page"><div class="wm-head page-intro"><div><div class="eyebrow">ON THIS DEVICE</div><h1>Knowledge <em>&amp; Memory</em></h1></div><div class="learn-controls">'+profileButtons+'</div></div>'+
       '<section class="learn-summary"><div><span class="learn-state">'+esc(label(s))+'</span><h2>'+n+' saved '+(n===1?'item':'items')+'</h2><p>'+(s.profile?'Your facts and answers are encrypted at rest. Inactive profiles lock after 15 minutes.':'Memory lasts until this tab closes or reloads. Create a profile to keep it across visits.')+'</p></div>'+
       '<div class="learn-metrics"><div><b>'+s.lessons.length+'</b>Answers</div><div><b>'+learned.docs.length+'</b>Wordings</div><div><b>'+new Set(s.turns.map(t=>t.threadId)).size+'</b>Chats</div></div></section>'+
@@ -157,8 +162,8 @@
     if(b)b.textContent=state.profile?(state.settings.history?'Saved locally':'Saving off'):'This tab only';
     const lock=$('#lockQuick');
     if(lock){
-      lock.hidden=!state.profile&&!state.turns.length;
-      lock.title=state.profile?'Lock private profile':'End guest session';
+      lock.hidden=!state.profile&&!state.turns.length&&!state.facts.length&&!state.lessons.length&&!state.workspace;
+      lock.title=state.profile?'Sign out and lock':'End guest session';
       lock.setAttribute('aria-label',lock.title);
     }
   }
@@ -242,6 +247,7 @@
     try{
       if(action==='tab'){tab=b.dataset.group;search='';render();}
       if(['create','unlock','restore'].includes(action))profile(action);
+      if(action==='account')window.CoreAccountUI?.open();
       if(action==='lock')P.lock();
       if(action==='backup')download('CORE-AI-encrypted-backup.json',await P.backup());
       if(action==='import')$('#learnFile').click();

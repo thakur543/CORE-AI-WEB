@@ -43,6 +43,12 @@ const CoreDecoder=(()=>{
       this.p={};
       const v=this.tokens.length;
       const dims={prompt:this.features.size*D,tok:v*D,pos:LIMIT*D,qkv:D*3*D,att:D*D,up:D*2*D,down:2*D*D,out:v*D};
+      this.course=pack.course;
+      if(this.course){
+        if(this.course.features!==8192||!Array.isArray(this.course.topics))throw Error('Bad course shape');
+        dims.subword=D*this.course.features;
+        dims.study=D*this.course.topics.length;
+      }
       this.intents=pack.intents?.labels;
       if(this.intents)dims.intent=D*this.intents.length;
       let total=0;

@@ -1,0 +1,43 @@
+#accountDialog{
+  width:min(422px,calc(100vw - 26px));max-height:calc(100dvh - 32px);
+  margin:auto;padding:0;border:1px solid #30394b;border-radius:23px;
+  background:radial-gradient(95% 190px at 15% -35px,#28254d69,transparent),#101623;
+  font-family:inherit;color:#f5f6fe;box-shadow:0 36px 110px #03050be0;
+  text-align:left;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#343d54 transparent;color-scheme:dark;
+}
+#accountDialog::backdrop{background:#050912cd;backdrop-filter:blur(10px)}
+#accountDialog form{padding:26px 30px 22px;display:flex;flex-direction:column;gap:13px}
+#accountDialog .account-brand{display:flex;align-items:center;gap:9px;letter-spacing:.2em;font-size:15px;font-weight:800}
+#accountDialog .account-brand span{color:#b5a4ff;font-size:12px}
+#accountDialog h2{line-height:1.13;margin:3px 0 -5px;letter-spacing:-.037em;font-size:clamp(23px,4vw,28px)}
+#accountDialog p,#accountDialog small,#accountDialog details{color:#b2bdd1;font-size:13px;line-height:1.5;margin:0}
+#accountDialog small{display:block;font-size:12px}
+#accountDialog label{display:grid;gap:7px;font-weight:550;color:#e0e5f3;font-size:13px}
+#accountDialog :is(button,input){font:inherit;box-sizing:border-box;width:100%;min-width:0;border-radius:10px;border:1px solid #343f56;min-height:43px;padding:10px 12px;color:inherit;background:#192133;transition:border-color .15s,background .15s}
+#accountDialog button{cursor:pointer;font-size:14px;font-weight:600}
+#accountDialog input{background:#0b101b;font-weight:400;font-size:16px;line-height:1.2}
+#accountDialog input::placeholder{color:#8492ac;font-size:14px}
+#accountDialog :is(input,button,summary):focus-visible{outline:2px solid #b6a7ff;outline-offset:2px}
+#accountDialog .acc-primary{color:#0f0d22;background:#b7a8ff;border-color:transparent}
+#accountDialog .acc-primary:hover{background:#c8bdff}
+#accountDialog button:hover:not(.acc-primary){background:#26314a;border-color:#555f85}
+#accountDialog button:disabled{opacity:.6;cursor:wait}
+#accountDialog .acc-tabs,#accountDialog .acc-social,#accountDialog .acc-links{display:flex;gap:6px}
+#accountDialog .acc-tabs{background:#090f19;border:1px solid #263044;padding:4px;border-radius:13px}
+#accountDialog .acc-tabs button{border:0;background:transparent;color:#afbcd3;font-size:13px;min-height:36px;padding:7px}
+#accountDialog .acc-tabs [aria-pressed=true]{background:#282742;color:#d6ceff}
+#accountDialog .acc-link{background:none;color:#c0b6ff;min-height:30px;padding:4px 0;border:0;font-size:13px}
+#accountDialog .acc-links button{color:#adb8d1;font-size:12px}
+#accountDialog .acc-guest{display:grid;gap:8px;padding-top:14px;border-top:1px solid #293349}
+#accountDialog .acc-guest small{text-align:center}
+#accountDialog summary{cursor:pointer;font-size:12px}
+#accountDialog details p{margin-top:10px}
+#accountDialog .acc-status:empty{display:none}
+#accountDialog .acc-status,#accountDialog .acc-warning{color:#ffc1a0}
+#accountDialog .acc-storage{display:grid;gap:12px;padding:14px;background:#0b101b;border:1px solid #29344a;border-radius:12px}
+#accountDialog .acc-divider{font-size:11px;text-align:center;letter-spacing:.09em;color:#bdc6db;text-transform:uppercase}
+@media(max-width:480px),(max-height:740px){
+ #accountDialog form{padding:20px;gap:10px}
+ #accountDialog{max-height:calc(100dvh - 20px)}
+ #accountDialog button{min-height:44px}
+}

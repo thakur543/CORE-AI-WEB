@@ -90,7 +90,7 @@ const CorePrograms=(()=>{
       const previous=[...history].reverse().find(t=>typeof t==='string'&&t.length<500&&/\b(function|code|program|write|implement)\b/i.test(t));
       if(previous){q=previous;task=q.toLowerCase();}
     }
-    if(/\b(?:c\+\+|c#|java\b|rust|golang|kotlin|php|ruby|typescript|scala|swift|in c\b)/.test(task)&&/\b(?:function|program|code|implement|write)\b/.test(task))
+    if(/\b(?:c\+\+|c#|java\b|rust\b|go(?:lang)?\b|kotlin|php|ruby|typescript|scala|swift|perl|powershell|haskell|lua\b|bash\b|in c\b)/.test(task)&&/\b(?:function|program|code|implement|write)\b/.test(task))
       return unsure('I can generate these functions in Python or JavaScript. Which would you prefer?');
     const explicit=/\b(?:write|build|create|make|function|implement|program|code|generate|method|snippet|helper)\b/.test(task);
     if(/^(?:what is|define|explain|why)\b/.test(task)&&!/\b(?:write|implement|code for)\b/.test(task))return;

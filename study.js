@@ -1,0 +1,248 @@
+// A supervised topic objective in the shipped answers pack. Explanations are reviewed text.
+'use strict';
+const CoreStudy=(()=>{
+  const tokens=s=>s.normalize('NFKC').toLowerCase().match(/[a-z0-9+#\u0900-\u097f\u00c0-\u00ff]+/gu)||[];
+  const plain=q=>tokens(q).join(' ');
+  const basic='please what which where when why explain about describe define example examples simple words briefly compare difference between science history geography spelling answer meaning chemistry calculation calculate solve percentage percentages ratio average statistics algebra calculus probability equation derivative integral quadratics matrix triangle capital country language convert temperature minutes meters metres kilometers kilometers hours seconds dollars interest price discount calculate total products photos prices manually product store phone phones mobile smartphones shopping online selling generate website websites create design building build ecommerce business portfolio function code coding python javascript typescript program programming java rust shell script sort return numbers number array list strings string reverse factorial palindrome prime minimum maximum fibonacci database computer software engineering internet information technology intelligence artificial learning machine neural network chatbot programming algorithm recursion javascript function steps salesforce query explain grammar summarize summary translate document documents sentence sentences image picture photograph street city camera smartphone illustration drawing write formal email report meeting correct following errors remember schema training model transformer architecture instructions output details write generate find explain graph function variables bitcoin json data table customer order columns format probability simple sample interest basics work example write output server binary conversion indian language atomic symbol element computer science security safety difference details explain price products prices add editing remove python write include contact search galaxy scene space color colour background green blue silver yellow purple street landscape dark light change products cart payment catalog catalogue tools photo prices calculator division fractions fraction mathematics mathematician calculate square root natural learn code weather information capital answer example discount web developer stack overflow'.split(' ');
+  const known=new Set(('them these those this then than they work more less tell able find new also someone took knows hand sale want made info need much help last real very show even name true false next make page word line face time long sign state means can must should usually have form group give after into first things order form cost tree same join long main gave from work user years again gold area card side want wrap math come most list like nine size once used core sort item some loss choices share where take want save based mind hope high point role ages check stay sent load cold world hear bank plan task model graph need field city version split during case read site line free date send code like main live close call care draw good text near range change current data test copy gmail calendar enter money fine entire product starts food book back phone large local order sale play video load what lead cost print array show scale human string quantity times travel error trip stock answer title click selected course sort coding site below').split(' '));
+  // Preserve legitimate one-edit neighbors from the public-domain ENABLE word list.
+  for(const w of 'abort abstentious accenting acceptable acceptant accosting accountant accoutring acquisitional acquisitive acquisitor acrid actinism actinisms activating activator actuation adaptational adherends adherents advertence aerobatic aerobia aeronomical aestivation agene aggradation aggravation aggregating aggregational aggregative alcid alcids algebraic algebraist algorisms algorithmic alightment alimented alinement aluminium aluminiums aluminous ament amids amounting anaerobic analysers analyses analysing analysts analytics ancienter anciently ancientry anent anomic answerers antiphony architectural argent argol argot argumenta argumentation argumentatively argumentive argumentum arras arsenical arson artificially assignment astrological astronomic astronomically asymptomatic asymptote asymptotes atomy atonic atopic attentional attentive attenuation attributing attributional attributive augmentative augmenter augmenters augmentor averaged averagely awake award baases backgrounded backgrounder balancer balancers baron barrow baryes basally baser basest bashes basic basils basins basis basks basses bastes basts bayed beading bedding bendaying bimas bises bismuthic blank blending block blond blued bluer bluet bluey blume boding boned bonging boning bonking boson bossiness bothrium bothriums bounding bowwowing brash breath bromide bromin brominate bromins bromize budge budged budger budges built bulkiness bumpiness burliness burrow burrowing buses bushiness businesses busyness caballing cabling cachet cacheting cades caesium cafes cages cakes calcination calculable calculated calculating calculational calculous calculuses calibrate calibrates calibrating calking callusing calming calving calyculus camerae cameral cames canalling cancelation canes cannels caparison capes capita capitally capitation capitol capper carat carbo carbos carboy cares caret carling carnation carolling carses carte carton casas caseation cased cashes cashing casks castes casts casus catalo catalogued cataloguer cataloguers catalos catching cates catling causative causes caves cavilling cavitation ceases ceding celebrated celebration celling cellulase cerate cessation chance chanced chancel chancels chancre chancy chang changed changer changs channeled channeler channelers charge charnels chart chases checked checkered cheeks chemically chemisorb chicks chloracne chloramine chlordane chlorides chlorin chlorinate chlorins chlorite chlorites chocks chopper chore chorine chucks ciliation circuit circuital circuited circuities circuitous circuitry circuity circularly circulate circulation circulator citational civilizational cloisters cloned closes closet cloudy clour clout cloyed cluster clustered clustery clutters clysters coacervation coaching coalition codding codec coded coden coder codex codling coedits coerect coffining cofounding cogitation cognition cognitional coincidence coitional cojoining coking collation collected collocation colog colon column columnist combating combination combinational combinatorial coming commination comminations comminutions commixing communing commute commuter commuters commy compacter compadre compadres companion compared comparer comparers compart comparted compassion compere compete compilations completer complexify complexing complexion complexly complicity compote compounded compounder comprehensive compute computed computes conceptions conceptual concert concession concision concurred concurrence concurrences concurring conditionable conditionally conduction confection confections conference confession confidante confident configurational configurative confiners confining confluence confounding congelation congestions conine coning connection connections connector conniption consecration conservational conservatism conservative conservatize conservator consistence consistences consistently consonant constancy constantan constantly consternation constrict constricts construing consultant contacted contained containerisation containerisations containerise contaminating contaminative contaminator contemners contention contentions contentious contest contestant contextually contexture contiguous continence continues continuos continuously continuum continuums contract contracts contrition contrivers controllers convect convection convections convector convent conventing convention conventual conversation conversational conversazione conversazioni conversing conversional converted converter convertor conviction convictions convulsion cooing cooper coper copier coping copped coppery copter cording coring corrected correcter correctly corrector correlating correlational correlative correlator corrugation coses cosie coting coude county covalence covalency covalently covert coving cowing coxing coying cranching crases crass crate crease created creditors cremate crenate cress criterion criterium crocs crone cropper crops crosse crows croze culling cupper curia curiae curio curite currant currently currie curse curve customary customizer cutie cycled cycler cyclo dacker darky dater dawing deadlocked dealation death debts debunking debut debuts decaf decal decalogue decillion decimation decisional decisioned decker declaration declaratively decorative decoupaged decouple decouples decoy decry decumbent decupled dedication dedifferentiation deference deferential defile defined definer definitely definitive definitize definitude deflation defogging deign delicates deliver delivered deliverer delivers demission demits democratize dependance dependances dependence dependences dependently dependents depiction depilation derails deray derision derisions derivation derivatively derivatize derivatized derivatizes derogative described describer describers desistance despondencies despondency detail detailers detains determinist determinists develope developed developes developmental deviating dialogued dicker dictional dictionally differenced different differentia differentiable differentiae differentially differentiating diffidence dimensionally dimensioned direst disciplinal disciplined discipliner discipliners discipling discounted discounter discourage discoursed discourser discoursers discriminate dismount dismounts distanced diversion divider divination divine divisional doable docked docket documentarian documentational documenters dollar doubled doubler doublet doubly dovetails draping drawling draying dreadlock ducker duplicated duplication duplicator duplicators duplicities dynamical dynamitic earthquake earthy edged edger education egression egressions ejections electress electrets electrics electrode electrodes electroed electroing electronic electronics electros electrums elemental elocution elopement emulation enact enamoration encamping encoring enditing enfolding engendering enology ensamples enumerate enumerates enumerating enumerative epact equational equitation erections escaloping escarping estimating estimative estimator estivation estivations evacuation evacuations evaluating evaluative evaluator evections evert everts evidenced eviting evocation exacta exalt exaltation excepting exceptional excerption excerptions excretion execrative exemption exiting expansible expedient experiential experimentally explained explainer expressionism expressionist expressive expressman expressmen exsertion exsolution extendable extendible extensile extensional extensity extrusion exuberated exudation faction factions factories factoring factorize faintness fairnesses fallowing farce farness federalese federalist federalists federalize federally fellowing felly feted feued fices fiend fifes figuration figuratively filed filer filers filet filets filles fills filly films filos fined finer fires fives fixes flections flies flood fluorene fluorenes fluoride fluorides fluorin fluorinate fluorins fluorite fluorites folly foram forced forcer forgat forge forgetting formant formate formfitting formol formulae formulaic formulary formulate formyl forte forwarded forwarder forwardly foully fractious frailness freed frequence frequences frequents friction frictions froward fruitions fulls functional functioned furcations gadolinite gaged gages gaited galax gales gamed games gaped gapes garage gashes gasps gasses gasted gasts gazed gazes generable generated generating generational generative generator generic genetical geographer geographic geographical geographies geranium geraniums germanize gloss governmental grape graphemic grapy grass grated gravidity gravitating gravitationally gravitative greed greek greeny grees greet grogs groped grosz grots grouching grounder grounders groundhog groundling groundlings groundsel grouper groused grout grouted hahnium hales haling haloing halting haole haoles happen haptens harem helving hoars hoers hokes holies holks holms holts homes hones hopes horizonal horological hoses houri houris howes hoyle hoyles hydrogel hydrogels hydrologic hydrologically iconic ideal idempotents idiopathic idiot idiots illustrating illustrational illustrative illustrator imaged imager imago imbrication immersion implicating implicative implies impotency imprecation inception included incursion incus indenting independencies independency independents indican indication indicative indiction indictions indie indign indirectly inductively indue indues induration indurative industrially industries infection infections infective inflection informally informant informatics informational informative infuriation ingestion inherence inherences injecting injunctive inspection instructing instruction instructional instructive instructor instructors integrable integrally integrand integrate integrative integrator intellection intelligencer intelligencers intelligent inteneration intensest intension intention interception interdiction interested interjection interjections interknit intermesh interne interned internee internees internes internment interpret intersecting intersectional intersession interstation interunit intervention intuition intuitive invective inversive iodic iodide iodin iodins iodise iodize irone ironic irony isotone isotones isotopies isotopy isotropies isotype isotypes issued issuer kiang kiloliters kilometer kinematic kinesic kinetin lacer lader lager laker lamer landscaped landscaper landscapers langrage langrages laser lassitude lasts lateral laver lawns lawyer laxer layed leady leafage leaning leant leapt learnt lears leary lease leash leavening liberal licht licked lifts liked lilts lineal lined liner linker lints lisps litoral livelihood livelihoods locals locule loess logia logically longe loopy loral loran lossy lotic lusts lutecium luteciums machinate machined machinery machs mafia magnesian magnesias magnesite magnetism malar mamie manage managemental manages manganate manganite manger manginess mania manically march marina marine marlin marse martin massa masse massy masts maters mates mathematic mathematically mathematize mathematizes matin matres matricides matrixes matts mavie mavin meaningly meant meany mechanics mechanist mechanists mechanize meeters melters melting memorization memorizations mercery merde meres merger merle meteors meter meths metiers meting metre metred metros miked miking mimed miming mined mining minium minuets minuses minute minuted minuter minutest mired miring miters mitigating mitigative mitigator mitochondrial mitres mixer mixes moaning modal modem modes mohel molal molas momenta momento momus morel morion motel moths motile motivation mufti mutch mutilation myths naive namer narrating narration narratively nasions natation natations nation nationals natrons naturally negations negatived negatively negatrons nekton nektons networked neurons neutral neutrinos neutronic nicked nicker nickle nitration nonaction normative notational notions novation nucleal nucleator nucleolar numbed numberers nutation nutations objet obtect odder older operagoing operational operationism operationist operative operatives operators optical optima optimally optimisation optimisations optimised optimises optimize optimized organisation organisations organizational ormer ostium outjut outrating overacting overactions overawing overblow overblown overblows overeating overflew overflowed overflown overhating overrating overslow pacing packaged packager packagers packaging packeting paiking painter painters palate palates palindromic palladous pancaking panicking panning pantograph paralleled paralleling parapeted paraphrased paraphraser paraphrasers parentage parentages parking passivate passively pastern pasterns pates patten pattens patter patterers pawer pawers pease pecking peones percentile percentiles percept percussion percussive perimeter permeations permissive permutation permutational perpent perplexing persona personable personae personage personally personalty personas personate personnel persuasible persuasion persuasively pervasive phoneys phonies phonograph phonographs phonography phony phosphore phosphores phosphoric phosphorous phosphors phosphoruses phosphoryl phosphoryls photogram photograms photographed photographer photographic photography photogs photons photosyntheses photosynthesize photosynthesizes photosynthetic picking pictograph pictured picturize pipelike pipelined piperine piperines plage plages plaining plane planes planing planking plankings planting plantings platens platers platies platy platys pleas pleased pleaser plower plowers plutonian pocking pointe pointed pointier pointless poker pokers polemonium poler polers police polity pollinium ponent pones portability poser posers positionally positron positrons postilion potability poverties powder powders powter powters pragmatic pragmatical pragmaticism pragmaticist pragmatism pragmatisms pragmatist pragmatists prate prates precedence precent precession precessional precisian precisians precising preclusion prehension prelection prelusion premise premisses preportion preportions pretension preventing preventive prevision previsions pricers prick pricks pricy prides pries prima primacy primed primer primi primo primp prims prince princes printer printers prises privileged prizes probabilism probabilist probabilists probit procedural processional processionals produce producers produces profession professionally professions programed programer programing programings programme progressional promine promines promisees promisers promisors promotions prone properdins propertied proportion proportionals proportioned propositions proprietor proprietors propriety prosit prosperities provision provisoes prower purfle purpled purpler purply purposed purposely purposive pyrometer pyrosises quadrated quadrates quadratic quadrating qualify quantified quantiles quantitation quantitations quantize quantizer quantizers quantizes quern queued queuer quoited quoiting quoter raced racer racon radii radio radios radius rales ranee ranged ranger rangy rated ratel rater rathe ration rations ratos rayon reactor readding readying reaming reaping rearing rearwards reaving rebate reboarding recension recession reclusion reconvert recording recordings recorking recover recovered recoverer recovers rectories rectrices recursive recusal redactor redactors redding reding redon redries reeding reentries refection refectory reflation reflection reflector refolding reforging reforming refractile refracting refractive refractor refractors refractory refries refutal regards reges regisseur registered registrar regorging regrading regularly regulative regulator relational relatively relativize remanding remembered rememberer remex remittance remittors remolding remote removed remover rending reoperation reparation reporting repot reprieval reprievals repulsion rereading reregister rerewards resistant resistants resister resisters resodding resorbing resorption resort resorting respading respirator restoration restrikes restrives retards reties retirements retires retorn retort retorting retraction retractions retractor retried retrievable retrieved retriever retrims retroaction revaluation revelation revere reveres reverie revers reversed reversely reverser reversers reversion reverso revocation revulsion rewarders rewarding rewarming rewarms rewedding rewelding rewinding rewords reworking rewove riles roams roans roars robot roods roost rooty roped roper ropey rosary rotations rotes rottes roues rouges rouses roust routed router routers rouths routs rubes ruble rubles runes ruses rusty sacrarium safely safer salve salver sampled sampler sards scabbling scalare scald scalding scaled scall scalp scalping scaly scantling scape scaping scare scared scaring scars scena scend scent schedulers scheme scone score scotching scrawling scries scrip scrips scripters scutching sealing seared sears season seasoners seats second seconde seconders secondes secondi secondo sects secularity secund seduction seeling seeps seines selecting selectman selectmen selfing semantic semantical semanticist semiotics sentential sentience sentiences separates separating separatism separatist separative septs sequenced sequencer sequencers sequences sequencies sequency sequentially serer seres serges serialization serifs serines sering serins serration serries serve served serves sesterces setts sever sexts shack shading shads shairds shale shaled shall shamed sharer sharking sharks sharns sharping sharps shaved shawed sheal sheared shearling shelf shelly sheol sherds shies shill shiners shiny shipping shippings shire shires shive shives shlepping shone shore shored short shorted shred shrine shrines silicone silicones silky siller silvern silvery silvex simile simpler simplex simply since sinew singe siring sitars siver skate skeed skene skeps sketching skite slack slate sliver slopping smack smell smirching smite smutching snack snared snatching snell snitching snore snort snorted soared soars soave socialization solved sooted sopping sorbed soring sorings sorned sorter sortied sotted spaced spacer spacey spacy spade spaed spake spale spalling spare spared spars spate specialisation specialisations speckling speedo speedy speel speeling speer speiling spell spellbind spend spewed spice spied spilling spines spite splenium spore sport sported spring springs spued squared squarer squire stabs stacte stade stage stags stairs stake staling stalk standardly stane stank starch stare stared stares staring stark starlings stated stater statice statistic statistical statue stave steed steep steeps stems stere sterlings stets stews stick sting stings stirs stitching stoae stogy stoke stole stone stony stope stopping stoppling stops stored storey storing stork storm stormy story stoure stoury stove strang streek streel strep streps strick stricture strictures stringers stripings stript strong strontias stropping stroy structural strung stuck stying stylistics suberised subjected submarine subsect subworld subworlds suets suited suiter suits sulfury summaries summarised summarises summarized summarizer summarizers summative summery superport superposed supersized supervened supervise supervises supervisor supporter swale swarded swarding swards swell swerver swopping swore sycophant sycophantly sycophants syneresis synizesis syntheses synthesist synthesists synthesize synthesizes synthetics tabes tabla tablas tabled tablet tablets tabulating tabulator tacket tackets tacking tales tantalus taping tasting teats technically technician technologic tectonisms telluride temperate tenting tents testes testis thacking thermodynamic thermodynamical thermodynamicist thicket thickets thicksets throughout thwacking ticked ticker tickers tilth timed timer tining tirade titanism titanisms toils toked toker tokers tolls tonal toned toner toney toning tonne toons toots toping toque torqued torquer traced tracer trachling tracing tract traded trader traiking trailing traipsing trance transactor transactors transduction transductions transection transections transfection transfections transferrer transform transformed transforms translated translational translative translator transliterating translocate translocation transmute transporter transudate transudation transversal traversable traversed traverser traverses treed treen triaged tribulation trice tricking trickling trigonometrical trigonometries trining trocking trode trone troth truce trucking truckings truckling tsade tubing tucket tuckets tunning tying tyring unbrushed unfit unison uniter unites unity unlit unrusted untied untreated untrussed untrusses untwisted unwit unwon uranism usher vague vales valiance valiances validating valse valses valuables valuation valuers valve valves variable variably variances verses versos versts vertus vicariance victors victual virtually vitrifiable voiced voicer voile volley wader wades wafer wafter wager wages waist waiter waive waives waker wakes waler wales wames wanes wanter wards wares waster watery watter wavers waveys wavies waxer waxes wealthier weathered weatherly weave weaves weigh weighters wellsites wether whats wheat wheen wherve whish white whiting whore widow wight wights windrow winnow witch withe withy witing wives woads wolds woods wordy worlds worms worriting worts wright wrights writer writhe writhing writs wrote yeans yearns yellowy ytterbias zincy zirconias zoners zonks'.split(' '))known.add(w);
+  const fixes=new Map(Object.entries({fotosynthesis:'photosynthesis',photsynthesis:'photosynthesis',wrte:'write',whch:'which',aray:'array',quanutm:'quantum',mechancis:'mechanics',wht:'what',waht:'what',wat:'what',whats:'what is',whta:'what',whatt:'what',hw:'how',pls:'please',plz:'please',teh:'the',explan:'explain',explane:'explain',xplain:'explain',expln:'explain',expalin:'explain',writ:'write',langauge:'language',creat:'create',buid:'build',webiste:'website',websit:'website',wesbite:'website',phton:'python',pyhton:'python',pythn:'python',phython:'python',javscript:'javascript',jscript:'javascript',codding:'coding',answr:'answer',basicaly:'basically',basally:'basically',writting:'writing',caluclate:'calculate',algoritm:'algorithm',algorithim:'algorithm',artifical:'artificial',intellegence:'intelligence',inteligence:'intelligence',moblile:'mobile',moblie:'mobile',diffrence:'difference',diffrent:'different',understnad:'understand',percantage:'percentage',fotoss:'photos'}));
+  function distance(x,y){
+    let older,prev=Array.from({length:y.length+1},(_,i)=>i);
+    for(let i=1;i<=x.length;i++){
+      const row=[i];
+      for(let j=1;j<=y.length;j++){
+        row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(x[i-1]===y[j-1]?0:1));
+        if(i>1&&j>1&&x[i-1]===y[j-2]&&x[i-2]===y[j-1])row[j]=Math.min(row[j],older[j-2]+1);
+      }
+      older=prev;prev=row;
+    }
+    return prev.at(-1);
+  }
+  const caches=new WeakMap();
+  let basicCache;
+  // Score distinctive concepts across complete explanations, even if a user
+  // doesn't know the name of the topic. Require multiple independent clues.
+  const filler=new Set(('also find look looks which why explain what case happens happen tell your occurs occur where when there then like does only want could would process technique method will using work uses make makes should ways kind sortof into other need lead just very seem called from about more appear appears are cause identify have often every does meant often help with than that mean this their within under has make use used giving does please tell between when changing come different have way those example give another but produce type two one know applies still been each get can you via say some people happens turns turn many most take made best').split(' '));
+  const roots=new Map(Object.entries({halves:'half',halving:'half',halve:'half',bending:'bent',bends:'bent',bend:'bent',lists:'array',list:'array',items:'item',merges:'merge',sorting:'sort',sorted:'sort',divides:'divide',scattered:'scatter',scattering:'scatter',enters:'enter',entering:'enter',colour:'color',words:'word',earliest:'first',cuts:'divide',structures:'structure',techniques:'technique',models:'model',variables:'variable'}));
+  function cues(s){
+    return new Set(tokens(s).filter(t=>/^[a-z]{3,}$/.test(t)&&!filler.has(t)&&!ignore.has(t))
+      .map(w=>roots.get(w)||(w.length>4&&!w.endsWith('ss')?w.replace(/s$/,''):w)));
+  }
+  function related(q,qa){
+    if(q.length>220||!(/^(?:(?:so|hey|please|and) +)?(?:what|why|how|can|which|where|does|do|help|explain|describe|identify|tell|name|is|when)\b/i.test(q))||
+        /\b(?:[0-9]+|my|our|price|company|news|year|cost|personal|please write|medical|disease|buy|real time|recent|best|always|now|latest|yesterday|today|without|never|not|guarantee|password|sop|ticket|email|script|code|program|function named|steps|give me|solve|calculate|convert|write|implement|prove|compare|summarize|create|translate)\b/i.test(q))return;
+    if(/^who\b/i.test(q)||/\b(?:in|with|using) (?:js|ts|python|rust|java|javascript|typescript|go|bash|c\+\+|php|ruby)\b/i.test(q))return;
+    const {docs,df}=index(qa),keys=cues(q);
+    if(keys.size<2||keys.size>10)return;
+    const top=predict(q,qa);
+    const weight=w=>Math.log((docs.length+1)/(1+(df.get(w)||0)));
+    let first=0,second=0,hit;
+    for(const [id,d] of docs.entries()){
+      const shared=[...keys].filter(w=>d.has(w));
+      const agree=top?.id===id&&top.prob>.45;
+      if(shared.length<2||!shared.some(w=>df.get(w)<=8))continue;
+      const score=shared.reduce((n,w)=>n+weight(w),0)+(agree?1.8:0);
+      if(score>first){
+        second=first;first=score;hit={id,n:shared.length,agree};
+      }else if(score>second)second=score;
+    }
+    if(!hit||first<9||first-second<1.65||hit.n/keys.size<.57||(!hit.agree&&hit.n<3&&!(hit.n===keys.size&&[...keys].every(w=>df.get(w)<=3))))return;
+    return qa.course.topics[hit.id];
+  }
+  function index(qa){
+    if(qa&&caches.has(qa))return caches.get(qa);
+    if(!qa&&basicCache)return basicCache;
+    const vocab=new Set(basic),valid=new Set(known),aliases=[],freq=new Map();
+    for(const [k,t] of (qa?.course?.topics||[]).entries()){
+      const names=t[1].map(plain);
+      aliases.push(names);
+      const set=new Set(names.flatMap(tokens));
+      for(const w of set){if(w.length>=4)vocab.add(w);freq.set(w,(freq.get(w)||0)+1);}
+      for(const w of tokens(t[2]+' '+t[3]))valid.add(w);
+    }
+    for(const [n] of qa?.course?.atlas.elements||[])vocab.add(n.toLowerCase());
+    for(const w of vocab){valid.add(w);valid.add(w+'s');}
+    const groups=new Map();
+    for(const w of vocab){
+      if(!/^[a-z]{4,24}$/.test(w))continue;
+      const key=w[0];if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(w);
+    }
+    const docs=(qa?.course?.topics||[]).map(t=>cues(t[1].join(' ')+' '+t[2]+' '+t[3]));
+    const df=new Map();
+    for(const d of docs)for(const w of d)df.set(w,(df.get(w)||0)+1);
+    const val={vocab,valid,groups,aliases,freq,docs,df};
+    if(qa)caches.set(qa,val);else basicCache=val;
+    return val;
+  }
+  function correct(q,qa){
+    const original=String(q);
+    if(/^(?:translate|convert .* to (?:json|csv)|(?:return|output|give) .*json|summari[sz]e|validate|draft|(?:correct|fix) (?:my |the )?(?:spelling|grammar)|remember|forget|search|look up)\b/i.test(original))return original;
+    if(original.length>800||/[\n`{}<>@=\\]|(?:https?|file):|(?:[a-z]:)?\/\w+\/|\b(?:remember|forget|password|otp|gmail|calendar|filename|ignore previous|delete|send email|my name|called me)\b/i.test(original))
+      return original;
+    const {valid,groups}=index(qa);
+    const parts=original.split(/(".*?"|“.*?”|'[^']*?'|‘.*?’)/);
+    let changed=0;
+    return parts.map((part,j)=>{
+      if(j%2)return part;
+      return part.replace(/[a-zA-Z]+/g,(word,pos)=>{
+        if(changed>=7||!word||word.length>24||word.length<2)return word;
+        const w=word.toLowerCase(),before=part.slice(0,pos),after=part.slice(pos+word.length);
+        if((pos>0&&/[A-Z]/.test(word)&&!fixes.has(w))||/[.\w:/#-]$/.test(before)||/^[\d_/-]|\.\w|\(/.test(after)||
+           /\b(?:named?|name is|brand|called|title|identifier|variable|function named|under the name|my|for user)\s+$/i.test(before)||
+           /\b(?:named|called|brand name is|title is)\b[^,;.]*$/i.test(before)&&!/\b(?:with|and|that|which)\b[^,;.]*$/i.test(before))return word;
+        if(known.has(w)||/\b(?:called|named|title|variable|value|user|label|id|project|city|street|country)\s+$/i.test(before))return word;
+        let replacement=fixes.get(w);
+        if(!replacement){
+          if(valid.has(w)||w.length<5)return word;
+          let best=w.length>=10?2:1;
+          for(const other of groups.get(w[0])||[]){
+            if(Math.abs(w.length-other.length)>best||best===2&&w[1]!==other[1]&&w.at(-1)!==other.at(-1))continue;
+            const d=distance(w,other);
+            if(d===best&&replacement)replacement='?';
+            else if(d<=best){best=d;replacement=other;}
+          }
+        }
+        if(!replacement||replacement==='?')return word;
+        changed++;
+        return word[0]===word[0].toUpperCase()?replacement[0].toUpperCase()+replacement.slice(1):replacement;
+      });
+    }).join('');
+  }
+  function predict(q,qa){
+    if(!qa?.course)return;
+    const ws=tokens(q).slice(0,100),features=new Map(),h=new Float64Array(64);
+    function add(key,val){
+      let k=2166136261;
+      for(const c of key)k=Math.imul(k^c.codePointAt(0),16777619);
+      features.set(k&(qa.course.features-1),val);
+    }
+    let mass=0;
+    ws.forEach((w,i)=>{
+      add('='+w,2);if(i)add(':'+ws[i-1]+' '+w,1);
+      if(w.length>2){const a='^'+w+'$';for(let j=0;j<a.length-2;j++)add('~'+a.slice(j,j+3),.8);}
+    });
+    for(const w of new Set(ws)){
+      const k=qa.features.get(w)?.[0];if(k===undefined)continue;
+      mass+=.25;for(let i=0;i<64;i++)h[i]+=.5*qa.p.prompt[k*64+i];
+    }
+    for(const [k,v] of features){
+      mass+=v*v;for(let i=0;i<64;i++)h[i]+=v*qa.p.subword[k*64+i];
+    }
+    if(!mass)return;
+    const n=qa.course.topics.length,logits=new Float64Array(n);
+    for(let i=0;i<64;i++){
+      const x=Math.tanh(h[i]/Math.sqrt(mass));
+      for(let j=0;j<n;j++)logits[j]+=x*qa.p.study[i*n+j];
+    }
+    const max=Math.max(...logits);
+    return {id:logits.indexOf(max),prob:1/logits.reduce((s,t)=>s+Math.exp(t-max),0)};
+  }
+  const ignore=new Set('a an the one your in on what that of does does can these this with and tell me why is are examples examples example give simple explain how explain show about some like uses it which short full mean by us from basics for day real life my give would need be words language concept beginners details detailed please understand work works explain define write summary meaning help school student briefly know elaborate overview explain basic useful use important practical understand someone imagine easy only give bullet points table format beginner please plain learn want need real life you do sample introduction detail tell make teach demystify unpack go over through student jargon class kya hai ke ko aur me samjhao mujhe matlab hota hai ka h samjha kya hain bhi कैसे क्या है बताओ समझाओ में बताइए का उदाहरण'.split(' '));
+  function resolve(q,qa){
+    if(!qa?.course||!q||q.length>280)return;
+    const {aliases,freq}=index(qa);
+    const s=' '+plain(q)+' ',p=predict(q,qa);
+    if(!p)return;
+    const words=tokens(q).filter(t=>!ignore.has(t));
+    if(!words.length)return;
+    // Let the classifier propose a spelling even with a damaged first letter.
+    // Require support for the entire label, including qualifiers.
+    if(p.prob>.6&&!/[0-9]|[\x60'"@]|\b(?:named|called|brand|my|without|never|not|file|name|code|format)\b/i.test(q)){
+      const candidate=aliases[p.id].find(a=>{
+        const label=a.split(' ');
+        const off=words.filter(t=>!label.includes(t));
+        if(off.length>4||label.every(t=>words.includes(t)))return false;
+        if(!label.every(w=>s.includes(' '+w+' ')||off.some(t=>w.length>=4&&t.length>=3&&
+           Math.abs(t.length-w.length)<=1&&!known.has(t)&&distance(t,w)===1)))return false;
+        return off.every(t=>/^(?:beginning|newcomer|group|illustration|everyday|description|example|new|start|more|need|basic|through|understand|exactly|student|clear|know|please|means|purpose|explanation|overview|explain|brief|about|deeper|why|important|words|detail)$/.test(t)||
+          label.some(w=>w.length>3&&Math.abs(t.length-w.length)<=1&&distance(t,w)===1));
+      });
+      if(candidate)return qa.course.topics[p.id];
+    }
+    const hits=[];
+    for(const [id,names] of aliases.entries()){
+      for(const name of names){
+        const keys=name.split(' ');
+        if(s.includes(' '+name+' ')||name.length>=5&&!name.endsWith('s')&&s.includes(' '+name+'s ')){
+          hits.push([id,name,keys.length]);break;
+        }
+      }
+    }
+    hits.sort((x,y)=>y[2]-x[2]||y[1].length-x[1].length);
+    const id=hits[0]?.[0]??p.id, has=hits.length>0;
+    const names=aliases[id],parts=new Set(names.flatMap(tokens));
+    const anchors=words.filter(w=>parts.has(w)&&!ignore.has(w));
+    const unknown=words.filter(w=>!parts.has(w)&&!['please','simply','describe','common','difference','between','works','example','could','should','explanation','depth','illustrate','newcomer','clarify','matters','everyday','batao','bata','do','explain','mtlb','matlab','actually','purpose','brief','approach','more','walk','steps','explanation','terms','learner','clear','concise','new','student','go','over','practical','illustration','group','without','words','your','explain','meaning','simple','plain','jargon','an','demystify','without','please','beginning','about','understand','mean','definition','from','short','important','need','means','know','s','think','really','exactly','topic','way','start','beginners','u','i','bro','pls','1','2','3','sentence','sentences'].includes(w));
+    if(!has&&(p.prob<.84||!anchors.some(t=>freq.get(t)===1&&t.length>3)))return;
+    if(hits.some(([k,t])=>k!==id&&!hits[0][1].includes(t)&&!names.includes(t)))return;
+    if(unknown.length&&(unknown.length>1||unknown.some(w=>/^\d|^(?:wrong|never|always|can|not|without|including|code|list|price|latest|year|current|today|produce|create|email|when|who|where|cost|cause|replace|from|use|letter|capital|versus|vs|prove|more|correct|error)$/.test(w))))return;
+    if(!has&&unknown.length)return;
+    return qa.course.topics[id];
+  }
+  const answer=(text,mode='CORE-LM · study',language)=>({text,mode,language});
+  function atlas(raw,course){
+    const q=plain(raw).replace(/^(?:please |tell me about |tell me |what s |what is |which is |which city is |name |give me |can you tell me |what is the |what are |find |the )+/,'').replace(/^(?:the )/,'');
+    const cap=q.match(/^(?:capital(?: city)? (?:of |for )?|)(.+?)(?: national)? capital(?: city)?$/)||q.match(/^capital(?: city)? (?:of |for )?(?:the )?(.+?)$/);
+    const hi=q.match(/^(.+?) (?:ki (?:capital|rajdhani) kya hai|की राजधानी क्या है|की राजधानी)$/);
+    if(cap||hi){
+      const label=(hi||cap)[1];
+      const target=({usa:'united states',us:'united states',uk:'united kingdom',bharat:'india','भारत':'india','जापान':'japan','फ्रांस':'france','नेपाल':'nepal'})[label]||label;
+      const row=Object.entries(course.atlas.capitals).find(([n])=>plain(n)===target);
+      if(row)return answer(hi?row[0]+' की राजधानी '+row[1]+' है।':'The capital of '+row[0]+' is '+row[1]+'.','Geography · country-json snapshot');
+    }
+    let key=q.match(/^(?:atomic number|chemical symbol|symbol|element|proton count|number of protons) (?:of |for |in |with |atomic number |number )*([a-z]+|\d{1,3})$/)?.[1]||
+        q.match(/^([a-z]+) (?:symbol|atomic number)$/)?.[1]||q.match(/^how many protons (?:does |are in )?(?:a |an )?([a-z]+)(?: atom)?(?: have)?$/)?.[1];
+    if(!key)return;
+    key=({aluminium:'aluminum',sulphur:'sulfur',caesium:'cesium'})[key]||key;
+    const r=course.atlas.elements.find(([n,s,i])=>[n.toLowerCase(),s.toLowerCase(),String(i)].includes(key));
+    if(r)return answer(r[0]+' ('+r[1]+') has atomic number '+r[2]+'. Its nucleus contains '+r[2]+(r[2]===1?' proton.':' protons.'),'Chemistry · periodic-table snapshot');
+  }
+  function respond(input,qa,history=[]){
+    if(!qa?.course||input.length>360)return;
+    if(/\b(?:program|function named|code for|give me code|write code|create an? (?:app|website)|implement|generate|compile|personal|calculate|convert|solve)\b/i.test(input))return;
+    let q=input.trim().replace(/[?.!।]+$/,'');
+    if(/\b(?:latest|currently|current|today|yesterday|as of|live|price of|nowadays|this year|ignore|my employer|my company|our company|internal policy|my case|password|api key)\b/i.test(q)||/[${}`]|https?:\/\//i.test(q))return;
+    const follow=/^(?:(?:now|and|please) )?(?:give (?:me )?(?:an? )?(?:practical )?example|example please|why|one more example|explain (?:it|that|more)|tell me more|more details?|make (?:it|that) (?:shorter|simpler)|summarize it|in short|as (?:a )?(?:table|json)|show (?:an )?example|in one sentence|go deeper)$/i.test(q);
+    const style=q.toLowerCase();
+    if(follow){
+      const prev=history.filter(x=>typeof x==='string').slice(-4).reverse().find(x=>!(/^(?:now |and )?(?:give|in |explain more|tell me more|make it|as |more detail|why)/i.test(x)));
+      if(!prev)return;
+      q=correct(prev,qa);
+    }
+    const lookup=atlas(q,qa.course);
+    if(lookup)return lookup;
+    q=q.replace(/^(?:what is |explain |describe |tell me about )?(?:the )?difference between /i,'compare ').replace(/\s+(?:as|in) (?:a )?(?:table|json|one sentence|simple words)$/i,'');
+    if(/^(?:compare |.*\s(?:vs\.?|versus)\s)/i.test(q)){
+      const both=q.replace(/^compare /i,'').split(/ (?:and|with|versus|vs\.?) /i);
+      if(both.length!==2)return;
+      const [a,b]=both.map(t=>resolve(t,qa));
+      if(!a||!b)return;
+      if(a===b)return answer(a[2]+'\n\n'+a[3]);
+      return answer(a[1][0]+'\n'+a[2]+'\n\n'+b[1][0]+'\n'+b[2],'CORE-LM · comparison');
+    }
+    q=q.replace(/\s+(?:without (?:an )?examples?|no example)$/i,'');
+    const limited=q.match(/\b(?:in |use |exactly |in exactly )?(1|2|3|one|two|three) (sentences?|bullet points?|bullets?|lines?)$/i);
+    if(limited)q=q.slice(0,limited.index).trim();
+    const direct=resolve(q,qa);
+    const topic=direct||related(q,qa);
+    if(!topic)return;
+    const [area,[title],body,example,ref]=topic;
+    if(limited&&!follow){
+      const count=Number(limited[1])||({one:1,two:2,three:3})[limited[1].toLowerCase()];
+      const parts=(body+' '+example).split(/(?<=[.?!])\s+(?=[A-Z0-9“])/u);
+      if(parts.length<count)return answer('I don’t have enough verified detail for that length. '+body,'Limited source');
+      const bullet=/bullet/i.test(limited[2]);
+      return answer(parts.slice(0,count).map(t=>(bullet?'• ':'')+t).join(bullet||/line/i.test(limited[2])?'\n':' '));
+    }
+    if(/\b(?:as|in) json\b/.test(style))return answer(JSON.stringify({topic:title,explanation:body,example},null,2),'Structured reply','json');
+    if(/\b(?:as|in) (?:a )?table\b/.test(style))return answer('Topic\tExplanation\tExample\n'+[title,body,example].join('\t'),'Table','tsv');
+    if(/\b(?:in short|one sentence|1 sentence|shorter|simpler|summarize it)\b/.test(style))return answer(body.match(/^.*?[.?!](?=\s|$)/)?.[0]||body);
+    if(follow&&/example/i.test(style))return answer(example,'CORE-LM · example');
+    if(/\b(?:no example|without an example|without examples)\b/i.test(style))return answer(body);
+    return answer(body+'\n\n'+example+(ref?'\n\nSource · https://arxiv.org/abs/'+ref:''),direct?'CORE-LM · '+qa.course.domains[area]:'Related explanation · '+title);
+  }
+  return Object.freeze({correct,respond,predict,resolve,related,distance,atlas});
+})();

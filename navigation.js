@@ -5,16 +5,16 @@
   const routes=[
     ['New chat','new','ask assistant conversation start thread'],
     ['Universal search','search','find command palette ctrl k'],
-    ['General assistant','mode','everyday questions math patterns number sequences explanations','general'],
-    ['Writing assistant','mode','editing drafting wording','writing'],
-    ['Code assistant','mode','programming debugging technical reasoning','code'],
+    ['General assistant','mode','everyday questions math patterns number sequences explanations science school study courses world knowledge language spelling reasoning algebra conversions','general'],
+    ['Writing assistant','mode','editing drafting wording email summarization translation grammar documents','writing'],
+    ['Code assistant','mode','programming debugging technical reasoning schema csv json validation','code'],
     ['Core Code','code','coding developer programming tasks audit import export javascript python html css salesforce apex workspace'],
     ['Plugins','plugins','apps hub connected accounts new prompt plugin code review research brief'],
     ['More','more','extra menu tools options'],
     ['Projects','projects','folder local files directory open close project'],
     ['Recents','sessions','chat history recent sessions saved conversations'],
     ['Agent Studio','agents','create run edit agents project planner software engineer research analyst'],
-    ['Knowledge & Memory','memory','profile login lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
+    ['Knowledge & Memory','memory','profile account email phone login sign in sign out guest lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
     ['MCP Connections','mcp','servers model context protocol'],
     ['Starred','starred','favorites bookmarks star saved chats'],
     ['Runtime settings','settings','engines models browser inference status desktop core lm local legacy system'],
@@ -112,7 +112,7 @@
       }
       if(!rows.length){
         const empty=node('button',state.profile?(state.settings.history?'No recent chats':'Turn on chat saving'):'Save chats with a profile','nav-item empty-recent');
-        empty.onclick=()=>{drawer(false);if(state.profile)page('memory');else window.CoreMemoryUI.profile('create');};
+        empty.onclick=()=>{drawer(false);if(state.profile)page('memory');else if(window.CoreAccountUI)window.CoreAccountUI.open('create');else window.CoreMemoryUI.profile('create');};
         rows.push(empty);
       }
       recent.replaceChildren(...rows);update();
@@ -214,7 +214,7 @@
     $('#navFind').onclick=open;$('#navNew').onclick=chat;
     $('#navFolder').onclick=()=>{page('projects');$('#openProjectFromProjects').click();};
     $('#navProject').onclick=()=>page(folder?'code':'projects');
-    $('#navUnlock').onclick=()=>{drawer(false);window.CoreMemoryUI.profile('unlock');};
+    $('#navUnlock').onclick=()=>{drawer(false);if(window.CoreAccountUI)window.CoreAccountUI.open();else window.CoreMemoryUI.profile('unlock');};
     $('#lockQuick').onclick=()=>drawer(false);
     $('#navCollapse').onclick=()=>{hide();document.body.classList.add('compact-nav');$('#navExpand').focus();};
     $('#navExpand').onclick=()=>{document.body.classList.remove('compact-nav');$('#navCollapse').focus();};

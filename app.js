@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.14.0 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.15.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -69,7 +69,7 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM 0.14.0':'Browser engine';
+    $('#pulseModel').textContent=ready?'CORE-LM 0.15.0':'Browser engine';
     $('#pulseCaption').textContent=ready?'Three models verified on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.14.0 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.15.0 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -310,7 +310,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.14.0 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.15.0 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -435,12 +435,22 @@
     attachments.splice(0, sentAttachments.length);
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
-    let language=null,privateView=!!sentAttachments.length;
+    let language=null,privateView=!!sentAttachments.length,corrected=false;
     let ticket,transcript='',localFollowup=false,drawing=null,sitePlan=null,learned='';
     const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
     answer.setAttribute('dir','auto');
     try {
-      const connection=window.CoreConnections?.command(requestText);
+      const protectedReply=CoreWorkbench.policy(requestText,attachmentContext);
+      if(protectedReply){
+        window.CoreOnline?.forget();privateView=true;
+        displayBrowserReply(answer,protectedReply);
+        history.push({role:'assistant',content:'',private:true});
+        return;
+      }
+      // Resolve document requests before any string in their body can select a connector.
+      const localInput=!media&&(CoreWorkbench.validate(requestText)||CoreWorkbench.structured(requestText)||
+        CoreWorkbench.documents(requestText,attachmentContext)||CoreWorkbench.diagnostic(requestText)||CoreWorkbench.writing(requestText)||CoreWorkbench.translate(requestText));
+      const connection=!localInput&&window.CoreConnections?.command(requestText);
       if(connection){
         window.CoreImages?.forget();privateView=true;
         window.CoreOnline?.forget();
@@ -455,7 +465,17 @@
         try{ticket=await window.CoreProfile.begin(thread,message);}catch{saveError();}
         if(!current())return;
       }
+      if(localInput){
+        window.CoreOnline?.forget();
+        displayBrowserReply(answer,localInput);
+        if(!sentAttachments.length)transcript=localInput.text;
+        history.push({role:'assistant',content:'',private:true});
+        return;
+      }
       if(!sentAttachments.length&&inBrowser()&&!window.LessonEngine.secret.test(requestText)&&window.CoreLanguages){
+        const fixed=CoreStudy.correct(requestText);
+        corrected=fixed!==requestText;
+        requestText=fixed;
         // A complete local website brief can run while the first download is in flight.
         const localSite=!loaded&&window.CoreSites?.request(requestText);
         language=localSite?{question:requestText}:await window.CoreLanguages.prepare(requestText,!$('#includeProjectContext')?.checked);
@@ -465,6 +485,9 @@
           history.push({role:'assistant',content:'',private:true});return;
         }
         requestText=language.question;
+        if(!language.translated&&!language.localBrief&&requestText.length<=500&&language.intent?.corrected){
+          requestText=language.intent.corrected;corrected=true;
+        }
         const translatedConnection=window.CoreConnections.command(requestText);
         if(translatedConnection){
           privateView=true;answer.textContent='';
@@ -525,7 +548,7 @@
       const tool=async phase=>{
         if(!current())return true;
         const handled=await window.CoreOnline?.handle(requestText,{
-          phase,blocked:Boolean((language?.lang&&!language?.translated)||sentAttachments.length||$('#includeProjectContext')?.checked||remoteMode),
+          phase,study:language?.intent?.study,corrected,blocked:Boolean((language?.lang&&!language?.translated)||sentAttachments.length||$('#includeProjectContext')?.checked||remoteMode),
           el:answer,toast,current,record:text=>{transcript=text;}
         });
         if(!current())return true;
@@ -693,6 +716,10 @@
         if(!privateView)await window.CoreLanguages?.render(answer,language,current).catch(()=>{});
         if(current()){
           window.CoreVoice?.finish(answer,privateView);
+          if(corrected&&!privateView&&!language?.translated&&!language?.localBrief&&requestText.length<=240){
+            const interpretation=document.createElement('small');interpretation.className='site-hint';
+            interpretation.textContent='Read as “'+requestText+'”';answer.append(interpretation);
+          }
           if(learned){
             const hint=document.createElement('small');hint.className='site-hint';hint.textContent=learned;answer.append(hint);
           }
@@ -753,11 +780,14 @@
       return;
     }
     projectEntries = [];
-    for await (const [name, handle] of projectDirectoryHandle.entries()) {
+    const directory=projectDirectoryHandle;
+    for await (const [name, handle] of directory.entries()) {
+      if(directory!==projectDirectoryHandle)return;
       if (name.startsWith('.')) continue;
       projectEntries.push({name, handle, kind:handle.kind});
       if (projectEntries.length >= 300) break;
     }
+    if(directory!==projectDirectoryHandle)return;
     projectEntries.sort((a,b) => a.kind === b.kind ? a.name.localeCompare(b.name) : (a.kind === 'directory' ? -1 : 1));
     list.replaceChildren();
     if (!projectEntries.length) {
@@ -790,11 +820,13 @@
     await renderCodeDirectory();
   }
   async function openProjectFile(handle, name) {
+    const owner=window.CoreProfile.current();
     if (!isSupportedTextFile(name)) { toast('This file type is not enabled for editing.'); return; }
     try {
       const file = await handle.getFile();
       if (file.size > MAX_EDIT_FILE_BYTES) { toast('Files larger than 1 MB are not opened in the browser editor.'); return; }
       const text = await file.text();
+      if(owner!==window.CoreProfile.current())return;
       if (text.includes('\u0000')) { toast('Binary files cannot be opened in the code editor.'); return; }
       activeFileHandle = handle;
       activeFileName = name;
@@ -808,12 +840,14 @@
     } catch (error) { toast('Could not open file: ' + error.message); }
   }
   async function openProjectFolder() {
+    const owner=window.CoreProfile.current();
     if (!window.showDirectoryPicker) {
       toast('This Chrome browser does not support local project folders. Use the latest desktop Chrome version.');
       return;
     }
     try {
       const handle = await window.showDirectoryPicker({mode:'readwrite'});
+      if(owner!==window.CoreProfile.current())return;
       projectRootHandle = handle;
       projectDirectoryHandle = handle;
       projectDirectoryStack = [];
@@ -827,16 +861,21 @@
     }
   }
   async function saveProjectFile() {
+    const owner=window.CoreProfile.current();
     if (!activeFileHandle) return;
+    const handle=activeFileHandle,content=$('#codeEditor').value;
     const button = $('#saveCodeFileButton');
     button.disabled = true;
     try {
-      const permission = await activeFileHandle.queryPermission({mode:'readwrite'});
-      const granted = permission === 'granted' || await activeFileHandle.requestPermission({mode:'readwrite'}) === 'granted';
+      const permission = await handle.queryPermission({mode:'readwrite'});
+      const granted = permission === 'granted' || await handle.requestPermission({mode:'readwrite'}) === 'granted';
       if (!granted) throw new Error('Chrome did not grant write access to this file.');
-      const writable = await activeFileHandle.createWritable();
-      await writable.write($('#codeEditor').value);
+      if(owner!==window.CoreProfile.current()||activeFileHandle!==handle)return;
+      const writable = await handle.createWritable();
+      if(owner!==window.CoreProfile.current()||activeFileHandle!==handle){await writable.abort();return;}
+      await writable.write(content);
       await writable.close();
+      if(owner!==window.CoreProfile.current()||activeFileHandle!==handle)return;
       $('#codeSaveStatus').textContent = 'SAVED LOCALLY · ' + new Date().toLocaleTimeString();
       toast('Saved ' + activeFileName + ' to your selected project folder.');
     } catch (error) {
@@ -846,12 +885,12 @@
     }
     button.disabled = false;
   }
-  function closeProject() {
+  function closeProject(quiet=false) {
     projectRootHandle = null; projectDirectoryHandle = null; projectDirectoryStack = []; projectEntries = [];
     clearCodeEditor('Open a project folder to begin editing.');
     renderCodeDirectory();
     updateProjectHome(); indexedProjectFiles=[]; projectIndexReady=false; setProjectIntelEnabled(false); setProjectIntelStatus('Open a project folder, then select Index project.'); renderProjectIntel([]);
-    toast('Project closed in CORE AI. Your files were not changed.');
+    if(quiet!==true)toast('Project closed in CORE AI. Your files were not changed.');
   }
 
 
@@ -909,11 +948,14 @@
     }
   }
   async function indexProject() {
+    const owner=window.CoreProfile.current();
     if(!projectRootHandle) return;
     const button=$('#indexProjectButton'); button.disabled=true;
     setProjectIntelStatus('Indexing selected folder locally…');
     try {
-      indexedProjectFiles=await walkProjectFiles(projectRootHandle);
+      const entries=await walkProjectFiles(projectRootHandle);
+      if(owner!==window.CoreProfile.current())return;
+      indexedProjectFiles=entries;
       projectIndexReady=true;
       const limited=indexedProjectFiles.length>=PROJECT_MAX_FILES;
       setProjectIntelStatus(indexedProjectFiles.length+' supported text files indexed'+(limited?' (maximum scan reached)':'')+'. Files remain on this device.');
@@ -923,6 +965,7 @@
     finally { button.disabled=false; }
   }
   async function searchProject() {
+    const owner=window.CoreProfile.current();
     if(!projectIndexReady) { toast('Index the project first.'); return; }
     const query=$('#projectSearchInput').value.trim().toLocaleLowerCase();
     if(query.length<2) { toast('Enter at least two characters.'); return; }
@@ -944,10 +987,12 @@
         }
       } catch { /* inaccessible or changed file */ }
     }
+    if(owner!==window.CoreProfile.current())return;
     setProjectIntelStatus(matches+' matches in '+scanned+' scanned files'+(matches>results.length?' (showing first '+results.length+')':'.'));
     renderProjectIntel(results);
   }
   async function showProjectOverview() {
+    const owner=window.CoreProfile.current();
     if(!projectIndexReady) return;
     const counts={}, dirs={}; let bytes=0; const largest=[];
     for(const entry of indexedProjectFiles) {
@@ -964,10 +1009,12 @@
       {title:'Top-level folders',detail:Object.entries(dirs).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>k+' ('+v+')').join(' · ')},
       ...largest.slice(0,5).map(f=>({title:'Largest: '+f.path,detail:(f.size/1024).toFixed(1)+' KiB'}))
     ];
+    if(owner!==window.CoreProfile.current())return;
     setProjectIntelStatus('Overview calculated locally from the selected folder.');
     renderProjectIntel(results);
   }
   async function showFileSymbols() {
+    const owner=window.CoreProfile.current();
     if(!activeFileHandle) { toast('Open a source file first.'); return; }
     try {
       const file=await activeFileHandle.getFile();
@@ -987,6 +1034,7 @@
         if((m=line.match(/\b(TODO|FIXME|HACK|XXX)\b[:\s-]*(.*)/i))) symbols.push({name:m[1].toUpperCase()+(m[2]?': '+m[2].trim().slice(0,70):''),kind:'note',line:index+1});
       });
       const items=symbols.slice(0,300).map(s=>({title:s.kind.toUpperCase()+' · '+s.name,detail:'Line '+s.line}));
+      if(owner!==window.CoreProfile.current())return;
       setProjectIntelStatus(symbols.length+' symbols and code notes found in '+activeFileName+'.');
       renderProjectIntel(items);
     } catch(error) { setProjectIntelStatus('Outline unavailable: '+error.message); }
@@ -1177,7 +1225,10 @@
   });
   updateModeUi();
   renderAttachments();
-  document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
+  document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => {
+    if(b.id==='navProfile'&&!window.CoreProfile.view().profile&&window.CoreAccountUI){drawer(false);window.CoreAccountUI.open();return;}
+    setPage(b.dataset.page);
+  }));
   $$('[data-prompt]').forEach(b => b.addEventListener('click', () => { $('#promptInput').value = b.dataset.prompt || ''; $('#promptInput').focus(); }));
   $('#sendButton').addEventListener('click', () => send('#promptInput'));
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
@@ -1239,7 +1290,13 @@
     $('#researchOutput').textContent=''; $('#researchInput').value='';
     $('#attachmentInput').value='';
     updateRemoteUi();resetConnection();
-    // Project editors are independent. Do not close or discard unsaved edits.
+    // Project handles, searches and drafts belong only to this unlocked session.
+    if(projectRootHandle||activeFileHandle)closeProject(true);
+    if($('#projectSearchInput'))$('#projectSearchInput').value='';
+    if($('#includeProjectContext'))$('#includeProjectContext').checked=false;
+    $('#projectIntelResults')?.replaceChildren();
+    if($('#remoteTokenInput'))$('#remoteTokenInput').value='';
+    setPage('command');
     const agentOutput=$('#wm-agent-output');if(agentOutput)agentOutput.textContent='';
     if(!busy)checkRuntime(false);
   });

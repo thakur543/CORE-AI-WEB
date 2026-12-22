@@ -1,10 +1,36 @@
-# CORE AI Web 0.14.0
+# CORE AI Web 0.15.0
 
-## Changes in 0.14.0
+## Changes in 0.15.0
+
+### Choose where to keep your work
+
+1. Choose **Use as guest** to keep chats, memory, custom agents, plugins and server definitions in this page’s memory. Closing or reloading the tab, switching to a private account, ending the session or a 15-minute idle lock clears that guest workspace. On a shared device, end your guest session before handing it to anyone. Any person using an already-open session can read the screen.
+2. Choose **Create a local account** for private storage. Select email or phone, use a unique passphrase of at least 12 characters and select **Allow device storage**. Local email addresses and international phone numbers are usernames. The passphrase protects the data and cannot be reset. This does not verify ownership of an address or phone.
+3. Return to the same site in the same browser profile on the same device. Choose **Sign in** with the same method and credentials. You must allow storage before CORE AI opens your records. Your browser may grant or decline persistent status silently. For another device, take an encrypted backup in **More → Knowledge & Memory**, then select **Restore backup** on the destination. The local launcher and GitHub Pages use different storage.
+4. Already have a named profile? Select **Use profile name** to unlock it. Restore older encrypted backups in **Knowledge & Memory → Restore profile**. Use the lock icon to sign out. Save edits before locking because project handles and unsaved editor text are cleared.
+
+### New study and calculation tools
+
+Try `explane photosythesis in two sentences`, then `give me an example`. Ask `Why does a straw look bent in water?` to search by clues. Try `What is 7/12 - 2/9?`, `solve 5x - 4 = 2x + 8`, `convert 7.5 miles to km` or `write a Rust function named locate for binary search`. For supplied text try `Compare: Source 1: 14 parcels arrived.` with `Source 2: 18 parcels arrived.` on the next line.
+
+Spelling correction uses a limited vocabulary. Check the **Read as** hint. The system tries to leave code, names, URLs and quoted text intact. It can still misunderstand a legitimate word. Document answers are extracts from the supplied text. Check the cited sentences. Only a subset of arithmetic, code, translation and schema tasks is supported.
+
+### Optional provider setup for the site owner
+
+The shipped configuration leaves external sign-in off. Local accounts and guest mode work independently. Verified email and SMS, Google and GitHub use **Supabase Auth** for identity only. CORE AI has no cloud table or sync path for chats. The existing Google plugin for mail and calendar is separate.
+
+1. Set up a project under your own account. In Auth URL Configuration set the canonical site URL and allow the exact return URL `https://thakur543.github.io/CORE-AI-WEB/`. Add separately trusted local URLs if needed. The return uses the current path, so use the canonical trailing slash.
+2. Follow the [Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [GitHub](https://supabase.com/docs/guides/auth/social-sign-in/auth-github) setup guides. Register the project's `https://<project-ref>.supabase.co/auth/v1/callback` with both providers. Keep client secrets in the provider dashboard.
+3. Enable [email codes](https://supabase.com/docs/guides/auth/auth-email-passwordless) and include `{{ .Token }}` in the email template. Configure production mail delivery. For [phone codes](https://supabase.com/docs/guides/auth/phone-login), enable an SMS provider, configure limits and test with designated test numbers first. SMS and mail delivery may incur charges.
+4. In `auth-config.js` set `url` to the project's HTTPS origin without a trailing slash and `publishableKey` to its public `sb_publishable_` key. Never commit a secret or service-role key. Review rate limits, provider consent and abuse protection before public use. Rebuild the private file manifest when changing a verified local package.
+5. Test all four methods, invalid codes and cancelled sign-ins in a staging deployment. A verified identity needs a separate local passphrase. Each verified project user ID identifies one encrypted account per browser. A local username with the same address remains a separate account. Linked provider identities share the same project user ID only when linked at the provider. Switching back to a previous login method restores access to the corresponding records.
+
+The browser performs OAuth code exchange using PKCE and verifies the access token with the project. It discards the returned credentials after verification. A short-lived verifier is stored only for the redirect. Local passphrases, chats and backup contents are excluded from these requests. Signing out of CORE AI locks local records. Your sign-in provider may still have a session in that browser.
+
+### Workspace
+
 
 **Find your work.** Start with New chat, Universal search, Core Code or Plugins. Hover over More, tap it or use the right arrow to open the side panel. Use the plus beside Projects to pick a local folder on supported browsers. Recents shows one row per conversation, ordered by the last message. Use Ctrl+K or ⌘K to search both sides of conversations, your open project name, tools and settings. The query stays in this tab. Search results only include the current guest session or unlocked profile.
-
-**Save chats on your device.** Select the profile area at the bottom and create a private profile before starting your first saved chat. On a shared device, each person needs their own name and passphrase. Lock before handing over the device. Browsers with BroadcastChannel support also lock other open profiles on this origin when you switch people. Guest history exists only in this tab and clears on reload, session end, idle timeout or profile change. Guest chats never move into a private profile. Private conversations use encrypted browser storage on this device. Back up your profile before clearing site data.
 
 **Pattern reasoning.** Try “What comes next in 1, 4, 9, 16?” and “next two”. The local solver checks proposed steps against the sequence, explains its assumption and asks for another term when no supported rule fits. Other rules could fit the same examples. The classifier now has a sequence class and more photo examples.
 
@@ -48,9 +74,11 @@ The built-in illustrator draws streets, cities, forests, deserts, mountains, oce
 
 ### What changed in CORE-LM
 
-The same browser answer checkpoint grew from 734,144 to 928,256 parameters. The intent classifier continued from its existing weights for 100 optimization steps on 9,031 authored and generated prompt variations. These include 1,820 labelled image scene prompts. The model now has 7,461 prompt feature rows beyond the original 2,399 and a 64 × 22 classification matrix. The base decoder, code and technical weights were preserved. Together the three browser components have 1,215,104 parameters. The earlier desktop 516M research experiment stays separate.
+The existing answer file grew from 928,256 to 1,468,992 parameters. The additional subword embeddings and topic classifier use the existing prompt representation. They select explanations from 257 topics across ten areas. The programming and technical weights are unchanged. Total browser parameters are 1,755,840. The three files contain 2,786,765 bytes before HTTP compression.
 
-The intent classifier matched 45/45 development prompts and 17/17 additional checks. These small tests measure prompt categories. In a separate response test, the base decoder reproduced 134/160 general answers, 96/96 normalized code templates and 51/56 technical answers. The coding test covers limited patterns. The assistant can still miss requirements and give incorrect answers.
+Training used 77,617 distinct normalized synthetic examples, including partial clues from authored explanations. On 1,542 prompts with other question templates, the classifier selected 1,419 correct topics, including 620 of 722 deliberately misspelled prompts. On the same prompts after spelling, grounding and formatting rules, the study module returned 1,292 expected explanations, 8 other explanations and 242 abstentions. Topics and vocabulary overlap training. A separate set of 40 offline prompts scored 30 initially and 31 after review. The checks measure specific results or answer fragments. General problem solving, translation and code generation remain limited.
+
+The larger 515,956,224-parameter checkpoint received a rank-16 experimental update to its output projection. With the base frozen, 57,344 coefficients were trained across 900 examples and evaluated on grouped holdouts. The update reproduced zero of ten complete answers in free generation. It is excluded from live chat. No private user chats, customer records or credentials were used to train these weights.
 
 ## Use CORE AI in a browser
 
@@ -108,11 +136,11 @@ Each response checks the source and runs the exact same document in two temporar
 
 ## How automatic startup works
 
-A dedicated worker fetches three release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 1,967,416 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
+A dedicated worker fetches three release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 2,786,765 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
 
 | Engine | How it starts | What it uses |
 | --- | --- | --- |
-| Browser | Automatically on the hosted site | 1,215,104 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
+| Browser | Automatically on the hosted site | 1,755,840 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
 | Desktop | Optional local launcher | 0.9.5 answer and coding models, 535,168 parameters combined |
 | Research | Explicit local preview only | Independent 515,956,224-parameter training experiment |
 
@@ -122,7 +150,7 @@ Agent Studio, Plugin Hub, MCP Connections, Knowledge & Memory, Recent sessions a
 
 ## Local learning
 
-1. Open **More → Knowledge & Memory → Create profile** before saving details you want to keep. Use a unique name and a strong passphrase of at least 12 characters. Open **Unlock** on later visits. Temporary mode clears its facts when you reload or leave the page.
+1. Choose **Create a local account**, then allow local storage. Select **Sign in** on later visits. A separate guest session can use memory until you leave.
 2. Say **Remember that my project is CORE AI**. Choose **New thread** and ask **What am I building?**. Try **What do you remember about me?** or **Forget my project**. Explicit requests save a fact. Ordinary statements like “My editor is VS Code” offer a preview. Enable **Learn from chats** to save recognized statements. With a private profile and chat saving enabled, a helpful rating or two recent matching threads can supply a default theme or coding language. Explicit requests take priority. Avoid sensitive messages.
 3. Open **Feedback** below an ordinary text reply. Rate it, optionally add the corrected answer, then choose **Save feedback**. Review or remove saved corrections in **Knowledge & Memory → Answers**. A rating is private to the current conversation history. A correction can be recalled in other chats in the same profile.
 4. **Save chats** starts on for new profiles. Existing settings stay unchanged. You can pause it in Knowledge & Memory. Threads include ordinary text and code, tool responses, website plans, product photos and image briefs. Attachments, enabled project context, saved facts, private app requests, device location results and detected secrets are excluded. File and image downloads are separate. Keep credentials out of chat.
@@ -134,9 +162,9 @@ The browser stores facts by label. It matches approved questions exactly and ran
 
 ### Privacy and backups
 
-Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Profile contents are encrypted in IndexedDB. Names are looked up by hash and can be guessed. The browser holds the key while unlocked. There is no passphrase reset. Lock after use. An idle profile locks after 15 minutes. Locking clears the visible chat and unsent drafts. Profiles do not isolate project editors, plugins, agent definitions or legacy settings. Use separate OS and browser accounts on shared machines. Prefer the local launcher for personal work. Other pages and scripts on the same origin are part of your trust boundary.
+Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Profile contents are encrypted in IndexedDB. Names are looked up by hash and can be guessed. The browser holds the key while unlocked. There is no passphrase reset. Lock after use. An idle profile locks after 15 minutes. Locking clears the visible chat and unsent drafts. Signing out closes project handles and clears unsaved editor text. Save first. Agents, plugins and MCP server definitions now use the same encrypted profile. Unowned records in the old shared workspace database remain untouched and hidden. Some browser preferences, such as voice locale, are site-wide. Use separate OS and browser accounts on shared machines. Prefer the local launcher for personal work. Other pages and scripts on the same origin are part of your trust boundary.
 
-Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore** needs the original name, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. The earlier unencrypted 0.9.6 chat database, if present, remains on disk. The profile interface excludes it from search and import. Secret and personal-text filters are limited heuristics. Check exported content yourself.
+Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore backup** needs the original identifier, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. The earlier unencrypted 0.9.6 chat database, if present, remains on disk. The profile interface excludes it from search and import. Secret and personal-text filters are limited heuristics. Check exported content yourself.
 
 The app handles memory queries locally. Reopened ordinary browser questions can provide context for follow-ups on this device. Reopening a thread does not send history to a remote engine. In Browser mode, inference runs in this browser. In Desktop or paired mode, ordinary messages, recent ordinary turns and selected excerpts can reach that endpoint. Check permissions first.
 
@@ -146,7 +174,7 @@ For optional desktop chat run CONNECT-GITHUB.bat on the same computer, choose De
 
 ## Evaluation limits
 
-The raw browser decoder reproduced 134 of 160 practiced answer targets and 96 of 96 normalized function targets. In offline model tests the assistant matched 102 of the answer references exactly, declined 47 and gave 11 other replies. The checked coding tests covered 36 Python and 36 JavaScript cases. These are narrow project tests. They do not establish general intelligence or unrestricted programming ability.
+The raw browser decoder reproduced 134 of 160 practiced answer targets and 96 of 96 normalized function targets. On earlier answer tests the new offline engine matched 89 references verbatim, declined 41 and produced 30 different replies. Some explanations now use new wording. The checked coding tests covered 36 Python and 36 JavaScript cases. These are narrow project tests. They do not establish general intelligence or unrestricted programming ability.
 
 ## Legacy WSL installation and historical notes
 

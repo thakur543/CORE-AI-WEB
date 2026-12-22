@@ -1,12 +1,18 @@
 'use strict';
-importScripts('./decoder.js?v=0.14.0','./programs.js?v=0.14.0','./reason.js?v=0.14.0','./engine.js?v=0.14.0&rev=2');
+importScripts('./decoder.js?v=0.15.0','./programs.js?v=0.15.0','./reason.js?v=0.15.0','./study.js?v=0.15.0','./workbench.js?v=0.15.0','./engine.js?v=0.15.0');
 const engine=CoreEngine.start();
 engine.then(x=>self.postMessage({type:'ready',health:x.ready})).catch(()=>self.postMessage({type:'failed'}));
 self.onmessage=async({data})=>{
   const {id,input}=data;
   try{
     const model=await engine;
-    const reply=input.intentOnly?model.qa.intent(input.question):model.reply(input);
+    let reply;
+    if(input.intentOnly){
+      const clean=CoreStudy.correct(input.question,model.qa);
+      const hint=model.qa.intent(clean);
+      const study=!!CoreStudy.respond(clean,model.qa);
+      reply=hint||study||clean!==input.question?{...hint,study,corrected:clean!==input.question?clean:undefined}:null;
+    }else reply=model.reply(input);
     self.postMessage({id,reply});
   }catch{
     self.postMessage({id,error:'The browser model could not process that request. Try a shorter message.'});

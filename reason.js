@@ -42,7 +42,7 @@ const CoreReason=(()=>{
   function calc(text,history=[]){
     const shopping=basket(text,history);
     if(shopping)return shopping;
-    let s=text.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:please )?(?:calculate|solve|evaluate|compute|how much is|what is|what's|find)\s+/,'').trim();
+    let s=text.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:please )?(?:(?:how (?:do|can) i |can you |could you )?(?:calculate|solve|evaluate|compute|how much is|what is|what's|find))\s+/,'').trim();
     const follow=s.match(/^(?:now |then )?(add|subtract|multiply|divide) (?:it |that |the result )?(?:by )?(-?\d+(?:\.\d+)?)(?: (?:to|from) (?:it|that))?$/);
     if(follow&&history.length){
       const prev=calc(history.at(-1),[]);
