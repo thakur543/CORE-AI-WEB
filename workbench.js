@@ -33,11 +33,58 @@ const CoreWorkbench=(()=>{
     const exact=num%den===0?String(num/den):num%n===0?(num/den).toFixed(2):ratio(num,den)+' ≈ '+fmt(num/den);
     return result(unit+exact+suffix+'\nAssuming the same unit price, divide '+m[4]+' by '+n+' and multiply by '+qty+'.','Direct proportion');
   }
+  // Resolve a formula only when a single well-defined physical quantity is requested.
+  function quantities(q){
+    if(/\b(?:except|not|without|don't|difference|compare|more than|less than|lost|left over|surface area|ratio|change|increas\w*|decreas\w*|potential|total energy)\b/.test(q))return;
+    const nums=q.match(/-?\d+(?:\.\d+)?/g)||[];
+    if(/\bvolume\b/.test(q)&&/\b(?:cylinder|cone|sphere|ball|cube|cuboid|rectangular prism)\b/.test(q)){
+      const name=q.match(/\b(cylinder|cone|sphere|ball|cube|cuboid|rectangular prism)\b/)[0];
+      const dims=[...q.matchAll(/\b(radius|diameter|height|length|width|depth|side|edge)\s*(?:of|is|=|:)?\s*(-?\d+(?:\.\d+)?)\s*(millimet(?:er|re)s?|centimet(?:er|re)s?|met(?:er|re)s?|mm|cm|m|km|feet|ft|inches|in)?\b/g)];
+      if(!dims.length||dims.length!==nums.length)return;
+      const d=Object.fromEntries(dims.map(([,k,v])=>[k,+v]));
+      if(Object.keys(d).length!==dims.length)return;
+      if(Object.values(d).some(v=>v<0))return invalid('Lengths must be nonnegative.');
+      const names=new Set(dims.map(x=>x[3]?.replace(/^centim.+/,'cm').replace(/^millim.+/,'mm').replace(/^met.+/,'m').replace('feet','ft').replace('inches','in')).filter(Boolean));
+      if(names.size>1)return invalid('Use the same length unit for all dimensions first.');
+      const unit=[...names][0];
+      const r=d.radius??d.diameter/2;
+      let factor,expr,hasPi=true;
+      if(name==='cube'&&dims.length===1){factor=(d.side??d.edge)**3;expr='side³';hasPi=false;}
+      else if(['cuboid','rectangular prism'].includes(name)&&dims.length===3){factor=d.length*d.width*(d.height??d.depth);expr='length × width × height';hasPi=false;}
+      else if(['ball','sphere'].includes(name)&&dims.length===1){factor=4*r**3/3;expr='4πr³/3';}
+      else if(['cone','cylinder'].includes(name)&&dims.length===2){
+        const cone=name==='cone';factor=r*r*d.height/(cone?3:1);expr=cone?'πr²h/3':'πr²h';
+      }
+      if(!Number.isFinite(factor))return;
+      const value=hasPi?fmt(factor)+'π ≈ '+fmt(Math.PI*factor):fmt(factor);
+      return result('V = '+expr+' = '+value+(unit?' '+unit+'³':' cubic units'),'Volume · '+name);
+    }
+    if(nums.length===2&&/\b(?:momentum|kinetic energy|energy|joules)\b/.test(q)){
+      const mass=q.match(/(-?\d+(?:\.\d+)?)\s*(kg|kilograms?|g|grams?)\b/);
+      const velocity=q.match(/(-?\d+(?:\.\d+)?)\s*(m\/s|km\/h|kph|kmph|met(?:er|re)s per second)\b/);
+      if(!mass||!velocity||/\b(?:friction|spring|elastic|rotation|rotating|heat|and momentum|acceleration)\b/.test(q))return;
+      const m=+mass[1]*(mass[2][0]==='g' ? .001:1),v=+velocity[1]/(velocity[2][0]==='k'?3.6:1);
+      if(m<0||Math.abs(v)>1000000)return invalid('Use a nonnegative mass and a speed well below the speed of light for this calculation.');
+      if(/\bmomentum\b/.test(q))return result('Momentum p = mv = '+fmt(m*v)+' kg·m/s.','Momentum');
+      return result('Translational kinetic energy = ½mv² = ½ × '+fmt(m)+' × ('+fmt(v)+')² = '+fmt(m*v*v/2)+' J. This assumes the stated speed is relative to the observer.','Kinetic energy');
+    }
+    if(nums.length===2&&/\bepochs?\b/.test(q)&&/\btokens?\b/.test(q)&&!/\b(?:batch|sequence|skipp\w*|partial|remaining|step|shard|dataset size|unique|per second)\b/.test(q)){
+      const scale={k:1e3,m:1e6,b:1e9,thousand:1e3,million:1e6,billion:1e9};
+      const epochs=q.match(/(-?\d+(?:\.\d+)?)\s*epochs?\b/);
+      const data=q.match(/(-?\d+(?:\.\d+)?)\s*(k|m|b|thousand|million|billion)?\s*tokens?\b/);
+      if(!data||!epochs||!/\b(?:per epoch|each|of|dataset|corpus|over|on)\b/.test(q))return;
+      const size=+data[1]*(scale[data[2]]||1),count=+epochs[1];
+      if(size<=0||count<=0||!Number.isSafeInteger(size*count))return invalid('Use positive values and a total within exact integer range.');
+      return result(fmt(count)+' × '+fmt(size)+' = '+(size*count).toLocaleString('en-US')+' token presentations, assuming full passes without padding or dropped batches. Repetition does not add unique training text.','Training budget');
+    }
+  }
+
   function math(raw){
     if(raw.length>300)return;
     const q=raw.trim().toLowerCase().replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/²/g,'^2').replace(/³/g,'^3')
       .replace(/^(?:please |can you |could you |what is |how much is |find |solve |compute |calculate |the |evaluate )+/,'')
       .replace(/[?.!]+$/g,'').trim();
+    const formula=quantities(q);if(formula)return formula;
     const purchase=proportion(q);if(purchase)return purchase;
     let m;
     if((m=q.replace(/\s/g,'').match(/^([+-]?\d{0,6})x([+-]\d{1,6})?=([+-]?\d{0,6})x([+-]\d{1,6})?$/))){
@@ -263,7 +310,106 @@ const CoreWorkbench=(()=>{
     if(/\bIndexError: (?:list|tuple|string) index out of range/i.test(raw))return result('The index is outside this sequence. Check its length and the index at the failing line. A sequence with n items accepts indices from −n to n−1. An empty sequence has no valid index. Test the empty case and the last item.','Static review · no execution');
     if(/\bNameError: name ['"][\w]{1,60}['"] is not defined/i.test(raw))return result('Python could not resolve the name at this line. Check its spelling, imports and scope, then check that every control path assigns it before use. A variable assigned only in a conditional may be missing when the condition is false.','Static review · no execution');
   }
+  function collections(raw){
+    const q=raw.trim().toLowerCase().replace(/\b(?:dupliactes|dupicates|duplciates|duplicats)\b/g,'duplicates').replace(/\b(?:pyhton|pyt hon|pyton)\b/g,'python');
+    if(q.length>290||!/\b(?:code|implement|program|function|method|write|generate|create|show|in|using|how to)\b/.test(q)||/\b(?:without|no |objects?|dataframe|sql|descending|unsorted|case insensitive|multiple|recursive|in place|linked|strings?|files?|columns?|keys?|tuples?|last occurrence|remove all occurrences|don't|avoid|explain only|database)\b/.test(q))return;
+    const unique=/\b(?:(?:remove|delete|strip|filter out|eliminate) (?:the |all |any )?(?:duplicate[s]?|repeated (?:items|numbers|values))|dedup(?:licate)?|unique (?:numbers|elements|items|values))\b/.test(q);
+    const merge=/\b(?:merges?|combine|join)\b/.test(q)&&/\b(?:sorted|ordered)\b/.test(q)&&/\b(?:lists?|arrays?|vectors?|sequences?)\b/.test(q);
+    const unifying=unique||/\b(?:removes?|eliminates?|drops?|skip)\s+(?:the )?duplicate\b/.test(q);
+    if(!unique&&!merge||merge&&unifying&&!/\bgo(?:lang)?\b/.test(q))return;
+    const lang=q.match(/\b(python|javascript|typescript|cpp|c\+\+|js|ts|py|go|golang|c)(?!\w)/)?.[0];
+    if(!lang)return /\b(?:java|kotlin|rust|php|swift|ruby|go)\b/.test(q)?null:result('Which language should I use for '+(merge?'merging two sorted arrays':'removing duplicates in input order')+'? I can write this for Python, JavaScript, TypeScript, C or C++.','Clarification');
+    const name=raw.match(/\b(?:called|named)\s+([a-zA-Z_]\w{0,35})\b/i)?.[1]||(merge?'mergeSorted':'uniqueInOrder');
+    if(/^(?:if|for|in|set|dict|list|return|default|def|class|new|int|static|void|while|true|false|or|and|function|switch|const|let|var|main|append|import|export|eval|require|[abij]|out|seen|sorted|len|range|__.*)$/i.test(name))return result('Choose a function name that does not conflict with a keyword or variable.','Clarification');
+    if(lang==='go'||lang==='golang'){
+      const go=merge?`func ${name}(a, b []int) []int {
+    out := make([]int, 0, len(a)+len(b))
+    for i, j := 0, 0; i < len(a) || j < len(b); {
+        var v int
+        if j == len(b) || (i < len(a) && a[i] <= b[j]) {
+            v = a[i]
+            i++
+        } else {
+            v = b[j]
+            j++
+        }
+        ${unifying?'if len(out) == 0 || out[len(out)-1] != v { out = append(out, v) }':'out = append(out, v)'}
+    }
+    return out
+}`:`func ${name}(a []int) []int {
+    seen := make(map[int]bool)
+    out := make([]int, 0, len(a))
+    for _, v := range a {
+        if !seen[v] {
+            seen[v] = true
+            out = append(out, v)
+        }
+    }
+    return out
+}`;
+      return result(go,merge?'Ascending merge'+(unifying?' · remove duplicate entries':''):'Stable deduplication','go');
+    }
+    const py=merge?`def ${name}(a, b):
+    out = []
+    i = j = 0
+    while i < len(a) and j < len(b):
+        if a[i] <= b[j]:
+            out.append(a[i])
+            i += 1
+        else:
+            out.append(b[j])
+            j += 1
+    out.extend(a[i:])
+    out.extend(b[j:])
+    return out`:`def ${name}(a):
+    seen = set()
+    out = []
+    for value in a:
+        if value not in seen:
+            seen.add(value)
+            out.append(value)
+    return out`;
+    const typed=lang==='ts'||lang==='typescript';
+    const js=merge?`function ${name}(${typed?'a: number[], b: number[]): number[]':'a, b)'} {
+  const out${typed?': number[]':''} = [];
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    out.push(a[i] <= b[j] ? a[i++] : b[j++]);
+  }
+  while (i < a.length) out.push(a[i++]);
+  while (j < b.length) out.push(b[j++]);
+  return out;
+}`:`function ${name}(${typed?'a: number[]): number[]':'a)'} {
+  return Array.from(new Set(a));
+}`;
+    const c=merge?`/* out must hold n + m integers and must not overlap the inputs. */
+#include <stddef.h>
+size_t ${name}(const int *a, size_t n, const int *b, size_t m, int *out) {
+    size_t i = 0, j = 0, k = 0;
+    while (i < n && j < m)
+        out[k++] = a[i] <= b[j] ? a[i++] : b[j++];
+    while (i < n) out[k++] = a[i++];
+    while (j < m) out[k++] = b[j++];
+    return k;
+}`:`/* out must hold n integers and must not overlap the input. */
+#include <stddef.h>
+size_t ${name}(const int *a, size_t n, int *out) {
+    size_t k = 0;
+    for (size_t i = 0; i < n; ++i) {
+        size_t j = 0;
+        while (j < k && out[j] != a[i]) ++j;
+        if (j == k) out[k++] = a[i];
+    }
+    return k;
+}`;
+    const native=['c','cpp','c++'].includes(lang);
+    return result(native?c:lang==='py'||lang==='python'?py:js,
+      merge?'Merge two ascending arrays · keeps ties · O(n + m)':'Keep first occurrences · '+(native?'O(n²) comparisons':'expected O(n) time'),lang);
+  }
+
   function code(raw){
+    const custom=collections(raw);
+    if(custom)return custom;
     if(raw.length>200||!/\b(?:write|implement|function|code|program|generate)\b/i.test(raw)||!/\bbinary search\b/i.test(raw)||/\b(?:recursive|descending|unsorted|first occurrence|last occurrence|without|do not|avoid|strings?|explain only)\b/i.test(raw))return;
     const name=raw.match(/\b(?:called|named) ([a-zA-Z_]\w{0,35})\b/)?.[1]||'binarySearch';
     if(/^(?:if|while|for|return|class|int|static|def|fn|function|new|switch|main|void|const|let|func|delete|import|else|match|package)$/.test(name))return invalid('Choose a function name that is not a reserved word.');
@@ -280,9 +426,20 @@ const CoreWorkbench=(()=>{
     return result(choices[lang],'Binary search · ascending array · '+(lang==='rust'?'None':'−1')+' if absent',lang);
   }
   function respond(q,history=[],context=''){
+    const blocked=policy(q,context);if(blocked)return blocked;
     const follow=q.match(/^(?:now |and |show it |do it |what about )?(?:in )?(javascript|python|java|typescript|c\+\+|go|rust|js|ts|py|c)[?.!]*$/i);
+    if(follow){
+      const op=[...history].reverse().find(t=>/\b(?:duplicates?|deduplicate|merge|combine|binary search)\b/i.test(t));
+      if(op&&!/binary search/i.test(op)&&/\b(?:lists?|arrays?|values?|deduplicate|duplicates?)\b/i.test(op)){
+        const next=collections('write in '+follow[1]+' '+op);
+        if(next)return next;
+      }
+    }
     if(follow&&/\bbinary search\b/i.test(history.at(-1)||''))return code('Write binary search in '+follow[1]);
-    return policy(q,context)||validate(q)||structured(q)||documents(q,context)||translate(q)||writing(q)||diagnostic(q)||math(q)||code(q);
+    if(!context&&/\b(?:sources?|articles?|reports?|documents?)\b/i.test(q)&&/\b(?:conflict\w*|disagree\w*|contradict\w*|different (?:dates|numbers|totals|statistics|figures))\b/i.test(q)&&/^(?:what|how|which|help)\b/i.test(q)){
+      return result('Compare the original sources side by side. Check whether each date refers to the event, publication, update or effective date. For quantities, match units, scope, population and reporting window.\n\nTrace each claim to the primary record and check for corrections. If the conflict remains, cite both versions and state the uncertainty. Paste the two excerpts here for a comparison.','Evidence review');
+    }
+    return validate(q)||structured(q)||documents(q,context)||translate(q)||writing(q)||diagnostic(q)||math(q)||code(q);
   }
   return Object.freeze({respond,math,documents,structured,policy,validate,code,diagnostic,injection,writing,translate});
 })();

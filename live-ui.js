@@ -39,13 +39,13 @@
     if(phase==='device'){
       if(/^(?:(?:what|which) (?:model|version|checkpoint) (?:are you (?:using|running)|is (?:active|running))|(?:how many )?parameters (?:are|do) you (?:using|have)|how many parameters (?:does core ai have|do you have))$/i.test(q)){
         forget();
-        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'Browser mode uses three local CORE-LM decoders. The answer model has 1,468,992 parameters, the coding model has 120,576 and the technical model has 166,272. Together that is 1,755,840. The 516M experiment is separate from this chat.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
+        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.0 runs on this device. One shared model with 1,740,416 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
       }
       if(/^(?:(?:do|can) (?:you|u) (?:use|know|speak|understand)|what|which) (?:all |different |other )?languages?\b|^how many languages\b/i.test(q)){
         forget();return {reply:note('CORE AI · language','Use Voice beside Send to select a language for dictation or spoken replies. Short local phrases work in several languages. On supported devices you can prepare optional browser translation packs. Vocabulary, translation and voice support vary by language.')};
       }
       if(/^(?:what|which) (?:model|language model)(?: do you use| is this| are you| do u use)$/.test(q)){
-        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM runs here in a browser worker. The general answer model includes an intent head and has 1,468,992 parameters. The coding and technical decoders bring the total to 1,755,840. The 516M research experiment does not power this chat.':'Open Runtime settings to check the selected engine.')};
+        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.0 runs on this device. One shared model with 1,740,416 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to check the selected engine.')};
       }
       const follow=cityPrompt;
       cityPrompt=null;
@@ -86,7 +86,7 @@
     if(!explicit&&(/^(?:hii*|hlo|hello|hey|how (?:are|r) (?:u|you)|thanks?|thank you|good (?:morning|evening)|try again|explain more|tell me more|(?:now )?in (?:python|js|javascript)|now (?:write|in|do|convert|make|calculate|solve))\b/i.test(q)||
         /\b(?:your (?:version|name|model|training)|you|yourself|this (?:project|file|message|document|code|conversation)|that (?:answer|code)|these files|chat history|the above|as before|i (?:need|want) help with|fix this|continue|repeat that)\b/i.test(q.replace(/^(?:(?:please )?(?:can|could|will) you )/i,''))))return null;
     const technical=lookup.technical(q);
-    const question=/^(?:(?:hi+|hey|bro|please|can (?:you|u)|could you|pls|plz)[ ,]+)*(?:who|why|when|which|how|what|where|whose|whats|is|does|do|did|can|are|will|tell me about|give me information|facts about|explain|define|describe|compare|list|meaning of|information about)\b/i.test(q);
+    const question=/^(?:(?:hi+|hey|bro|please|can (?:you|u)|could you|pls|plz)[ ,]+)*(?:who|why|when|which|how|what|where|whose|whats|is|does|do|did|can|are|will|tell me about|give me information|give me (?:some )?(?:ideas|tips|advice) (?:for|on|to|about)|suggest (?:ways|ideas|tips) (?:to|for)|facts about|explain|define|describe|compare|list|meaning of|information about)\b/i.test(q);
     const fresh=lookup.fresh(q)&&!/^now\b/i.test(q);
     const detailed=/\b(?:in detail|detailed|in depth|in-depth|thoroughly|full explanation|complete explanation)\b/i.test(q);
     const wanted=explicit || fresh || (enabled&&detailed&&question) || (phase==='miss'&&(technical||question||/^[\p{L}\p{M} -]{2,50}\?$/u.test(raw)));

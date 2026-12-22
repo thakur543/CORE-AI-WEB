@@ -21,12 +21,17 @@
   if(setting)setting.onclick=()=>change(!useService);
   window.addEventListener('coreprofile',e=>{if(e.detail.reset){change(false);reset();}});
   window.addEventListener('pagehide',()=>{change(false);});
-  function parse(q,intent){
+  function parse(q,intent,context){
     const prior=recent;
     forget();
-    return window.CoreArt.parse(q,intent,prior);
+    const brand=window.CoreBrandArt?.plan(q,intent,context,prior);
+    if(brand)return brand;
+    const restored=context?.last?.drawing;
+    const previous=prior||(restored&&{...restored,art:{...restored.art,prompt:''}});
+    return window.CoreArt.parse(q,intent,previous?.art?.scene==='Logo'?null:previous);
   }
   function label(a){
+    if(a.scene==='Logo')return a.brand+' · logo';
     if(a.scene==='Phone')return 'Smartphone · '+a.finish+' · '+(a.views==='pair'?'front and back':a.views);
     const sky=a.theme==='Night'?' at night':a.theme==='Sunset'?' at sunset':'';
     if(a.scene==='Street'){
@@ -39,6 +44,10 @@
     const c=document.createElement('canvas');c.width=w;c.height=h;return c;
   }
   function illustrate(plan){
+    if(plan.art.scene==='Logo'){
+      const c=canvas(2048,2048),g=c.getContext('2d');
+      g.scale(2,2);window.CoreBrandArt.paint(g,plan.art);return c;
+    }
     const c=canvas(1920,1080),g=c.getContext('2d');
     if(!g)throw Error('No drawing surface');
     g.scale(2,2);window.CoreArt.paint(g,plan.art,0);return c;
@@ -85,7 +94,7 @@
   }
   async function image(plan,controller,allow){
     let source,service=false,failed=false;
-    if(allow&&useService){
+    if(allow&&useService&&plan.art.scene!=='Logo'&&!plan.demo){
       pending.add(controller);
       const timer=setTimeout(()=>controller.abort(),90000);
       try{
@@ -167,10 +176,12 @@
         download.href=url;download.download='CORE-'+(output.service?'image':next.art.scene.toLowerCase())+'-'+next.art.seed+'.png';
         name.textContent=pic.alt;
         info.textContent=(output.service?'Local image model':'Local illustration')+' · '+output.width+' × '+output.height;
-        state.textContent=output.failed?'The local image service was unavailable. I drew this illustration in your browser.':
+        state.textContent=next.demo?'Yes. I can draw logos, phone mockups and illustrated scenes, then export a PNG. Here’s a sample. Tell me the subject, colours and size you want.':
+          next.art.scene==='Logo'?(next.art.bg?'Solid background':'Transparent background')+' · PNG':
+          output.failed?'The local image service was unavailable. I drew this illustration in your browser.':
           !output.service&&next.art.realistic?'This is a browser illustration. To render a photograph, enable a local image service in Runtime settings and send the request again.':
           !output.service&&next.unsupported?'This is a stylized illustration. Some requested effects aren’t available.':'';
-        el.dataset.spoken=pic.alt+' · '+info.textContent+'. Download the PNG before leaving this conversation.';
+        el.dataset.spoken=(next.demo?state.textContent+' ':'')+pic.alt+' · '+info.textContent+'. Download the PNG before leaving this conversation.';
       }catch{
         if(valid()&&job===request)state.textContent='I couldn’t finish this image. Try a smaller resolution.';
       }finally{

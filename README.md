@@ -1,6 +1,19 @@
-# CORE AI Web 0.15.0
+# CORE AI Web 0.16.0
 
-## Changes in 0.15.0
+[Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/). Choose a guest tab or unlock a private account. Wait for **BROWSER · READY**. If the older release is cached, save any guest work before refreshing.
+
+## One shared CORE-LM
+
+The website and the current local launcher use the same `core-lm.json` (2,850,795 bytes). A browser worker verifies the file and runs a single decoder with 1,740,416 learned parameters including the prompt, intent and study layers. Runtime settings shows the first 12 digits of the file digest, `7da182e77d70`. Installation and model training are unnecessary for a hosted visit.
+
+### Things to try
+
+- Ask “I only have a phone. Give me ideas for earning online.” Then ask “How do I start the second one?” Repeat the original question for different options. The app ranks practical suggestions and composes a first-week plan. These are starting points. It cannot predict income.
+- Ask “Create a phone store called Northwave.” Then ask “Create a logo PNG for it.” Ask for another colour, use **New version** or download the transparent PNG. “Can u generate images?” shows capabilities and a local example. Logos and supported scenes use a canvas drawing tool. Photorealistic generation is outside this checkpoint.
+- Ask “Write a Python function to merge two sorted arrays.” Then ask “Now in JavaScript.” Also try “Calculate the momentum of 2 kg at 36 km/h” and “Volume of a cone with radius 6 cm and height 10 cm.”
+- Ask “Recap this chat” or “What was the website called in our previous chat?” History retrieval looks at earlier turns on this device and can return excerpts and saved site metadata. Ask for a previous chat explicitly when changing threads. A fresh thread does not silently borrow the previous brand. Turn recall off in **Knowledge & Memory** to stop access to saved chats. Current open chat context still works.
+
+This is an experimental small model. Its short completions are combined with checked answers, planning, code utilities, web lookups and drawing tools. A correct drawing or calculation measures the corresponding tool. It does not show general intelligence. A larger research checkpoint remains archived outside chat. Neither profiles nor conversations were used to train this release.
 
 ### Choose where to keep your work
 
@@ -9,7 +22,7 @@
 3. Return to the same site in the same browser profile on the same device. Choose **Sign in** with the same method and credentials. You must allow storage before CORE AI opens your records. Your browser may grant or decline persistent status silently. For another device, take an encrypted backup in **More → Knowledge & Memory**, then select **Restore backup** on the destination. The local launcher and GitHub Pages use different storage.
 4. Already have a named profile? Select **Use profile name** to unlock it. Restore older encrypted backups in **Knowledge & Memory → Restore profile**. Use the lock icon to sign out. Save edits before locking because project handles and unsaved editor text are cleared.
 
-### New study and calculation tools
+### Study and calculation tools
 
 Try `explane photosythesis in two sentences`, then `give me an example`. Ask `Why does a straw look bent in water?` to search by clues. Try `What is 7/12 - 2/9?`, `solve 5x - 4 = 2x + 8`, `convert 7.5 miles to km` or `write a Rust function named locate for binary search`. For supplied text try `Compare: Source 1: 14 parcels arrived.` with `Source 2: 18 parcels arrived.` on the next line.
 
@@ -72,27 +85,6 @@ The built-in illustrator draws streets, cities, forests, deserts, mountains, oce
 4. Search in the panel, or ask “search Gmail for receipts” or “show my calendar”. Search requires a click. Gmail requests `gmail.readonly` and retrieves up to five message headers. Calendar requests `calendar.events.readonly` and displays up to five upcoming event titles and times. The granted scopes permit reading more than the fields this client requests. Nothing is sent, deleted or changed. The composer link opens Gmail.
 5. Only the public client ID persists. Tokens expire in memory, and Disconnect clears the local connection. To revoke the Google grant use [Google Account connections](https://myaccount.google.com/connections). Results stay outside the model, search, saved history and training. Locking or switching a CORE profile ends active sessions.
 
-### What changed in CORE-LM
-
-The existing answer file grew from 928,256 to 1,468,992 parameters. The additional subword embeddings and topic classifier use the existing prompt representation. They select explanations from 257 topics across ten areas. The programming and technical weights are unchanged. Total browser parameters are 1,755,840. The three files contain 2,786,765 bytes before HTTP compression.
-
-Training used 77,617 distinct normalized synthetic examples, including partial clues from authored explanations. On 1,542 prompts with other question templates, the classifier selected 1,419 correct topics, including 620 of 722 deliberately misspelled prompts. On the same prompts after spelling, grounding and formatting rules, the study module returned 1,292 expected explanations, 8 other explanations and 242 abstentions. Topics and vocabulary overlap training. A separate set of 40 offline prompts scored 30 initially and 31 after review. The checks measure specific results or answer fragments. General problem solving, translation and code generation remain limited.
-
-The larger 515,956,224-parameter checkpoint received a rank-16 experimental update to its output projection. With the base frozen, 57,344 coefficients were trained across 900 examples and evaluated on grouped holdouts. The update reproduced zero of ten complete answers in free generation. It is excluded from live chat. No private user chats, customer records or credentials were used to train these weights.
-
-## Use CORE AI in a browser
-
-Open [CORE AI Web](https://thakur543.github.io/CORE-AI-WEB/). The site selects **Browser** on each visit. Wait for **BROWSER · READY**. Reload with Ctrl+F5 once if the footer still shows an older release. No BAT file, sign-in task, API key or local network permission is needed. An internet connection is required to load the site and uncached model files. The loaded models run inside the page's worker. Closing that tab ends its worker.
-
-Try these prompts in Assistant.
-
-- “HII” or “What is an API?”
-- “Solve 3x + 4 = 19”
-- “Write a Python function to sum the squares of even numbers in a list.” Then ask “Now in JavaScript.”
-- “What do you remember about me?”
-
-Responses are labeled by source. CORE-LM predicts tokens from the prompt and previous output tokens. A topic or operation check compares the result with the expected lesson or normalized program. Some answers come from checked lesson text or templates. Calculation, short text extraction and compositional list operations are separate tools. The browser displays general code replies as text. The website builder runs its fixed interaction script inside isolated previews. The media editor uses local files and procedural artwork. Test generated code before using it. The browser supports sourced web lookups and a limited set of local operations. It cannot execute arbitrary tasks or guarantee correct code.
-
 ### Guided answers, custom code and media
 
 - Ask **How do I write Salesforce code?** The answer includes Lightning navigation, the Developer Console and Web Console variants, a class, the anonymous execution block, expected output and a test. Try **Create an Apex class named CartMath that adds two numbers** and then **Write a test for it**. Code blocks can be copied or downloaded individually. Use a non-production org, check local permissions and validation rules, and compile and test before deploying. The assistant cannot inspect your Salesforce org.
@@ -102,7 +94,6 @@ Responses are labeled by source. CORE-LM predicts tokens from the prompt and pre
 - Use **Attach** for one local JPEG, PNG, WebP or a browser-decodable MP4, WebM, Ogg or QuickTime video. Or type **Edit a photo** or **Trim a video** and choose the file in the reply. Try **Crop my photo to a square, increase brightness by 15% and add text "Summer"** or **Trim my video from 2 to 8 seconds, mute it and crop to 9:16**. Use the controls to adjust the preview. Prepare the PNG or render the WebM and download it before closing the thread. Rendering plays the clip in real time. Keep the tab visible. Export uses a maximum side of 4,096 pixels for photos and 1,920 for clips. Frame timing, audio support and codecs depend on the browser. The editor applies supported transformations locally. It processes pixels without recognizing subjects.
 - A website brief can include multiple lists separated by semicolons or line breaks. Try **Build a developer website called Byte House with search, theme switch and contact. Projects: Atlas, Bloom; Skills: Apex, LWC; Pricing: Starter ₹1990, Pro ₹3099; FAQ: Where are you based? Jaipur**. Use **Sections in order** followed by a comma-separated list to put sections first. The builder checks the generated one-page prototype in two sandboxed viewports.
 
-The 0.11.0 browser worker adds an independent technical decoder with 166,272 parameters. It was trained from scratch on 869 public practice prompts across 28 topics. It reproduced 51 of 56 target answers exactly on different wordings. The more conservative local answer selection matched 37 of those targets, declined 14 and gave 5 other answers. The latter checks exercise the worker before the app’s specialist tools or public search. These are limited subject tests. The assistant cannot solve arbitrary programming, research or editing tasks.
 
 ### Time, places and web answers
 
@@ -134,19 +125,6 @@ The site builder is a deterministic tool with a collection of layouts, sections 
 
 Each response checks the source and runs the exact same document in two temporary sandboxed frames at 360 and 1280 CSS pixels. **View checks** lists the results. The checks cover markup, section links, visible navigation, overflow and available interactions such as draft validation, search, cart actions and FAQ expansion. A failed test prevents a verified download. These checks do not establish factual accuracy, complete accessibility, support for every device or fitness for production. The sandbox has an opaque origin, no parent DOM access and a content policy that permits only the fixed action script by its digest. Prompt values are text and validated theme inputs. Editing the exported script by hand requires updating its digest in the document policy.
 
-## How automatic startup works
-
-A dedicated worker fetches three release files from the same website, verifies SHA-256 and tensor dimensions, expands the signed 8-bit matrices in memory and performs a short generation test with each decoder. The combined payload is 2,786,765 bytes before HTTP compression. The worker reuses the models and caches attention keys and values within each response. It keeps no cross-user inference state. A failed check leaves the engine unavailable. **Runtime settings → Retry browser** can try again. Browser mode makes no requests to the local Python service. It never silently switches to a remote model.
-
-| Engine | How it starts | What it uses |
-| --- | --- | --- |
-| Browser | Automatically on the hosted site | 1,755,840 total parameters across three native CORE-LM decoders for answers, programming and technical subjects |
-| Desktop | Optional local launcher | 0.9.5 answer and coding models, 535,168 parameters combined |
-| Research | Explicit local preview only | Independent 515,956,224-parameter training experiment |
-
-The published browser files contain inference weights, tokens and checks for fixed public product examples. The base models began from random weights. The answer model now includes a trained intent extension. Personal chat data, project folders, private lessons, research checkpoints, training logs and optimizer state are excluded. The public model files can be downloaded by anyone. No chat is sent to a model server in Browser mode. Text attachments stay in the browser unless you choose another engine. Photo and video files always remain on this device. Browser agents process the task text only. Desktop prompt instructions and extensions depend on what the chosen model can interpret.
-
-Agent Studio, Plugin Hub, MCP Connections, Knowledge & Memory, Recent sessions and Starred sessions share the Projects typography and card styles. The modal dialogs for task profiles and connections use the workspace theme.
 
 ## Local learning
 
@@ -166,15 +144,16 @@ Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations a
 
 Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore backup** needs the original identifier, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. The earlier unencrypted 0.9.6 chat database, if present, remains on disk. The profile interface excludes it from search and import. Secret and personal-text filters are limited heuristics. Check exported content yourself.
 
-The app handles memory queries locally. Reopened ordinary browser questions can provide context for follow-ups on this device. Reopening a thread does not send history to a remote engine. In Browser mode, inference runs in this browser. In Desktop or paired mode, ordinary messages, recent ordinary turns and selected excerpts can reach that endpoint. Check permissions first.
 
-## Desktop connection
 
-For optional desktop chat run CONNECT-GITHUB.bat on the same computer, choose Desktop in Runtime settings and allow loopback access for the trusted site. This grants the entire thakur543.github.io origin access to the health and generation routes. For a local-only installation use START-CORE-AI.bat and open http://127.0.0.1:39326/ instead. Never run both launchers at once. The local-only research preview stays separate. Use a fresh installation folder for upgrades.
+## Verification
 
-## Evaluation limits
+The previous release and this release used the same question splits. Some user-facing lesson wording was updated. Of 160 general prompts the new raw decoder matched 135 expected replies, compared with 134 before. Programming matched 96 of 96 normalized targets in both versions. Technical replies matched 49 of 56, compared with 51 before. A separate set of 40 application probes increased from 31 to 36 matches after tool changes. We used these probes during development, so they are regression checks. They cannot establish broad generalization. A smaller, single model does not automatically outperform specialist models.
 
-The raw browser decoder reproduced 134 of 160 practiced answer targets and 96 of 96 normalized function targets. On earlier answer tests the new offline engine matched 89 references verbatim, declined 41 and produced 30 different replies. Some explanations now use new wording. The checked coding tests covered 36 Python and 36 JavaScript cases. These are narrow project tests. They do not establish general intelligence or unrestricted programming ability.
+
+## Earlier versions and legacy controllers
+
+The following historical instructions are retained for older installations. They do not describe the current website or desktop launcher.
 
 ## Legacy WSL installation and historical notes
 

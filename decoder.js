@@ -34,7 +34,7 @@ const CoreDecoder=(()=>{
   }
   class Model {
     constructor(pack,fill){
-      if(pack.format!=='core-web/1')throw Error('Unrecognized browser model.');
+      if(pack.format!=='core-unified/1'||pack.meta.task!=='unified')throw Error('Unrecognized browser model.');
       this.tokens=pack.tokens;
       this.features=new Map(pack.features.map(([f,w],i)=>[f,[i,w]]));
       this.ignore=new Set(fill);
@@ -56,9 +56,9 @@ const CoreDecoder=(()=>{
         total+=n;this.p[k]=unpack(pack.weights[k],n);
       }
       if(total!==this.meta.parameters)throw Error('Parameter count mismatch.');
-      if(pack.topics){
-        this.topics=Object.entries(pack.topics).map(([tag,[target,examples]])=>{
-          const inputs=examples.map(ids=>new Set(ids.map(i=>pack.features[i][0])));
+      for(const key of ['topics','technical']){
+        this[key]=Object.entries(pack[key]).map(([tag,[target,examples]])=>{
+          const inputs=examples.map(ids=>new Set(ids.map(i=>pack.features[i][0].replace(/^%/,''))));
           return {tag,target,inputs,all:new Set(inputs.flatMap(x=>Array.from(x)))};
         });
       }
@@ -105,10 +105,11 @@ const CoreDecoder=(()=>{
       }
       const ctx=vector(D);
       let sum=0;
-      for(const [f,n] of counts){
-        const entry=this.features.get(f);
+      const mark=this.features.has('!pyfunc')?(ws[0]==='techbrief'?'%':['pyfunc','jsfunc'].includes(ws[0])?'!':''):'';
+      for(const [f,n] of counts)for(const tag of mark?[mark,'']:['']){
+        const entry=this.features.get(tag+f);
         if(!entry)continue;
-        const [i,k]=entry, weight=k*Math.min(Math.sqrt(n),1.5);
+        const [i,k]=entry, weight=(mark&&!tag ? .12:1)*k*Math.min(Math.sqrt(n),1.5);
         sum+=weight*weight;
         for(let j=0;j<D;j++)ctx[j]+=weight*this.p.prompt[i*D+j];
       }

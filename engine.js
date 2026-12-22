@@ -1,18 +1,23 @@
 'use strict';
 const CoreEngine=(()=>{
-  const files={
-    tech:'de76b134671e666e3991f7b91a80c05d5da517b85f45d2155ca75cbbe7a0d92c',
-    qa:'7f07c4651538bdb81940036c760aaecc93fcacff2fbebb10f8a5d0950bbacc21',
-    code:'9912eb3b4b534610fdf6e55bbe7ba3b1b350d21c4b8360c3656214177657a624'
-  };
+  const checkpoint='7da182e77d701f6906bd0c491406c7619d008c95393fb227ff3356cddd66c940';
   const soft=new Set(('a an are at be bro can could did do does for give hey how i in is it me my of on please tell the to what what\'s whats would you your explain show about briefly simple simply that this with help write example short may language words terms easy basic clearly describe define meaning means u exactly kindly plain english understand detail details little useful small today one and used use mean').split(' '));
   // Discourse words may vary without changing a technical subject.
   const loose=new Set(('a an aap aur bhai like works work working going doing today these simple simply actually terms easy plain why use used need want usage understand define help more please concept little basics brief briefly core in detail way words example examples real life purpose mean stands stand full form common meaning best too you u ur me hello hi hii friend there many soon point learn learning step steps calculate find how which when where who hows come what makes causes role importance from into got getting has kind close improve prepare first quick describe using show tell give sentence important look basic know new beginner beginners child list write say much appear made create about build through different differences difference compare comparison compares versus compared vs between than related to together typical general called practical short statement result again talk answer questions previous name yours introduction guide should matter daily everyday make run start saved useful any function problem word quickly change really occur happen explain provide something suggest usually having required keep better').split(' '));
   const stem=w=>w.length>4?w.replace(/(?:ing|ed|es|s)$/,''):w;
   const critical=new Set('not no never except unlike without other least another before after instead excluding cannot don\'t isn\'t false opposite negative current live today tomorrow yesterday latest now first next last previous near news cost price'.split(' '));
-  const unavailable=()=>({mode:'Needs more information',text:"I don’t have a reliable answer for that yet. Try a specific concept, a short calculation, or a Python or JavaScript function with an example. Use Feedback to save a correction."});
-  async function read(task){
-    const path='./core-'+task+'.json?v='+files[task].slice(0,12);
+  const unavailable=(q='')=>{
+    const mode='Needs more information';
+    if(/\b(?:script|program|coding|function|method|code|api|query|debug)\b/i.test(q))
+      return {mode,text:'I can’t verify a solution yet. What input should the code accept, and what should the output look like? Include one example and the language or stack you need.'};
+    if(/\b(?:it|that|this|them|same|again|previous)\b/i.test(q))
+      return {mode,text:'Which earlier item do you mean? Give me the project name, idea number or the line you want to change.'};
+    if(/\b(?:ideas?|brainstorm|suggestions?|tips?)\b/i.test(q))
+      return {mode,text:'What outcome are you aiming for, and what resources do you have? I can suggest options for earning, coding projects or promoting a business.'};
+    return {mode,text:'I couldn’t find a reliable match. A short excerpt or a little more context would help me answer. For a public fact, you can also ask me to look it up.'};
+  };
+  async function read(){
+    const path='./core-lm.json?v='+checkpoint.slice(0,12);
     // A short network outage should retry only the missing pack. Never bypass
     // content checks or fall back to a previous checkpoint.
     let buf;
@@ -26,21 +31,19 @@ const CoreEngine=(()=>{
       }catch(error){if(attempt)throw error;}
     }
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),c=>c.toString(16).padStart(2,'0')).join('');
-    if(digest!==files[task])throw Error('Model integrity check failed.');
+    if(digest!==checkpoint)throw Error('Model integrity check failed.');
     const pack=JSON.parse(new TextDecoder().decode(buf));
-    if(pack.meta.task!==task)throw Error('Unexpected model identity.');
+    if(pack.meta.task!=='unified')throw Error('Unexpected model identity.');
     return pack;
   }
-  function build(qaPack,codePack,techPack){
-    const tech=techPack?new CoreDecoder.Model(techPack,techPack.filler):null;
-    const qa=new CoreDecoder.Model(qaPack,qaPack.filler),code=new CoreDecoder.Model(codePack,qaPack.filler);
-    const count=qa.meta.parameters+code.meta.parameters+(tech?.meta.parameters||0);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.15.0',contract:'core-browser/1',chat_parameters:count,
-        technical:tech?files.tech.slice(0,12):'',checkpoint:files.qa,run_id:files.qa.slice(0,12),coding:{run:files.code.slice(0,12)}};
-    if(tech&&!CoreDecoder.match(tech.decode('what is a hash map'),tech.topics.find(x=>x.tag==='hashmap').target))
-      throw Error('Technical model self-test failed.');
+  function build(pack){
+    const qa=new CoreDecoder.Model(pack,pack.filler);
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.0',contract:'core-browser/1',
+      chat_parameters:qa.meta.parameters,checkpoint,run_id:checkpoint.slice(0,12)};
+    if(!CoreDecoder.match(qa.decode('techbrief what is a hash map'),qa.technical.find(x=>x.tag==='hashmap').target))
+      throw Error('Technical self-test failed.');
     if(!CoreDecoder.match(qa.decode('hello'),qa.topics.find(x=>x.tag==='hello').target)||
-       !CoreDecoder.match(code.decode('pyfunc pyfunc pyfunc add two numbers'),code.ref['python.add']))
+       !CoreDecoder.match(qa.decode('pyfunc pyfunc pyfunc add two numbers'),qa.ref['python.add']))
       throw Error('Model self-test failed.');
     const frequency=new Map(),index=new Map();
     const weight=w=>soft.has(w) ? .10 : loose.has(w) ? .27 : 1;
@@ -131,20 +134,20 @@ const CoreEngine=(()=>{
       gitpull:/pull request|code review/i,validationweb:/\b(?:form|input) validation|validating web forms/i,httpstatus:/http status|response codes?/i
     };
     function technicalAnswer(q){
-      if(!tech||q.length>160||!Object.values(topics).some(re=>re.test(q))||
+      if(q.length>160||!Object.values(topics).some(re=>re.test(q))||
         /\b(?:write|create|design|build|implement|develop|make|generate|sample|example|debug|error|latest|current|versus|vs|difference|compare|fix|when did|who|price|how many|history|pros and cons|steps?|not)\b/i.test(q))return;
-      const ids=tech.decode(q);
-      const row=tech.topics.find(t=>topics[t.tag]?.test(q)&&CoreDecoder.match(ids,t.target));
+      const ids=qa.decode('techbrief '+q);
+      const row=qa.technical.find(t=>topics[t.tag]?.test(q)&&CoreDecoder.match(ids,t.target));
       if(!row)return;
-      const accepted=new Set([...row.all,...CoreDecoder.words(tech.text(ids))].map(stem));
+      const accepted=new Set([...row.all,...CoreDecoder.words(qa.text(ids))].map(stem));
       const extra=CoreDecoder.words(q).filter(k=>!soft.has(k)&&!loose.has(k)&&!accepted.has(stem(k))&&!/^(?:does|work|which|may|make|measured|inputs|would|mean|explain|should|why|matters|examples?|materials?|different|purpose|beginner|exactly|may|does|includes?|good|useful|like|need|do|really|know|use|when|learn|into|before|after)$/.test(k));
       if(extra.length>4||extra.length>Math.ceil(CoreDecoder.words(q).length*.55))return;
       if(/\b(?:soql|apex|salesforce)\b/i.test(q)&&!row.tag.startsWith('sf'))return;
-      return {mode:'CORE-LM · technical model',topic:row.tag,text:tech.text(ids)};
+      return {mode:'CORE-LM · technical answer',topic:row.tag,text:qa.text(ids)};
     }
     function reply({question,history=[],context='',mode='general'}){
       let q=String(question||'').trim().slice(0,4000);
-      const turns=history.filter(t=>typeof t==='string').slice(-4);
+      const turns=history.filter(t=>typeof t==='string').slice(-32);
       if(!q)return unavailable();
       const tools=typeof CoreWorkbench!=='undefined'?CoreWorkbench:null;
       const study=typeof CoreStudy!=='undefined'?CoreStudy:null;
@@ -197,7 +200,7 @@ const CoreEngine=(()=>{
       if(/^(?:what|how|explain|describe)\b.*\b(?:self[- ]?)?attention\b.*\btransformer(?:s)?\??$/i.test(q))q='what is attention';
       if(/^(?:what (?:does|is) |explain )(?:a |the )?computer (?:cpu|processor)(?: do)?\??$/i.test(q))q='what is a cpu';
       if(/^(?:how|where) (?:can|do|should) i (?:start |begin )?learn(?:ing)? (?:python|ai)(?: as a beginner| from scratch)?\??$/i.test(q))q='how to learn '+(q.toLowerCase().includes('python')?'python':'ai');
-      const program=CorePrograms.solve(q,code,turns,mode);
+      const program=CorePrograms.solve(q,qa,turns,mode);
       if(program&&program.mode!=='Clarification')return program;
       if(/^(?:what(?:'s| is| are) (?:your )?(?:ability|capabilities|abilities|skill set)|how (?:can|could) (?:you|u) help (?:us|me)|what (?:can|could) (?:you|u) do)[?!.]*$/i.test(q))q='what can you do';
       if(/^(?:what(?:'s| is) (?:your )?name|who am i (?:talking|speaking|chatting) (?:to|with)|what should i call you)[?.!]*$/i.test(q))q='who are you';
@@ -207,9 +210,9 @@ const CoreEngine=(()=>{
       const previous=classify(q);
       const lesson=['pr','try'].includes(previous?.topic)?previous:technicalAnswer(q)||previous;
       if(program&&!['firstcode','form','fizz','try','loop','pyread','sql','unittest','hello','help','askdebug','jsmap','map','htmlcss','refactor','learnpy','soql','trigger','apex'].includes(lesson?.topic))return program;
-      return lesson||program||unavailable();
+      return lesson||program||unavailable(q);
     }
-    return {reply,ready,qa,code,tech};
+    return {reply,ready,qa};
   }
-  return {build,start:async()=>build(...await Promise.all([read('qa'),read('code'),read('tech')]))};
+  return {build,start:async()=>build(await read())};
 })();

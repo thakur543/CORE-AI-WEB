@@ -176,3 +176,5 @@
   .image-actions .quiet-button{flex:1 0 auto;padding-inline:8px;min-height:44px}
 }
 @container(max-width:334px){.image-actions a.quiet-button{flex-basis:100%;order:-1}}
+
+.image-result img[alt$="· logo"]{max-height:min(60vh,540px);object-fit:contain;background-color:#e8edf4;background-image:conic-gradient(#dde3eb 25%,transparent 0 50%,#dde3eb 0 75%,transparent 0);background-size:24px 24px}

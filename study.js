@@ -218,6 +218,11 @@ const CoreStudy=(()=>{
     if(/^(?:compare |.*\s(?:vs\.?|versus)\s)/i.test(q)){
       const both=q.replace(/^compare /i,'').split(/ (?:and|with|versus|vs\.?) /i);
       if(both.length!==2)return;
+      const keys=both.map(t=>t.trim().toLowerCase());
+      if(keys.includes('precision')&&keys.includes('recall')){
+        return answer('Precision measures how many predicted positives were correct. Recall measures how many actual positives were found.\n\nIf a filter catches 8 of 10 spam messages and flags 2 legitimate messages, precision is 8/10 and recall is 8/10. If it flags another 5 legitimate messages, precision falls to 8/15 while recall stays at 8/10.','CORE-LM · comparison');
+      }
+      if(keys.some(k=>['precision','recall'].includes(k)))return;
       const [a,b]=both.map(t=>resolve(t,qa));
       if(!a||!b)return;
       if(a===b)return answer(a[2]+'\n\n'+a[3]);

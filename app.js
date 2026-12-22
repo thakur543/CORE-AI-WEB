@@ -6,7 +6,7 @@
   const LEGACY = 'http://127.0.0.1:39321';
   const isLocalWorkspace = ['http://localhost:39326',INTEGRATED].includes(location.origin);
   const choice = $('#runtimeChoice');
-  choice.value = isLocalWorkspace ? 'integrated' : 'browser';
+  choice.value = 'browser';
   function inBrowser(){return !remoteMode && choice.value==='browser';}
   let browserFailure='';
   function base() { return choice.value==='legacy' ? LEGACY : (isLocalWorkspace ? location.origin : INTEGRATED); }
@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.15.0 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.16.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -69,13 +69,13 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM 0.15.0':'Browser engine';
-    $('#pulseCaption').textContent=ready?'Three models verified on this device':offlineHelp();
+    $('#pulseModel').textContent=ready?'CORE-LM 0.16.0':'Browser engine';
+    $('#pulseCaption').textContent=ready?'One shared CORE-LM verified on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
-    $('#coreLmStatusLine').textContent=ready?'Verified all three models. Browser mode uses a small, independent CORE-LM with a limited range of topics.':offlineHelp();
-    $('#activeCheckpoints').textContent=ready?'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters across three models\nAnswers · '+data.run_id+'\nCode · ' +data.coding.run+'\nTechnical · '+data.technical:'';
-    $('#researchTraining').textContent='Select Desktop to check the separate 515,956,224-parameter research model. It is inactive in browser chat.';
+    $('#coreLmStatusLine').textContent=ready?'CORE-LM verified. Answers, technical topics and code use the same model.':offlineHelp();
+    $('#activeCheckpoints').textContent=ready?'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id:'';
+    $('#researchTraining').textContent='One shared checkpoint runs all chat tasks. Private conversations stay separate from model training.';
     $('#researchPreview').hidden=true;
     $('#startCoreLmFromChrome').hidden=true;
     $('.local-card').classList.toggle('runtime-online',ready);
@@ -98,7 +98,7 @@
     $('#researchTraining').textContent=paired ?
       (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
       (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.15.0 to check training progress.';
+        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.16.0 to check training progress.';
     $('#researchPreview').hidden=!(paired && isLocalWorkspace);
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
@@ -310,7 +310,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.15.0 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.16.0 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }
@@ -495,12 +495,27 @@
           history.push({role:'assistant',content:'',private:true});return;
         }
       }
+      const personalContext=!media&&!sentAttachments.length&&!$('#includeProjectContext')?.checked&&!window.LessonEngine.secret.test(requestText)&&!remoteMode;
+      const chat=personalContext?window.CoreContext?.collect(window.CoreProfile.view(),thread,history,ticket,requestText):null;
+      if(chat){
+        const memory=window.CoreContext.recall(requestText,chat);
+        const idea=!memory&&window.CoreContext.brainstorm(requestText,chat,language?.intent);
+        if(memory||idea){
+          window.CoreImages?.forget();window.CoreOnline?.forget();
+          const r=memory||idea;
+          displayBrowserReply(answer,r);
+          if(memory)privateView=true;
+          else {transcript=r.text;localFollowup=true;}
+          history.push({role:'assistant',content:r.text,private:true});return;
+        }
+      }
       // Art briefs have their own output. Only an edit request should ask for a file.
       if(media)window.CoreImages?.forget();
-      const edit=(!media&&window.CoreImages?.parse(requestText,language?.intent))||window.CoreMedia?.parse(requestText,window.CoreMedia?.kind(media));
+      const edit=(!media&&window.CoreImages?.parse(requestText,language?.intent,chat||{}))||window.CoreMedia?.parse(requestText,window.CoreMedia?.kind(media));
       if(edit){
         window.CoreOnline?.forget();
-        if(window.LessonEngine.secret.test(requestText))answer.textContent='Remove sensitive details before editing a file.';
+        if(edit.ask){answer.textContent=transcript=edit.ask;}
+        else if(window.LessonEngine.secret.test(requestText))answer.textContent='Remove sensitive details before editing a file.';
         else if(!media&&sentAttachments.length)answer.textContent='Media edits use the local file picker. Send the editing instructions without text attachments.';
         else if(edit.art&&!edit.video){
           drawing=await window.CoreImages.open(answer,edit,current,!remoteMode&&!$('#includeProjectContext')?.checked);
@@ -587,7 +602,7 @@
       }
       if(await tool('first'))return;
       if(inBrowser()){
-        answer.textContent=loaded?'Generating on this device…':'Loading browser models…';
+        answer.textContent=loaded?'Generating on this device…':'Loading CORE-LM…';
         const health=await checkRuntime(false);
         if(!current()||!inBrowser())return;
         if(!health?.loaded){
@@ -597,7 +612,7 @@
         const project=$('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
         const context=[attachmentContext,project].filter(Boolean).join('\n');
         if(!current()||!inBrowser())return;
-        const previous=history.slice(-10,-1).filter(t=>(!t.private||t.local)&&t.role==='user').map(t=>t.content);
+        const previous=history.slice(0,-1).filter(t=>(!t.private||t.local)&&t.role==='user').slice(-32).map(t=>t.content);
         const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
         if(!current()||!inBrowser())return;
         if(['Needs more information','Clarification'].includes(result.mode)&&await tool('miss'))return;
@@ -705,6 +720,9 @@
       toast(message);
     }
     finally {
+      if(current()&&transcript&&!privateView&&!window.LessonEngine.secret.test(message+' '+transcript)&&!sentAttachments.length&&!$('#includeProjectContext')?.checked){
+        userTurn.turn={user:message,assistant:transcript,drawing,site:sitePlan};
+      }
       if(ticket&&current()){
         try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing,sitePlan);}catch{saveError();}
       }
@@ -1150,7 +1168,7 @@
       setPage('command');
       let match;
       for (const item of items) {
-        history.push({role:'user',content:String(item.user||''),private:true,local:item.local===true});
+        history.push({role:'user',content:String(item.user||''),private:true,local:item.local===true,turn:item});
         const bubble=append('user',String(item.user||''));
         if(turnId&&item.id===turnId)match=bubble;
         history.push({role:'assistant',content:String(item.assistant||''),private:true});
