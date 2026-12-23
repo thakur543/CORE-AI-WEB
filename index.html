@@ -111,6 +111,7 @@
                     <button type="button" class="mode-option selected" data-mode="general"><b>General assistant</b><small>Everyday questions and explanations</small></button>
                     <button type="button" class="mode-option" data-mode="code"><b>Code assistant</b><small>Code, debugging and technical reasoning</small></button>
                     <button type="button" class="mode-option" data-mode="writing"><b>Writing assistant</b><small>Drafting, editing and clearer wording</small></button>
+                    <button type="button" class="mode-option" data-mode="action"><b>Action planner · preview</b><small>CORE-LM selects a tool; local calculator and opted-in app observation only</small></button>
                   </div>
                 </div>
                 <button class="tool-chip muted" type="button" id="attachButton" title="Attach text, code, JSON, Markdown or CSV files">＋ <span>Attach</span></button>
@@ -228,7 +229,7 @@
         <div class="runtime-actions">
           <label>Inference engine
             <select id="runtimeChoice">
-              <option value="browser">Browser · CORE-LM 0.16.2</option>
+              <option value="browser">Browser · CORE-LM action preview</option>
             </select>
           </label>
           <button class="secondary-button" id="connectCoreLmButton">Check status</button>
@@ -277,7 +278,7 @@
 <script src="./study.js?v=0.16.2"></script>
 <script src="./workbench.js?v=0.16.2"></script>
 <script src="./context.js?v=0.16.2"></script>
-<script src="./browser-runtime.js?v=0.16.2"></script>
+<script src="./browser-runtime.js?v=0.16.3-observation-preview"></script>
 <script src="./site-plan.js?v=0.16.2"></script>
 <script src="./site-art.js?v=0.16.2"></script>
 <script src="./site-styles.js?v=0.16.2"></script>
@@ -312,7 +313,7 @@
 <script src="./image-reply.js?v=0.16.2"></script>
 <script src="./core-code.js?v=0.16.2"></script>
 <script src="./navigation.js?v=0.16.2"></script>
-<script src="./app.js?v=0.16.2"></script>
+<script src="./app.js?v=0.16.3-observation-preview"></script>
 <script src="./workspace-modules.js?v=0.16.2"></script>
 <script src="./account-ui.js?v=0.16.2"></script>
 </body>

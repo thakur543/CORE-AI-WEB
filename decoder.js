@@ -51,6 +51,15 @@ const CoreDecoder=(()=>{
       }
       this.intents=pack.intents?.labels;
       if(this.intents)dims.intent=D*this.intents.length;
+      this.actions=pack.actions;
+      if(this.actions){
+        const a=this.actions;
+        const labels=['answer','clarify','calculation','clock','web_search','code','website','document','image','desktop','schedule','memory','restricted','desktop_observe'];
+        if(a.schema!=='core-action/1'||!Array.isArray(a.labels)||a.labels.join('|')!==labels.join('|')||
+           !Number.isFinite(a.minConfidence)||a.minConfidence<.7||a.minConfidence>1||
+           !Number.isFinite(a.minCoverage)||a.minCoverage<.45||a.minCoverage>1)throw Error('Bad action objective');
+        dims.action=D*a.labels.length;
+      }
       let total=0;
       for(const [k,n] of Object.entries(dims)){
         total+=n;this.p[k]=unpack(pack.weights[k],n);
@@ -90,6 +99,33 @@ const CoreDecoder=(()=>{
       const raw=this.intents[scores.indexOf(best)];
       const scene=raw.startsWith('image.')?raw.slice(6):undefined;
       return {kind:scene?'picture':raw,scene,confidence:1/scores.reduce((a,x)=>a+Math.exp(x-best),0),coverage:hits/Math.max(1,new Set(ws).size)};
+    }
+    // The action objective uses the same prompt table as the other CORE-LM
+    // objectives; its projection is loaded from the one integrity-pinned pack.
+    action(q){
+      if(!this.actions||typeof q!=='string'||q.length>1000)return null;
+      const ws=q.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu)||[];
+      const feats=new Map();
+      for(const [i,w] of ws.entries()){
+        feats.set(w,1);feats.set('@'+w,1);feats.set('&'+w,2);
+        if(i)feats.set('&'+ws[i-1]+' '+w,1.25);
+        const chars=Array.from('^'+w+'$');
+        if(chars.length>=5)for(let j=0;j<chars.length-2;j++)feats.set('&~'+chars.slice(j,j+3).join(''),.65);
+      }
+      const h=vector(D);let sum=0,hits=0;
+      for(const [key,w] of feats){
+        const row=this.features.get(key);
+        if(!row)continue;
+        sum+=w*w;
+        if(key.startsWith('&')&&!key.startsWith('&~')&&!key.includes(' '))hits++;
+        for(let i=0;i<D;i++)h[i]+=w*this.p.prompt[row[0]*D+i];
+      }
+      if(!sum||!hits)return null;
+      for(let i=0;i<D;i++)h[i]=Math.tanh(h[i]/Math.sqrt(sum));
+      const scores=project(h,this.p.action,vector(this.actions.labels.length));
+      const best=Math.max(...scores),index=scores.indexOf(best);
+      return {kind:this.actions.labels[index],confidence:1/scores.reduce((a,x)=>a+Math.exp(x-best),0),
+        coverage:hits/Math.max(1,new Set(ws).size)};
     }
     condition(ws){
       const counts=new Map();

@@ -1,4 +1,4 @@
-# CORE AI Web 0.16.2
+# CORE AI Web 0.16.2 · Action planner preview
 
 **Thakur Rajveer founded CORE AI.**
 
@@ -6,7 +6,11 @@
 
 ## One shared CORE-LM
 
-The website and the current local launcher use the same `core-lm.json` (3,590,053 bytes). A browser worker verifies the file and runs a single decoder with 2,270,272 learned parameters including the prompt, intent and study layers. Runtime settings shows the first 12 digits of the file digest, `38c0821a0e75`. Installation and model training are unnecessary for a hosted visit.
+The hosted action-planner preview and its matching opt-in local preview package use `core-lm.json` (4,034,253 bytes). A browser worker verifies the file and loads **one CORE-LM checkpoint with 2,552,832 learned parameters**, including the prompt, intent, study and action objectives. Runtime settings shows digest prefix `9f8c495ef757`. All original 0.16.2 weights are preserved. The older private local launcher remains on its previously approved 0.16.2 checkpoint until it is separately synchronized. Installation and training are unnecessary for a hosted visit.
+
+### Try the action planner
+
+Start a new chat, select **Action planner · preview** from the assistant mode menu, and ask “Calculate 25 plus 37”. CORE-LM selects the local calculator and presents a proposed plan; click **Run local calculator** to execute the read-only calculation. Ask “Which app is currently active on my Windows PC?” to see an observation proposal. The hosted website cannot read the desktop, launch an app, click, type or run a command. Actual foreground-app-name observation requires the separate opt-in Windows preview launcher, native consent and an interactive Windows smoke test before broader release. See [the observation preview specification](docs/architecture/CORE-LM-OBSERVATION-PREVIEW.md). All other actions are proposals only; the normal assistant modes continue to work as before.
 
 ### What changed
 

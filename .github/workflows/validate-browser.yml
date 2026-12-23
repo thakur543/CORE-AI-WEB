@@ -29,3 +29,24 @@ jobs:
               raise SystemExit(f"missing={missing}; duplicate_ids={duplicates}")
           print("Browser controls present; HTML IDs are unique.")
           PY
+
+      - name: Test CORE-LM action preview
+        run: |
+          node tests/action-eval-v2.cjs
+          node tests/action-eval-v2.cjs action-challenge.json
+          node tests/action-eval-v2.cjs action-v2-unseen.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify local observer request boundary (mocked)
+        run: python tests/desktop-observer-test.py
+
+  windows-observer-contract:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify permission and server contracts without reading the desktop
+        run: python tests/desktop-observer-test.py
