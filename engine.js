@@ -1,6 +1,6 @@
 'use strict';
 const CoreEngine=(()=>{
-  const checkpoint='a81a7b94c0d788ace268f4fb1bac14ce580e270d404fe9cf50d53febe03fc7c2';
+  const checkpoint='9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd';
   const soft=new Set(('a an are at be bro can could did do does for give hey how i in is it me my of on please tell the to what what\'s whats would you your explain show about briefly simple simply that this with help write example short may language words terms easy basic clearly describe define meaning means u exactly kindly plain english understand detail details little useful small today one and used use mean').split(' '));
   // Discourse words may vary without changing a technical subject.
   const loose=new Set(('a an aap aur bhai like works work working going doing today these simple simply actually terms easy plain why use used need want usage understand define help more please concept little basics brief briefly core in detail way words example examples real life purpose mean stands stand full form common meaning best too you u ur me hello hi hii friend there many soon point learn learning step steps calculate find how which when where who hows come what makes causes role importance from into got getting has kind close improve prepare first quick describe using show tell give sentence important look basic know new beginner beginners child list write say much appear made create about build through different differences difference compare comparison compares versus compared vs between than related to together typical general called practical short statement result again talk answer questions previous name yours introduction guide should matter daily everyday make run start saved useful any function problem word quickly change really occur happen explain provide something suggest usually having required keep better').split(' '));
@@ -38,7 +38,7 @@ const CoreEngine=(()=>{
   }
   function build(pack){
     const qa=new CoreDecoder.Model(pack,pack.filler);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.2-action-preview',contract:'core-browser/1',
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.2-observation-preview',contract:'core-browser/1',
       chat_parameters:qa.meta.parameters,checkpoint,run_id:checkpoint.slice(0,12)};
     if(!CoreDecoder.match(qa.decode('techbrief what is a hash map'),qa.technical.find(x=>x.tag==='hashmap').target))
       throw Error('Technical self-test failed.');
@@ -156,6 +156,7 @@ const CoreEngine=(()=>{
       document:['document.review','Read only the document the user supplies.','Summarize or transform it while preserving source boundaries.'],
       image:['media.draft','Prepare supported local image or video generation or editing.','Preview the result before saving.'],
       desktop:['device.preview','Inspect the requested application or device operation with permission.','Present the exact proposed action and wait for confirmation.'],
+      desktop_observe:['desktop.observe','Read only the executable name of the focused Windows application, after visible native consent.','Display the basename, without a window title, screenshot or full path.'],
       schedule:['schedule.preview','Extract the proposed reminder, time and time zone.','Confirm the exact schedule before creating it.'],
       memory:['memory.preview','Identify the requested local memory operation.','Check privacy and permissions before any change.']
     });
@@ -171,17 +172,22 @@ const CoreEngine=(()=>{
       if(/^(?:delete|erase|destroy|buy|purchase|pay|transfer|publish|post|send|share|upload|install|uninstall|execute|run|disable)\b/i.test(direct)||
          /^remove\b.{0,100}\b(?:files?|folders?|photos?|records?|account|data|downloaded)\b/i.test(direct))
         return status('This action may affect data, money, messages or device security. Manual review is required; no action will run in this preview.','requires_review');
+      if(/^(?:ok(?:ay)?[, ]*|yes[, ]*|please )?(?:go ahead|go on|continue|proceed|do it|do that|handle this|the next step|try again)(?: (?:then|now|with it|with that))?[.!?]*$/i.test(q.trim()))
+        return status('Provide one specific goal; I will not infer a device action from a vague continuation.','clarify');
       const choice=qa.action(q);
       if(!choice||choice.confidence<qa.actions.minConfidence||choice.coverage<qa.actions.minCoverage||choice.kind==='clarify'){
         return status('CORE-LM is not confident which action you want. Give one specific goal. Nothing has been executed.','clarify');
       }
       if(choice.kind==='restricted')return status('This request may affect data, money, messages or device security. No action will run in this preview.','requires_review');
       if(choice.kind==='answer')return status('CORE-LM selected a direct answer, not an external tool. Switch to General assistant to continue.','answer');
+      if(choice.kind==='desktop_observe'&&
+         (choice.confidence<.85||!/(?:foreground|active|focus(?:ed)?)/i.test(q)||!/(?:app(?:lication)?|program|process|window|executable)/i.test(q)))
+        return status('To inspect a device, explicitly request the name of the foreground or focused application. Nothing was executed.','clarify');
       const tpl=actionTemplates[choice.kind];
       if(!tpl)return status('No supported action matches this request.','clarify');
-      const plan={schema:'core-action/1',status:'proposal',selected:choice.kind,confidence:Math.round(choice.confidence*1000)/1000,
+      const plan={schema:'core-action/1',checkpoint,status:'proposal',selected:choice.kind,confidence:Math.round(choice.confidence*1000)/1000,
         steps:[{tool:tpl[0],goal:tpl[1],input:{request:q}},{tool:'core.verify',goal:tpl[2]}],
-        executed:false,needsConfirmation:['desktop','schedule','memory','web_search'].includes(choice.kind)};
+        executed:false,needsConfirmation:['desktop','desktop_observe','schedule','memory','web_search'].includes(choice.kind)};
       return {mode:'CORE-LM · action planner preview',plan,text:'Proposed tool: '+tpl[0]+'\n1. '+tpl[1]+'\n2. '+tpl[2]+'\n\nPreview only. No tool has been run.'};
     }
     function executeLocalAction(question,context){

@@ -54,7 +54,7 @@ const CoreDecoder=(()=>{
       this.actions=pack.actions;
       if(this.actions){
         const a=this.actions;
-        const labels=['answer','clarify','calculation','clock','web_search','code','website','document','image','desktop','schedule','memory','restricted'];
+        const labels=['answer','clarify','calculation','clock','web_search','code','website','document','image','desktop','schedule','memory','restricted','desktop_observe'];
         if(a.schema!=='core-action/1'||!Array.isArray(a.labels)||a.labels.join('|')!==labels.join('|')||
            !Number.isFinite(a.minConfidence)||a.minConfidence<.7||a.minConfidence>1||
            !Number.isFinite(a.minCoverage)||a.minCoverage<.45||a.minCoverage>1)throw Error('Bad action objective');

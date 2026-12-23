@@ -1,0 +1,14 @@
+{
+  "candidate_sha256": "9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd",
+  "http_and_consent_unit_tests": 10,
+  "unit_result": "pass",
+  "chromium_mock_observer": "pass",
+  "observed_before_user_click": false,
+  "mock_consent_and_decline": "pass",
+  "generic_desktop_control": "proposal only",
+  "browser_workers": 1,
+  "external_requests": 0,
+  "page_errors": 0,
+  "actual_windows_native_observation": "not tested; interactive Windows device needed",
+  "upstream_reference": "https://github.com/codeWithNitish01/OpenUltron/blob/0c8f90519aee8a6ea77cd10dbff88c2fad370f8f/src/ultron/server/desktop_control.py"
+}

@@ -1,0 +1,13 @@
+{
+  "base_sha256": "38c0821a0e75df3f0329f3f1c66cb06c1947cfddcea3bc6fd26f043edaf7fc96",
+  "candidate_sha256": "9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd",
+  "learned_parameters": 2552832,
+  "examples": 1748,
+  "new_prompt_rows": 4401,
+  "new_projection_parameters": 896,
+  "training_accuracy_quantized": 1.0,
+  "steps": 180,
+  "warm_action_sha256": "a81a7b94c0d788ace268f4fb1bac14ce580e270d404fe9cf50d53febe03fc7c2",
+  "original_weights_preserved": true,
+  "evaluation": "see tests/action-heldout.json and separate test results"
+}

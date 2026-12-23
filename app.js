@@ -445,7 +445,7 @@
         return;
       }
       // Explicit experimental mode: CORE-LM must see the request before any
-      // legacy feature-routing or execution. Only explicit calculator clicks may run.
+      // legacy feature-routing or execution. Only explicit local calculator or consented observation clicks may run.
       if(selectedMode==='action'){
         privateView=true;window.CoreOnline?.forget();window.CoreImages?.forget();
         if(!inBrowser()||sentAttachments.length||$('#includeProjectContext')?.checked||window.LessonEngine.secret.test(requestText)){
@@ -470,6 +470,38 @@
               }catch{if(current()){run.textContent='Calculation failed';run.disabled=false;}}
             };
             answer.append(run);
+          }
+          // This branch is reachable only in the separate opt-in local Windows
+          // preview. The public website never contacts any localhost service.
+          if(result.plan?.status==='proposal'&&result.plan.selected==='desktop_observe'&&
+             result.plan.steps?.[0]?.tool==='desktop.observe'){
+            const note=document.createElement('p');
+            note.textContent='Foreground observation requires the opt-in local Windows preview. No device data has been read.';
+            answer.append(note);
+            if(location.origin==='http://127.0.0.1:39328'){
+              try{
+                const capability=await fetch('/action/capabilities',{headers:{'X-Core-Action-Preview':'1'},cache:'no-store'}).then(r=>r.ok?r.json():null);
+                if(current()&&capability?.schema==='core-action-preview/1'&&capability.desktop_observe===true&&
+                   capability.checkpoint===result.plan.checkpoint&&typeof capability.token==='string'){
+                  const inspect=document.createElement('button');inspect.type='button';inspect.className='secondary-button';
+                  inspect.textContent='Inspect foreground app once';
+                  note.textContent='The Windows preview can request native permission to read one executable name.';
+                  inspect.onclick=async()=>{
+                    if(!current()||inspect.disabled)return;inspect.disabled=true;
+                    try{
+                      const response=await fetch('/action/observe-desktop',{method:'POST',headers:{'Content-Type':'application/json','X-Core-Preview-Token':capability.token},
+                        body:JSON.stringify({tool:'desktop.observe',checkpoint:result.plan.checkpoint}),cache:'no-store',signal:AbortSignal.timeout(95000)});
+                      const observed=await response.json().catch(()=>null);
+                      if(!current())return;
+                      note.textContent=observed?.status==='completed'&&observed.tool==='desktop.observe'&&typeof observed.app==='string'&&/^[A-Za-z0-9_. -]{1,96}[.]exe$/i.test(observed.app)?
+                        'Local observation result: '+observed.app:observed?.status==='declined'?'Observation declined. No app data was read.':'Observation unavailable. No additional data was requested.';
+                    }catch{if(current())note.textContent='Observation unavailable.';}
+                    if(current())inspect.textContent='Observation request finished';
+                  };
+                  answer.append(inspect);
+                }
+              }catch{/* Hosted or unapproved server: keep device observation disabled. */}
+            }
           }
         }
         history.push({role:'assistant',content:'',private:true});return;
