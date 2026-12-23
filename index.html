@@ -250,18 +250,9 @@
         <div class="local-engine-sub runtime-auto-note">One shared model on this device.</div>
       </div>
         <h3>Training and privacy</h3>
-        <p id="researchTraining">The browser uses one shared CORE-LM.</p>
+        <p id="researchTraining">The live workspace uses one CORE-LM checkpoint. Experimental candidates remain offline and are not loaded into chat.</p>
         <p class="companion-install-note">Use Knowledge &amp; Memory to control saved preferences.</p>
-        <div id="researchPreview" hidden>
-          <h3>Test the raw 516M model</h3>
-          <p>Experimental output can be wrong or unreadable. Each test loads about 2 GB into RAM, generates up to 20 tokens and releases the weights. Your regular chat stays on the checked pair.</p>
-          <div class="runtime-actions">
-            <label>Research run<select id="researchRun"><option value="pilot">Project pilot</option><option value="corpus">Local corpus</option></select></label>
-            <label class="research-question">Short question<input id="researchInput" type="text" maxlength="200" placeholder="Ask the raw model"></label>
-            <button class="secondary-button" id="tryResearch">Generate sample</button>
-          </div>
-          <pre id="researchOutput" role="status"></pre>
-        </div>
+        <div id="researchPreview" hidden></div>
       </div>
 <div hidden class="settings-card remote-device-card"><div class="settings-card-icon">⇄</div><h3>REMOTE DEVICE MODE</h3><p>Use your Android phone while CORE-LM runs on your Windows laptop. Start the secure outbound tunnel on the laptop, then pair your phone with its temporary HTTPS URL and token.</p><div class="remote-mode-status" id="remoteModeStatus">LOCAL DEVICE MODE · this computer</div><div class="remote-pair-form"><label for="remoteUrlInput">Laptop tunnel URL</label><input id="remoteUrlInput" type="url" inputmode="url" placeholder="https://your-name.trycloudflare.com" autocomplete="url"><label for="remoteTokenInput">Pairing token</label><input id="remoteTokenInput" type="password" placeholder="Paste the token shown on your laptop" autocomplete="off"><div class="runtime-actions"><button class="primary-button" id="connectRemoteDeviceButton">Connect to laptop</button><button class="secondary-button" id="disconnectRemoteDeviceButton">Disconnect</button></div></div><div class="remote-laptop-actions"><b>On your Windows laptop</b><p>Run <code>chrome-extension\START-CORE-AI-REMOTE.ps1</code> from your CORE AI bundle. It installs Cloudflare Tunnel if needed and prints the temporary URL and pairing token.</p><button class="secondary-button" id="startRemoteAccessButton">Start / show laptop pairing details</button><div class="remote-pair-output" id="remotePairOutput" aria-live="polite">No remote tunnel details loaded.</div></div><small class="companion-install-note">The laptop must stay awake and online. Remote access is temporary and protected by a random bearer token. Stop it from the laptop controller when finished. Do not share the token publicly.</small></div>
             <div hidden class="settings-card"><div class="settings-card-icon">⌁</div><h3>LEGACY WINDOWS CONTROLLER</h3><p>Windows Scheduled Tasks start WSL at sign-in and keep the local Linux service available. The standard-library-only controller accepts fixed status, start and stop actions over loopback.</p><div class="settings-value">INSTALL-CORE-AI-WSL-RUNTIME.bat</div><span class="enabled-tag">● PYTHON + TASK SCHEDULER · LOOPBACK ONLY</span></div>
