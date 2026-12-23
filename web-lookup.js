@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const urls={
+    data:'https://www.wikidata.org/w/api.php',
     wiki:'https://en.wikipedia.org/w/api.php',
     web:'https://api.mwmbl.org/api/v2/search/',
     places:'https://geocoding-api.open-meteo.com/v1/search',
@@ -27,6 +28,7 @@
   }
   function publicText(raw){
     const q=String(raw).normalize('NFKC').trim(), engine=window.LessonEngine;
+    if(window.CoreFacts?.blocked(q))return false;
     if(!q || q.length>240 || /[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(q) || engine.secret.test(q) || engine.intent(q))return false;
     // Exclude drafts, contact details, identifiers, addresses and raw code, even on explicit searches.
     if(/[\n\r`<>{}\\@]|https?:|(?:^|\s)(?:\/(?:home|users|mnt|etc|var|tmp)\/|[a-z]:\\)|www\.|localhost|\b(?:\d{1,3}\.){3}\d+\b|(?:\d[\s.-]?){8,}|\b\d{1,3}\.\d{3,}\b|[a-z0-9_=-]{28,}/i.test(q))return false;
@@ -140,7 +142,7 @@
   async function encyclopedia(query,signal,coordinates=false){
     const data=await get('wiki',{origin:'*',action:'query',format:'json',formatversion:2,generator:'search',gsrsearch:query,gsrnamespace:0,gsrlimit:4,
       ...(coordinates?{prop:'coordinates'}:{prop:'extracts|pageprops',exlimit:4,exintro:1,explaintext:1,ppprop:'disambiguation'})},signal);
-    const pages=(data.query?.pages||[]).filter(p=>typeof p.title==='string'&&!p.pageprops?.hasOwnProperty?.('disambiguation'));
+    const pages=(data.query?.pages||[]).filter(p=>typeof p.title==='string'&&!window.CoreFacts?.blocked(p.title+' '+space(p.extract))&&!p.pageprops?.hasOwnProperty?.('disambiguation'));
     return pages.map(p=>{
       const text=space(p.extract),score=relevance(query,p.title+' '+text)+.35*relevance(query,p.title);
       return {title:p.title,url:wikiURL(p.title),body:String(p.extract||'').slice(0,11000),snippet:sentence(text,query),score,index:p.index||10,coords:p.coordinates?.[0]};
@@ -166,7 +168,7 @@
       if(!url||seen.has(url))continue;
       const title=trim(plain(flatten(row.title)),115),snippet=trim(plain(flatten(row.content||row.extract||row.snippet||row.description)),340);
       const score=relevance(query,title+' '+snippet);
-      if(!title||score<.6)continue;
+      if(!title||score<.6||window.CoreFacts?.blocked(title+' '+snippet))continue;
       seen.add(url);found.push({title,snippet,url,score:score+.45*relevance(query,title)});
     }
     return found.sort((a,b)=>b.score-a.score).slice(0,3);
@@ -241,10 +243,25 @@
       notice:'Community answer formatted for reading here. Review and test the example in your own environment. Outside code has not been executed.',
       sources:[{title:plain(answer.owner?.display_name)||'Stack Overflow contributor',url:link},{title:license[0],url:'https://creativecommons.org/licenses/by-sa/'+license[1]+'/'}]};
   }
+  function fact(raw,prior){
+    const facts=window.CoreFacts;
+    if(!facts||facts.blocked(raw)||!publicText(raw))return;
+    return facts.parse(raw,prior)|| (prefix.test(raw)?facts.parse(raw.replace(prefix,''),prior):undefined);
+  }
+  const answerFact=(f,signal,online)=>window.CoreFacts.answer(f,get,signal,online);
   async function search(raw,signal){
     if(!publicText(raw))return {mode:'Kept local',text:'Use a short public search without personal information.'};
+    const relationship=fact(raw);
+    if(relationship)return answerFact(relationship,signal,true);
+    const identity=window.CoreFacts?.projectAnswer(raw);
+    if(identity)return identity;
     const query=terms(raw);
     if(query.length<2||!words(query).length)return {mode:'Web search',text:'Add the subject you want me to look up. For example, try “Search the web for the James Webb Space Telescope”.'};
+    // Never return a related biography when an organization or a
+    // particular office was requested but the relationship is ambiguous.
+    if(/\b(?:founders?|co-?founders?|chief executive|ceos?|founded)\b/i.test(raw)&&
+       /\b(?:who|whose|where|which|how is|how are|what is the name|when|of|at|for)\b/i.test(raw))
+      return {mode:'Clarification',text:'Which organization and which role or date do you mean? A founder and a current CEO can be different people.'};
     const recent=fresh(raw),programming=technical(raw);
     if(!recent){
       const pair=await comparison(query,signal).catch(()=>null);
@@ -263,11 +280,15 @@
     const article=pages[0],links=sites.filter(x=>x.url!==article?.url);
     const refs=article?[article]:links;
     if(recent&&links.length)return {mode:'Web · freshness unverified',text:'I found related pages, but couldn’t verify a current answer. Check the dates on these sources.',sources:links};
-    if(article && article.score>=.63 && (!programming||links.length===0||article.score>=.95)){
+    // A title hit on one word is too weak for a named subject. Check
+    // the requested name in the title itself before presenting a full lead.
+    const nameRequest=/^(?:(?:please|bro) )?(?:who (?:is|was|were|are)|tell me about|what is|where is)\b/i.test(raw);
+    const relevant=!nameRequest||!article||relevance(query,article.title)>=.76;
+    if(article && relevant && article.score>=.63 && (!programming||links.length===0||article.score>=.95)){
       return {mode:'Web · Wikipedia',...outline(article,query,/\b(?:detail(?:ed)?|depth|comprehensive|complete|full)\b/i.test(raw)),sources:[...refs,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
         notice:'Selected text from '+article.title+'.'+(programming?' This is background material. I couldn’t verify a working implementation.':'')};
     }
-    const best=links.find(item=>item.snippet.length>35&&relevance(query,item.snippet)>=.55);
+    const best=links.find(item=>(!nameRequest||relevance(query,item.title)>=.76)&&item.snippet.length>35&&relevance(query,item.snippet)>=.55);
     if(best){
       const chosen=[best],parts=[];
       for(const other of links){
@@ -277,9 +298,8 @@
       return {mode:'Public sources · excerpts',text:best.snippet,sources:chosen,parts,
         notice:'These are excerpts from search results. I couldn’t confirm the full source text.'+(programming?' No external code was run.':'')};
     }
-    if(refs.length)return {mode:'Web · related results',text:'I found pages about “'+query+'”, but could not verify the requested answer. '+(programming?'Which language, input and expected result should the code use?':'Which part of this topic should I focus on?'),sources:refs};
-    return {mode:'Web · no verified result',text:'I couldn’t retrieve a reliable result for “'+query+'”. Try a more specific question or open the search below.',
-      sources:[{title:'Search in browser',url:'https://www.google.com/search?q='+encodeURIComponent(query)}]};
+    if(refs.length&&relevant&&!nameRequest)return {mode:'Web · related results',text:'I found pages about “'+query+'”, but could not verify the requested answer. '+(programming?'Which language, input and expected result should the code use?':'Which part of this topic should I focus on?'),sources:refs};
+    return {mode:'Web · no verified result',text:'I couldn’t retrieve a verified answer about “'+query+'”. Can you add a detail such as the field, full name or location?'};
   }
-  window.CoreLookup=Object.freeze({search,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
+  window.CoreLookup=Object.freeze({search,fact,answerFact,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
 })();

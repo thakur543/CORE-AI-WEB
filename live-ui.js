@@ -33,19 +33,24 @@
   refresh();
   const note=(mode,text)=>({mode,text});
   function usingBrowserEngine(){return $('#runtimeChoice')?.value==='browser';}
-  function plan(raw,{phase,blocked,study,corrected}){
+  function plan(raw,{phase,original,blocked,study,corrected}){
     const q=window.LessonEngine.key(raw);
     if(blocked||!q||window.LessonEngine.secret.test(raw)){forget();return null;}
     if(phase==='device'){
+      const identity=window.CoreFacts.projectAnswer(original||raw);
+      if(identity){
+        forget();context={domain:'fact',name:'CORE AI',role:'founder'};
+        return {reply:identity};
+      }
       if(/^(?:(?:what|which) (?:model|version|checkpoint) (?:are you (?:using|running)|is (?:active|running))|(?:how many )?parameters (?:are|do) you (?:using|have)|how many parameters (?:does core ai have|do you have))$/i.test(q)){
         forget();
-        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.1 runs on this device. One shared model with 2,266,560 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
+        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.2 runs on this device. One shared model with 2,270,272 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
       }
       if(/^(?:(?:do|can) (?:you|u) (?:use|know|speak|understand)|what|which) (?:all |different |other )?languages?\b|^how many languages\b/i.test(q)){
         forget();return {reply:note('CORE AI · language','Use Voice beside Send to select a language for dictation or spoken replies. Short local phrases work in several languages. On supported devices you can prepare optional browser translation packs. Vocabulary, translation and voice support vary by language.')};
       }
       if(/^(?:what|which) (?:model|language model)(?: do you use| is this| are you| do u use)$/.test(q)){
-        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.1 runs on this device. One shared model with 2,266,560 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to check the selected engine.')};
+        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.2 runs on this device. One shared model with 2,270,272 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to check the selected engine.')};
       }
       const follow=cityPrompt;
       cityPrompt=null;
@@ -66,6 +71,14 @@
     if(phase==='first'){
       const last=example,prior=context;
       forget();
+      // Keep a single verified public subject for immediate follow-ups.
+      // Corrections must not turn a private prompt into a public search.
+      const input=original||raw;
+      const subject=prior?.domain==='fact'?prior:undefined;
+      const f=lookup.fact(input,subject);
+      if(f&&(f.role!=='capital'||explicit||f.follow)){
+        return {kind:'fact',fact:f};
+      }
       if(!explicit){
         if(prior?.domain==='research'&&/^(?:please |can (?:u|you) )?(?:more|continue|explain more|explain (?:it |this )?in detail|more details?|tell me more|go on|expand(?: on that)?|give me more (?:details?|information))$/i.test(q)){
           const [first,...rest]=prior.remaining;
@@ -79,11 +92,15 @@
         if(snippet){example=snippet.example;return {reply:snippet};}
       }
     }
-    if(corrected||study&&!explicit)return null;
+    if(phase==='miss'&&original&&corrected&&lookup.publicText(original)&&/^(?:what|where|why|which|who|when|how|explain|tell me about)\b/i.test(original)&&enabled){
+      return {kind:'search',query:original};
+    }
+    if(corrected||study&&!explicit&&phase!=='miss')return null;
+    if(phase==='miss'&&lookup.fact(raw))return {kind:'fact',fact:lookup.fact(raw)};
     if(!lookup.publicText(raw)){
       return explicit?{reply:note('Kept local','I didn’t send this request to a search provider. Ask about a public topic without personal details, code, credentials or links.')} : null;
     }
-    if(!explicit&&(/^(?:hii*|hlo|hello|hey|how (?:are|r) (?:u|you)|thanks?|thank you|good (?:morning|evening)|try again|explain more|tell me more|(?:now )?in (?:python|js|javascript)|now (?:write|in|do|convert|make|calculate|solve))\b/i.test(q)||
+    if(!explicit&&(/^(?:hii*|hlo|hello|hey|how (?:are|r) (?:u|you)|thanks?|thank you|good (?:morning|afternoon|evening|night)|try again|explain more|tell me more|(?:now )?in (?:python|js|javascript)|now (?:write|in|do|convert|make|calculate|solve))\b/i.test(q)||
         /\b(?:your (?:version|name|model|training)|you|yourself|this (?:project|file|message|document|code|conversation)|that (?:answer|code)|these files|chat history|the above|as before|i (?:need|want) help with|fix this|continue|repeat that)\b/i.test(q.replace(/^(?:(?:please )?(?:can|could|will) you )/i,''))))return null;
     const technical=lookup.technical(q);
     const question=/^(?:(?:hi+|hey|bro|please|can (?:you|u)|could you|pls|plz)[ ,]+)*(?:who|why|when|which|how|what|where|whose|whats|is|does|do|did|can|are|will|tell me about|give me information|give me (?:some )?(?:ideas|tips|advice) (?:for|on|to|about)|suggest (?:ways|ideas|tips) (?:to|for)|facts about|explain|define|describe|compare|list|meaning of|information about)\b/i.test(q);
@@ -176,13 +193,19 @@
     let result;
     try{
       if(job.reply)result=job.reply;
+      else if(job.kind==='fact'){
+        el.textContent='Checking the subject and source…';
+        result=await lookup.answerFact(job.fact,controller.signal,enabled);
+      }
       else {
         el.textContent=job.kind==='search'?'Checking the answer…':'Checking time and place…';
-        result=await (job.kind==='search'?lookup.search(raw,controller.signal):live.run(job,enabled,controller.signal));
+        result=await (job.kind==='search'?lookup.search(job.query||raw,controller.signal):live.run(job,enabled,controller.signal));
       }
     }catch{result=note('Lookup unavailable','I couldn’t complete this lookup. Check the connection and try again.');}
     finally{if(pending===controller)pending=null;}
     if(!current())return true;
+    if(job.kind==='fact'&&!controller.signal.aborted&&result.sources?.length&&result.mode!=='Sources disagree')
+      context={domain:'fact',name:job.fact.name,role:job.fact.role};
     if(job.kind==='search'&&opts.phase==='first'&&!lookup.explicit(raw)&&!lookup.fresh(raw)&&!controller.signal.aborted&&
        ['Web · related results','Web · no verified result'].includes(result.mode))return false;
     if(!controller.signal.aborted&&result.mode==='Web · Wikipedia'&&result.sources?.[0]){

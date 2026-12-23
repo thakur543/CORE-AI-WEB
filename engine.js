@@ -1,6 +1,6 @@
 'use strict';
 const CoreEngine=(()=>{
-  const checkpoint='778214ebc970d9634497527b85d2ff251df881059c5c52a504d5b80ed42a1644';
+  const checkpoint='38c0821a0e75df3f0329f3f1c66cb06c1947cfddcea3bc6fd26f043edaf7fc96';
   const soft=new Set(('a an are at be bro can could did do does for give hey how i in is it me my of on please tell the to what what\'s whats would you your explain show about briefly simple simply that this with help write example short may language words terms easy basic clearly describe define meaning means u exactly kindly plain english understand detail details little useful small today one and used use mean').split(' '));
   // Discourse words may vary without changing a technical subject.
   const loose=new Set(('a an aap aur bhai like works work working going doing today these simple simply actually terms easy plain why use used need want usage understand define help more please concept little basics brief briefly core in detail way words example examples real life purpose mean stands stand full form common meaning best too you u ur me hello hi hii friend there many soon point learn learning step steps calculate find how which when where who hows come what makes causes role importance from into got getting has kind close improve prepare first quick describe using show tell give sentence important look basic know new beginner beginners child list write say much appear made create about build through different differences difference compare comparison compares versus compared vs between than related to together typical general called practical short statement result again talk answer questions previous name yours introduction guide should matter daily everyday make run start saved useful any function problem word quickly change really occur happen explain provide something suggest usually having required keep better').split(' '));
@@ -38,7 +38,7 @@ const CoreEngine=(()=>{
   }
   function build(pack){
     const qa=new CoreDecoder.Model(pack,pack.filler);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.1',contract:'core-browser/1',
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.2',contract:'core-browser/1',
       chat_parameters:qa.meta.parameters,checkpoint,run_id:checkpoint.slice(0,12)};
     if(!CoreDecoder.match(qa.decode('techbrief what is a hash map'),qa.technical.find(x=>x.tag==='hashmap').target))
       throw Error('Technical self-test failed.');
@@ -151,6 +151,13 @@ const CoreEngine=(()=>{
       if(!q)return unavailable();
       const tools=typeof CoreWorkbench!=='undefined'?CoreWorkbench:null;
       const study=typeof CoreStudy!=='undefined'?CoreStudy:null;
+      const identity=!context&&globalThis.CoreFacts?.projectAnswer(q);
+      if(identity)return identity;
+      const salutation=!context&&q.match(/^(?:hi+[,! ]+|hello[,! ]+)?good (morning|afternoon|evening|night)(?:[, ]+(?:core(?: ai)?|bro|there|friend))?[.!? ]*$/i);
+      if(salutation){
+        const time=salutation[1].toLowerCase();
+        return {mode:'CORE AI · greeting',text:'Good '+time+'! '+(time==='night'?'Sleep well.':turns.length?'What would you like to pick up next?':'How can I help?')};
+      }
       const local=tools?.respond(q,turns,context);
       if(local)return local;
       const raw=q;
@@ -167,7 +174,7 @@ const CoreEngine=(()=>{
       const expansion=definition.match(/^(?:what does (?:the )?([a-z]+) stand for|(?:what is )?(?:the )?full form of ([a-z]+)|([a-z]+) full form)$/);
       if(expansion){
         const label=expansion[1]||expansion[2]||expansion[3];
-        const glossary=new Map(Object.entries({ai:'artificial intelligence',ml:'machine learning',api:'application programming interface',llm:'large language model',cpu:'central processing unit',gpu:'graphics processing unit',rag:'retrieval-augmented generation',html:'hypertext markup language',css:'cascading style sheets',json:'JavaScript Object Notation',sql:'structured query language',http:'hypertext transfer protocol',url:'uniform resource locator',ssd:'solid-state drive',ram:'random access memory',nlp:'natural language processing',ide:'integrated development environment',sft:'supervised fine-tuning',os:'operating system',wsl:'Windows Subsystem for Linux'}));
+        const glossary=new Map(Object.entries({ceo:'chief executive officer',ai:'artificial intelligence',ml:'machine learning',api:'application programming interface',llm:'large language model',cpu:'central processing unit',gpu:'graphics processing unit',rag:'retrieval-augmented generation',html:'hypertext markup language',css:'cascading style sheets',json:'JavaScript Object Notation',sql:'structured query language',http:'hypertext transfer protocol',url:'uniform resource locator',ssd:'solid-state drive',ram:'random access memory',nlp:'natural language processing',ide:'integrated development environment',sft:'supervised fine-tuning',os:'operating system',wsl:'Windows Subsystem for Linux'}));
         if(glossary.has(label))return {mode:'Glossary',text:label.toUpperCase()+' stands for '+glossary.get(label)+'.'};
       }
       const passage=CoreReason.passage(q,context);

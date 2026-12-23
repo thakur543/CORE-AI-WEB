@@ -228,6 +228,7 @@ const CoreStudy=(()=>{
       if(a===b)return answer(a[2]+'\n\n'+a[3]);
       return answer(a[1][0]+'\n'+a[2]+'\n\n'+b[1][0]+'\n'+b[2],'CORE-LM · comparison');
     }
+    q=q.replace(/^(?:what is (?:an? )?(?:advanced |practical |real.world )?(?:application|use case) of |i keep hearing about |can someone explain |(?:please )?help me understand )/i,'explain ');
     q=q.replace(/\s+(?:without (?:an )?examples?|no example)$/i,'');
     const limited=q.match(/\b(?:in |use |exactly |in exactly )?(1|2|3|one|two|three) (sentences?|bullet points?|bullets?|lines?)$/i);
     if(limited)q=q.slice(0,limited.index).trim();

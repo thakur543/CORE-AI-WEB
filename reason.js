@@ -108,7 +108,63 @@ const CoreReason=(()=>{
     }
     try{const n=expr();if(i===tok.length)return result(fmt(n));}catch(err){return result(err.message);}
   }
+  // Model each strict comparison as a directed edge. A relation must
+  // follow from a path in the statements. Missing edges are not evidence.
+  function comparisons(text){
+    if(text.length>950||!/\bthan\b/i.test(text))return;
+    const kinds=[
+      ['older','younger','oldest','youngest'],['taller','shorter','tallest','shortest'],
+      ['heavier','lighter','heaviest','lightest'],['faster','slower','fastest','slowest'],
+      ['larger','smaller','largest','smallest'],['bigger','smaller','biggest','smallest'],
+      ['more expensive','cheaper','most expensive','cheapest'],['earlier','later','earliest','latest']
+    ];
+    const parts=text.replace(/^if /i,'').trim().split(/\s*(?:[.;,]\s*(?:and |then )?| and )\s*/i).filter(Boolean);
+    if(parts.length<2||parts.length>24)return;
+    const question=parts.pop().replace(/[?.! ]+$/,'').toLowerCase();
+    const superlative=question.match(/^(?:who|what|which(?: one)?) is (?:the )?([a-z ]+)$/);
+    const test=question.match(/^is ([\p{L}\d-]+) ([a-z ]+) than ([\p{L}\d-]+)$/u);
+    if(!superlative&&!test)return;
+    let kindsLeft=kinds;
+    const graph=new Map(),labels=new Map();
+    for(const part of parts){
+      const m=part.match(/^([\p{L}\d-]{1,30}) is ([a-z ]{4,16}) than ([\p{L}\d-]{1,30})$/iu);
+      if(!m)return;
+      const comp=m[2].toLowerCase();
+      kindsLeft=kindsLeft.filter(k=>k.slice(0,2).includes(comp));
+      if(!kindsLeft.length)return;
+      let a=m[1].toLowerCase(),b=m[3].toLowerCase();
+      labels.set(a,m[1]);labels.set(b,m[3]);
+      if(kindsLeft[0][1]===comp)[a,b]=[b,a];
+      if(!graph.has(a))graph.set(a,new Set());
+      graph.get(a).add(b);
+    }
+    const dimension=kindsLeft.find(k=>superlative?k.slice(2).includes(superlative[1]):k.slice(0,2).includes(test[2]));
+    if(!dimension)return;
+    const all=[...labels.keys()];
+    for(const node of all){
+      if(!graph.has(node))graph.set(node,new Set());
+    }
+    for(const mid of all)for(const a of all)if(graph.get(a).has(mid))for(const b of graph.get(mid))graph.get(a).add(b);
+    const reply=s=>result(s,'Order reasoning');
+    if(all.some(a=>graph.get(a).has(a)))return reply('The comparisons contradict each other. Following the links would make one item '+dimension[0]+' than itself.');
+    if(test){
+      const [,left,op,right]=test;
+      if(!(labels.has(left)&&labels.has(right)))return reply('There is no comparison for one of the items in the question.');
+      const [a,b]=dimension[0]===op?[left,right]:[right,left];
+      if(!graph.get(a).has(b)&&!graph.get(b).has(a)&&a!==b)return reply('There is not enough information to compare '+labels.get(a)+' and '+labels.get(b)+'.');
+      const yes=graph.get(a).has(b);
+      return reply((yes?'Yes. ':'No. ')+labels.get(left)+' is '+(yes?'':'not ')+op+' than '+labels.get(right)+'.');
+    }
+    const high=dimension[2]===superlative[1];
+    const possible=all.filter(a=>high?!all.some(b=>graph.get(b).has(a)):!graph.get(a).size);
+    if(possible.length!==1)return reply('There is not enough information to choose the '+superlative[1]+'. The remaining possibilities are '+possible.map(a=>labels.get(a)).join(', ')+'.');
+    const complete=all.every(a=>all.every(b=>a===b||graph.get(a).has(b)||graph.get(b).has(a)));
+    const order=all.sort((a,b)=>graph.get(b).size-graph.get(a).size).map(a=>labels.get(a));
+    return reply(labels.get(possible[0])+' is the '+superlative[1]+'. '+(complete?'The order from '+dimension[2]+' to '+dimension[3]+' is '+order.join(', ')+'.':'The comparisons put this one '+(high?'above':'below')+' every other item. The remaining order is incomplete.'));
+  }
   function logic(text){
+    const order=comparisons(text);
+    if(order)return order;
     const s=text.trim().replace(/\s+/g,' ');
     let m=s.match(/^all ([a-z]+) are ([a-z]+)\. some \2 are ([a-z]+)\. (?:does (?:this|that) (?:prove|mean)(?: that)?|can we conclude(?: that)?) some \1 are \3\?(?: (?:explain|why)(?: briefly)?[.?]?)?$/i);
     if(m&&new Set(m.slice(1).map(x=>x.toLowerCase())).size===3)

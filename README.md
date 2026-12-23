@@ -1,14 +1,18 @@
-# CORE AI Web 0.16.1
+# CORE AI Web 0.16.2
+
+**Thakur Rajveer founded CORE AI.**
 
 [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/). Choose a guest tab or unlock a private account. Wait for **BROWSER · READY**. If the older release is cached, save any guest work before refreshing.
 
 ## One shared CORE-LM
 
-The website and the current local launcher use the same `core-lm.json` (3,562,907 bytes). A browser worker verifies the file and runs a single decoder with 2,266,560 learned parameters including the prompt, intent and study layers. Runtime settings shows the first 12 digits of the file digest, `778214ebc970`. Installation and model training are unnecessary for a hosted visit.
+The website and the current local launcher use the same `core-lm.json` (3,590,053 bytes). A browser worker verifies the file and runs a single decoder with 2,270,272 learned parameters including the prompt, intent and study layers. Runtime settings shows the first 12 digits of the file digest, `38c0821a0e75`. Installation and model training are unnecessary for a hosted visit.
 
 ### What changed
 
-Training expanded the spelling and topic layers from 277 to 306 subjects. The one shared decoder still handles short chat, code and technical completions. Try “What is a hash map?” or “Write a Python function to count the frequency of each word” followed by “Now in JavaScript”. To keep designing in the current chat, say “My brand is Misty River”, then “Create a PNG logo for it” or “Write a brand brief for it”.
+Ask “Who created CORE AI?” to see the project credit even offline. Try “Who founded Google?”, then “And its CEO?” or “What about Microsoft?” CORE AI shows the answer in chat and links to the supporting record. For public facts it looks for a matching subject and relationship. An unrelated award, biography or past appointment is insufficient evidence. When sources conflict, the app flags the uncertainty. A small set of leadership records last checked on 23 December 2026 provides a dated fallback.
+
+CORE-LM now covers 364 study subjects, up from 306. The expanded topic and spelling layers trained on 147,271 synthetic prompts. Try “Why do ships float?” or “What is optimistic concurrency control?” The comparison tool can follow several links and flag contradictions. Try “Kris is heavier than Joy and Joy is heavier than Amy. Is Amy lighter than Kris?”
 
 ### Things to try
 
@@ -109,9 +113,9 @@ In **Assistant**, try these requests.
 - “What is a quasar?” When a public question has no supported local answer, the assistant can search and display a source excerpt with links. “Search the web for James Webb Space Telescope” requests a search directly. Recent topics take priority over local lessons. For a news topic such as “Latest NASA news”, the app checks [GDELT](https://www.gdeltproject.org/) for English headlines indexed in the last 48 hours. Times show when the index saw the article. When current coverage is unavailable, read the dated source before relying on it.
 - “Write a C++ function for binary search” followed by “Now in JS”. Local examples cover binary search, bubble sort and a primality check in Python, JavaScript and C++. “How to parse JSON in Python?” and its JavaScript equivalent also work locally. Unsupported coding questions may return a relevant Stack Overflow answer with attribution. Check code before use. Outside code never runs automatically.
 
-**Online sources** is enabled by default. Open **Runtime settings** to turn it off. The setting belongs to this browser. Public search terms may include your full current question. Leave out sensitive data. A filter blocks common identifiers, raw code and personal requests, but cannot recognize every private detail. Attachments, project context, saved memory, prior messages and remote pairing credentials are excluded. Web tools are disabled on turns with attachments, selected project context or paired remote mode. Text results and public source links can appear in chat history. They are excluded from training. A bounded cache in this tab clears on a new thread or when Web is disabled. Use a local page and disable online sources to work without external data services.
+**Online sources** is enabled by default. Open **Runtime settings** to turn it off. The setting belongs to this browser. Public search terms may include your full current question. Leave out sensitive data. A filter blocks common identifiers, raw code and personal requests, but cannot recognize every private detail. A follow-up may reuse the previous public subject and relationship in this thread. The fact lookup sends public names, property identifiers and record IDs. Attachments, project context, saved memory, full prior messages and remote pairing credentials are excluded. Web tools are disabled on turns with attachments, selected project context or paired remote mode. Text results and public source links can appear in chat history. They are excluded from training. A bounded cache in this tab clears on a new thread or when Web is disabled. Use a local page and disable online sources to work without external data services.
 
-The browser contacts [Mwmbl](https://developer.mwmbl.org/), [English Wikipedia](https://en.wikipedia.org/), [Stack Exchange](https://api.stackexchange.com/), [GDELT](https://www.gdeltproject.org/) or [Open-Meteo](https://open-meteo.com/) directly. Providers receive network metadata such as your IP. Weather uses public city coordinates from Open-Meteo and GeoNames. Availability, freshness, browser policy, free quotas and licensing conditions vary. Check provider terms before commercial use. Wikipedia and Stack Overflow excerpts link to their sources and licenses. Search excerpts can be incomplete or outdated. A search link offered after a failure opens only on click. CORE AI cannot browse arbitrary authenticated pages or guarantee an answer.
+The browser contacts [Wikidata](https://www.wikidata.org/), [Mwmbl](https://developer.mwmbl.org/), [English Wikipedia](https://en.wikipedia.org/), [Stack Exchange](https://api.stackexchange.com/), [GDELT](https://www.gdeltproject.org/) or [Open-Meteo](https://open-meteo.com/) directly. Providers receive network metadata such as your IP. Weather uses public city coordinates from Open-Meteo and GeoNames. Availability, freshness, browser policy, free quotas and licensing conditions vary. Check provider terms before commercial use. Wikipedia and Stack Overflow excerpts link to their sources and licenses. Search excerpts can be incomplete or outdated. CORE AI cannot browse arbitrary authenticated pages or guarantee an answer.
 
 ### Create and download a website
 
