@@ -94,12 +94,8 @@
     $('#activeCheckpoints').textContent=paired ?
       'Chat · CORE-LM '+data.version+' · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nAnswers · '+data.run_id+'\nCode · '+data.coding.run :
       (loaded ? 'Other runtime · '+(data.checkpoint||'checkpoint not reported') : 'No verified chat checkpoint');
-    const runs=paired ? data.research?.runs : null;
-    $('#researchTraining').textContent=paired ?
-      (Number(data.research?.parameters).toLocaleString('en-US')+' parameters · research only, inactive in chat\n'+
-      (runs?.length ? runs.map(r=>r.name+' · saved step '+r.step+' / '+r.goal+' · '+r.stage+' · '+r.tokens+' tokens').join('\n') :
-        'No saved research steps yet. Run TRAIN-516M.bat to begin.')) : 'Connect to CORE AI 0.16.2 to check training progress.';
-    $('#researchPreview').hidden=!(paired && isLocalWorkspace);
+    $('#researchTraining').textContent='The live workspace uses one CORE-LM checkpoint. Experimental candidates remain offline and are not loaded into chat.';
+    $('#researchPreview').hidden=true;
     choice.disabled=remoteMode||busy;
     $('#startCoreLmFromChrome').hidden=remoteMode||integrated();
     const state = !connected ? 'OFFLINE' : (!loaded ? 'NO MODEL' : (inferenceVerified ? 'INFERENCE OK' : 'SERVER ONLINE'));
@@ -1255,26 +1251,6 @@
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
   $('#promptInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#promptInput'); } });
   $('#followupInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#followupInput'); } });
-  $('#tryResearch').addEventListener('click',async()=>{
-    const button=$('#tryResearch'), output=$('#researchOutput');
-    const generation=window.CoreProfile.current();
-    const question=$('#researchInput').value.trim(), run=$('#researchRun').value;
-    if(!integrated()||!isLocalWorkspace||button.disabled) return;
-    if(!question) { output.textContent='Type a short question.'; return; }
-    button.disabled=true;
-    output.textContent='Loading the research model locally…';
-    try {
-      const response=await fetch('/research/generate',{method:'POST',mode:'same-origin',
-        headers:{'Content-Type':'application/json','X-Core-Preview':'1'},
-        body:JSON.stringify({run,question}),signal:AbortSignal.timeout(180000)});
-      const data=await response.json();
-      if(generation!==window.CoreProfile.current())return;
-      if(!response.ok) throw new Error(data.error||'Preview failed.');
-      if(data.parameters!==515956224 || data.run!==run) throw new Error('Unexpected research model.');
-      output.textContent='Step '+data.step+' · '+data.stop+' · '+data.sha256.slice(0,12)+'\n'+(data.text||'[No text generated]');
-    } catch(error){output.textContent=error.message || 'Preview unavailable.';}
-    finally {button.disabled=false;}
-  });
   choice.addEventListener('change',()=>{
     newThread();
     browserFailure='';
@@ -1308,7 +1284,7 @@
     }
     remoteMode=false;remoteBase='';remoteToken='';
     $('#remotePairOutput').textContent=''; $('#remoteUrlInput').value='';
-    $('#researchOutput').textContent=''; $('#researchInput').value='';
+    $('#researchOutput')?.replaceChildren(); if($('#researchInput')) $('#researchInput').value='';
     $('#attachmentInput').value='';
     updateRemoteUi();resetConnection();
     // Project handles, searches and drafts belong only to this unlocked session.
