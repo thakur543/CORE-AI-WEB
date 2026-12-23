@@ -69,7 +69,7 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM 0.16.2':'Browser engine';
+    $('#pulseModel').textContent=ready?'CORE-LM action preview':'Browser engine';
     $('#pulseCaption').textContent=ready?'One shared CORE-LM verified on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
@@ -133,6 +133,7 @@
     general: {label:'General assistant', instruction:'You are CORE AI, a helpful general assistant. Answer clearly, accurately and honestly. State uncertainty when needed.'},
     code: {label:'Code assistant', instruction:'You are CORE AI in code mode. Give correct, secure, runnable code with concise explanations. Never claim tests were run unless they were.'},
     writing: {label:'Writing assistant', instruction:'You are CORE AI in writing mode. Produce clear, natural writing in the requested tone while preserving the intended meaning.'},
+    action: {label:'Action planner · preview', instruction:'Select a supported tool and propose a plan. Only user-confirmed local calculations may execute.'},
   };
   let selectedMode = localStorage.getItem('coreai.assistantMode') || 'general';
   if (!MODE_PRESETS[selectedMode]) selectedMode = 'general';
@@ -442,6 +443,36 @@
         displayBrowserReply(answer,protectedReply);
         history.push({role:'assistant',content:'',private:true});
         return;
+      }
+      // Explicit experimental mode: CORE-LM must see the request before any
+      // legacy feature-routing or execution. Only explicit calculator clicks may run.
+      if(selectedMode==='action'){
+        privateView=true;window.CoreOnline?.forget();window.CoreImages?.forget();
+        if(!inBrowser()||sentAttachments.length||$('#includeProjectContext')?.checked||window.LessonEngine.secret.test(requestText)){
+          answer.textContent='Use the verified browser CORE-LM with a non-sensitive text request only. No action was executed.';
+        }else{
+          answer.textContent='CORE-LM is selecting a tool…';
+          const result=await window.BrowserLM.ask({question:requestText,mode:'action'});
+          if(!current())return;
+          displayBrowserReply(answer,result);
+          // Only a user click on this local, read-only calculator can execute.
+          if(result.plan?.status==='proposal'&&result.plan.selected==='calculation'&&result.plan.steps?.[0]?.tool==='calculator.compute'){
+            const run=document.createElement('button');run.type='button';run.className='secondary-button';run.textContent='Run local calculator';
+            run.onclick=async()=>{
+              if(!current()||run.disabled||!inBrowser())return;
+              run.disabled=true;
+              try{
+                const response=await window.BrowserLM.ask({question:requestText,mode:'action_execute'});
+                if(!current())return;
+                const report=document.createElement('p');report.textContent=response.text;
+                answer.append(report);
+                run.textContent=response.plan?.executed===true?'Calculation completed':'Calculation not executed';
+              }catch{if(current()){run.textContent='Calculation failed';run.disabled=false;}}
+            };
+            answer.append(run);
+          }
+        }
+        history.push({role:'assistant',content:'',private:true});return;
       }
       // Resolve document requests before any string in their body can select a connector.
       const localInput=!media&&(CoreWorkbench.validate(requestText)||CoreWorkbench.structured(requestText)||

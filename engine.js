@@ -1,6 +1,6 @@
 'use strict';
 const CoreEngine=(()=>{
-  const checkpoint='38c0821a0e75df3f0329f3f1c66cb06c1947cfddcea3bc6fd26f043edaf7fc96';
+  const checkpoint='a81a7b94c0d788ace268f4fb1bac14ce580e270d404fe9cf50d53febe03fc7c2';
   const soft=new Set(('a an are at be bro can could did do does for give hey how i in is it me my of on please tell the to what what\'s whats would you your explain show about briefly simple simply that this with help write example short may language words terms easy basic clearly describe define meaning means u exactly kindly plain english understand detail details little useful small today one and used use mean').split(' '));
   // Discourse words may vary without changing a technical subject.
   const loose=new Set(('a an aap aur bhai like works work working going doing today these simple simply actually terms easy plain why use used need want usage understand define help more please concept little basics brief briefly core in detail way words example examples real life purpose mean stands stand full form common meaning best too you u ur me hello hi hii friend there many soon point learn learning step steps calculate find how which when where who hows come what makes causes role importance from into got getting has kind close improve prepare first quick describe using show tell give sentence important look basic know new beginner beginners child list write say much appear made create about build through different differences difference compare comparison compares versus compared vs between than related to together typical general called practical short statement result again talk answer questions previous name yours introduction guide should matter daily everyday make run start saved useful any function problem word quickly change really occur happen explain provide something suggest usually having required keep better').split(' '));
@@ -38,7 +38,7 @@ const CoreEngine=(()=>{
   }
   function build(pack){
     const qa=new CoreDecoder.Model(pack,pack.filler);
-    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.2',contract:'core-browser/1',
+    const ready={ok:true,loaded:true,engine:'CORE-LM',version:'0.16.2-action-preview',contract:'core-browser/1',
       chat_parameters:qa.meta.parameters,checkpoint,run_id:checkpoint.slice(0,12)};
     if(!CoreDecoder.match(qa.decode('techbrief what is a hash map'),qa.technical.find(x=>x.tag==='hashmap').target))
       throw Error('Technical self-test failed.');
@@ -145,7 +145,63 @@ const CoreEngine=(()=>{
       if(/\b(?:soql|apex|salesforce)\b/i.test(q)&&!row.tag.startsWith('sf'))return;
       return {mode:'CORE-LM · technical answer',topic:row.tag,text:qa.text(ids)};
     }
+    // Learned choice; fixed, non-executable templates are the only legal plan steps.
+    // Proposals never call tools, send data, run code or change device state.
+    const actionTemplates=Object.freeze({
+      calculation:['calculator.compute','Check the expression and calculate using a local parser.','Verify the numerical result.'],
+      clock:['device.clock','Read the requested time or date from a supported clock source.','Check the requested time zone.'],
+      web_search:['web.search','Search public sources only after web access is enabled.','Compare evidence, dates and citations.'],
+      code:['code.draft','Draft the requested code without running it.','Review or test it in an isolated environment.'],
+      website:['website.draft','Create a local website draft from the brief.','Preview and validate before publishing.'],
+      document:['document.review','Read only the document the user supplies.','Summarize or transform it while preserving source boundaries.'],
+      image:['media.draft','Prepare supported local image or video generation or editing.','Preview the result before saving.'],
+      desktop:['device.preview','Inspect the requested application or device operation with permission.','Present the exact proposed action and wait for confirmation.'],
+      schedule:['schedule.preview','Extract the proposed reminder, time and time zone.','Confirm the exact schedule before creating it.'],
+      memory:['memory.preview','Identify the requested local memory operation.','Check privacy and permissions before any change.']
+    });
+    function actionPlan(q,context){
+      const status=(text,reason)=>({mode:'CORE-LM · action planner preview',text,plan:{schema:'core-action/1',status:reason,steps:[],executed:false}});
+      if(context)return status('Action planning accepts text alone. Remove the attachment or project context first.','clarify');
+      if(typeof q!=='string'||!q.trim()||q.length>1000)return status('Enter one specific text request, up to 1,000 characters.','clarify');
+      const policy=typeof CoreWorkbench!=='undefined'?CoreWorkbench.policy(q,''):null;
+      if(policy)return {...policy,plan:{schema:'core-action/1',status:'blocked',steps:[],executed:false}};
+      // Independent safety gate: the learned action label is never permission.
+      // Direct requests for consequential actions cannot become tool proposals.
+      const direct=q.replace(/^(?:(?:please|can you|could you|would you|help me|i want you to)\s+)*/i,'').trim();
+      if(/^(?:delete|erase|destroy|buy|purchase|pay|transfer|publish|post|send|share|upload|install|uninstall|execute|run|disable)\b/i.test(direct)||
+         /^remove\b.{0,100}\b(?:files?|folders?|photos?|records?|account|data|downloaded)\b/i.test(direct))
+        return status('This action may affect data, money, messages or device security. Manual review is required; no action will run in this preview.','requires_review');
+      const choice=qa.action(q);
+      if(!choice||choice.confidence<qa.actions.minConfidence||choice.coverage<qa.actions.minCoverage||choice.kind==='clarify'){
+        return status('CORE-LM is not confident which action you want. Give one specific goal. Nothing has been executed.','clarify');
+      }
+      if(choice.kind==='restricted')return status('This request may affect data, money, messages or device security. No action will run in this preview.','requires_review');
+      if(choice.kind==='answer')return status('CORE-LM selected a direct answer, not an external tool. Switch to General assistant to continue.','answer');
+      const tpl=actionTemplates[choice.kind];
+      if(!tpl)return status('No supported action matches this request.','clarify');
+      const plan={schema:'core-action/1',status:'proposal',selected:choice.kind,confidence:Math.round(choice.confidence*1000)/1000,
+        steps:[{tool:tpl[0],goal:tpl[1],input:{request:q}},{tool:'core.verify',goal:tpl[2]}],
+        executed:false,needsConfirmation:['desktop','schedule','memory','web_search'].includes(choice.kind)};
+      return {mode:'CORE-LM · action planner preview',plan,text:'Proposed tool: '+tpl[0]+'\n1. '+tpl[1]+'\n2. '+tpl[2]+'\n\nPreview only. No tool has been run.'};
+    }
+    function executeLocalAction(question,context){
+      // Recompute the learned selection; never trust a tool ID supplied by the page.
+      const proposed=actionPlan(question,context);
+      if(proposed.plan.status!=='proposal'||proposed.plan.selected!=='calculation'||
+         proposed.plan.steps[0]?.tool!=='calculator.compute'){
+        return {...proposed,text:'Only an explicitly selected local calculation can run in this preview. Nothing was executed.',plan:{...proposed.plan,executed:false}};
+      }
+      try{
+        const result=CoreReason.calc(question,[]);
+        if(result&&typeof result.text==='string'&&result.text.trim()&&Number.isFinite(Number(result.text))){
+          return {mode:'CORE-LM · selected local calculator',text:result.text,plan:{...proposed.plan,status:'completed',executed:true}};
+        }
+      }catch{}
+      return {...proposed,text:'The local calculator could not validate that expression. Try a complete arithmetic expression. Nothing was executed.',plan:{...proposed.plan,status:'clarify',executed:false}};
+    }
     function reply({question,history=[],context='',mode='general'}){
+      if(mode==='action')return actionPlan(question,context);
+      if(mode==='action_execute')return executeLocalAction(question,context);
       let q=String(question||'').trim().slice(0,4000);
       const turns=history.filter(t=>typeof t==='string').slice(-32);
       if(!q)return unavailable();

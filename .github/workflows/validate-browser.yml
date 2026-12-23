@@ -29,3 +29,8 @@ jobs:
               raise SystemExit(f"missing={missing}; duplicate_ids={duplicates}")
           print("Browser controls present; HTML IDs are unique.")
           PY
+
+      - name: Test CORE-LM action preview
+        run: |
+          node tests/action-eval.cjs
+          node tests/action-eval.cjs action-challenge.json
