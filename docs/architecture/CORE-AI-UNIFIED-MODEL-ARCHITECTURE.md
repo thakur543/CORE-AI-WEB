@@ -45,7 +45,7 @@ The implementation uses explicit deterministic helpers for arithmetic, glossary,
 
 `unify.py` is a key prior attempt: it combines QA, code and technical examples into one shared decoder and exports a `core-unified/1` package. It builds task-prefixed prompt features and shares one output vocabulary/decoder for the combined task set. `fit_shared.py` extends this with intent and course layers.
 
-This is valuable lineage to study, but the current web runtime still loads the existing `core-lm.json` artifact and the old 0.9.5 runtime still contains historical two-component compatibility code. Do not assume the old training and new browser artifact are automatically synchronized without matching exact hashes/run provenance.
+This is valuable lineage to understand, but it is not the active 0.16.2 release pipeline. The active browser package was produced through `unify.py`, `fit_shared.py`, `train_intents.py` and `course/train.py`: one shared decoder with intent/study heads packaged alongside it. Its exact checkpoint and training lineage have now been verified against `evidence/course-result.json` and `evidence/joint-result.json` in the private training repository. The old 0.9.5 two-component pipeline remains historical compatibility code and is not the default unified browser runtime.
 
 ### 3.3 Large research architecture
 
@@ -61,7 +61,7 @@ This is valuable lineage to study, but the current web runtime still loads the e
 
 The model uses NumPy float32 arrays and a custom optimizer. `core500/fit.py` checks that the parameter count is at least 500 million, begins from random weights and records a research checkpoint. `core500/state.py` verifies checkpoint format, tensor shapes, finite values and SHA-256 before loading. The training script states that this research run never replaces the chat checkpoint.
 
-The pilot/corpus research model is explicitly reported in `integrated.py` as `active_in_chat: false`. It is exposed through a separate, local research preview endpoint. The existing docs also say the 515,956,224-parameter trial and 0.9.5 compatibility server are excluded from normal startup. Do not enable this model in production merely by changing a pointer.
+The 515,956,224-parameter pilot/corpus model is a separate research architecture and remains offline-only. Its former live-workspace preview endpoint has been disabled on the development branch: the route now returns HTTP 410, the UI controls have been removed, and the live chat cannot load or query this candidate. Training and evaluation scripts remain available for isolated research, but they are not part of the live CORE AI inference path. The old 0.9.5 two-component compatibility server must not be reactivated as a fallback.
 
 ### 3.4 Data lineage and limitations
 
@@ -81,7 +81,7 @@ At the baseline commit:
 - `app.js` still has Browser, legacy, integrated and remote runtime choices. Its general/code/writing modes are explicitly response-style presets, not separate models.
 - The integrated service expects `core-workspace/1` and a different release/version contract, while the browser worker reports `core-browser/1`.
 
-The public UI and private repo both state that normal web chat uses the one shared browser checkpoint. The training repo separately retains research candidates and historical compatibility code. The target is to make the one authoritative checkpoint identity explicit across local/browser/device execution. Runtime adapters are acceptable only when they execute exactly the same checkpoint lineage; no two independently trained model packages may be active as separate brains.
+The public UI and private training repository both use the same 0.16.2 browser checkpoint. Its SHA-256 is `38c0821a0e75df3f0329f3f1c66cb06c1947cfddcea3bc6fd26f043edaf7fc96`, and its Git blob ID is identical in the public repository and the private `workspace/` mirror. `engine.js` pins that SHA, `decoder.js` builds one `CoreDecoder.Model`, and `lm-worker.js` starts one shared engine. A machine-readable lineage record and CI verifier now protect this identity. Research candidates and the 0.9.5 compatibility code remain separate historical/offline material and are not loaded by the normal web release.
 
 ## 5. Target architecture
 
@@ -121,19 +121,20 @@ Voice remains an interface to the same CORE AI request path. Do not introduce a 
 
 ## 6. Migration plan
 
-### Phase 1 — Canonical training lineage and model manifest
-- Inventory all 0.9.5, unified, course, pilot and corpus checkpoints, their run metadata, architecture, tokenizer and source/data hashes.
-- Identify which unified decoder produced the public browser package with hash `38c0821a...`.
-- Verify whether any research checkpoint can be converted/exported to the public package format without changing learned behaviour; otherwise treat it as a new candidate requiring training and benchmark promotion.
-- Create a model manifest for the approved production checkpoint. It must bind weight digest, tokenizer, architecture, training run, training data manifest, licence/provenance and evaluation record.
-- Keep current production checkpoint and release unchanged during this audit.
+### Phase 1 — Canonical training lineage and model manifest (audit completed on development branches)
+- Confirmed the public `core-lm.json` and private `workspace/core-lm.json` are byte-identical.
+- Confirmed the active SHA-256 against `evidence/course-result.json` and the `engine.js` integrity pin.
+- Recorded the joint decoder lineage, the subsequent intent/study extensions, parameter counts, run metadata and mirror hashes in `evidence/single-model-lineage.json` in the private repository.
+- Added `tools/verify_unified_model.py` and a GitHub Actions gate. The gate passed on the development branch.
+- Disabled the 516M research-model inference endpoint and removed its live workspace controls. No checkpoint was replaced or promoted.
 
-### Phase 2 — One unified model training pipeline
-- Consolidate QA, code, technical, planning, reasoning, tool-call and agent examples into one tokenizer, one decoder and one set of learned weights.
-- Remove independent answer/coding decoder loading from the final active path. Keep deterministic code validation/composition as tools, not separate models.
-- Keep from-scratch initialization as the allowed path for new model generations. No pretrained weights or pretrained adapters.
+### Phase 2 — Extend the existing unified CORE-LM
+- Preserve the existing single shared decoder package as the only production model. Do not rebuild QA and code as separate active models.
+- Expand the same model's training objectives to improve reasoning, multi-turn context, planning, tool calls, agent decisions and structured action outputs.
+- Keep deterministic code validation, calculations, retrieval and execution as tools around CORE-LM; do not introduce additional learned models for these tasks.
+- Continue CORE AI's own from-scratch model lineage. No third-party pretrained weights, adapters, Ollama or external model fallbacks.
 - Maintain source-group-aware train/dev/test splits and ensure no question, group or evaluation label leaks into training.
-- Make all training runs reproducible and record dataset fingerprints, source licences, tokenizer, architecture, seed, optimization schedule, checksums and evaluation outputs.
+- Record dataset fingerprints, rights/provenance, tokenizer, architecture, seed, optimization schedule, checkpoint digests and evaluation outputs for every candidate.
 
 ### Phase 3 — Candidate evaluation and promotion
 - Keep candidates offline and inactive while training.
@@ -174,4 +175,4 @@ The one-model architecture is complete only when:
 
 ## 8. Immediate next coding milestone
 
-Do not train or switch checkpoints yet. First complete Phase 1: build a read-only inventory of all candidate and production manifests and establish exact model lineage from the private training outputs to the public browser artifact. Then define the unified training/runtime adapter on a development branch. The old public app and current production checkpoint must remain untouched while that work is reviewed.
+Phase 1 has established the currently shipped single-model release and disabled the secondary research inference path on development branches. The next implementation is to formalize the `core-ai-runtime/1` request/health contract around the existing CORE-LM checkpoint, then expand the training data and evaluation suite for reasoning, planning and tool use. Keep all changes on development branches; do not replace or deploy the checkpoint until the successor passes independent benchmarks and runtime parity checks.
