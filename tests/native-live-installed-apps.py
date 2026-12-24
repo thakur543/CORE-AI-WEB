@@ -24,6 +24,9 @@ def build(name,title):
 alpha=build("Alpha","CORE Fixture Alpha Window");beta=build("Beta","CORE Fixture Beta Window")
 a=start_dir/"CORE Fixture Alpha.lnk";b=start_dir/"CORE Fixture Beta.lnk";link(a,alpha);link(b,beta)
 link(start_dir/"CORE Fixture With Args.lnk",alpha,"--unsafe")
+link(start_dir/"CORE Fixture Password Manager.lnk",alpha)
+admin=start_dir/"CORE Fixture RunAs.lnk";link(admin,alpha)
+raw=bytearray(admin.read_bytes());raw[20:24]=(int.from_bytes(raw[20:24],"little")|0x2000).to_bytes(4,"little");admin.write_bytes(raw)
 (start_dir/"Other").mkdir();link(start_dir/"CORE Duplicate.lnk",alpha);link(start_dir/"Other"/"CORE Duplicate.lnk",beta)
 assert requested_name("Open CORE Fixture Alpha!")=="CORE Fixture Alpha"
 assert requested_name("Open C:\\temp\\anything.exe")==""
@@ -31,6 +34,8 @@ catalog=Catalog()
 assert len(catalog.find("CORE Fixture Alpha"))==1
 assert len(catalog.find("CORE Duplicate"))==2
 assert not catalog.find("CORE Fixture With Args")
+assert not catalog.find("CORE Fixture Password Manager")
+assert not catalog.find("CORE Fixture RunAs")
 NativeCapture.dpi_aware();capture=NativeCapture();root,monitor=mod.fixture(capture);win=tk.Toplevel(root);voice=mod.Voice();cap=mod.CountCapture(capture)
 clock=[1000.0];app=Overlay(win,cap,voice,lambda:(_ for _ in ()).throw(AssertionError("No model for direct app launch")),clock=lambda:clock[0],consent=lambda monitors:monitor)
 desktop=Desktop(backend="uia");opened=[]
@@ -50,6 +55,9 @@ try:
     assert not desktop.window(title="CORE AI Live — confirm app launch").exists(timeout=.1)
     # Explicit collision UI, no default selection, cancel.
     mod.click_dialog(app.app_dialog,"Cancel");finish("Cancelled. Nothing executed.")
+    speak("Open CORE Duplicate");mod.spin(root,lambda:app.app_dialog is not None)
+    radios=[x for x in app.app_dialog.winfo_children() if isinstance(x,tk.Radiobutton)];assert len(radios)==2
+    radios[1].invoke();mod.click_dialog(app.app_dialog,"Review selected app");d=prompt();d.child_window(title="No",control_type="Button").invoke();finish("Declined. Nothing executed.")
     speak("Open CORE Fixture Alpha");d=prompt();d.child_window(title="No",control_type="Button").invoke();finish("Declined. Nothing executed.")
     assert not desktop.window(title="CORE Fixture Alpha Window").exists(timeout=.1)
     speak("Open CORE Fixture Alpha");d=prompt();link(a,beta);d.child_window(title="Yes",control_type="Button").invoke();finish("App launch unavailable. Nothing executed.")

@@ -54,6 +54,24 @@ try:
     bounded.child_window(title="Yes",control_type="Button").invoke();target.set_focus()
     mod.spin(root,lambda:app.summary.get()=="Literal text inserted and verified; note session ended.",timeout=20)
     print("PASS freshly opened Notepad -> final literal write -> two real native approvals/refocus -> actual verified text",flush=True)
+    # CI itself opens Find on its fresh scratch note; production never sends Ctrl+F.
+    target.set_focus();target.type_keys("^f")
+    find=desktop.window(title="Find",process=target.process_id())
+    try:
+        find.wait("visible",timeout=3);find_target=find.wrapper_object()
+    except Exception:find_target=target
+    identity,controls=native.inspect(find_target.handle)
+    assert "findCancel" in controls,"Actual supported Find Cancel unavailable"
+    voice.emit("Cancel Find")
+    mod.spin(root,lambda:bounded.exists(timeout=.1) and bounded.is_visible(),timeout=20)
+    bounded.child_window(title="Yes",control_type="Button").invoke();find_target.set_focus()
+    bounded.wait_not("visible",timeout=3)
+    mod.spin(root,lambda:bounded.exists(timeout=.1) and bounded.is_visible(),timeout=20)
+    bounded.child_window(title="Yes",control_type="Button").invoke();find_target.set_focus()
+    mod.spin(root,lambda:app.summary.get()=="Notepad Find Cancel button invoked; dialog closed and session ended.",timeout=20)
+    assert native.find_closed(identity)
+    print("PASS freshly opened Notepad -> actual Find Cancel native invocation and verified closure",flush=True)
+
 
     voice.emit("Open Notepad");d=dialog();app.stop_button.invoke()
     assert app.session is None

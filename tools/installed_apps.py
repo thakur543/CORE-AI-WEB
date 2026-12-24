@@ -6,7 +6,7 @@ from pathlib import Path
 from core_live_launcher import known_folder
 from ctypes import wintypes as W
 
-BLOCK=re.compile(r"(?:powershell|pwsh|cmd(?:\.exe)?|command prompt|terminal|regedit|registry|taskmgr|task manager|control panel|settings|security|defender|credential|password|wallet|bank|payment|installer|uninstall|setup|update|administrator|elevat|runas|services|event viewer|disk management|device manager|mmc|rundll32|regsvr32|mshta|wscript|cscript|python(?:w)?\.exe|node\.exe|script host|remote desktop|mstsc|winrm|nslookup|bitsadmin|certutil|schtasks|msiexec|explorer\.exe)",re.I)
+BLOCK=re.compile(r"(?:powershell|pwsh|cmd(?:\.exe)?|command prompt|terminal|regedit|registry|taskmgr|task manager|control panel|settings|security|defender|credential|password|wallet|bank|payment|installer|uninstall|setup|update|administrator|elevat|runas|services|event viewer|disk management|device manager|mmc|rundll32|regsvr32|mshta|wscript|cscript|python(?:w)?\.exe|node\.exe|script host|remote desktop|mstsc|winrm|nslookup|bitsadmin|certutil|schtasks|msiexec|explorer\.exe|git.bash|\b(?:bash|zsh|wsl|sh|ruby|perl|php|java|javac|dotnet|ssh|putty|vnc)\b|keepass|bitwarden|lastpass|dashlane|authenticator|teamviewer|anydesk|remote access|task scheduler|wireshark|fiddler)",re.I)
 SYSTEM_ALLOWED={"notepad.exe","mspaint.exe","calc.exe"}
 LINK_CLSID=uuid.UUID("00021401-0000-0000-c000-000000000046").bytes_le
 def norm(v):return " ".join(str(v).casefold().split())
@@ -48,7 +48,7 @@ def system_dir():
     if not 0<n<len(buf):raise OSError("System directory unavailable")
     return Path(buf.value)
 def target_allowed(p,label):
-    if not regular(p) or p.suffix.casefold()!=".exe" or BLOCK.search(label) or BLOCK.search(p.name):return False
+    if not regular(p) or p.suffix.casefold()!=".exe" or BLOCK.search(label) or BLOCK.search(p.name) or BLOCK.search(str(p)):return False
     if p.parent==system_dir():return p.name.casefold() in SYSTEM_ALLOWED
     return any(p.is_relative_to(r) for r in install_roots())
 def requires_privilege(p):
