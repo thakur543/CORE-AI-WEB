@@ -70,3 +70,22 @@
 .core-live-action-buttons a,.core-live-action-buttons button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;background:#303249;border:1px solid #656685;color:#f2efff;border-radius:7px;font:inherit;padding:4px 9px;text-decoration:none;cursor:pointer}
 .core-live-action-buttons a:is(:hover,:focus-visible),.core-live-action-buttons button:is(:hover,:focus-visible){border-color:#b6a7ff;background:#3d3a59}
 @media(max-width:760px){.core-live-action-buttons a,.core-live-action-buttons button{min-height:38px}}
+
+/* Liquid glass: layered, static specular highlights preserve readable dark contrast. */
+.core-live-float-mark,.core-live-pill,.core-live-action-notice,.core-live-details{
+ background:linear-gradient(145deg,rgba(76,91,126,.48),rgba(27,33,50,.91) 48%,rgba(45,33,72,.85));
+ border:1px solid rgba(190,209,255,.43);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.34),inset 0 -1px 1px rgba(154,146,255,.19),0 10px 31px rgba(3,7,19,.55);
+ backdrop-filter:blur(22px) saturate(155%);-webkit-backdrop-filter:blur(22px) saturate(155%);
+}
+.core-live-float-mark{background:radial-gradient(ellipse at 25% 5%,rgba(235,249,255,.34),transparent 48%),linear-gradient(145deg,#536484ba,#24253cd9 56%,#504467c9);border-color:#d1dcff81}
+.core-live-pill{background:linear-gradient(165deg,rgba(210,227,255,.13),transparent 31%),linear-gradient(130deg,rgba(66,83,114,.78),rgba(23,28,44,.93) 55%,rgba(49,39,72,.85));}
+.core-live-pill button,.core-live-action-buttons button,.core-live-action-buttons a{background:linear-gradient(165deg,#8298c242,#202a40c4);border-color:#c6d4ff38;box-shadow:inset 0 1px 0 #ffffff20}
+#coreLiveClose{background:linear-gradient(145deg,#a562826c,#512b43e0);border-color:#e0a3b66b;color:#fff0f3}
+.core-live-details{background:linear-gradient(140deg,#41516ceb,#171e30f2 45%,#30304be8)}
+#coreLiveDialog .core-live-task-section{background:#182239d9;border-color:#a5b8e44a}
+#navDrawer #coreLiveApp.core-live-profile-button{background:linear-gradient(145deg,#637c9c99,#232740e8);border-color:#b6c6ff73;box-shadow:inset 0 1px 0 #fff5,0 3px 9px #0006}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .core-live-float-mark,.core-live-pill,.core-live-action-notice,.core-live-details{background:#252d43}
+}
+@media(prefers-reduced-motion:reduce){#coreLiveDialog *,#navDrawer #coreLiveApp{transition:none!important;animation:none!important}}
