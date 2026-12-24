@@ -71,3 +71,6 @@ integrity token; the production elevation guard is never bypassed.
 This is a controlled fixture, not evidence of arbitrary installed apps.
 Physical user-device, app-specific provider, microphone and OS permissions
 remain separate tests. No production merge before validated results and review.
+
+## Current evidence / blocker
+The 12 simulated guard contracts passed. The initial Windows fixture run was blocked because the hosted runner reports the fixture's token as elevated, including a derived restricted token. Production strictly refuses any reported elevated token as well as high-integrity processes; no CI-only exception is enabled. Actual dynamic control invocation and generic Qwen guidance must be verified on a genuinely standard non-admin interactive desktop. This remains an unmerged developer draft.
