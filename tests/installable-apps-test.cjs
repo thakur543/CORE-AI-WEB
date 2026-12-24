@@ -11,6 +11,8 @@ assert.equal(manifest.scope,'./');
 assert.equal(manifest.display,'standalone');
 assert(HTML.includes('rel="manifest" href="./manifest.webmanifest"'));
 assert(HTML.includes('id="coreInstallApp"'));
+assert.equal((HTML.match(/id="coreLiveApp"/g)||[]).length,1);
+assert(HTML.includes('title="Open CORE Live"'));
 assert(HTML.includes('src="./app-install.js?v=1"'));
 assert(manifest.icons.every(i => fs.existsSync(i.src) && i.type==='image/svg+xml'));
 const handlers = {};
@@ -35,6 +37,7 @@ async function test(){
   assert(fs.existsSync(path.join('.',new URL(req.url).pathname.slice('/preview/'.length))), 'missing '+req.url);
  }
  assert(urls.includes(scope+'core-lm.json?v=9f8c495ef757'));
+ assert(urls.includes(scope+'assets/core-live-mark.svg'));
  handlers.activate({waitUntil:v=>p=v});await p;
  assert.equal(claimed,1);assert.deepEqual(deleted,['core-ai-install:'+scope+':old']);
  async function request(url,method='GET',mode='cors'){

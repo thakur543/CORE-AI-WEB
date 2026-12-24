@@ -20,7 +20,7 @@ the Windows-only CORE Live desktop shortcut once to launch it directly.
    extension, scheduled task, subscription or startup registration is needed.
 4. Choose **CORE Live** from your desktop or Start menu. This opens a visible
    local server console and your browser's local CORE Live interface.
-   In the installed CORE AI app, select CORE Live and then Open Windows companion
+   In the installed CORE AI app, select the circular Open CORE Live icon beside your profile name, then Open Windows companion
    while the local session is already running. Browsers cannot start the process
    by themselves. No custom protocol handler is installed.
 

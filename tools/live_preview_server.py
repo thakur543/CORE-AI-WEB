@@ -34,11 +34,9 @@ class Handler(base.PreviewHandler):
             f=self.server.root/"index.html"
             if not f.is_file() or f.is_symlink():
                 return self.response(404, {"error":"Unknown asset"})
-            # A local-only entry link; public index and model files are unchanged.
-            html=f.read_text("utf8")
-            label="CORE Live · desktop session" if 'id="coreLiveApp"' in html else "CORE Live · preview"
-            html=html.replace('<nav aria-label="Main">','<nav aria-label="Main"><a class="nav-item" href="./live-control.html">'+label+'</a>',1)
-            return self.response(200,html.encode(),"text/html; charset=utf-8")
+            # Use the same single profile-adjacent entry as the public workspace.
+            # Its dialog contains the separate native companion link; no injected duplicate.
+            return self.response(200,f.read_bytes(),"text/html; charset=utf-8")
         return super().do_GET()
 
     def live_body(self, limit=512):

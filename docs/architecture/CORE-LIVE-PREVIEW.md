@@ -9,7 +9,7 @@ with a deliberately narrow, explicitly tested first milestone.
 ## Start on a Windows laptop
 Use the branch ZIP or checkout. Run `START-CORE-LIVE-PREVIEW.bat` with Windows
 Python 3.11+ (not WSL). The launcher opens http://127.0.0.1:39329/ in your default browser; use Chrome or Edge if needed, then use
-the CORE Live · preview entry in the sidebar. Direct page:
+the circular Open CORE Live icon beside your profile name, then Open Windows companion inside the dialog. Direct page:
 http://127.0.0.1:39329/live-control.html . Ctrl+C stops the server.
 Without optional Qwen, no model download or third-party LLM is needed: the main
 workspace still loads its original, integrity-pinned 2,552,832-parameter

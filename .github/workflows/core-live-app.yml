@@ -21,3 +21,9 @@ jobs:
           python -m pip install playwright==1.51.0
           python -m playwright install chromium --with-deps
       - run: python tests/core-live-app-ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-live-profile-ui
+          path: artifacts/core-live-profile-*.png
+          if-no-files-found: ignore

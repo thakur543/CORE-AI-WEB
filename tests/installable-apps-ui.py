@@ -2,7 +2,7 @@
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import functools, threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 
 ROOT = Path(__file__).resolve().parents[1]
 class Quiet(SimpleHTTPRequestHandler):
@@ -48,8 +48,17 @@ try:
             page.get_by_role('button',name='Run local calculator',exact=True).click()
             page.get_by_role('button',name='Calculation completed',exact=True).wait_for()
             assert '62' in page.locator('#messages .message.assistant').last.inner_text()
+            if device=='mobile':page.locator('#navOpen').click()
+            expect(page.locator('#coreLiveApp')).to_have_count(1)
+            assert page.locator('#coreLiveApp img').evaluate('(img)=>img.complete && img.naturalWidth>0')
+            page.locator('#coreLiveApp').click()
+            expect(page.locator('#coreLiveDialog')).to_be_visible()
+            page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
+            page.locator('#coreLiveAsk').click()
+            expect(page.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)
+            page.locator('#coreLiveClose').click()
             assert not errors, errors
-            print('PASS',device,'same approved model offline; calculator result 62',flush=True)
+            print('PASS',device,'same approved model offline; calculator result 62; branded CORE Live entry and local answer offline',flush=True)
             ctx.close()
         browser.close()
 finally:

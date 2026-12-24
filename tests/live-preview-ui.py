@@ -10,7 +10,8 @@ with tempfile.TemporaryDirectory() as d:
     raw=b"UI test fixture";digest=hashlib.sha256(raw).hexdigest()
     (p/"core-lm.json").write_bytes(raw);(p/"engine.js").write_text("const checkpoint='"+digest+"'")
     (p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":digest}))
-    (p/"index.html").write_text('<nav aria-label="Main"></nav>')
+    (p/"index.html").write_text('<nav aria-label="Main"></nav><div class="nav-user"><button id="coreLiveApp">Open CORE Live</button></div>')
+    (p/"assets").mkdir();shutil.copy2(ROOT/"assets/core-live-mark.svg",p/"assets/core-live-mark.svg")
     for name in ("live-control.html","live-control.css","live-control.js"):shutil.copy2(ROOT/name,p/name)
     calls=[]; consent_entered=threading.Event(); release=threading.Event()
     def confirm(cmd):
@@ -34,7 +35,10 @@ with tempfile.TemporaryDirectory() as d:
             page.add_init_script("""Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{value:async()=>{const c=document.createElement('canvas');c.width=120;c.height=80;c.getContext('2d').fillRect(0,0,120,80);return c.captureStream(4);}});""")
             page.add_init_script("""window.SpeechRecognition=class{static async available(o){if(o.processLocally!==true)throw Error('remote denied');return 'available';}constructor(){this.processLocally=false;}start(){if(!this.processLocally)throw Error('remote denied');this.onresult({results:[[{transcript:'Find the Start button'}]]});this.onend();}abort(){}};Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},getVoices(){return [{localService:true,lang:navigator.language||'en-IN'}];},speak(u){window.spoken=u.text;}}});window.SpeechSynthesisUtterance=class{constructor(t){this.text=t;}};""")
             page.goto(s.origin)
-            page.get_by_text("CORE Live · preview").click()
+            expect(page.locator("#coreLiveApp")).to_have_count(1)
+            assert page.get_by_text("CORE Live · desktop session",exact=True).count()==0
+            page.goto(s.origin+"/live-control.html")
+            assert page.locator(".live-brand-mark img").evaluate("(img)=>img.complete && img.naturalWidth>0")
             expect(page.locator("#deviceState")).to_contain_text("Windows local controls available")
             box=page.locator("#command")
             box.fill("Open Calculator");page.locator("#propose").click()

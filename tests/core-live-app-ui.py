@@ -2,7 +2,7 @@
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import functools,threading,base64
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
 class Quiet(SimpleHTTPRequestHandler):
  def log_message(self,*args): pass
@@ -29,6 +29,29 @@ desktop="""() => {
  LocalSpeech.prototype.processLocally=false;
  window.SpeechRecognition=LocalSpeech;
 }"""
+def check_entry(page,mobile):
+ button=page.locator('#coreLiveApp')
+ expect(button).to_have_count(1)
+ expect(page.locator('#navDrawer .nav-user #navProfile + #coreLiveApp')).to_have_count(1)
+ assert button.get_attribute('title')=='Open CORE Live'
+ assert button.get_attribute('aria-label')=='Open CORE Live'
+ assert button.get_attribute('aria-controls')=='coreLiveDialog'
+ expect(button).to_be_visible()
+ assert button.locator('img').evaluate('(img)=>img.complete && img.naturalWidth>0')
+ b=button.bounding_box();profile=page.locator('#navProfile').bounding_box()
+ assert abs(b['width']-b['height'])<1 and b['width'] >= (44 if mobile else 36),b
+ assert abs((b['y']+b['height']/2)-(profile['y']+profile['height']/2))<8,(b,profile)
+ assert b['x']>=profile['x']+profile['width']-2,(b,profile)
+ assert button.evaluate('(e)=>getComputedStyle(e).borderRadius')=='50%'
+def create_profile(page):
+ page.get_by_role('button',name='Create a local account',exact=True).click()
+ page.locator('#accountKey').fill('live-icon-fixture@example.com')
+ page.locator('#accountPass').fill('synthetic profile passphrase')
+ page.locator('#accountRepeat').fill('synthetic profile passphrase')
+ page.get_by_role('button',name='Continue',exact=True).click()
+ page.get_by_role('button',name='Allow device storage',exact=True).click()
+ expect(page.locator('#accountDialog')).not_to_be_visible(timeout=30000)
+ expect(page.locator('#navName')).not_to_have_text('Guest',timeout=30000)
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
@@ -40,7 +63,15 @@ try:
     page.evaluate("() => { Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined}); window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined }")
     # Open the side navigation on the emulated phone.
     page.locator('#navOpen').click()
-   else:page.evaluate(desktop)
+   else:
+    page.evaluate(desktop)
+    page.locator('#navCollapse').click()
+    expect(page.locator('#coreLiveApp')).to_be_hidden()
+    page.locator('#navExpand').click()
+   check_entry(page,mobile)
+   expect(page.locator('#navName')).to_have_text('Guest')
+   out=root/'artifacts';out.mkdir(exist_ok=True)
+   page.screenshot(path=out/('core-live-profile-mobile.png' if mobile else 'core-live-profile-desktop.png'))
    page.evaluate("""() => {
     window.spoken=[];
     Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
@@ -49,7 +80,8 @@ try:
     }});
     window.SpeechSynthesisUtterance=class { constructor(t){this.text=t} };
    }""")
-   page.locator('#coreLiveApp').click()
+   if mobile:page.locator('#coreLiveApp').click()
+   else:page.locator('#coreLiveApp').focus();page.locator('#coreLiveApp').press('Enter')
    page.locator('#coreLiveDialog').wait_for(state='visible')
    assert 'not available on this public app' in page.locator('#coreLiveDialog').inner_text()
    assert page.locator('#coreLiveLaunchSetup').get_attribute('href').endswith('/CORE-LIVE-LAUNCHER.md')
@@ -94,6 +126,22 @@ try:
    assert not errors,errors
    print('PASS', ('mobile' if mobile else 'desktop'), 'local-only preview/stop, actual local model answer 62, local TTS mock, task draft, original model',flush=True)
    ctx.close()
+   # Real local account flow in fresh browser context, never external sign-in.
+   profileCtx=browser.new_context(**(p.devices['Pixel 7'] if mobile else {}))
+   profilePage=profileCtx.new_page()
+   profilePage.goto(url)
+   create_profile(profilePage)
+   if mobile:profilePage.locator('#navOpen').click()
+   check_entry(profilePage,mobile)
+   profilePage.locator('#coreLiveApp').click()
+   expect(profilePage.locator('#coreLiveDialog')).to_be_visible()
+   profilePage.locator('#coreLiveTask').fill('Calculate 25 plus 37')
+   profilePage.locator('#coreLiveAsk').click()
+   expect(profilePage.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)
+   profilePage.locator('#coreLiveClose').click()
+   expect(profilePage.locator('#coreLiveDialog')).to_be_hidden()
+   print('PASS', ('mobile' if mobile else 'desktop'), 'profile icon beside signed-in username, same local answer 62',flush=True)
+   profileCtx.close()
   browser.close()
 finally:
  server.shutdown();server.server_close()
