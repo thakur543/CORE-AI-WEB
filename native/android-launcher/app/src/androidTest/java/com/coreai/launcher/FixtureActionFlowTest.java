@@ -62,7 +62,7 @@ public class FixtureActionFlowTest {
         click("Review tap Open demo");click("Approve tap Open demo");
         check("Demo opened successfully");check("Verified fixture result. Review another task.");
         click("Review fill sample note");check("Replace visible note with 'CORE Live harmless sample'.");click("Approve replace note: CORE Live harmless sample");
-        check("CORE Live harmless sample")");check("Verified fixture result. Review another task.");
+        check("CORE Live harmless sample");check("Verified fixture result. Review another task.");
         click("Stop");assertTrue(dev.wait(Until.gone(By.text("CORE Live active — FIXTURE ONLY")),5000));
         reopen();
     }
