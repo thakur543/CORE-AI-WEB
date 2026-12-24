@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'tools/core_live_overlay.py'
+      - 'tools/native_live_updater.py'
+      - 'native-live-release.json'
+      - 'tools/installed_apps.py'
+      - 'tools/native_notepad_adapter.py'
       - 'tools/core_live_native_launcher.py'
       - 'tools/native_live_*.py'
       - 'START-CORE-LIVE-NATIVE.bat'
@@ -26,6 +30,7 @@ jobs:
       - run: python tests/native-live-voice-contract.py
       - run: python tests/native-live-overlay-ui.py
       - run: python tests/native-live-overlay-actions.py
+      - run: python tests/native-live-installed-apps.py
       - run: python tests/native-live-shortcut.py
   real-qwen-windows:
     needs: actual-windows-overlay
