@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
         reject=button("Reject proposal",()->{clearProposal();status.setText("Rejected. No app opened.");});
         stop=button("Stop session",()->endSession("Stopped. No app opened."));
         status=new TextView(this);
-        for(View v:new View[]{title,info,begin,task,speak,review,choices,target,approve,reject,stop,status})box.addView(v);
+        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,reject,stop})box.addView(v);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         endSession("Ready. Start a session to open an app.");
     }

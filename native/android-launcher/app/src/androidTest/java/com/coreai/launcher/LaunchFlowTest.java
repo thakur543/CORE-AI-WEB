@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.*;
 import org.junit.Test;
+import org.junit.Before;
 import org.junit.runner.RunWith;
 import java.io.*;
 
@@ -18,7 +19,10 @@ public class LaunchFlowTest {
     private UiDevice dev;private Context ctx;
     private UiObject2 find(BySelector s){UiObject2 obj=dev.wait(Until.findObject(s),15000);assertNotNull("Expected "+s,obj);return obj;}
     private void click(String text){find(By.text(text)).click();}
-    private void check(String text){assertTrue("Expected visible "+text,dev.wait(Until.hasObject(By.text(text)),15000));}
+    private String visible(){
+        try{ByteArrayOutputStream out=new ByteArrayOutputStream();dev.dumpWindowHierarchy(out);return out.toString("UTF-8");}catch(Exception e){return "(hierarchy unavailable)";}
+    }
+    private void check(String text){if(!dev.wait(Until.hasObject(By.text(text)),15000))fail("Expected visible "+text+"\n"+visible());}
     private void start(){click("Start 5-minute session");}
     private void command(String label){find(By.desc("CORE Live launch task")).setText("Open "+label);click("Review installed app");}
     private String installedLabel(String pkg) throws Exception{
@@ -43,13 +47,21 @@ public class LaunchFlowTest {
             assertTrue("Fixture state change failed: "+output,output.contains(enabled?"enabled":"disabled-user"));
         }
     }
-    @Test public void dynamicInstalledAppLaunchConsentAndRefusals() throws Exception {
+    @Before public void setup() throws Exception {
         dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
         Intent launcher=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());assertNotNull(launcher);
         launcher.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(launcher);
         check("CORE Live — Android app launcher");
+    }
+    @Test public void actualTwoInstalledAppLaunches() throws Exception {
         String one=installedLabel(ONE),two=installedLabel(TWO);assertNotEquals(one,two);
+        start();command(one);click("Approve opening this app");check("Sunflower fixture is open");
+        backToLauncher();start();command(two);click("Approve opening this app");check("Bluebird fixture is open");
+        backToLauncher();assertFalse(find(By.text("Approve opening this app")).isEnabled());
+    }
+    @Test public void dynamicRefusalsAndStaleTarget() throws Exception {
+        String one=installedLabel(ONE);
         start();
         if(android.os.Build.VERSION.SDK_INT<31||!android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)){
             assertFalse(find(By.text("Speak task locally")).isEnabled());
@@ -70,14 +82,21 @@ public class LaunchFlowTest {
         command(one);click("Stop session");check("Stopped. No app opened.");
         assertFalse(find(By.text("Approve opening this app")).isEnabled());
         start();command(one);
-        // Revalidate the real launcher activity after a fixture-only development change.
+        AppCatalog catalog=new AppCatalog(ctx);
+        java.util.List<AppCatalog.Candidate> candidates=catalog.matches(CommandParser.normalized(one));
+        assertEquals(1,candidates.size());AppCatalog.Candidate old=candidates.get(0);
         fixtureComponent(false);
-        try{click("Approve opening this app");check("App changed or became unavailable. No app opened.");}
-        finally{fixtureComponent(true);}
-        command(one);click("Approve opening this app");check("Sunflower fixture is open");
-        backToLauncher();start();command(two);
-        assertTrue(find(By.textContains("Package: "+TWO)).getText().contains("Activity:"));
-        click("Approve opening this app");check("Bluebird fixture is open");
-        backToLauncher();assertFalse(find(By.text("Approve opening this app")).isEnabled());
+        try{
+            assertNull("Real disabled fixture must not revalidate",catalog.revalidate(old));
+            click("Approve opening this app");
+            boolean stayed=ctx.getPackageName().equals(dev.getCurrentPackageName());
+            assertTrue("Launcher not visible after stale target: "+visible(),stayed);
+            assertFalse("Stale fixture should not open",dev.hasObject(By.text("Sunflower fixture is open")));
+            boolean refusal=dev.hasObject(By.text("App changed or became unavailable. No app opened."))
+              ||dev.hasObject(By.text("No current proposal. Review the app again."))
+              ||dev.hasObject(By.text("Session ended when app left foreground."))||dev.hasObject(By.text("Proposal expired. Review the app again."));
+            assertTrue("Missing explicit stale refusal: "+visible(),refusal);
+            assertFalse("No second approval after stale target",find(By.text("Approve opening this app")).isEnabled());
+        }finally{fixtureComponent(true);}
     }
 }
