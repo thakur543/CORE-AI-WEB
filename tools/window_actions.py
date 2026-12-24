@@ -155,7 +155,7 @@ class Session:
     def reset(self):
         self.cancel.set()
         with self.lock:
-            self.identity=None;self.controls={};self.pending=None;self.history=[];self.queue=[];self.deadline=0
+            self.identity=None;self.controls={};self.pending=None;self.history=[];self.queue=[];self.queue_signature=None;self.deadline=0
     def _active(self):
         if self.identity is None or self.cancel.is_set() or time.monotonic()>self.deadline:raise Rejected("Arm a fresh selected window")
     def _snapshot(self):
@@ -181,6 +181,7 @@ class Session:
         if not isinstance(task,str) or not 1<=len(task.strip())<=400:raise Rejected("Provide a short Calculator task")
         with self.lock:
             self._active()
+            self.queue=[];self.queue_signature=None
             if self.identity[2]!="Calculator":raise Rejected("Qwen planning supports Calculator only; enter explicit literal text for Notepad")
             fresh=self._snapshot();before=signature(fresh);self.controls=saved(fresh)
             answer=brain.plan_window(task,self.status(),flag)
@@ -195,7 +196,7 @@ class Session:
             if self.identity[2]!="Calculator":raise Rejected("Calculator only")
             if task is not None:
                 if not isinstance(task,str):raise Rejected("Enter a simple arithmetic expression")
-                m=re.fullmatch(r"(?i)\\s*(?:calculate\\s+)?(\\d{1,6}(?:\\.\\d{1,3})?)\\s*([+*/-])\\s*(\\d{1,6}(?:\\.\\d{1,3})?)\\s*",task)
+                m=re.fullmatch(r"(?i)\s*(?:calculate\s+)?(\d{1,6}(?:\.\d{1,3})?)\s*([+*/-])\s*(\d{1,6}(?:\.\d{1,3})?)\s*",task)
                 if not m:raise Rejected("Use a simple expression such as 2 + 3")
                 def digits(n):return ["decimalSeparatorButton" if ch=="." else f"num{ch}Button" for ch in n]
                 op={"+":"plusButton","-":"minusButton","*":"multiplyButton","/":"divideButton"}[m.group(2)]
@@ -203,12 +204,14 @@ class Session:
                 if len(self.queue)+len(self.history)>MAX_STEPS:self.queue=[];raise Rejected("Expression exceeds action limit")
             if not self.queue:raise Rejected("No remaining expression steps")
             fresh=self._snapshot()
+            if task is None and self.queue_signature!=signature(fresh):self.queue=[];raise Rejected("Calculator changed between steps; start a new expression")
+            self.queue_signature=signature(fresh)
             if any(k not in fresh for k in self.queue):self.queue=[];raise Rejected("Calculator controls unavailable")
             return {"status":"proposal","queued":len(self.queue),**self.prepare(self.queue[0],queued=True)}
     def prepare(self,control,text=None,queued=False):
         with self.lock:
             self._active()
-            if not queued:self.queue=[]
+            if not queued:self.queue=[];self.queue_signature=None
             if len(self.history)>=MAX_STEPS:raise Rejected("Session action limit")
             fresh=self._snapshot()
             if control not in fresh:raise Rejected("Target is not available")
@@ -243,6 +246,8 @@ class Session:
                 return {"status":"completed","detail":"Literal text inserted and verified; note session ended."}
             # UIA Invoke can return before the provider refreshes its numeric display.
             time.sleep(.25)
-            try:self.controls=saved(self._snapshot())
+            try:
+                observed=self._snapshot();self.controls=saved(observed)
+                if self.queue:self.queue_signature=signature(observed)
             except Rejected:self.reset();return {"status":"completed","detail":"Button invoked; selected controls changed, re-arm."}
             return {"status":"completed",**self.status()}
