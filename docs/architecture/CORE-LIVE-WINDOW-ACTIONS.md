@@ -21,11 +21,12 @@ Use the reviewed GitHub source, not an unsigned installer. If a download is bloc
    again within five seconds. Observe the new display before the next step.
    For a multi-step expression use the same task and request one next step each
    time; inspect the display and completed button labels, then explicitly approve
-   each step. The model can make errors and does not execute by itself.
+   each step. For reliable simple arithmetic, use **Plan simple arithmetic steps** (e.g. 2 + 3), confirm Clear, 2, +, 3, = in sequence and press **Prepare next arithmetic step** after each confirmation. Manual display changes invalidate the queued plan. The model can make errors and does not execute by itself.
 6. Notepad: choose the empty editor, enter exact harmless literal text, prepare
    and confirm. Only a fresh empty editor is supported; no existing text is
    replaced, no file saved. The text is verified and the session ends.
-7. Stop/disarm clears the UI, cancels waiting/model processing and prevents
+7. Classic Notepad also supports the **Cancel** button on its explicitly selected Find dialog. Open Find yourself, arm its dialog, prepare Cancel, approve and refocus it; closure is verified. Other dialog actions are refused.
+8. Stop/disarm clears the UI, cancels waiting/model processing and prevents
    further commands. An action already completed cannot be undone.
 
 ## Safety and privacy
@@ -43,8 +44,8 @@ inventory, not a continuous visual screen stream. Existing CORE Live remains
 available for visual guidance; this action page never maps browser pixels
 to desktop click locations.
 
-Only known Calculator digit/arithmetic/clear/equal controls and empty Notepad
-editor controls are permitted. Text is literal, max 500 chars, sensitive terms
+Only known Calculator digit/arithmetic/clear/equal controls, empty Notepad
+editor controls and the classic Notepad Find Cancel button are permitted. Text is literal, max 500 chars, sensitive terms
 rejected. Notepad ValuePattern availability depends on Windows version; if
 not exposed, the action is unavailable. Session max 24 actions, 10 minutes,
 single-use proposal max 90 seconds, no automatic execution.
@@ -59,7 +60,7 @@ be accessed from the hosted app or phone.
 Unit tests use a simulated native backend for stale state, confirmation,
 cancellation, replay and text boundaries. Windows runner test attempts real
 fresh Notepad through the actual browser entry and native dialog approvals
-(simulated CI user clicks, not disabling production gates). The Qwen test uses
+(simulated CI user clicks, not disabling production gates). The same Windows test attempts the real Find Cancel button when the classic dialog exists, and reports a skip rather than claiming success otherwise. An additional Calculator test attempts the installed Calculator and likewise reports a skip if unavailable. The Qwen test uses
 actual pinned model inference with synthetic Calculator state. Physical laptop
 desktop, microphone and device-specific Calculator/Notepad versions must still
 be tested separately. No claim of unlimited Skydive parity.
