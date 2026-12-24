@@ -1,0 +1,186 @@
+package com.coreai.launcher;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.net.Uri;
+import android.os.*;
+import android.speech.*;
+import java.util.*;
+
+/** User-started visible foreground session. No background launch or restart. */
+public final class SessionService extends Service {
+    static final long SESSION_MS=300000L, SPEECH_MS=15000L;
+    static final String START="com.coreai.launcher.START_SESSION",STOP="com.coreai.launcher.STOP_SESSION",LISTEN="com.coreai.launcher.LISTEN_ONCE";
+    static final String TOKEN="session_token";
+    static final String CHANNEL="core_live_active_session";
+    static final int NOTIFICATION=4071;
+    static volatile SessionService instance;
+    static volatile String lastEndReason="Ready. Start a session to open an app.";
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final FinalSpeechTurn speechTurn=new FinalSpeechTurn();
+    private boolean active,micEnabled,speaking,registered;
+    private long deadline;
+    private String token,transcript,message;
+    private int revision,transcriptRevision;
+    private SpeechRecognizer recognizer;
+    private final BroadcastReceiver locked=new BroadcastReceiver(){
+        @Override public void onReceive(Context c,Intent i){if(active)end("Device locked. Session stopped.");}
+    };
+    private final Runnable guard=new Runnable(){
+        @Override public void run(){if(valid())handler.postDelayed(this,250);}
+    };
+
+    static boolean localSpeech(Context c){
+        try{return Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(c);}
+        catch(RuntimeException e){return false;}
+    }
+    static boolean notificationAllowed(Context c){
+        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;
+        NotificationManager n=c.getSystemService(NotificationManager.class);
+        if(n==null||!n.areNotificationsEnabled())return false;
+        NotificationChannel channel=n.getNotificationChannel(CHANNEL);
+        return channel==null||channel.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
+    static boolean unlocked(Context c){
+        KeyguardManager k=c.getSystemService(KeyguardManager.class);PowerManager p=c.getSystemService(PowerManager.class);
+        return k!=null&&p!=null&&p.isInteractive()&&!k.isDeviceLocked();
+    }
+    @Override public void onCreate(){
+        super.onCreate();instance=this;
+        NotificationManager n=getSystemService(NotificationManager.class);
+        if(n!=null){NotificationChannel ch=new NotificationChannel(CHANNEL,"CORE Live active session",NotificationManager.IMPORTANCE_LOW);ch.setDescription("Visible timed local session with Stop action");n.createNotificationChannel(ch);}
+        IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(locked,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(locked,f);
+        registered=true;
+    }
+    @Override public int onStartCommand(Intent intent,int flags,int startId){
+        if(intent==null){stopSelf();return START_NOT_STICKY;}
+        String action=intent.getAction();
+        if(START.equals(action)){
+            if(active)return START_NOT_STICKY; // never reset/extend a running deadline
+            if(!notificationAllowed(this)||!unlocked(this)){lastEndReason="Notification permission or unlocked display required. Session not started.";stopSelf();return START_NOT_STICKY;}
+            token=UUID.randomUUID().toString();deadline=SystemClock.elapsedRealtime()+SESSION_MS;
+            active=true;micEnabled=false;transcript=null;transcriptRevision=0;revision=0;
+            message=localSpeech(this)?"Session active. Type or speak Open <app name>.":"Session active. On-device speech unavailable; type Open <app name>.";
+            try{foreground(false);}catch(RuntimeException e){end("Android refused foreground session. Nothing started.");return START_NOT_STICKY;}
+            handler.post(guard);
+        }else if(active&&token!=null&&token.equals(intent.getStringExtra(TOKEN))){
+            if(STOP.equals(action))end("Stopped. No app opened.");
+            else if(LISTEN.equals(action)&&valid()&&micEnabled)listen();
+        }else if(!active)stopSelf(); // stale notification cannot start a session
+        return START_NOT_STICKY;
+    }
+    private PendingIntent action(String name,int request){
+        Intent i=new Intent(this,SessionService.class).setAction(name).putExtra(TOKEN,token);
+        i.setData(Uri.parse("corelive://session/"+token+"/"+request));
+        return PendingIntent.getService(this,request,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+    private Notification notification(){
+        Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent openUi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        String text=speaking?"Listening on-device · Stop anytime":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
+        Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("CORE Live active · 5-minute session").setContentText(text).setContentIntent(openUi)
+            .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_SERVICE)
+            .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",action(STOP,2)).build());
+        if(micEnabled&&!speaking)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,"Listen once locally",action(LISTEN,3)).build());
+        return b.build();
+    }
+    private void foreground(boolean microphone){
+        Notification n=notification();
+        if(Build.VERSION.SDK_INT>=34){
+            int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+            if(microphone)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            startForeground(NOTIFICATION,n,type);
+        }else if(Build.VERSION.SDK_INT>=30&&microphone)startForeground(NOTIFICATION,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        else startForeground(NOTIFICATION,n);
+    }
+    private void publish(String text){
+        message=text;revision++;
+        NotificationManager n=getSystemService(NotificationManager.class);
+        if(active&&n!=null)try{n.notify(NOTIFICATION,notification());}catch(RuntimeException e){end("Notification unavailable. Session stopped.");}
+    }
+    boolean valid(){
+        if(!active)return false;
+        if(SystemClock.elapsedRealtime()>=deadline){end("Session expired. No app opened.");return false;}
+        if(!unlocked(this)){end("Device locked. Session stopped.");return false;}
+        if(!notificationAllowed(this)){end("Notification permission revoked. Session stopped.");return false;}
+        if(micEnabled&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){end("Microphone permission revoked. Session stopped.");return false;}
+        return true;
+    }
+    String id(){return token;}
+    long until(){return deadline;}
+    int revision(){return revision;}
+    int transcriptRevision(){return transcriptRevision;}
+    String message(){return message;}
+    String takeTranscript(int seen){
+        if(!valid()||transcriptRevision==seen)return null;
+        String t=transcript;transcript=null;
+        if(t!=null)publish("Transcript ready. Review the exact installed app; no action taken.");
+        return t;
+    }
+    boolean microphoneEnabled(){return micEnabled;}
+    boolean listening(){return speaking;}
+    /** Called only by a visibly resumed Activity after explicit user microphone permission. */
+    boolean enableMicAndListen(){
+        if(!valid()||!localSpeech(this)||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return false;
+        if(!micEnabled){
+            try{foreground(true);micEnabled=true;}
+            catch(RuntimeException e){publish("Android refused microphone access. Type your task.");return false;}
+        }
+        listen();return true;
+    }
+    private void listen(){
+        if(!valid()||!micEnabled||speaking||!localSpeech(this))return;
+        stopSpeech();transcript=null;speaking=true;int epoch=speechTurn.begin();
+        try{
+            recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
+            recognizer.setRecognitionListener(new RecognitionListener(){
+                private boolean current(){return active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline);}
+                public void onReadyForSpeech(Bundle b){if(current())publish("Listening on-device. Speak one app name task.");}
+                public void onBeginningOfSpeech(){}public void onRmsChanged(float f){}public void onBufferReceived(byte[] b){}
+                public void onEndOfSpeech(){}public void onPartialResults(Bundle b){}public void onEvent(int t,Bundle b){}
+                public void onError(int e){if(current()){
+                    stopSpeech();
+                    if(valid())publish("Local recognition unavailable or failed. Type your task.");
+                }}
+                public void onResults(Bundle results){if(current()){
+                    ArrayList<String> values=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    String text=speechTurn.finish(epoch,values==null||values.isEmpty()?null:values.get(0),SystemClock.elapsedRealtime(),deadline);
+                    stopSpeech();
+                    if(!valid())return;
+                    if(text==null){publish("No final local task. Type your task.");return;}
+                    transcript=text;transcriptRevision++;publish("Transcript ready. Review the exact installed app; no action taken.");
+                }}
+            });
+            Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false);
+            recognizer.startListening(i);publish("Starting on-device microphone…");
+            handler.postDelayed(()->{if(active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline)){stopSpeech();publish("Listening timed out. Type your task.");}},SPEECH_MS);
+        }catch(RuntimeException e){stopSpeech();publish("On-device speech unavailable. Type your task.");}
+    }
+    private void stopSpeech(){
+        speaking=false;speechTurn.cancel();
+        if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(RuntimeException ignored){}recognizer=null;}
+    }
+    void end(String reason){
+        if(!active){stopSelf();return;}
+        active=false;token=null;transcript=null;micEnabled=false;stopSpeech();handler.removeCallbacksAndMessages(null);
+        lastEndReason=reason;
+        if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();
+        stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
+    }
+    @Override public void onTaskRemoved(Intent rootIntent){super.onTaskRemoved(rootIntent);/* no restart; current visible service may finish its bounded session */}
+    @Override public android.os.IBinder onBind(Intent i){return null;}
+    @Override public void onDestroy(){
+        if(active){active=false;lastEndReason="Android ended CORE Live session.";if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();}
+        transcript=null;micEnabled=false;stopSpeech();handler.removeCallbacksAndMessages(null);
+        if(registered)try{unregisterReceiver(locked);}catch(IllegalArgumentException ignored){}
+        if(instance==this)instance=null;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
+    }
+}

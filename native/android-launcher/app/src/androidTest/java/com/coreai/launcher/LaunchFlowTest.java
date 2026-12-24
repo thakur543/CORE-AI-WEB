@@ -18,12 +18,17 @@ public class LaunchFlowTest {
     static final String ONE="com.coreai.launcher.fixture.one", TWO="com.coreai.launcher.fixture.two";
     private UiDevice dev;private Context ctx;
     private UiObject2 find(BySelector s){UiObject2 obj=dev.wait(Until.findObject(s),15000);assertNotNull("Expected "+s,obj);return obj;}
-    private void click(String text){find(By.text(text)).click();}
+    private void click(String text){UiObject2 b=dev.wait(Until.findObject(By.text(text)),2000);if(b==null){try{new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(text));}catch(UiObjectNotFoundException ignored){}b=find(By.text(text));}b.click();}
     private String visible(){
         try{ByteArrayOutputStream out=new ByteArrayOutputStream();dev.dumpWindowHierarchy(out);return out.toString("UTF-8");}catch(Exception e){return "(hierarchy unavailable)";}
     }
     private void check(String text){if(!dev.wait(Until.hasObject(By.text(text)),15000))fail("Expected visible "+text+"\n"+visible());}
-    private void start(){click("Start 5-minute session");}
+    private void start(){
+        if(!find(By.text("Start 5-minute session")).isEnabled())click("Stop session");
+        click("Start 5-minute session");
+        UiObject2 allow=dev.wait(Until.findObject(By.text("Allow")),3000);if(allow!=null)allow.click();
+        assertTrue(dev.wait(Until.hasObject(By.desc("CORE Live launch task").enabled(true)),15000));
+    }
     private void command(String label){find(By.desc("CORE Live launch task")).setText("Open "+label);click("Review installed app");}
     private String installedLabel(String pkg) throws Exception{
         ActivityInfo ai=ctx.getPackageManager().getActivityInfo(new ComponentName(pkg,pkg+".FixtureActivity"),0);
@@ -59,6 +64,7 @@ public class LaunchFlowTest {
         start();command(one);click("Approve opening this app");check("Sunflower fixture is open");
         backToLauncher();start();command(two);click("Approve opening this app");check("Bluebird fixture is open");
         backToLauncher();assertFalse(find(By.text("Approve opening this app")).isEnabled());
+        click("Stop session");
     }
     @Test public void dynamicRefusalsAndStaleTarget() throws Exception {
         String one=installedLabel(ONE);
@@ -93,8 +99,9 @@ public class LaunchFlowTest {
             assertTrue("Launcher not visible after stale target: "+visible(),stayed);
             assertFalse("Stale fixture should not open",dev.hasObject(By.text("Sunflower fixture is open")));
             boolean refusal=dev.hasObject(By.text("App changed or became unavailable. No app opened."))
+              ||dev.hasObject(By.text("App changed or became unavailable. Review it again."))
               ||dev.hasObject(By.text("No current proposal. Review the app again."))
-              ||dev.hasObject(By.text("Session ended when app left foreground."))||dev.hasObject(By.text("Proposal expired. Review the app again."));
+              ||dev.hasObject(By.text("Proposal cleared when window left foreground. Review again."))||dev.hasObject(By.text("Proposal expired. Review the app again."));
             assertTrue("Missing explicit stale refusal: "+visible(),refusal);
             assertFalse("No second approval after stale target",find(By.text("Approve opening this app")).isEnabled());
         }finally{fixtureComponent(true);}
