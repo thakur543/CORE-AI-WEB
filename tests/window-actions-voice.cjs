@@ -1,0 +1,15 @@
+const assert=require("node:assert/strict");
+const {routeTask}=require("../window-actions.js");
+const note=[{id:"classicEdit",kind:"write"}],find=[{id:"findCancel",kind:"invoke"}],calc=[{id:"num2Button",kind:"invoke"}];
+assert.deepEqual(routeTask("write Hello from CORE Live","Notepad",note),{op:"prepare",data:{control:"classicEdit",text:"Hello from CORE Live"}});
+assert.deepEqual(routeTask("type Bonjour 世界","Notepad",note),{op:"prepare",data:{control:"classicEdit",text:"Bonjour 世界"}});
+assert.equal(routeTask("send email","Notepad",note),null);
+assert.equal(routeTask("cancel Find","Notepad",note),null);
+assert.deepEqual(routeTask("cancel Find","Notepad Find",find),{op:"prepare",data:{control:"findCancel",text:null}});
+assert.equal(routeTask("cancel Find and send email","Notepad Find",find),null);
+assert.deepEqual(routeTask("calculate two plus three","Calculator",calc),{op:"expression",data:{task:"calculate 2 + 3"}});
+assert.deepEqual(routeTask("Calculate 25 divided by 5","Calculator",calc),{op:"expression",data:{task:"calculate 25 / 5"}});
+assert.deepEqual(routeTask("press digit 2","Calculator",calc),{op:"plan",data:{task:"press digit 2"}});
+assert.equal(routeTask("write hello","Explorer",[]),null);
+assert.equal(routeTask("","Notepad",note),null);
+console.log("11 spoken/typed task routing checks passed; native server independently validates actions.");
