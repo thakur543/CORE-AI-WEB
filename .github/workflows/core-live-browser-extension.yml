@@ -1,0 +1,23 @@
+name: CORE Live browser control
+on:
+  pull_request:
+    paths:
+      - 'core-live-extension/**'
+      - 'tests/core-live-browser-extension.py'
+      - '.github/workflows/core-live-browser-extension.yml'
+permissions:
+  contents: read
+jobs:
+  chromium-extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - run: sudo apt-get install -y xdotool
+      - run: node --check core-live-extension/worker.js && node --check core-live-extension/panel.js
+      - run: xvfb-run -a python tests/core-live-browser-extension.py
