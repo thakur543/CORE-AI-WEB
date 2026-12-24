@@ -1,0 +1,106 @@
+"""Actual Windows Tk/GDI overlay UI; synthetic display, mock speech/model."""
+import ctypes,sys,threading,time,tkinter as tk,base64,struct,zlib
+from ctypes import wintypes as W
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/"tools"))
+from native_live_capture import NativeCapture
+from core_live_overlay import Overlay,SESSION_SECONDS
+
+class CountCapture:
+    def __init__(self,base):self.base=base;self.ok=True;self.calls=0
+    def secure_ok(self):return self.ok and self.base.secure_ok()
+    def monitors(self):return self.base.monitors()
+    def capture(self,monitor):
+        self.calls+=1;frame,w,h=self.base.capture(monitor)
+        raw=base64.b64decode(frame.split(",",1)[1]);i=8;parts=[]
+        while i+12<=len(raw):
+            n=struct.unpack(">I",raw[i:i+4])[0];kind=raw[i+4:i+8]
+            if kind==b"IDAT":parts.append(raw[i+8:i+8+n])
+            i+=12+n
+        pixels=zlib.decompress(b"".join(parts));x,y=int(w*.15),int(h*.34);stride=1+w*3
+        color=pixels[y*stride+1+x*3:y*stride+4+x*3]
+        print("CAPTURE actual decoded pixel",list(color),flush=True)
+        assert len(color)==3 and color[2]>color[0]+80 and color[2]>color[1]+40,color
+        return frame,w,h
+class Voice:
+    def __init__(self):self.final=None;self.stops=0
+    def listen(self,final,status):self.final=final;status("Listening · mock local microphone")
+    def stop_listening(self):self.stops+=1
+    def stop(self):self.stops+=1
+    def speak(self,text,done):done()
+    def emit(self,text):
+        f=self.final;f(text);f(text)
+class Brain:
+    def __init__(self):self.enter=threading.Event();self.stopped=0;self.calls=0
+    def propose(self,task,frame,flag):
+        self.calls+=1;self.enter.set();flag.wait(8)
+        return {"action":"guide","summary":"Blue Open","x":250,"y":350}
+    def stop(self):self.stopped+=1
+
+def spin(root,predicate,timeout=10):
+    until=time.monotonic()+timeout
+    while time.monotonic()<until:
+        root.update()
+        if predicate():return
+        time.sleep(.02)
+    raise AssertionError("UI predicate timed out")
+def fixture(base):
+    root=tk.Tk();root.title("Synthetic CORE display")
+    m=base.monitors()[0];w,h=m.right-m.left,m.bottom-m.top
+    root.overrideredirect(True);root.geometry(f"{w}x{h}{m.left:+d}{m.top:+d}")
+    c=tk.Canvas(root,bg="#f4f5fa",highlightthickness=0);c.pack(fill="both",expand=True)
+    c.create_rectangle(w*.09,h*.30,w*.42,h*.47,fill="#1979d8",outline="#1979d8")
+    c.create_text(w*.255,h*.385,text="Open",font=("Segoe UI",28,"bold"),fill="white")
+    c.create_rectangle(w*.60,h*.60,w*.90,h*.77,fill="#d92c4a",outline="#d92c4a")
+    c.create_text(w*.75,h*.685,text="Cancel",font=("Segoe UI",28,"bold"),fill="white")
+    root.update();return root,m
+def click_dialog(root,label):
+    # Simulates the user's explicit native dialog selection, not a production bypass.
+    def visit(parent):
+        for x in parent.winfo_children():
+            try:
+                if isinstance(x,tk.Button) and x.cget("text")==label:x.invoke();return True
+            except tk.TclError:pass
+            if visit(x):return True
+        return False
+    if not visit(root):raise AssertionError("Native consent button not found: "+label)
+def main():
+    NativeCapture.dpi_aware();base=NativeCapture();assert base.secure_ok(),"Runner not on unlocked default desktop"
+    root,monitor=fixture(base);win=tk.Toplevel(root);voice=Voice();brain=Brain();cap=CountCapture(base);clock=[1000.0]
+    app=Overlay(win,cap,voice,lambda:brain,clock=lambda:clock[0])
+    try:
+        root.update();u=ctypes.WinDLL("user32")
+        u.GetAncestor.argtypes=[ctypes.c_void_p,ctypes.c_uint];u.GetAncestor.restype=ctypes.c_void_p
+        hwnd=u.GetAncestor(win.winfo_id(),2)
+        get=getattr(u,"GetWindowLongPtrW",u.GetWindowLongW);get.argtypes=[ctypes.c_void_p,ctypes.c_int];get.restype=ctypes.c_ssize_t
+        assert get(hwnd,-20)&8,"Native window not actually topmost"
+        root.lift();root.update();assert get(hwnd,-20)&8
+        u.GetWindowRect.argtypes=[ctypes.c_void_p,ctypes.POINTER(W.RECT)];u.GetWindowRect.restype=W.BOOL
+        u.WindowFromPoint.argtypes=[W.POINT];u.WindowFromPoint.restype=ctypes.c_void_p
+        rect=W.RECT();assert u.GetWindowRect(hwnd,ctypes.byref(rect))
+        found=u.WindowFromPoint(W.POINT(rect.left+40,rect.top+45));assert u.GetAncestor(found,2)==hwnd,"Overlay not visible above another native window"
+        assert cap.calls==0 and voice.final is None
+        print("PASS actual native Windows topmost overlay, no capture/mic before consent",flush=True)
+        root.after(200,lambda:click_dialog(win,"Cancel"));app.start_button.invoke();assert app.session is None and cap.calls==0
+        root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
+        assert app.session and app.session["deadline"]-clock[0]==SESSION_SECONDS==300
+        spin(root,lambda:voice.final is not None);assert cap.calls==0
+        clock[0]+=299;root.update();assert app.session
+        clock[0]+=1;spin(root,lambda:app.session is None and not app.stopping)
+        assert cap.calls==0 and app.frame is None and voice.stops
+        print("PASS actual consent cancel/allow, exact 300-second deadline and timed-out mic/screen stop",flush=True)
+        root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
+        voice.emit("Find blue Open")
+        spin(root,brain.enter.is_set);assert cap.calls==1 and brain.calls==1
+        app.stop_button.invoke();assert app.session is None and app.frame is None
+        spin(root,lambda:not app.stopping);assert brain.stopped
+        print("PASS actual display capture once per duplicate final, immediate Stop clears/cancels pending local model",flush=True)
+        root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
+        cap.ok=False;clock[0]+=.5
+        spin(root,lambda:app.session is None and not app.stopping)
+        assert cap.calls==1
+        print("PASS lock/inaccessible-desktop signal stops session before any new capture (simulated lock)",flush=True)
+    finally:
+        if app.session:app.stop()
+        root.destroy()
+if __name__=="__main__":main()
