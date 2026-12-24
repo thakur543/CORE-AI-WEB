@@ -6,7 +6,7 @@ with a deliberately narrow, explicitly tested first milestone.
 
 ## Start on a Windows laptop
 Use the branch ZIP or checkout. Run `START-CORE-LIVE-PREVIEW.bat` with Windows
-Python 3.11+ (not WSL). Open http://127.0.0.1:39329/ in Chrome or Edge and use
+Python 3.11+ (not WSL). The launcher opens http://127.0.0.1:39329/ in your default browser; use Chrome or Edge if needed, then use
 the CORE Live · preview entry in the sidebar. Direct page:
 http://127.0.0.1:39329/live-control.html . Ctrl+C stops the server.
 No model download, paid resource or third-party LLM is needed: the main
