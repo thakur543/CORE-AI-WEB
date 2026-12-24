@@ -100,6 +100,11 @@ def main():
         spin(root,lambda:app.session is None and not app.stopping)
         assert cap.calls==1
         print("PASS lock/inaccessible-desktop signal stops session before any new capture (simulated lock)",flush=True)
+        cap.ok=True;root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
+        win.iconify();spin(root,lambda:app.session is None and not app.stopping)
+        assert cap.calls==1
+        print("PASS actual minimized/hidden overlay stops screen and mic session",flush=True)
+        win.deiconify()
     finally:
         if app.session:app.stop()
         root.destroy()

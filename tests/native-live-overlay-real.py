@@ -15,7 +15,7 @@ root,monitor=mod.fixture(base);win=tk.Toplevel(root);voice=mod.Voice();cap=mod.C
 brain=VisionBrain(default_dir())
 app=Overlay(win,cap,voice,lambda:brain,consent=lambda monitors:monitor)
 try:
-    app.start_button.invoke();assert app.session and cap.calls==0
+    root.update();app.start_button.invoke();assert app.session and cap.calls==0
     mod.spin(root,lambda:voice.final is not None)
     voice.emit("Show me where the blue Open button is.")
     mod.spin(root,lambda:app.answer is not None,timeout=320)

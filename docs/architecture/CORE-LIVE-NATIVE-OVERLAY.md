@@ -29,13 +29,12 @@ hosted cross-origin overlay.
    desktop SAPI voice speaks the answer if available; no online voice fallback.
 5. The compact answer and status remain visible while you switch ordinary
    tabs/apps. Details shows the exact last captured still and suggested marker.
-   The model can give guidance, not click arbitrary windows or execute
-   model-generated commands. The native browser action adapter is separate
+   The model can give guidance, not click arbitrary windows or execute model-generated commands. The exact user-spoken/typed command Open Notepad prepares a fixed Windows launch, asks a separate default-No native approval and launches only after Yes. No screen frame is needed for that literal action. Stop before approval cancels it, and if a native dialog remains choose No. No arbitrary command/URL or model-generated action. The native browser action adapter is separate
    and requires independent verification/consent before integration.
 6. Stop or close ends the session, clears the image, invalidates speech and
    kills the locally owned Qwen child. The automatic 5-minute limit ends
    screen/mic access; lock, disconnect, inaccessible/secure input desktop
-   or changed monitor also fail closed. Use the native setup uninstall script
+   changed monitor or minimized/hidden overlay also fail closed. Use the native setup uninstall script
    to remove only its shortcuts, not model/source data.
 
 The native app consent dialog selects a monitor explicitly; Windows GDI has
@@ -53,6 +52,5 @@ real GDI selected-display capture of a synthetic fixture, exact 300-second
 deadline and Stop clearing/cancelling pending work. Lock handling is tested
 with a simulated inaccessible desktop signal; no actual user lock or physical
 microphone is claimed in CI. Real Qwen checkpoint integration must locate the
-synthetic blue Open button from the actual native captured frame. Actual
-native shortcut installation/start/uninstall also must pass. No release if
+synthetic blue Open button from the actual native captured frame. Actual native Notepad launch, decline, late approval after Stop, and native shortcut installation/start/uninstall also must pass. No release if
 these gates fail or the normal runner cannot access a safe desktop.

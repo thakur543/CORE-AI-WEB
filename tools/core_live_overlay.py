@@ -1,12 +1,15 @@
 """Compact, explicit-consent, local Windows CORE Live overlay."""
 from __future__ import annotations
-import queue,threading,time,tkinter as tk
+import ctypes,os,queue,re,threading,time,tkinter as tk
 from tkinter import messagebox
 from native_live_capture import NativeCapture
 from native_live_voice import LocalVoice
 from live_vision import VisionBrain,default_dir,validate_reply
+import live_control
 
 SESSION_SECONDS=300
+FIXED_ACTIONS={"open notepad":"notepad"}
+def fixed_action(text):return FIXED_ACTIONS.get(re.sub(r"\s+"," ",text.strip().casefold()).rstrip(".!?"))
 BG="#10131f";FG="#e6e9fa";SUB="#aeb8cf";ACC="#8c76ef"
 
 def default_brain():return VisionBrain(default_dir())
@@ -15,7 +18,7 @@ class Overlay:
     def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None):
         self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent
         self.events=queue.SimpleQueue();self.brain=None;self.brain_lock=threading.Lock()
-        self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False
+        self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False;self.action_pending=False
         self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.last_secure=0;self.capture_count=0
         self.status=tk.StringVar(value="Ready · screen access is off");self.timer=tk.StringVar(value="05:00");self.summary=tk.StringVar(value="Start Live to choose a display.")
         root.title("CORE Live");root.configure(bg=BG);root.resizable(False,False);root.attributes("-topmost",True)
@@ -69,10 +72,27 @@ class Overlay:
         tk.Button(row,text="Cancel",command=dialog.destroy,bg="#293146",fg=FG,relief="flat",padx=10,pady=6).pack(side="right")
         dialog.protocol("WM_DELETE_WINDOW",dialog.destroy);dialog.grab_set();dialog.wait_window()
         return result[0] if result else None
+    def visible(self):
+        try:
+            if self.root.state() not in ("normal","zoomed"):return False
+            if os.name!="nt":return False
+            u=ctypes.WinDLL("user32");H=ctypes.c_void_p
+            u.GetAncestor.argtypes=[H,ctypes.c_uint];u.GetAncestor.restype=H
+            u.IsWindowVisible.argtypes=[H];u.IsWindowVisible.restype=ctypes.c_int
+            u.IsIconic.argtypes=[H];u.IsIconic.restype=ctypes.c_int
+            hwnd=u.GetAncestor(self.root.winfo_id(),2)
+            if not hwnd or not u.IsWindowVisible(hwnd) or u.IsIconic(hwnd):return False
+            try:
+                cloak=ctypes.c_uint();d=ctypes.WinDLL("dwmapi");f=d.DwmGetWindowAttribute
+                f.argtypes=[H,ctypes.c_uint,ctypes.c_void_p,ctypes.c_uint];f.restype=ctypes.c_long
+                if f(hwnd,14,ctypes.byref(cloak),ctypes.sizeof(cloak))==0 and cloak.value:return False
+            except (OSError,AttributeError):pass
+            return True
+        except (tk.TclError,OSError):return False
     def start(self):
         if self.session or self.stopping or self.closing:return
         try:
-            if not self.capture.secure_ok():raise OSError("Normal unlocked desktop required")
+            if not self.capture.secure_ok() or not self.visible():raise OSError("Normal unlocked desktop required")
             monitors=self.capture.monitors()
             if not monitors:raise OSError("No display available")
             monitor=(self.consent or self.ask_consent)(monitors)
@@ -80,7 +100,7 @@ class Overlay:
             if not self.capture.secure_ok() or monitor not in self.capture.monitors():raise OSError("Selected display changed")
         except (OSError,ValueError):
             self.status.set("Screen access unavailable · unlocked desktop required");return
-        self.generation+=1;self.session={"id":self.generation,"monitor":monitor,"deadline":self.clock()+SESSION_SECONDS,"cancel":threading.Event()}
+        self.generation+=1;self.session={"id":self.generation,"monitor":monitor,"deadline":self.clock()+SESSION_SECONDS,"cancel":threading.Event(),"launch_lock":threading.Lock()}
         self.frame=None;self.answer=None;self.busy=False;self.last_secure=self.clock()
         self.summary.set("Selected display allowed · one frame per final task.")
         self.status.set("Ready · starting local microphone");self.paint();self.listen()
@@ -93,10 +113,28 @@ class Overlay:
         self.voice.listen(final,state)
     def task(self,text,sid=None,vg=None):
         s=self.session
-        if not s or self.busy or self.clock()>=s["deadline"] or (sid is not None and sid!=s["id"]) or (vg is not None and vg!=self.voice_generation):return
+        if not s or self.busy or not self.visible() or self.clock()>=s["deadline"] or (sid is not None and sid!=s["id"]) or (vg is not None and vg!=self.voice_generation):return
         text=str(text).strip()
         if not text or len(text)>500:return
         self.voice_generation+=1;self.voice.stop();self.busy=True;self.frame=None;self.answer=None
+        cmd=fixed_action(text)
+        if cmd:
+            self.action_pending=True;self.status.set("Review native action · Notepad");self.summary.set("Awaiting native confirmation. No screen frame needed.");self.paint()
+            def action():
+                reply="Notepad launch unavailable. Nothing executed."
+                try:
+                    if s["cancel"].is_set() or not self.capture.secure_ok():return
+                    if not live_control.ask_launch(cmd):reply="Declined. Nothing executed."
+                    else:
+                        with s["launch_lock"]:
+                            if not s["cancel"].is_set() and self.capture.secure_ok() and self.clock()<s["deadline"]:
+                                live_control.launch_builtin(cmd);reply="Notepad launch requested successfully."
+                            else:reply="Stopped. Nothing executed."
+                except (OSError,ValueError,TypeError,AttributeError):pass
+                finally:
+                    if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
+                    self.events.put(("done",s["id"],0,None))
+            self.worker=threading.Thread(target=action,daemon=True);self.worker.start();return
         self.status.set("Working · selected screen, local Qwen");self.summary.set(text[:110]);self.paint()
         def work():
             try:
@@ -146,14 +184,15 @@ class Overlay:
     def stop(self,reason="Stopped · screen + microphone off"):
         old=self.session
         if not old:return
-        self.session=None;self.generation+=1;self.voice_generation+=1;old["cancel"].set()
+        self.session=None;self.generation+=1;self.voice_generation+=1
+        with old["launch_lock"]:old["cancel"].set()
         self.voice.stop();self.busy=False;self.frame=None;self.answer=None
         for attr in ("detail","type_dialog"):
             d=getattr(self,attr);setattr(self,attr,None)
             if d:
                 try:d.destroy()
                 except tk.TclError:pass
-        self.status.set(reason);self.summary.set("No screen or microphone access.");self.timer.set("00:00")
+        self.status.set(reason);self.summary.set("No screen or microphone access. Choose No if native confirmation is still visible." if self.action_pending else "No screen or microphone access.");self.action_pending=False;self.timer.set("00:00")
         self.stopping=True;self.paint()
         def finish():
             with self.brain_lock:brain=self.brain
@@ -180,6 +219,7 @@ class Overlay:
         now=self.clock()
         if self.session:
             if now>=self.session["deadline"]:self.stop("5-minute session ended · screen + mic off")
+            elif not self.visible():self.stop("Overlay hidden · screen + microphone off")
             elif now-self.last_secure>=.25:
                 self.last_secure=now
                 try:ok=self.capture.secure_ok()
@@ -199,6 +239,10 @@ class Overlay:
                 self.status.set("Qwen suggestion · no action executed");self.busy=False;self.paint()
                 self.voice_generation+=1;tag=self.voice_generation
                 self.voice.speak(self.answer["summary"],lambda:self.events.put(("spoken",sid,tag,None)))
+            elif kind=="action":
+                self.action_pending=False;self.busy=False;self.status.set(data);self.summary.set(data);self.paint()
+                self.voice_generation+=1;tag=self.voice_generation
+                self.voice.speak(data,lambda:self.events.put(("spoken",sid,tag,None)))
             elif kind=="spoken" and vg==self.voice_generation:self.listen()
             elif kind=="error":
                 self.busy=False;self.status.set(data);self.summary.set(data[:116]);self.paint();self.listen()
