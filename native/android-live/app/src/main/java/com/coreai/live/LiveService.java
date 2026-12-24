@@ -27,7 +27,9 @@ public final class LiveService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private LinearLayout panel;
     private TextView message;
-    private Button approve, reject, tap, type;
+    private Button approve, reject, tap, type, ask;
+    private String pendingTask="";
+    private LocalPlanner planner;
     private ImageView frame;
     private Bitmap preview;
     private boolean armed, entered, capturePending;
@@ -45,17 +47,18 @@ public final class LiveService extends AccessibilityService {
     @Override public void onInterrupt(){stopSession();}
     @Override public boolean onUnbind(Intent intent){stopSession();instance=null;return super.onUnbind(intent);}
     @Override public void onDestroy(){stopSession();instance=null;try{unregisterReceiver(lockReceiver);}catch(IllegalArgumentException ignored){} super.onDestroy();}
-    void startSession(){
+    void startSession(String task){
         stopSession();
         if(getPackageManager().checkSignatures(getPackageName(),FIXTURE)!=PackageManager.SIGNATURE_MATCH)return;
-        armed=true; entered=false; int initial=epoch;
+        pendingTask=task==null?"":task; armed=true; entered=false; int initial=epoch;
         handler.postDelayed(()->{if(armed&&epoch==initial&&!entered)stopSession();},15000);
         handler.postDelayed(()->{if(armed&&epoch==initial)stopSession();},300000);
     }
     void stopSession(){
-        armed=false; entered=false; epoch++; capturePending=false; clearProposal();
+        armed=false; entered=false; epoch++; capturePending=false; pendingTask="";
+        if(planner!=null){planner.cancel();planner=null;} clearProposal();
         if(panel!=null&&wm!=null){try{wm.removeViewImmediate(panel);}catch(RuntimeException ignored){}}
-        panel=null;message=null;approve=null;reject=null;tap=null;type=null;frame=null;
+        panel=null;message=null;approve=null;reject=null;tap=null;type=null;ask=null;frame=null;
     }
     @Override public void onAccessibilityEvent(AccessibilityEvent event){
         if(!armed)return;
@@ -81,16 +84,17 @@ public final class LiveService extends AccessibilityService {
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(16,8,16,8);
         panel.setBackgroundColor(Color.rgb(235,241,255));
         TextView title=new TextView(this);title.setText("CORE Live active — FIXTURE ONLY");title.setTextColor(Color.BLACK);
-        message=new TextView(this);message.setTextColor(Color.BLACK);message.setText("Choose an exact harmless test action. Manual test planner; not Qwen.");
+        message=new TextView(this);message.setTextColor(Color.BLACK);message.setText("Choose manual fixture action, or use Ask Qwen if the packaged runtime/assets and task are present.");
         LinearLayout row=new LinearLayout(this);
-        tap=new Button(this); tap.setAllCaps(false);tap.setText("Capture + tap demo");tap.setOnClickListener(v->capture(false));row.addView(tap);
-        type=new Button(this); type.setAllCaps(false);type.setText("Capture + fill note");type.setOnClickListener(v->capture(true));row.addView(type);
+        tap=new Button(this); tap.setAllCaps(false);tap.setText("Capture + tap demo");tap.setOnClickListener(v->capture(false,false));row.addView(tap);
+        type=new Button(this); type.setAllCaps(false);type.setText("Capture + fill note");type.setOnClickListener(v->capture(true,false));row.addView(type);
+        ask=new Button(this);ask.setAllCaps(false);ask.setText("Capture + Ask Qwen");ask.setEnabled(!pendingTask.isBlank()&&ModelStore.hasFiles(this));ask.setOnClickListener(v->capture(false,true));
         frame=new ImageView(this);frame.setAdjustViewBounds(true);frame.setMaxHeight(180);frame.setVisibility(View.GONE);
         LinearLayout actionRow=new LinearLayout(this);
         approve=new Button(this); approve.setAllCaps(false);approve.setText("Approve exact action");approve.setEnabled(false);approve.setOnClickListener(v->executeApproved());actionRow.addView(approve);
         reject=new Button(this); reject.setAllCaps(false);reject.setText("Reject");reject.setOnClickListener(v->{if(capturePending){stopSession();return;}clearProposal();setMessage("Rejected. No action taken.");});actionRow.addView(reject);
         Button stop=new Button(this); stop.setAllCaps(false);stop.setText("Stop");stop.setOnClickListener(v->stopSession());actionRow.addView(stop);
-        for(View child:new View[]{title,message,row,frame,actionRow})panel.addView(child);
+        for(View child:new View[]{title,message,row,ask,frame,actionRow})panel.addView(child);
         WindowManager.LayoutParams params=new WindowManager.LayoutParams(-1,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
           WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.BOTTOM;try{wm.addView(panel,params);}catch(RuntimeException e){stopSession();}
@@ -126,12 +130,12 @@ public final class LiveService extends AccessibilityService {
             return new Snapshot(root.getWindowId(),str(open.getText()),str(status.getText()),str(note.getText()),a,b);
         }finally{if(open!=null)open.recycle();if(note!=null)note.recycle();if(status!=null)status.recycle();root.recycle();}
     }
-    private void capture(boolean write){
-        if(!armed||capturePending)return;
+    private void capture(boolean write,boolean modelDriven){
+        if(!armed||capturePending||modelDriven&&(pendingTask.isBlank()||!ModelStore.hasFiles(this)))return;
         clearProposal();Snapshot before=snapshot();
         if(before==null){stopSession();return;}
         capturePending=true;setMessage("Capturing selected test window locally…");
-        if(tap!=null){tap.setEnabled(false);type.setEnabled(false);}
+        if(tap!=null){tap.setEnabled(false);type.setEnabled(false);ask.setEnabled(false);}
         int generation=epoch;
         takeScreenshotOfWindow(before.window(),getMainExecutor(),new TakeScreenshotCallback(){
             @Override public void onSuccess(ScreenshotResult result){
@@ -148,14 +152,38 @@ public final class LiveService extends AccessibilityService {
                 finishCapture();
                 if(image==null||!before.equals(snapshot())){if(image!=null)image.recycle();setMessage("Capture unavailable or screen changed; capture again.");return;}
                 preview=image;frame.setImageBitmap(image);frame.setVisibility(View.VISIBLE);
-                proposal=new Proposal(before,write,SystemClock.elapsedRealtime()+30000,epoch);
-                approve.setEnabled(true);
-                setMessage(write?"Proposed: replace fixture note with '"+SAMPLE+"'":"Proposed: tap the test app's Open demo button.");
+                if(modelDriven)askQwen(before,image);else offerProposal(before,write,false);
             }
             @Override public void onFailure(int errorCode){if(armed&&generation==epoch){finishCapture();setMessage("Android declined screenshot ("+errorCode+"). No action taken.");}}
         });
     }
-    private void finishCapture(){capturePending=false;if(tap!=null){tap.setEnabled(true);type.setEnabled(true);}}
+    private void finishCapture(){capturePending=false;if(tap!=null){tap.setEnabled(true);type.setEnabled(true);ask.setEnabled(!pendingTask.isBlank()&&ModelStore.hasFiles(this));}}
+    private void offerProposal(Snapshot before, boolean write, boolean byModel){
+        if(!armed||!before.equals(snapshot())){clearProposal();setMessage("Screen changed. Capture again.");return;}
+        proposal=new Proposal(before,write,SystemClock.elapsedRealtime()+30000,epoch);
+        approve.setEnabled(true); String prefix=byModel?"Qwen proposed: ":"Proposed: ";
+        setMessage(prefix+(write?"replace fixture note with '"+SAMPLE+"'":"tap the test app's Open demo button."));
+    }
+    private void askQwen(Snapshot before,Bitmap image){
+        if(!armed||pendingTask.isBlank())return;
+        capturePending=true; tap.setEnabled(false);type.setEnabled(false);ask.setEnabled(false);
+        setMessage("Qwen analyzing selected fixture locally. This can take several minutes; Stop cancels.");
+        int generation=epoch; String task=pendingTask; Bitmap copy=image.copy(Bitmap.Config.ARGB_8888,false);
+        if(copy==null){finishCapture();clearProposal();setMessage("Unable to copy frame.");return;}
+        LocalPlanner engine=new LocalPlanner(this);planner=engine;
+        new Thread(()->{
+            String result=null;try{result=engine.query(copy,task);}catch(Exception error){android.util.Log.w("CORELocalPlanner","Local inference failed: "+error.getClass().getSimpleName());}finally{copy.recycle();}
+            final String action=result;
+            handler.post(()->{
+                if(!armed||generation!=epoch)return;
+                planner=null;finishCapture();
+                if(!before.equals(snapshot())){clearProposal();setMessage("Screen changed during local inference. No action.");return;}
+                if("TAP_OPEN".equals(action))offerProposal(before,false,true);
+                else if("FILL_SAMPLE".equals(action))offerProposal(before,true,true);
+                else{clearProposal();setMessage("No valid Qwen proposal. No action taken.");}
+            });
+        },"core-local-qwen").start();
+    }
     private void executeApproved(){
         Proposal pending=proposal;clearProposal();
         if(pending==null||pending.generation()!=epoch||pending.expires()<SystemClock.elapsedRealtime()||!pending.captured().equals(snapshot())){

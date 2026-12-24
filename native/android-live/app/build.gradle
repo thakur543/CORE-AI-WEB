@@ -2,6 +2,8 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.coreai.live'
     compileSdk 35
+    sourceSets { main.jniLibs.srcDirs = [file('../runtime-jni')] }
+    packaging { jniLibs { useLegacyPackaging = true } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     defaultConfig {
         applicationId 'com.coreai.live'
