@@ -70,3 +70,38 @@ be tested separately. No claim of unlimited Skydive parity.
 - [13 contract checks](https://github.com/thakur543/CORE-AI-WEB/actions/runs/51543723473/job/159298620902): action replay, stale window/display, focus switch, refusal, stop, exact text, five-step arithmetic sequence.
 - [Real Qwen control selection](https://github.com/thakur543/CORE-AI-WEB/actions/runs/51543723473/job/159298620972): correctly selected num2Button from synthetic allowed control inventory. Real installed Calculator action test explicitly skipped because the Windows runner had no supported Calculator UIA controls. **Real Calculator clicks and complete native arithmetic sequence are not verified.**
 - User device: physical Windows laptop permission and interaction tests still required. Not available for mobile or arbitrary apps. Existing CORE Live screen guidance remains available across user-selected supported windows; future accessible-app adapters require separate testing and approval boundaries. Unknown/custom/elevated/secure interfaces stay guidance/manual.
+
+
+## Speak a task (local action workflow)
+The existing `START-CORE-LIVE-WINDOW-ACTIONS.bat` launcher remains compatible.
+After opening local CORE Live and **Open selected-window actions**, arm an empty
+Notepad, a Notepad Find dialog, or a supported Calculator window. Press **Speak
+task locally**, review the visible transcript, then **Submit task for review**.
+Local-only browser recognition must report its language pack available; if
+it offers a download, explicitly install the pack or type instead. No remote
+speech recognition fallback. Choose English (India/US) or Hindi; task grammar
+is English, but literal note contents can be multilingual.
+
+- Empty Notepad: say "write Hello from CORE Live". The exact literal appears in
+  the proposal, then Confirm one action, approve the native Windows prompt
+  and refocus the same note. Completion is reported only after the literal is
+  inserted and verified. The note is not automatically saved to a file.
+- Find: open Notepad Find manually, arm and say "cancel Find", review and
+  confirm. Native button invocation and closure must be verified.
+- Calculator: say "calculate two plus three". A simple expression is routed
+  to the deterministic arithmetic sequence, each step still requires
+  confirmation and fresh state. Other Calculator tasks can ask local Qwen
+  to propose one next control; Qwen's opinion that a task is done is not
+  treated as an independently verified result.
+- Verified completion appears in text; the option to read it aloud uses
+  only installed device voices marked localService. Disable Speak verified
+  results if you prefer silence; use Read verified result to repeat. No
+  unverified completion is spoken. Stop cancels speech, clears the transcript
+  and stops pending native work. Completed actions cannot be undone.
+
+CI drives a mock locally available speech recognizer, rejects an unsupported
+spoken request, reviews an exact transcript, uses real installed Windows
+Notepad and real native permission prompts, verifies literal insertion and
+Find closure when available, and checks a mock local synthesis voice receives
+the verified result. Actual microphone and speaker playback on your device
+still require testing. No broad/all-app voice automation claim.
