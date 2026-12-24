@@ -18,7 +18,7 @@ public final class MainActivity extends Activity {
     private AppCatalog catalog;
     private TextView status,target;
     private EditText task;
-    private Button begin, review, approve, reject, stop, speak;
+    private Button begin, review, approve, approveFixture, reject, stop, speak, fixtureSettings;
     private LinearLayout choices;
     private boolean active, speaking;
     private int generation, speechGeneration;
@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);catalog=new AppCatalog(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(22,26,22,22);
         TextView title=new TextView(this);title.setText("CORE Live — Android app launcher");title.setTextSize(23);
-        TextView info=new TextView(this);info.setText("Open visible installed launcher apps by exact name. Review the package and activity before approval. No screen access, in-app control, cloud recognition or internet.");
+        TextView info=new TextView(this);info.setText("Open visible installed launcher apps by exact name. Review the package and activity before approval. No network. Optional task panel is restricted to two same-signer research fixtures; no general app automation.");
         begin=button("Start 5-minute session",()->startSession()); 
         task=new EditText(this);task.setSingleLine(true);task.setHint("Open installed app name");task.setContentDescription("CORE Live launch task");task.setFilters(new InputFilter[]{new InputFilter.LengthFilter(180)});
         task.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int d){}public void onTextChanged(CharSequence s,int a,int b,int c){clearProposal();if(active)status.setText("Task changed. Review the app before approval.");}public void afterTextChanged(Editable e){}});
@@ -38,11 +38,13 @@ public final class MainActivity extends Activity {
         review=button("Review installed app",()->reviewTask());
         choices=new LinearLayout(this);choices.setOrientation(LinearLayout.VERTICAL);
         target=new TextView(this);target.setTextIsSelectable(true);
-        approve=button("Approve opening this app",()->approveLaunch());
+        approve=button("Approve opening this app",()->approveLaunch(false));
+        approveFixture=button("Approve open + fixture tasks",()->approveLaunch(true));approveFixture.setVisibility(View.GONE);
+        fixtureSettings=button("Open Android fixture permissions",()->{endSession("Session ended for settings.");startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));});
         reject=button("Reject proposal",()->{clearProposal();status.setText("Rejected. No app opened.");});
         stop=button("Stop session",()->endSession("Stopped. No app opened."));
         status=new TextView(this);
-        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,reject,stop})box.addView(v);
+        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,approveFixture,reject,stop,fixtureSettings})box.addView(v);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         endSession("Ready. Start a session to open an app.");
     }
@@ -62,11 +64,12 @@ public final class MainActivity extends Activity {
     }
     private void endSession(String message){
         active=false;generation++;clearProposal();stopSpeech();
+        if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();
         if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);begin.setEnabled(true);status.setText(message);}
     }
     private void clearProposal(){
         pending=null;consentDeadline=0;
-        if(choices!=null){choices.removeAllViews();target.setText("");approve.setEnabled(false);reject.setEnabled(false);}
+        if(choices!=null){choices.removeAllViews();target.setText("");approve.setEnabled(false);reject.setEnabled(false);approveFixture.setVisibility(View.GONE);}
     }
     private void reviewTask(){
         if(!sessionValid())return;
@@ -88,18 +91,28 @@ public final class MainActivity extends Activity {
         pending=candidate;consentDeadline=SystemClock.elapsedRealtime()+CONSENT_MS;
         target.setText("Proposed app:\n"+candidate.label+"\nPackage: "+candidate.packageName+"\nActivity: "+candidate.className);
         approve.setEnabled(true);reject.setEnabled(true);
+        FixtureActionService service=FixtureActionService.instance;
+        if(service!=null&&service.eligible(candidate)){approveFixture.setVisibility(View.VISIBLE);approveFixture.setEnabled(true);}
         status.setText("Open this exact launcher? Nothing happens until you approve.");
         final int epoch=generation;
         handler.postDelayed(()->{if(active&&generation==epoch&&pending==candidate&&SystemClock.elapsedRealtime()>=consentDeadline){clearProposal();status.setText("Proposal expired. Review the app again.");}},CONSENT_MS);
     }
-    private void approveLaunch(){
+    private void approveLaunch(boolean withFixture){
         if(!sessionValid())return;
         AppCatalog.Candidate chosen=pending;
         if(chosen==null||SystemClock.elapsedRealtime()>=consentDeadline){clearProposal();status.setText("No current proposal. Review the app again.");return;}
         Intent exact=catalog.revalidate(chosen);
         if(exact==null){clearProposal();status.setText("App changed or became unavailable. No app opened.");return;}
-        endSession("Opening approved app. Session ended.");
-        try{startActivity(exact);}catch(ActivityNotFoundException|SecurityException e){status.setText("Android declined launcher. No app opened.");}
+        long remainingDeadline=deadline;
+        endSession(withFixture?"Opening approved fixture with optional action panel.":"Opening approved app. Session ended.");
+        if(withFixture){
+            FixtureActionService service=FixtureActionService.instance;
+            if(service==null||!service.arm(chosen,remainingDeadline)){status.setText("Fixture action permission or target unavailable. No app opened.");return;}
+        }
+        try{startActivity(exact);}catch(ActivityNotFoundException|SecurityException e){
+            if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();
+            status.setText("Android declined launcher. No app opened.");
+        }
     }
     private void requestSpeech(){
         if(!sessionValid())return;

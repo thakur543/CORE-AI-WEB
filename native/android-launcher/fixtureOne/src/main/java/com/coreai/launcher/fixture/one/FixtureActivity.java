@@ -2,7 +2,15 @@ package com.coreai.launcher.fixture.one;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.widget.TextView;
+import android.widget.*;
 public final class FixtureActivity extends Activity {
-    @Override public void onCreate(Bundle b){super.onCreate(b);TextView message=new TextView(this);message.setText("Sunflower fixture is open");message.setTextSize(24);message.setPadding(30,40,30,30);setContentView(message);}
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(30,60,30,30);
+        TextView title=new TextView(this);title.setText("Sunflower fixture is open");title.setTextSize(23);
+        TextView status=new TextView(this);status.setId(R.id.fixture_status);status.setText("Demo not opened");status.setTextSize(18);
+        Button open=new Button(this);open.setAllCaps(false);open.setId(R.id.fixture_open);open.setText("Open demo");open.setOnClickListener(v->status.setText("Demo opened successfully"));
+        EditText note=new EditText(this);note.setId(R.id.fixture_note);note.setHint("Harmless sample note");note.setSingleLine(true);
+        box.addView(title);box.addView(status);box.addView(open);box.addView(note);setContentView(box);
+    }
 }
