@@ -94,7 +94,7 @@ def reset_fixture(root):
 
 def verify_installed(root):
     state = launcher.existing_protocol()
-    assert Path(state["CoreLiveScript"]) == root / "tools" / "core_live_launcher.py", state
+    assert Path(state["CoreLiveScript"]).resolve() == (root / "tools" / "core_live_launcher.py").resolve(), state
     for path in launcher.shortcuts():
         assert path.is_file()
         assert launcher.same_link(launcher.link_data(path), launcher.expected_link(state)), path
@@ -190,7 +190,7 @@ def main():
             # If the test failed, clean only its own registration and links.
             try:
                 state = launcher.existing_protocol()
-                if state and Path(state["CoreLiveScript"]) in (script,newer):
+                if state and Path(state["CoreLiveScript"]).resolve() in (script.resolve(), newer.resolve()):
                     setup(newer, "--uninstall")
             except Exception as exc:
                 print("CI fixture cleanup failed:", exc, flush=True)
