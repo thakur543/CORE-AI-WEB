@@ -338,12 +338,12 @@
     <h3 id="coreLiveTaskHeading">1. Tell CORE Live your task</h3>
     <label for="coreLiveTask">Write your task here or use local voice.</label>
     <textarea id="coreLiveTask" maxlength="800" rows="3" placeholder="Try: Calculate 25 plus 37"></textarea>
-    <div class="core-live-controls"><button type="button" id="coreLiveAsk">Ask CORE-LM</button><button type="button" id="coreLiveExample">Try example</button><label for="coreLiveVoiceLang">Voice language</label><select id="coreLiveVoiceLang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option></select><button type="button" id="coreLiveVoice">🎙 Speak task locally</button><button type="button" id="coreLiveVoicePack" hidden>Download browser voice pack</button></div>
+    <div class="core-live-controls"><button type="button" id="coreLiveAsk">Ask CORE-LM (text only)</button><button type="button" id="coreLiveExample">Try example</button><label for="coreLiveVoiceLang">Voice language</label><select id="coreLiveVoiceLang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option></select><button type="button" id="coreLiveVoice">🎙 Speak task locally</button><button type="button" id="coreLiveVoicePack" hidden>Download browser voice pack</button></div>
     <p id="coreLiveVoiceStatus" role="status">Voice requires browser on-device recognition and an installed language pack. Text always works.</p>
     <label class="core-live-muted"><input type="checkbox" id="coreLiveAutoSpeak"> Read answers aloud automatically (local voice only)</label>
     <div id="coreLiveReply" role="status" aria-live="polite" class="core-live-reply">The local text answer will appear here.</div>
     <div class="core-live-controls"><button type="button" id="coreLiveSpeak" disabled>🔊 Read answer aloud</button><button type="button" id="coreLiveDraft">Use text in main assistant</button><button type="button" id="coreLiveCopy">Copy task text</button><button type="button" id="coreLiveStop">Stop &amp; clear</button></div>
-    <p class="core-live-muted">Ask CORE-LM uses the existing 2.55M model and local tools in the browser; it does not send your task to a cloud model, save this preview, read screen pixels, or operate other apps. No remote speech fallback. If voice is unsupported, type instead.</p>
+    <p class="core-live-muted">Ask CORE-LM uses the existing 2.55M model and local tools in the browser; it does not send your task to a cloud model, save this preview, read screen pixels, or operate other apps. No remote speech fallback. If voice is unsupported, type or use your device keyboard microphone (your device may send speech to its own provider). For Qwen screenshot interpretation, see the separate Windows companion below.</p>
   </section>
   <section aria-labelledby="coreLiveScreenHeading">
     <h3 id="coreLiveScreenHeading">2. Optional screen preview</h3>
