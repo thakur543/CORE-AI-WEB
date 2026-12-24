@@ -116,7 +116,7 @@ def main():
                 winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "Unrelated fixture setup record")
             setup(script, "--install", good=False)
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, launcher.REG_PATH) as key:
-                assert winreg.QueryValueEx(key, "")[0] == "Unrelated fixture registration"
+                assert winreg.QueryValueEx(key, "")[0] == "Unrelated fixture setup record"
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, launcher.REG_PATH)
             print("PASS unrelated shortcut setup record left untouched", flush=True)
             setup(script, "--install")
