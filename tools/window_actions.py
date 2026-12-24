@@ -59,6 +59,19 @@ class Native:
     @staticmethod
     def rect(wrapper):
         r=wrapper.rectangle();return (r.left,r.top,r.right,r.bottom)
+    def classic_message(self,hwnd,msg,wparam=0,lparam=0):
+        fn=ctypes.WinDLL("user32",use_last_error=True).SendMessageTimeoutW
+        fn.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM,wintypes.UINT,wintypes.UINT,ctypes.POINTER(ctypes.c_size_t)]
+        fn.restype=wintypes.LPARAM;result=ctypes.c_size_t()
+        if not fn(hwnd,msg,wparam,lparam,2,2000,ctypes.byref(result)):raise Rejected("Editor did not respond")
+        return result.value
+    def classic_edit(self,item,identity):
+        h=int(item.handle or 0)
+        if not h or self.gui.GetClassName(h)!="Edit" or self.gui.GetAncestor(h,2)!=identity[0]:return None
+        _,pid=self.proc.GetWindowThreadProcessId(h)
+        if pid!=identity[1] or supported_path(self.process_path(pid))!="Notepad":return None
+        if self.gui.GetWindowLong(h,-16)&0x0820: return None # ES_READONLY or ES_PASSWORD
+        return h if self.classic_message(h,0x000E)==0 else None
     def controls(self,identity,root):
         hwnd,pid,app,rect=identity;found={};display=None
         if app=="Calculator":
@@ -69,9 +82,10 @@ class Native:
                         if m:display=m.group(1).strip();break
                 except Exception:continue
             if display is None:raise Rejected("Calculator display not safely observable")
-        for item in root.descendants(control_type="Button" if app=="Calculator" else "Edit"):
+        items=root.descendants(control_type="Button") if app=="Calculator" else root.descendants(control_type="Edit")+root.descendants(control_type="Document")
+        for item in items:
             try:
-                e=item.element_info;key=str(e.automation_id)
+                e=item.element_info;key=str(e.automation_id);classic=None
                 if supported_path(self.process_path(e.process_id))!=app:continue
                 if not item.is_visible() or not item.is_enabled() or e.element.CurrentIsPassword:continue
                 bounds=self.rect(item)
@@ -83,12 +97,15 @@ class Native:
                     item.iface_invoke
                     label=CALC[key];kind="invoke"
                 else:
-                    if key not in EDIT_IDS:continue
-                    value=item.iface_value
-                    if value.CurrentIsReadOnly or value.CurrentValue!="":continue
+                    classic=self.classic_edit(item,identity)
+                    if classic is None:
+                        if key not in EDIT_IDS:continue
+                        value=item.iface_value
+                        if value.CurrentIsReadOnly or value.CurrentValue!="":continue
+                    else:key="classicEdit"
                     label="Empty note editor";kind="write"
                 if key in found:raise Rejected("Ambiguous duplicated control")
-                found[key]={"id":key,"label":label,"kind":kind,"runtime":runtime,"bounds":bounds,"wrapper":item,"state":display}
+                found[key]={"id":key,"label":label,"kind":kind,"runtime":runtime,"bounds":bounds,"wrapper":item,"state":display,"classic":classic}
             except Rejected:raise
             except Exception:continue
         if not found:raise Rejected("No supported, enabled controls in this window")
@@ -105,6 +122,14 @@ class Native:
         # to a different window. Type-like input is exact text to an empty ValuePattern.
         w=target["wrapper"]
         if target["kind"]=="invoke":w.iface_invoke.Invoke()
+        elif target.get("classic"):
+            h=target["classic"]
+            if self.classic_message(h,0x000E)!=0:raise Rejected("Editor is no longer empty")
+            buf=ctypes.create_unicode_buffer(text)
+            if not self.classic_message(h,0x000C,0,ctypes.addressof(buf)):raise Rejected("Editor rejected text")
+            read=ctypes.create_unicode_buffer(len(text)+4)
+            self.classic_message(h,0x000D,len(read),ctypes.addressof(read))
+            if read.value.replace("\\r\\n","\\n")!=text:raise Rejected("Text verification failed")
         else:
             v=w.iface_value
             if v.CurrentIsReadOnly or v.CurrentValue!="":raise Rejected("Editor is no longer empty")
