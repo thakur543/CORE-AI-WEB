@@ -30,19 +30,27 @@ final class AppCatalog {
         long version=Build.VERSION.SDK_INT>=28?info.getLongVersionCode():info.versionCode;
         return version+":"+info.lastUpdateTime+":"+hashes;
     }
+    private static boolean blocked(int state){
+        return state==PackageManager.COMPONENT_ENABLED_STATE_DISABLED||state==PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER||state==PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED;
+    }
+    private boolean currentlyEnabled(String pkg,ComponentName component){
+        try{return !blocked(pm.getApplicationEnabledSetting(pkg))&&!blocked(pm.getComponentEnabledSetting(component));}
+        catch(IllegalArgumentException unavailable){return false;}
+    }
     List<Candidate> matches(String normalizedLabel){
         List<Candidate> found=new ArrayList<>();Set<ComponentName> seen=new HashSet<>();
         for(ResolveInfo r:pm.queryIntentActivities(launcherIntent(),0)){
             ActivityInfo ai=r.activityInfo;
             if(ai==null||!ai.exported||!ai.enabled||ai.applicationInfo==null||!ai.applicationInfo.enabled||ai.packageName.equals(c.getPackageName()))continue;
             CharSequence loaded=r.loadLabel(pm);String label=loaded==null?"":loaded.toString();
-            if(!CommandParser.normalized(label).equals(normalizedLabel)||!seen.add(new ComponentName(ai.packageName,ai.name)))continue;
+            ComponentName component=new ComponentName(ai.packageName,ai.name);
+            if(!CommandParser.normalized(label).equals(normalizedLabel)||!seen.add(component)||!currentlyEnabled(ai.packageName,component))continue;
             try{found.add(new Candidate(label,ai.packageName,ai.name,identity(ai.packageName)));}catch(Exception ignored){}
         }
         found.sort(Comparator.comparing((Candidate x)->x.packageName).thenComparing(x->x.className));return found;
     }
     Intent revalidate(Candidate chosen){
-        if(chosen==null)return null;
+        if(chosen==null||!currentlyEnabled(chosen.packageName,chosen.component()))return null;
         List<Candidate> current=matches(CommandParser.normalized(chosen.label));
         boolean exact=false;for(Candidate x:current)if(chosen.same(x)){exact=true;break;}
         if(!exact)return null;
@@ -52,7 +60,7 @@ final class AppCatalog {
         ActivityInfo ai=resolved.activityInfo;
         if(!ai.exported||!ai.enabled||ai.applicationInfo==null||!ai.applicationInfo.enabled||
            !chosen.packageName.equals(ai.packageName)||!chosen.className.equals(ai.name))return null;
-        try{if(!chosen.fingerprint.equals(identity(chosen.packageName)))return null;}catch(Exception e){return null;}
+        try{if(!currentlyEnabled(chosen.packageName,chosen.component())||!chosen.fingerprint.equals(identity(chosen.packageName)))return null;}catch(Exception e){return null;}
         return explicit;
     }
 }

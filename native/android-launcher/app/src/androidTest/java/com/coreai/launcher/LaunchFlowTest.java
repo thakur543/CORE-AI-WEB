@@ -36,9 +36,11 @@ public class LaunchFlowTest {
         // Development/emulator test only — mutate our disposable test fixture to prove a pending proposal is refused after target changes.
         // Production app contains no shell or package mutation capability.
         UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        String command="pm "+(enabled?"enable":"disable")+" --user 0 "+ONE+"/"+ONE+".FixtureActivity";
+        String command="pm "+(enabled?"enable":"disable-user")+" --user 0 "+ONE;
         try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))){
-            while(in.read()!=-1){}
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] block=new byte[512];for(int n;(n=in.read(block))!=-1;)bytes.write(block,0,n);
+            String output=bytes.toString("UTF-8"); android.util.Log.i("CORELaunchTest","Disposable fixture state: "+output);
+            assertTrue("Fixture state change failed: "+output,output.contains(enabled?"enabled":"disabled-user"));
         }
     }
     @Test public void dynamicInstalledAppLaunchConsentAndRefusals() throws Exception {
