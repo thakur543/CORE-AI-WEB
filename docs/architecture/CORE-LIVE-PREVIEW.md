@@ -19,9 +19,8 @@ to disable native actions.
 ## Current functionality
 - Share a chosen window/screen using the browser's explicit capture picker.
   Live video stays in the tab; optional Qwen analyzes one still only after
-  the user explicitly requests it. No cloud upload or recording. Stop releases capture tracks; closing the tab stops them.
-- Type an explicit supported command, or optionally dictate into the draft
-  (browser must verify on-device speech; no remote fallback).
+  a final spoken task or typed Send, only within the explicitly started session. No cloud upload or recording. Stop releases capture tracks; closing the tab stops them.
+- Click **Start Live**: the browser asks which screen/window to share; declining permits voice/text-only use. Local speech starts only if the browser confirms on-device recognition. Final-only speech is routed once, without a Submit button; interim/repeated results never execute. After a task it listens again when safe, or tap Listen to retry if the browser ends recognition.
 - Review the proposal and click confirm. Native Windows confirmation defaults
   to No. Calculator and Notepad launch via fixed executables resolved from
   Windows' system directory; no shell, URL, arbitrary file path or arguments.
@@ -63,7 +62,7 @@ observation boundaries. Don't add persistent background control.
 
 ## Optional Qwen3.5-4B specialist (owner-approved)
 Keep CORE-LM as the main chat brain. Qwen is only used in the isolated CORE
-Live view when the user explicitly chooses **Ask Qwen (text + shared screen)**.
+Live view during an explicitly started CORE Live session after a final spoken task or typed Send.
 It is an opt-in separate brain, not a replacement or weight merge.
 
 1. Run `SETUP-CORE-LIVE-QWEN.bat` once on Windows. It asks before downloading
@@ -75,22 +74,22 @@ It is an opt-in separate brain, not a replacement or weight merge.
    Model Q4_K_M and vision projector Q8_0 hashes are verified against the
    published file hashes. CPU runtime is pinned [llama.cpp b13501](https://github.com/ggml-org/llama.cpp/releases/tag/b13501)
    (Windows x64 or ARM64) with verified archive and extracted files.
-2. Run `START-CORE-LIVE-QWEN.bat`. CORE LM runs as before, with local browser
-   workspace. The Qwen process starts only on the first explicit analysis,
+2. Run `START-CORE-LIVE-QWEN.bat` or the registered CORE Live shortcut. CORE LM runs as before, with local browser
+   workspace. The Qwen process starts only on the first final speech or typed task,
    using CPU, one slot and 4096 context. No paid API key or subscription; device
    RAM, processing time, and electricity still apply. Test with a 16 GB laptop
    where possible; actual latency and available memory vary.
-3. Share a chosen window if you need screen guidance, or ask without sharing. Enter a task (or use Speak task locally), then press Ask Qwen. Each submitted turn captures the latest shared frame, never a background recording. A
+3. Click **Start Live**, choose a screen/window, then speak. A final utterance automatically invokes Qwen once unless it exactly matches a supported direct action; those commands instead prepare a fixed proposal. Type and press Send if local speech is unavailable. Each turn captures only the latest selected frame, never a background recording. The assistant stays compact; expand Details to see the last frame and any proposed guide marker. A
    downscaled still frame (maximum 960 px on longest side) is sent to an
    authenticated, child-process loopback inference endpoint, not the internet.
    Screenshots and tasks are not written to storage. One response is shown on
    a still image so any suggested marker is not mistaken for a live cursor.
-4. Use Read answer aloud or opt into Speak replies automatically. Only installed local voices are used; if unavailable read the text. The previous task and answer are held in RAM for one follow-up, erased on Stop. Speech recognition requires a browser with local recognition availability; explicitly install its local language pack if offered. Otherwise type. No remote fallback.
+4. Speak replies locally is enabled by default in the session; uncheck it in Details if desired. Use Read answer aloud to repeat it. Only installed local voices are used; if unavailable read the text. The previous task and answer are held in RAM for one follow-up, erased on Stop. Speech recognition requires a browser with local recognition availability; explicitly install its local language pack if offered. Otherwise type. No remote fallback.
 5. Guide markers are suggestions only. The model can also propose existing
    Calculator, Notepad or foreground-observe tools; those still require
    explicit UI and native approval. Stop stops the screen, clears the frame,
    cancels the pending action or terminates the locally owned inference
-   process. A later analysis can start it again. No desktop-coordinate
+   process. A later analysis can start it again. Recognition and screen sharing stop on Stop or when the tab is hidden/closed. A pending local Qwen process is cancelled; a completed inference runtime may remain loaded until the companion is closed. No desktop-coordinate
    execution, credentials, external URLs, shell or general autonomous agents.
 
 The model's JSON is treated as untrusted, strictly validated and never executed.
