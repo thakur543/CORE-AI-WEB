@@ -17,7 +17,9 @@ def low_fixture(exe):
     t=win32security.OpenProcessToken(win32api.GetCurrentProcess(),0x000F01FF)
     try:
         admins=win32security.ConvertStringSidToSid("S-1-5-32-544")
-        restricted=win32security.CreateRestrictedToken(t,1,[(admins,0)],None,None)
+        world=win32security.ConvertStringSidToSid("S-1-1-0")
+        user,_=win32security.GetTokenInformation(t,win32security.TokenUser)
+        restricted=win32security.CreateRestrictedToken(t,1,[(admins,0)],None,[(world,0),(user,0)])
         try:
             medium=win32security.ConvertStringSidToSid("S-1-16-8192")
             win32security.SetTokenInformation(restricted,win32security.TokenIntegrityLevel,(medium,0x20))
