@@ -9,7 +9,7 @@ from ctypes import wintypes
 CALC={**{f"num{i}Button":str(i) for i in range(10)},"plusButton":"+","minusButton":"-","multiplyButton":"×","divideButton":"÷","equalButton":"=","decimalSeparatorButton":".","clearButton":"Clear"}
 EDIT_IDS={"15","TextEditor","TextBox","Editor","RichEditD2DPT"}
 MAX_STEPS=24
-MAX_AGE=180
+MAX_AGE=600
 MAX_PROPOSAL_AGE=90
 class Rejected(ValueError): pass
 
@@ -146,6 +146,17 @@ class Session:
     def status(self):
         self._active()
         return {"app":self.identity[2],"controls":public(self.controls),"history":list(self.history),"remaining":MAX_STEPS-len(self.history),"display":next(iter(self.controls.values()))["state"]}
+    def plan(self,brain,task,flag):
+        if not isinstance(task,str) or not 1<=len(task.strip())<=400:raise Rejected("Provide a short Calculator task")
+        with self.lock:
+            self._active()
+            if self.identity[2]!="Calculator":raise Rejected("Qwen planning supports Calculator only; enter explicit literal text for Notepad")
+            fresh=self._snapshot();before=signature(fresh);self.controls=fresh
+            answer=brain.plan_window(task,self.status(),flag)
+            if flag.is_set() or self.cancel.is_set():raise Rejected("Stopped")
+            if signature(self._snapshot())!=before:raise Rejected("Calculator changed while planning; retry")
+            if answer=="done":return {"status":"done",**self.status()}
+            return {"status":"proposal",**self.prepare(answer)}
     def prepare(self,control,text=None):
         with self.lock:
             self._active()
