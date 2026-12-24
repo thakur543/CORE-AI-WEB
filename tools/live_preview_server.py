@@ -7,9 +7,10 @@ from urllib.parse import urlsplit
 import action_preview_server as base
 import live_control
 import live_vision
+import window_actions
 from desktop_observer import observe_once
 
-LIVE_ASSETS = {"/live-control.html":"text/html", "/live-control.js":"application/javascript", "/live-control.css":"text/css"}
+LIVE_ASSETS = {"/live-control.html":"text/html", "/live-control.js":"application/javascript", "/live-control.css":"text/css","/window-actions.html":"text/html","/window-actions.js":"application/javascript"}
 COMMANDS = frozenset(("calculator", "notepad", "observe"))
 
 class Handler(base.PreviewHandler):
@@ -19,8 +20,8 @@ class Handler(base.PreviewHandler):
             if not self.valid_host() or self.headers.get("X-Core-Live") != "1" or self.headers.get("Origin") not in (None,self.server.origin):
                 return self.response(403, {"error":"Same-origin requests only"})
             return self.response(200, {"schema":"core-live/1","enabled":self.server.live_enabled,
-                "vision":self.server.vision is not None,
-                "token":self.server.live_token if self.server.live_enabled or self.server.vision is not None else None,
+                "vision":self.server.vision is not None,"windowActions":self.server.window_session is not None,
+                "token":self.server.live_token if self.server.live_enabled or self.server.vision is not None or self.server.window_session is not None else None,
                 "checkpoint":self.server.checkpoint})
         if path in LIVE_ASSETS or path in ("/","/index.html"):
             if not self.valid_host():
@@ -41,7 +42,7 @@ class Handler(base.PreviewHandler):
         return super().do_GET()
 
     def live_body(self, limit=512):
-        if not self.permitted_origin() or not (self.server.live_enabled or self.server.vision is not None) or not hmac.compare_digest(self.headers.get("X-Core-Live-Token",""),self.server.live_token):
+        if not self.permitted_origin() or not (self.server.live_enabled or self.server.vision is not None or self.server.window_session is not None) or not hmac.compare_digest(self.headers.get("X-Core-Live-Token",""),self.server.live_token):
             self.response(403,{"error":"Enabled local session required"});return None
         if self.headers.get_content_type() != "application/json" or self.headers.get("Transfer-Encoding"):
             self.response(415,{"error":"JSON only"});return None
@@ -57,6 +58,7 @@ class Handler(base.PreviewHandler):
         return b
 
     def do_POST(self):
+        if self.path.startswith("/live/window/"):return self.window_action()
         if self.path not in ("/live/execute","/live/stop","/live/vision"):
             return super().do_POST()
         body=self.live_body(2_705_000 if self.path=="/live/vision" else 512)
@@ -113,6 +115,55 @@ class Handler(base.PreviewHandler):
             with self.server.live_lock:self.server.active=None
         return self.response(200,status)
 
+    def window_action(self):
+        body=self.live_body(4096)
+        session=self.server.window_session
+        if body is None:return
+        if session is None:return self.response(403,{"error":"Bounded Windows session disabled"})
+        op=self.path.removeprefix("/live/window/")
+        fields={"arm":set(),"plan":{"task"},"prepare":{"control","text"},"confirm":{"proposal"},"stop":set()}
+        if op not in fields or set(body)!=fields[op]|{"id","checkpoint"}:return self.response(400,{"error":"Invalid window request"})
+        if op=="stop":
+            session.cancel.set()
+            with self.server.live_lock:
+                active=self.server.active
+                if active and active[2].startswith("window-"):active[1].set()
+            if active and active[2]=="window-plan" and self.server.vision is not None:self.server.vision.stop()
+            # Don't wait for a native dialog to close; pending work sees the flag.
+            return self.response(200,{"status":"stopped"})
+        flag=threading.Event()
+        with self.server.live_lock:
+            if self.server.active:return self.response(409,{"error":"Another action is pending"})
+            if body["id"] in self.server.consumed or body["id"] in self.server.cancelled:return self.response(409,{"error":"Request already used"})
+            if len(self.server.consumed)>=256:return self.response(403,{"error":"Restart local session"})
+            self.server.consumed.add(body["id"]);self.server.active=(body["id"],flag,"window-"+op)
+        initialized=False
+        try:
+            # HTTP workers initialize their own COM apartment and use fresh UIA references.
+            if isinstance(session.native,window_actions.Native):
+                import comtypes
+                comtypes.CoInitializeEx(0);initialized=True
+            if op=="arm":result={"status":"armed",**session.arm()}
+            elif op=="prepare":
+                if not isinstance(body["control"],str):raise ValueError("Invalid control")
+                result={"status":"proposal",**session.prepare(body["control"],body["text"])}
+            elif op=="confirm":
+                if not isinstance(body["proposal"],str):raise ValueError("Invalid proposal")
+                result=session.confirm(body["proposal"])
+            else:
+                if self.server.vision is None:raise ValueError("Local Qwen disabled")
+                result=session.plan(self.server.vision,body["task"],flag)
+            if flag.is_set() and result.get("status")!="completed":result={"status":"stopped"}
+            return self.response(200,result)
+        except (ValueError,OSError,TypeError,AttributeError,RuntimeError) as exc:
+            msg=str(exc) if isinstance(exc,window_actions.Rejected) else "Action unavailable; no unchecked input will be sent."
+            return self.response(409,{"error":msg})
+        except Exception:
+            return self.response(409,{"error":"Native UI Automation unavailable"})
+        finally:
+            if initialized:comtypes.CoUninitialize()
+            with self.server.live_lock:self.server.active=None
+
     def analyze(self, body):
         job=body["id"]
         if set(body) not in ({"id","checkpoint","task","frame"},{"id","checkpoint","task","frame","context"}):
@@ -140,7 +191,7 @@ class Handler(base.PreviewHandler):
                 self.server.active=None
         return self.response(200,result)
 
-def make_server(root, port=39329, allow=False, available=None, consent=None, launch=None, observer=None, vision=None):
+def make_server(root, port=39329, allow=False, available=None, consent=None, launch=None, observer=None, vision=None, window_session=None):
     # Reuse original pinned-package validation; pass no allow flag for old preview endpoint.
     root=Path(root).resolve()
     meta=json.loads((root/"evidence/action-training-v2.json").read_text("utf8"))
@@ -152,7 +203,7 @@ def make_server(root, port=39329, allow=False, available=None, consent=None, lau
     server.enabled=False;server.token=secrets.token_urlsafe(32);server.checkpoint=expected
     server.action_lock=threading.Lock();server.last_action=0;server.observer=observe_once
     server.live_enabled=bool(allow and (live_control.available() if available is None else available))
-    server.vision=vision;server.live_token=secrets.token_urlsafe(32);server.live_lock=threading.Lock()
+    server.window_session=window_session;server.vision=vision;server.live_token=secrets.token_urlsafe(32);server.live_lock=threading.Lock()
     server.active=None;server.cancelled=set();server.consumed=set();server.last_live=0
     server.live_consent=consent or live_control.ask_launch;server.live_launch=launch or live_control.launch_builtin
     server.live_observer=observer or live_control.observe_cancellable
@@ -162,6 +213,7 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--allow-live",action="store_true",help="Windows only; still asks native permission per action")
     cli.add_argument("--allow-qwen",action="store_true",help="Opt into separate local Qwen screen analysis; requires setup")
+    cli.add_argument("--allow-window-actions",action="store_true",help="Opt in to bounded Calculator/Notepad UI Automation")
     cli.add_argument("--open-browser",action="store_true",help="Open the local CORE AI interface after binding")
     cli.add_argument("--web-root",type=Path,default=Path(__file__).resolve().parents[1])
     args=cli.parse_args()
@@ -170,7 +222,11 @@ if __name__=="__main__":
         try:vision=live_vision.VisionBrain(live_vision.default_dir())
         except (ValueError,OSError) as exc:
             print("Qwen unavailable. Run SETUP-CORE-LIVE-QWEN.bat first:",str(exc),flush=True)
-    server=make_server(args.web_root,allow=args.allow_live,vision=vision)
+    window_session=None
+    if args.allow_window_actions:
+        try:window_session=window_actions.Session()
+        except Exception:print("Bounded window actions unavailable. Verify Windows and optional UI Automation dependencies.",flush=True)
+    server=make_server(args.web_root,allow=args.allow_live,vision=vision,window_session=window_session)
     print("CORE AI Live:",server.origin,"| native actions:", "confirmation required" if server.live_enabled else "disabled",flush=True)
     if args.open_browser:
         timer=threading.Timer(0.3,webbrowser.open,args=(server.origin+"/live-control.html",));timer.daemon=True;timer.start()
