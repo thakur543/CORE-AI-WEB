@@ -1,0 +1,65 @@
+# CORE Live selected-window actions
+
+Development branch: Windows only; public CORE AI and the 2.55M CORE-LM are unchanged.
+This milestone intentionally does **not** offer arbitrary clicks, typing or unattended agents.
+
+## Start (source checkout)
+Use the reviewed GitHub source, not an unsigned installer. If a download is blocked, do not bypass the security warning.
+1. Install Windows Python 3.11+ and use Chrome/Edge. Run the normal
+   `SETUP-CORE-LIVE-QWEN.bat` if the optional Qwen model has not been installed.
+2. Run `SETUP-CORE-LIVE-WINDOW-ACTIONS.bat` to opt into the pinned
+   pywinauto UI Automation dependency from PyPI. No admin permission or subscriptions needed.
+3. Run `START-CORE-LIVE-WINDOW-ACTIONS.bat`. It starts the existing loopback
+   CORE Live companion, with an additional **Open selected-window actions** link.
+4. Open installed Calculator in standard mode or a fresh, empty Notepad note.
+   In the local window action page click **Arm selected window**, approve the
+   Windows dialog, then focus your target within five seconds. Return to the
+   browser. Unsupported app versions/control patterns are refused.
+5. Calculator: type "Press the digit 2" and choose **Ask Qwen for next step**
+   or choose the exact control from the dropdown. Review the single proposed
+   action. Confirm, approve the native prompt, focus the exact selected window
+   again within five seconds. Observe the new display before the next step.
+   For a multi-step expression use the same task and request one next step each
+   time; inspect the display and completed button labels, then explicitly approve
+   each step. The model can make errors and does not execute by itself.
+6. Notepad: choose the empty editor, enter exact harmless literal text, prepare
+   and confirm. Only a fresh empty editor is supported; no existing text is
+   replaced, no file saved. The text is verified and the session ends.
+7. Stop/disarm clears the UI, cancels waiting/model processing and prevents
+   further commands. An action already completed cannot be undone.
+
+## Safety and privacy
+The native path uses UI Automation InvokePattern/ValuePattern or a constrained
+classic Win32 Edit control in a verified Notepad process. No raw desktop
+coordinate inference, mouse movement, clipboard, arbitrary keyboard shortcuts,
+shell, URLs, background monitoring, credential fields, file saves, external
+communications or non-allowlisted apps. Controls are scoped to installed app
+processes and the chosen top-level HWND; process ID, window geometry, UIA
+runtime ID/control bounds and numeric Calculator display are rechecked
+before invocation. A native Yes prompt is required per action. Foreground
+must be the exact selected window at execution. Stop or switching away before
+the action is checked cancels it. The UIA view is a fresh bounded control
+inventory, not a continuous visual screen stream. Existing CORE Live remains
+available for visual guidance; this action page never maps browser pixels
+to desktop click locations.
+
+Only known Calculator digit/arithmetic/clear/equal controls and empty Notepad
+editor controls are permitted. Text is literal, max 500 chars, sensitive terms
+rejected. Notepad ValuePattern availability depends on Windows version; if
+not exposed, the action is unavailable. Session max 24 actions, 10 minutes,
+single-use proposal max 90 seconds, no automatic execution.
+
+Local Qwen receives the user task and only allowlisted Calculator control IDs,
+numeric display and previous button labels. No screenshots or note content
+are sent to Qwen by this action path. No cloud model or network API.
+A local session uses authenticated same-origin loopback requests and cannot
+be accessed from the hosted app or phone.
+
+## Tests and limits
+Unit tests use a simulated native backend for stale state, confirmation,
+cancellation, replay and text boundaries. Windows runner test attempts real
+fresh Notepad through the actual browser entry and native dialog approvals
+(simulated CI user clicks, not disabling production gates). The Qwen test uses
+actual pinned model inference with synthetic Calculator state. Physical laptop
+desktop, microphone and device-specific Calculator/Notepad versions must still
+be tested separately. No claim of unlimited Skydive parity.
