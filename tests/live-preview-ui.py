@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as d:
     (p/"core-lm.json").write_bytes(raw);(p/"engine.js").write_text("const checkpoint='"+digest+"'")
     (p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":digest}))
     (p/"index.html").write_text('<nav aria-label="Main"></nav><div class="nav-user"><button id="coreLiveApp">Open CORE Live</button></div>')
-    (p/"assets").mkdir();shutil.copy2(ROOT/"assets/core-live-mark.svg",p/"assets/core-live-mark.svg")
+    (p/"assets").mkdir();shutil.copy2(ROOT/"assets/core-ai-mark.svg",p/"assets/core-ai-mark.svg")
     for name in ("live-control.html","live-control.css","live-control.js"):shutil.copy2(ROOT/name,p/name)
     calls=[]; consent_entered=threading.Event(); release=threading.Event()
     def confirm(cmd):

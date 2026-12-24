@@ -53,6 +53,8 @@ try:
             assert page.locator('#coreLiveApp img').evaluate('(img)=>img.complete && img.naturalWidth>0')
             page.locator('#coreLiveApp').click()
             expect(page.locator('#coreLiveDialog')).to_be_visible()
+            expect(page.locator('#coreLiveDetails')).to_be_hidden()
+            page.locator('#coreLiveTaskToggle').click()
             page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
             page.locator('#coreLiveAsk').click()
             expect(page.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)

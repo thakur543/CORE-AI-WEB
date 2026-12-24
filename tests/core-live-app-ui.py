@@ -23,7 +23,7 @@ desktop="""() => {
  }});
  class LocalSpeech {
   static async available(opts){if(!opts.processLocally)throw Error('Not local');return 'available'}
-  start(){if(!this.processLocally)throw Error('Not local');window.voiceCalls++;this.onresult({results:[[{transcript:'calculate 25 plus 37'}]]});this.onend()}
+  start(){if(!this.processLocally)throw Error('Not local');window.voiceCalls++;this.onstart?.();setTimeout(()=>{this.onresult({results:[[{transcript:'calculate 25 plus 37'}]]});this.onend()},350)}
   abort(){}
  }
  LocalSpeech.prototype.processLocally=false;
@@ -38,11 +38,20 @@ def check_entry(page,mobile):
  assert button.get_attribute('aria-controls')=='coreLiveDialog'
  expect(button).to_be_visible()
  assert button.locator('img').evaluate('(img)=>img.complete && img.naturalWidth>0')
+ assert button.locator('img').get_attribute('src')=='./assets/core-ai-mark.svg'
  b=button.bounding_box();profile=page.locator('#navProfile').bounding_box()
  assert abs(b['width']-b['height'])<1 and b['width'] >= (44 if mobile else 36),b
  assert abs((b['y']+b['height']/2)-(profile['y']+profile['height']/2))<8,(b,profile)
  assert b['x']>=profile['x']+profile['width']-2,(b,profile)
  assert button.evaluate('(e)=>getComputedStyle(e).borderRadius')=='50%'
+def check_compact(page):
+ dlg=page.locator('#coreLiveDialog');expect(dlg).to_be_visible()
+ expect(page.locator('#coreLiveDetails')).to_be_hidden()
+ expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
+ assert not dlg.evaluate('(e)=>e.matches(":modal")')
+ size=dlg.bounding_box();assert size['height']<=125 and size['width']<=281,size
+ assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-ai-mark.svg'
+ assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
 def create_profile(page):
  page.get_by_role('button',name='Create a local account',exact=True).click()
  page.locator('#accountKey').fill('live-icon-fixture@example.com')
@@ -82,40 +91,67 @@ try:
    }""")
    if mobile:page.locator('#coreLiveApp').click()
    else:page.locator('#coreLiveApp').focus();page.locator('#coreLiveApp').press('Enter')
-   page.locator('#coreLiveDialog').wait_for(state='visible')
-   assert 'not available on this public app' in page.locator('#coreLiveDialog').inner_text()
-   assert page.locator('#coreLiveLaunchSetup').get_attribute('href').endswith('/CORE-LIVE-LAUNCHER.md')
-   assert page.locator('#coreLiveLaunchSetup').is_visible() == (not mobile)
+
+   check_compact(page)
+   page.screenshot(path=out/('core-live-compact-mobile.png' if mobile else 'core-live-compact-desktop.png'))
    assert page.url.startswith(url), 'No automatic navigation'
    if mobile:
-    assert page.locator('#coreLiveShare').is_disabled()
-    page.locator('#coreLiveVoice').click()
+    page.locator('#coreLiveQuickVoice').click()
+    expect(page.locator('#coreLiveDetails')).to_be_visible()
     assert 'unavailable' in page.locator('#coreLiveVoiceStatus').inner_text()
    else:
-    assert page.evaluate('window.captureCalls')==0
+    assert page.evaluate('() => window.captureCalls')==0
+    assert page.evaluate('() => window.voiceCalls')==0
+    page.locator('#coreLiveQuickVoice').click()
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Listening')
+    expect(page.locator('#coreLiveDetails')).to_be_visible()
+    expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
+    assert page.evaluate('() => window.voiceCalls')==1
+   page.locator('#coreLiveCollapse').click()
+   check_compact(page)
+   page.locator('#coreLiveTaskToggle').click()
+   expect(page.locator('#coreLiveDetails')).to_be_visible()
+   page.locator('#coreLiveSetupOptions summary').click()
+   assert 'not available on this public app' in page.locator('#coreLiveSetupOptions').inner_text()
+   assert page.locator('#coreLiveLaunchSetup').get_attribute('href').endswith('/CORE-LIVE-LAUNCHER.md')
+   assert page.locator('#coreLiveLaunchSetup').is_visible() == (not mobile)
+   page.locator('#coreLiveSetupOptions summary').click()
+   page.locator('#coreLiveScreenOptions summary').click()
+   if mobile:
+    assert page.locator('#coreLiveShare').is_disabled()
+   else:
     page.locator('#coreLiveShare').click()
-    page.wait_for_function("document.querySelector('#coreLiveVideo').videoWidth>0")
-    assert page.evaluate('window.captureCalls')==1
+    page.wait_for_function("() => document.querySelector('#coreLiveVideo').videoWidth>0")
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
+    assert page.evaluate('() => window.captureCalls')==1
+    page.locator('#coreLiveCollapse').click()
+    expect(page.locator('#coreLiveDetails')).to_be_hidden()
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
+    page.locator('#coreLiveTaskToggle').click()
     page.locator('#coreLiveFreeze').click()
     assert page.locator('#coreLiveFrame').is_visible()
-    assert page.evaluate("window.syntheticStream.getTracks().every(t=>t.readyState==='ended')")
-    page.locator('#coreLiveVoice').click()
-    assert 'calculate 25 plus 37'==page.locator('#coreLiveTask').input_value()
-    assert page.evaluate('window.voiceCalls')==1
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
+    assert page.evaluate("() => window.syntheticStream.getTracks().every(t=>t.readyState==='ended')")
    page.locator('#coreLiveFile').set_input_files({'name':'safe.png','mimeType':'image/png','buffer':png})
    page.locator('#coreLiveImage').wait_for(state='visible')
    assert 'not uploaded or analyzed' in page.locator('#coreLiveStatus').inner_text()
-   page.locator('#coreLiveStop').click()
-   assert page.locator('#coreLiveImage').is_hidden()
+   page.locator('#coreLiveClose').click()
+   expect(page.locator('#coreLiveDialog')).to_be_hidden()
+   assert page.locator('#coreLiveImage').get_attribute('src') is None
    assert page.locator('#coreLiveTask').input_value()==''
+   if mobile:page.locator('#navOpen').click()
+   page.locator('#coreLiveApp').click()
+   check_compact(page)
+   page.locator('#coreLiveTaskToggle').click()
    page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    page.locator('#coreLiveAsk').click()
-   page.wait_for_function("document.querySelector('#coreLiveReply').innerText.includes('62')")
+   expect(page.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)
    page.locator('#coreLiveSpeak').click()
    assert page.evaluate("window.spoken.length===1 && window.spoken[0].includes('62')")
    page.locator('#coreLiveAutoSpeak').check()
    page.locator('#coreLiveAsk').click()
-   page.wait_for_function("window.spoken.length===2")
+   page.wait_for_function("() => window.spoken.length===2")
    page.locator('#coreLiveDraft').click()
    page.locator('#coreLiveDialog').wait_for(state='hidden')
    assert page.locator('#promptInput').input_value()=='Calculate 25 plus 37'
@@ -134,12 +170,14 @@ try:
    if mobile:profilePage.locator('#navOpen').click()
    check_entry(profilePage,mobile)
    profilePage.locator('#coreLiveApp').click()
-   expect(profilePage.locator('#coreLiveDialog')).to_be_visible()
+   check_compact(profilePage)
+   profilePage.locator('#coreLiveTaskToggle').click()
    profilePage.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    profilePage.locator('#coreLiveAsk').click()
    expect(profilePage.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)
-   profilePage.locator('#coreLiveClose').click()
+   profilePage.evaluate("() => window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset:true}}))")
    expect(profilePage.locator('#coreLiveDialog')).to_be_hidden()
+   assert profilePage.locator('#coreLiveTask').input_value()==''
    print('PASS', ('mobile' if mobile else 'desktop'), 'profile icon beside signed-in username, same local answer 62',flush=True)
    profileCtx.close()
   browser.close()
