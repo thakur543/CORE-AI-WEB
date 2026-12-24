@@ -9,6 +9,10 @@
   const video = by('coreLiveVideo'), image = by('coreLiveImage'), frame = by('coreLiveFrame'), file = by('coreLiveFile'), freeze = by('coreLiveFreeze'), share = by('coreLiveShare'), task = by('coreLiveTask'), voice = by('coreLiveVoice'), lang = by('coreLiveVoiceLang'), empty = by('coreLiveEmpty'), status = by('coreLiveStatus');
   let stream = null, imageUrl = null, recognition = null, generation = 0, voiceGeneration = 0, taskGeneration = 0, replyText = '', speaking = null;
   let listening=false, working=false, choosingScreen=false, checkingVoice=false;
+  const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), companionFallback=by('coreLiveCompanionFallback');
+  function showNotice(message='', options={}){
+    noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;companionFallback.hidden=!options.companion;
+  }
   const details=by('coreLiveDetails'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
   function sessionState(){
     const sharing=!!stream?.getVideoTracks().some(track=>track.readyState==='live');
@@ -50,7 +54,7 @@
   };
   const reset = ({clearTask = true} = {}) => {
     stopStream(); stopVoice(); hideStage(); clearReply(); pack.hidden=true; voiceNotice('Voice requires browser on-device recognition and an installed language pack. Text always works.');
-    if (clearTask) { task.value = ''; autoSpeak.checked = false; } sessionState();
+    if (clearTask) { task.value = ''; autoSpeak.checked = false; } showNotice();sessionState();
   };
   const stop = () => { reset(); announce('Stopped. Screen, screenshot and task draft cleared.'); };
 
@@ -68,7 +72,9 @@
     reset();setDetails(false);screenOptions.open=false;setupOptions.open=false;dialog.show();open.setAttribute('aria-expanded','true');
     if(matchMedia('(max-width:760px)').matches&&by('navOpen')?.getAttribute('aria-expanded')==='true')by('navClose')?.click();
     taskToggle.focus();sessionState();
-    announce(supported() ? 'Nothing shared. Choose a screen or screenshot.' : 'Screen sharing is unavailable in this browser. Choose a local screenshot instead.');
+    // getDisplayMedia is called synchronously in this profile-click gesture.
+    // The picker itself grants access; no screen or mic is started before permission.
+    if(supported())void requestShare(true);else{announce('Screen sharing is unavailable in this browser. Choose a local screenshot instead.');showNotice('Screen unavailable here. Tap the mic to speak, or Task to type.');}
   });
   by('coreLiveClose').addEventListener('click',()=>closeSession(true));
   by('coreLiveStop').addEventListener('click',stop);
@@ -80,9 +86,9 @@
   window.addEventListener('coreprofile',e=>{if(e.detail?.reset&&dialog.open)closeSession(false);});
   const account = by('accountDialog');
   if (account) new MutationObserver(()=>{if(account.open&&dialog.open)closeSession(false);}).observe(account,{attributes:true,attributeFilter:['open']});
-  share.addEventListener('click', async () => {
-    if (!dialog.open || !supported()) return;
-    stopStream(); hideStage(); const token = generation;
+  async function requestShare(startMic=false){
+    if (!dialog.open || !supported() || choosingScreen)return;
+    stopVoice();stopStream(); hideStage();showNotice('Choose what to share in your browser.'); const token = generation;
     share.disabled = true; choosingScreen=true; sessionState(); announce('Choose a screen or window in your browser permission prompt.');
     try {
       const chosen = await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
@@ -91,13 +97,15 @@
       freeze.disabled = false;
       for (const track of chosen.getTracks()) track.addEventListener('ended', () => {
         if (stream !== chosen) return;
-        stopStream(); hideStage(); announce('Screen share ended. No frame or video is retained.');
+        stopVoice();stopStream(); hideStage(); announce('Screen share ended. No frame or video is retained.');showNotice('Screen sharing ended.',{retry:true});
       }, {once:true});
-      announce('Screen shared locally. No audio captured, no upload, no AI analysis.');
+      announce('Screen shared locally. No audio captured, no upload, no AI analysis.');showNotice('Screen shared locally.');
+      if(startMic)void startVoice();
       await video.play().catch(() => {});
-    } catch (_) { if(token === generation){ hideStage(); announce('Screen sharing was cancelled or not permitted. Choose a screenshot instead.'); } }
+    } catch (_) { if(token === generation){ hideStage(); announce('Screen sharing was cancelled or not permitted. Choose a screenshot instead.');showNotice('Screen not shared. Retry or tap the mic to speak.',{retry:true}); } }
     finally { if(token === generation){ choosingScreen=false;share.disabled = !supported();sessionState();} }
-  });
+  }
+  share.addEventListener('click',()=>void requestShare(false));retryScreen.addEventListener('click',()=>void requestShare(true));
   freeze.addEventListener('click', () => {
     if (!stream || !video.videoWidth || !video.videoHeight) { announce('Wait for the screen preview to be ready.'); return; }
     const scale = Math.min(1,960 / Math.max(video.videoWidth,video.videoHeight));
@@ -117,25 +125,95 @@
     image.onerror = () => { if(token === generation){ hideStage(); announce('This image could not be opened. Try another screenshot.'); } };
     image.src = imageUrl;
   });
+  // Only this exact, fixed public destination is a direct spoken browser action.
+  // Model output, arbitrary URLs and transcript fragments cannot open pages.
+  const GOOGLE_URL='https://www.google.com/';
+  const normalizeUtterance=text=>String(text||'').normalize('NFKC').toLowerCase().trim().replace(/[.!?]+$/,'').trim().replace(/\s+/g,' ');
+  function finishUtterance(transcript,token){
+    if(token!==voiceGeneration||!dialog.open||document.hidden)return;
+    task.value=transcript.slice(0,800);clearReply();
+    if(normalizeUtterance(transcript)==='open google'){
+      // The browser may block async speech-triggered popups. Respect it.
+      // A blank tab is created only for this explicit final command; detach its
+      // opener before navigating to the fixed trusted destination.
+      let child=null;
+      try{
+        child=window.open('about:blank','_blank');
+        if(!child)throw Error('Popup blocked');
+        child.opener=null;
+        child.location.replace(GOOGLE_URL);
+        if(dialog.open)showNotice('Google requested in a new tab.');
+      }catch(_){
+        try{child?.close();}catch(__){}
+        if(dialog.open)showNotice('Browser blocked the automatic tab. Open it explicitly.',{popup:true});
+      }
+      return;
+    }
+    if(/^(?:open|launch|start|click|type|write|control|run|close)\b/i.test(transcript)){
+      showNotice('This browser session directly opens Google only. Other device tasks require the Windows companion.',{companion:true});
+    }else{
+      showNotice('Task heard. Tap Task to review or ask CORE-LM for text.');
+    }
+  }
+  fallback.addEventListener('click',()=>showNotice('Opening Google in a new tab.'));
   async function startVoice(){
-    if(!dialog.open || recognition || checkingVoice)return;
+    if(!dialog.open || recognition || checkingVoice||choosingScreen && !stream)return;
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Speech || typeof Speech.available !== 'function' || !('processLocally' in Speech.prototype)) { setDetails(true);voiceNotice('On-device voice is unavailable in this browser. Type the task. Keyboard dictation is controlled by your device and may use online services.'); return; }
+    if (!Speech || typeof Speech.available !== 'function' || !('processLocally' in Speech.prototype)) {
+      voiceNotice('On-device voice is unavailable in this browser. Type the task.');
+      showNotice('Local voice unavailable. Tap Task to type.');return;
+    }
     stopVoice(); stopSpeaking(); pack.hidden=true; const token = voiceGeneration; checkingVoice=true;voiceDisabled(true);sessionState();
+    showNotice('Checking on-device voice…');
     try {
       const language = lang.value;
       const available = await Speech.available({langs:[language],processLocally:true});
       if (token !== voiceGeneration || !dialog.open || document.hidden) return;
-      if (available !== 'available') { setDetails(true);pack.hidden = !(available === 'downloadable' && typeof Speech.install === 'function'); voiceNotice(available === 'downloadable' ? 'A local language pack is available. You may explicitly download it, or type instead.' : 'On-device language pack unavailable or downloading. Type instead; no online speech starts.'); return; }
+      if (available !== 'available') {
+        const downloadable=available==='downloadable'&&typeof Speech.install==='function';
+        pack.hidden=!downloadable;
+        voiceNotice(downloadable?'A local language pack is available. Download it explicitly or type.':'On-device language pack unavailable. Type instead; no online speech starts.');
+        showNotice(downloadable?'Local voice pack required.':'Local voice unavailable. Tap Task to type.',{pack:downloadable});return;
+      }
       const session = new Speech(); recognition = session; checkingVoice=false;sessionState();
-      session.processLocally = true;if(session.processLocally!==true)throw Error('Local recognition unavailable'); session.lang = language; session.continuous = false; session.interimResults = false;
-      session.onstart=()=>{if(recognition===session&&token===voiceGeneration){listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');}};
-      session.onresult = e => { if(recognition !== session || token !== voiceGeneration || !dialog.open) return; const spoken = e.results?.[0]?.[0]?.transcript || ''; task.value = (task.value + ' ' + spoken).trim().slice(0,800); setDetails(true);voiceNotice('Dictation added. Review the text and press Ask CORE-LM.'); };
-      session.onerror = ()=>{if(recognition===session){listening=false;checkingVoice=false;sessionState();setDetails(true);voiceNotice('Local voice recognition ended or was not permitted. Type the task.');}};
-      session.onend = ()=>{if(recognition===session){recognition=null;listening=false;checkingVoice=false;voiceDisabled(false);sessionState();}};
-      session.start();if(recognition===session&&!listening){checkingVoice=true;sessionState();voiceNotice('Waiting for local microphone permission.');}
-    } catch (_) { if(token === voiceGeneration){ recognition=null;listening=false;checkingVoice=false;setDetails(true);voiceNotice('Local voice is unavailable. Type the task; no online speech is used.'); } }
-    finally { if(token===voiceGeneration&&!recognition){checkingVoice=false;listening=false;voiceDisabled(false);sessionState();} }
+      session.processLocally=true;if(session.processLocally!==true)throw Error('Local recognition unavailable');
+      session.lang=language;session.continuous=false;session.interimResults=false;
+      const finals=new Map();let failed=false,finished=false;
+      session.onstart=()=>{
+        if(recognition===session&&token===voiceGeneration){listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');showNotice('Say “Open Google”.');}
+      };
+      session.onresult=e=>{
+        if(recognition!==session||token!==voiceGeneration||!dialog.open||failed||finished)return;
+        // Results are cumulative. Only unseen FINAL indexes are accepted;
+        // never append interim/replayed result[0] to the previous task.
+        const results=e.results;const first=Math.max(0,Number.isInteger(e.resultIndex)?e.resultIndex:0);
+        for(let i=first;i<results.length&&i<64;i++){
+          const result=results[i];if(result?.isFinal!==true||finals.has(i))continue;
+          const text=String(result[0]?.transcript||'').trim().slice(0,800);
+          if(text)finals.set(i,text);
+        }
+      };
+      session.onerror=()=>{
+        if(recognition===session&&token===voiceGeneration){
+          failed=true;finals.clear();listening=false;checkingVoice=false;sessionState();
+          voiceNotice('Local microphone was not permitted or recognition ended.');showNotice('Voice unavailable. Tap the mic to retry or Task to type.');
+        }
+      };
+      session.onend=()=>{
+        if(recognition!==session||token!==voiceGeneration||finished)return;
+        finished=true;recognition=null;listening=false;checkingVoice=false;voiceDisabled(false);sessionState();
+        if(failed||!dialog.open||document.hidden)return;
+        const unique=[];
+        for(const [,text] of [...finals.entries()].sort((a,b)=>a[0]-b[0])){
+          if(!unique.some(previous=>normalizeUtterance(previous)===normalizeUtterance(text)))unique.push(text);
+        }
+        const transcript=unique.join(' ').trim().slice(0,800);
+        if(transcript){voiceNotice('Final spoken task received locally.');finishUtterance(transcript,token);}
+        else showNotice('No final speech received. Tap the mic to retry.');
+      };
+      session.start();if(recognition===session&&!listening){checkingVoice=true;sessionState();voiceNotice('Waiting for local microphone permission.');showNotice('Waiting for microphone permission.');}
+    }catch(_){if(token===voiceGeneration){recognition=null;listening=false;checkingVoice=false;voiceNotice('Local voice unavailable. No online speech is used.');showNotice('Local microphone unavailable. Tap mic to retry or Task to type.');}}
+    finally{if(token===voiceGeneration&&!recognition){checkingVoice=false;listening=false;voiceDisabled(false);sessionState();}}
   }
   voice.addEventListener('click',startVoice);quickVoice.addEventListener('click',startVoice);
   function speakReply() {
@@ -171,20 +249,21 @@
     finally { if(token===taskGeneration&&dialog.open){ask.disabled=false;working=false;sessionState();} }
   });
   lang.addEventListener('change', () => { stopVoice(); stopSpeaking(); pack.hidden=true; voiceNotice('Choose Speak task locally to check the selected language.'); });
-  pack.addEventListener('click', async () => {
+  async function installVoicePack(){
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if(!Speech || typeof Speech.install !== 'function' || typeof Speech.available !== 'function') return;
-    stopVoice(); const token=voiceGeneration; pack.disabled=true;
+    stopVoice(); const token=voiceGeneration; pack.disabled=true;quickPack.disabled=true;
     try{
       const language=lang.value;
       const available=await Speech.available({langs:[language],processLocally:true});
       if(token!==voiceGeneration || !dialog.open || available!=='downloadable')return;
-      voiceNotice('Downloading browser language pack. No microphone is active.');
+      voiceNotice('Downloading browser language pack. No microphone is active.');showNotice('Downloading local voice pack.');
       const done=await Speech.install({langs:[language],processLocally:true});
-      if(token===voiceGeneration && dialog.open) voiceNotice(done?'Language pack ready. Press Speak task locally.':'Language pack unavailable. Type instead.');
-    } catch (_) { if(token===voiceGeneration && dialog.open) voiceNotice('Language pack download failed. Type instead.'); }
-    finally{pack.disabled=false;pack.hidden=true;}
-  });
+      if(token===voiceGeneration && dialog.open){voiceNotice(done?'Language pack ready. Press Speak task locally.':'Language pack unavailable. Type instead.');showNotice(done?'Voice pack ready. Tap the mic.':'Voice pack unavailable. Tap Task to type.');}
+    } catch (_) { if(token===voiceGeneration && dialog.open){voiceNotice('Language pack download failed. Type instead.');showNotice('Voice pack failed. Tap Task to type.');} }
+    finally{pack.disabled=false;pack.hidden=true;quickPack.disabled=false;}
+  }
+  pack.addEventListener('click',installVoicePack);quickPack.addEventListener('click',installVoicePack);
   by('coreLiveDraft').addEventListener('click', () => {
     const text = task.value.trim();
     if (!text) { announce('Enter a task first.'); return; }
