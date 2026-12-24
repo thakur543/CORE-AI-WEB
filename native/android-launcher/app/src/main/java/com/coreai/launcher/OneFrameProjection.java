@@ -1,0 +1,103 @@
+package com.coreai.launcher;
+
+import android.app.Activity;
+import android.content.*;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.os.Handler;
+import android.util.DisplayMetrics;
+import android.view.WindowManager;
+import java.nio.ByteBuffer;
+
+/** One explicitly requested local frame from the OS-selected share, then release. */
+final class OneFrameProjection {
+    interface Result {
+        void frame(Bitmap bitmap);
+        void failed();
+        void revoked();
+    }
+    private final Context ctx;
+    private final Handler handler;
+    private final Result result;
+    private MediaProjection projection;
+    private MediaProjection.Callback callback;
+    private ImageReader reader;
+    private VirtualDisplay display;
+    private boolean requested,finished;
+    OneFrameProjection(Context c,Handler h,Result r){ctx=c;handler=h;result=r;}
+    boolean arm(int code,Intent data){
+        if(code!=Activity.RESULT_OK||data==null||projection!=null||finished)return false;
+        MediaProjectionManager m=ctx.getSystemService(MediaProjectionManager.class);
+        if(m==null)return false;
+        projection=m.getMediaProjection(code,data);
+        if(projection==null)return false;
+        callback=new MediaProjection.Callback(){
+            @Override public void onStop(){
+                if(finished)return;
+                finished=true;release(false);result.revoked();
+            }
+        };
+        projection.registerCallback(callback,handler);return true;
+    }
+    boolean armed(){return projection!=null&&!finished;}
+    boolean capture(){
+        if(!armed()||requested)return false;
+        requested=true;
+        try{
+            WindowManager wm=ctx.getSystemService(WindowManager.class);
+            android.graphics.Rect bounds=wm.getMaximumWindowMetrics().getBounds();
+            int sw=bounds.width(),sh=bounds.height();
+            if(sw<=0||sh<=0)throw new IllegalStateException("Display unavailable");
+            float scale=Math.min(1f,960f/Math.max(sw,sh));
+            int w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
+            int density=ctx.getResources().getDisplayMetrics().densityDpi;
+            reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);
+            reader.setOnImageAvailableListener(r->onImage(r),handler);
+            display=projection.createVirtualDisplay("CORE Live one frame",w,h,density,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
+            if(display==null)throw new IllegalStateException("Projection display unavailable");
+            handler.postDelayed(()->{if(!finished)fail();},5000);
+            return true;
+        }catch(RuntimeException e){fail();return false;}
+    }
+    private void onImage(ImageReader r){
+        if(finished||r!=reader)return;
+        Image image=null;Bitmap bitmap=null;
+        try{
+            image=r.acquireLatestImage();
+            if(image==null)return;
+            int w=image.getWidth(),h=image.getHeight();
+            if(w<=0||h<=0||w>960||h>960)throw new IllegalStateException("Unexpected capture size");
+            Image.Plane plane=image.getPlanes()[0];int pixel=plane.getPixelStride(),row=plane.getRowStride();
+            ByteBuffer b=plane.getBuffer();
+            if(pixel<4||row<w*pixel)throw new IllegalStateException("Unexpected pixel layout");
+            int[] colors=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int i=y*row+x*pixel;
+                if(i+3>=b.limit())throw new IllegalStateException("Incomplete frame");
+                int red=b.get(i)&255,green=b.get(i+1)&255,blue=b.get(i+2)&255,alpha=b.get(i+3)&255;
+                colors[y*w+x]=(alpha<<24)|(red<<16)|(green<<8)|blue;
+            }
+            bitmap=Bitmap.createBitmap(colors,w,h,Bitmap.Config.ARGB_8888);
+        }catch(RuntimeException e){if(image!=null){image.close();image=null;}fail();return;}
+        finally{if(image!=null)image.close();}
+        if(bitmap!=null&&!finished){finished=true;release(true);result.frame(bitmap);}
+    }
+    private void fail(){if(finished)return;finished=true;release(true);result.failed();}
+    void stop(){finished=true;release(true);}
+    private void release(boolean stop){
+        if(display!=null){try{display.release();}catch(RuntimeException ignored){}display=null;}
+        if(reader!=null){try{reader.close();}catch(RuntimeException ignored){}reader=null;}
+        if(projection!=null){
+            try{if(callback!=null)projection.unregisterCallback(callback);}catch(RuntimeException ignored){}
+            if(stop)try{projection.stop();}catch(RuntimeException ignored){}
+            projection=null;callback=null;
+        }
+    }
+}
