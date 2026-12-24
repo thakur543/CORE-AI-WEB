@@ -18,7 +18,10 @@ with tempfile.TemporaryDirectory() as d:
             consent_entered.set(); release.wait(8)
         return True
     class MockVision:
-        def propose(self,task,frame,flag):
+        def propose(self,task,frame,flag,context=None):
+            if task=='What is it?':
+                assert context=={'task':'Find the Start button','answer':'Start is here.'} and frame.startswith('data:image/png;base64,')
+                return {'action':'none','summary':'It is Start.','x':None,'y':None}
             assert task=="Find the Start button" and frame.startswith("data:image/png;base64,")
             return {"action":"guide","summary":"Start is here.","x":250,"y":750}
         def stop(self):pass
@@ -47,7 +50,11 @@ with tempfile.TemporaryDirectory() as d:
             page.locator("#analyze").click()
             page.wait_for_function("document.getElementById('result').textContent.includes('Qwen proposal: Start is here.')")
             assert page.locator("#pointer").is_visible() and calls==["calculator"]
+            page.wait_for_timeout(1100)
+            box.fill("What is it?");page.locator("#analyze").click()
+            page.wait_for_function("document.getElementById('result').textContent.includes('It is Start.')")
             page.locator("#stop").click()
+            assert page.locator("#history").inner_text()==""
             assert page.locator("#screen").is_hidden() and page.locator("#capture").is_hidden()
             page.wait_for_timeout(1100)
             box.fill("Open Notepad");page.locator("#propose").click();page.locator("#confirm").click()
