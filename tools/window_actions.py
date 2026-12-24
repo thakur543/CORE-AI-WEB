@@ -53,6 +53,9 @@ class Native:
             p=self.process_path(pid).lower().replace("/","\\")
             if p!=str(Path(os.environ.get("SystemRoot",r"C:\Windows"))/"System32"/"ApplicationFrameHost.exe").lower():raise Rejected("Only installed Calculator and Notepad are supported")
             app="Calculator"
+        if app=="Notepad" and self.gui.GetClassName(hwnd)=="#32770":
+            if self.gui.GetWindowText(hwnd)!="Find":raise Rejected("Only the Notepad Find dialog is supported")
+            app="Notepad Find"
         rect=tuple(self.gui.GetWindowRect(hwnd))
         if rect[2]<=rect[0] or rect[3]<=rect[1]:raise Rejected("Window has no usable bounds")
         return (int(hwnd),int(pid),app,rect),root
@@ -82,16 +85,19 @@ class Native:
                         if m:display=m.group(1).strip();break
                 except Exception:continue
             if display is None:raise Rejected("Calculator display not safely observable")
-        items=root.descendants(control_type="Button") if app=="Calculator" else root.descendants(control_type="Edit")+root.descendants(control_type="Document")
+        items=root.descendants(control_type="Button") if app in ("Calculator","Notepad Find") else root.descendants(control_type="Edit")+root.descendants(control_type="Document")
         for item in items:
             try:
                 e=item.element_info;key=str(e.automation_id);classic=None
-                if supported_path(self.process_path(e.process_id))!=app:continue
+                if supported_path(self.process_path(e.process_id))!=("Notepad" if app=="Notepad Find" else app):continue
                 if not item.is_visible() or not item.is_enabled() or e.element.CurrentIsPassword:continue
                 bounds=self.rect(item)
                 if not (rect[0]<=bounds[0]<bounds[2]<=rect[2] and rect[1]<=bounds[1]<bounds[3]<=rect[3]):continue
                 runtime=tuple(e.runtime_id)
-                if app=="Calculator":
+                if app=="Notepad Find":
+                    if key!="2" or e.name!="Cancel":continue
+                    item.iface_invoke;label="Cancel Notepad Find";kind="invoke"
+                elif app=="Calculator":
                     if key not in CALC:continue
                     # A supported InvokePattern is required.
                     item.iface_invoke
@@ -121,7 +127,7 @@ class Native:
         # Pattern-based control invocation avoids sending physical mouse/keyboard events
         # to a different window. Type-like input is exact text to an empty ValuePattern.
         w=target["wrapper"];identity=target["owner"]
-        if cancel.is_set() or self.foreground()!=identity[0] or self.window(identity[0])[0]!=identity or tuple(w.element_info.runtime_id)!=target["runtime"] or self.rect(w)!=target["bounds"] or supported_path(self.process_path(w.element_info.process_id))!=identity[2]:raise Rejected("Native target changed")
+        if cancel.is_set() or self.foreground()!=identity[0] or self.window(identity[0])[0]!=identity or tuple(w.element_info.runtime_id)!=target["runtime"] or self.rect(w)!=target["bounds"] or supported_path(self.process_path(w.element_info.process_id))!=("Notepad" if identity[2]=="Notepad Find" else identity[2]):raise Rejected("Native target changed")
         if cancel.is_set() or self.foreground()!=identity[0]:raise Rejected("Stopped or focus changed")
         if target["kind"]=="invoke":w.iface_invoke.Invoke()
         elif target.get("classic"):
@@ -168,7 +174,7 @@ class Session:
         with self.lock:
             self.cancel=threading.Event()
             if external is not None and external.is_set():raise Rejected("Stopped")
-            if not self.native.consent("Select one installed Calculator or empty Notepad window. After Yes, focus that window within five seconds. No other application can be controlled."):raise Rejected("Declined")
+            if not self.native.consent("Select one installed Calculator, empty Notepad editor, or Notepad Find dialog. After Yes, focus that window within five seconds. No other application can be controlled."):raise Rejected("Declined")
             if self.cancel.wait(self.delay) or (external is not None and external.is_set()):raise Rejected("Stopped")
             h=self.native.foreground();identity,controls=self.native.inspect(h)
             if self.cancel.is_set() or self.native.foreground()!=h:raise Rejected("Focus changed; retry")
@@ -246,6 +252,9 @@ class Session:
                 return {"status":"completed","detail":"Literal text inserted and verified; note session ended."}
             # UIA Invoke can return before the provider refreshes its numeric display.
             time.sleep(.25)
+            if self.identity[2]=="Notepad Find":
+                if self.native.gui.IsWindow(self.identity[0]):raise Rejected("Find dialog closure not verified")
+                self.reset();return {"status":"completed","detail":"Notepad Find Cancel button invoked; dialog closed and session ended."}
             try:
                 observed=self._snapshot();self.controls=saved(observed)
                 if self.queue:self.queue_signature=signature(observed)
