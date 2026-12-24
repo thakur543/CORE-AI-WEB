@@ -59,7 +59,11 @@ if(typeof module!=="undefined"){module.exports={routeTask};}else(()=>{
    write("Review the proposed action. Nothing has been executed.");
   }
   if(d.status==="completed"){
-   if(d.detail){setVerified(d.detail);expressionActive=false;}
+   if(d.detail){
+    if(d.detail.startsWith("Literal text inserted and verified")||d.detail.startsWith("Notepad Find Cancel button invoked; dialog closed"))setVerified(d.detail);
+    else write(d.detail+" Outcome not independently verified.");
+    expressionActive=false;
+   }
    else if(expressionActive&&d.queued===0){setVerified("Arithmetic steps completed. Calculator display: "+String(d.display));expressionActive=false;}
    else if(d.queued>0){write("Step completed. Current Calculator display: "+String(d.display)+". Prepare the next step for approval.");}
    else {setVerified("One action completed. Calculator display: "+String(d.display));}
