@@ -157,6 +157,24 @@ class VisionBrain:
             if not isinstance(content,str) or len(content)>2000:raise ValueError("Invalid local model reply")
             return validate_reply(json.loads(content))
         except (KeyError,IndexError,TypeError) as e:raise ValueError("Invalid local model reply") from e
+    def plan_window(self,task,state,cancelled):
+        """One allowlisted UIA control, never coordinates or arbitrary input."""
+        ids=[x["id"] for x in state["controls"] if x["kind"]=="invoke"]
+        if not ids:raise ValueError("No supported Calculator controls")
+        schema={"type":"object","additionalProperties":False,"properties":{"control":{"type":"string","enum":ids+["done"]}},"required":["control"]}
+        payload={"model":MODEL_ALIAS,"stream":False,"temperature":0,"max_tokens":60,
+            "chat_template_kwargs":{"enable_thinking":False},"response_format":{"type":"json_object","schema":schema},
+            "messages":[{"role":"system","content":"You are CORE Live's Calculator planner. Choose exactly one allowed control ID for the user's task based on current display and already completed button labels. If the task is completed or unsupported, return done. Do not repeat completed digits or execute anything. No arbitrary input. Return only JSON."},
+                        {"role":"user","content":json.dumps({"task":task,"state":state},ensure_ascii=False)}]}
+        self.start(cancelled)
+        if cancelled.is_set():raise OSError("Cancelled")
+        try:
+            raw=self._http("/v1/chat/completions",payload)
+            if cancelled.is_set():raise OSError("Cancelled")
+            answer=json.loads(raw["choices"][0]["message"]["content"])
+            if set(answer)!={"control"} or answer["control"] not in ids+["done"]:raise ValueError("Invalid control")
+            return answer["control"]
+        except (KeyError,TypeError,IndexError) as exc:raise ValueError("Invalid control response") from exc
     def stop(self):
         with self._lock:
             proc=self.process;self.process=None

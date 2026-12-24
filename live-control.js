@@ -24,6 +24,7 @@ async function boot(){
  try{const r=await fetch("./live/capabilities",{headers:{"X-Core-Live":"1"},cache:"no-store"});
  caps=r.ok?await r.json():null;
  if(caps?.schema!=="core-live/1")caps=null;
+ $("windowActionLink").hidden=!caps?.windowActions;
  $("visionState").textContent=caps?.vision?"Qwen3.5-4B ready: ask a question, optionally share a screen.":"Qwen disabled; run the one-time setup and local Qwen launcher.";
  $("deviceState").textContent=caps?.enabled?"Windows local controls available. Each action requires a native confirmation.":"Native controls disabled. Launch the Windows preview with permission.";
  }catch{$("deviceState").textContent="Local preview service unavailable.";}
