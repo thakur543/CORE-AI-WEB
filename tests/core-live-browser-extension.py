@@ -50,14 +50,21 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     command('click Details');expect(panel.locator('#summary')).to_contain_text('Click Details')
     fixture.locator('button').first.evaluate("(e)=>e.style.marginLeft='20px'")
     panel.locator('#approve').evaluate('(e)=>e.click()');status('Control moved')
+    print('PASS actual native Chromium DOM inventory, reviewed click, retained literal text, hidden/sensitive exclusion and stale target rejection')
     # Simulated final-only local speech drives the real tab API.
     panel.evaluate("""() => {class LocalSpeech {static async available(){return 'available'} start(){let one=[{transcript:'open new tab'}];one.isFinal=true;let interim=[{transcript:'open'}];interim.isFinal=false;this.onresult({resultIndex:0,results:[interim]});this.onresult({resultIndex:0,results:[one]});this.onresult({resultIndex:0,results:[one]});this.onend()} abort(){}}window.SpeechRecognition=LocalSpeech;}""")
-    before=len(ctx.pages); panel.locator('#mic').evaluate('(e)=>e.click()');status('New tab opened')
-    assert len(ctx.pages)==before+1
-    new=ctx.pages[-1];command('previous tab');status('Switched tab')
+    def tabs():
+        return worker.evaluate("async()=> (await chrome.tabs.query({currentWindow:true})).map(t=>({id:t.id,active:t.active,index:t.index,status:t.status}))")
+    before={t['id'] for t in tabs()}; panel.locator('#mic').evaluate('(e)=>e.click()');status('New tab opened')
+    after=tabs(); ids={t['id'] for t in after};assert len(ids-before)==1,(before,after)
+    new=next(iter(ids-before));assert next(t for t in after if t['active'])['id']==new
+    command('previous tab');status('Switched tab')
+    assert next(t for t in tabs() if t['active'])['id']!=new
     command('next tab');status('Switched tab')
+    assert next(t for t in tabs() if t['active'])['id']==new
+    time.sleep(1)
     command('close tab');expect(panel.locator('#summary')).to_contain_text('Close selected')
-    panel.locator('#approve').evaluate('(e)=>e.click()');status('Selected tab closed');assert new.is_closed()
+    panel.locator('#approve').evaluate('(e)=>e.click()');status('Selected tab closed');assert new not in {t['id'] for t in tabs()}
     panel.locator('#stop').evaluate('(e)=>e.click()');status('Stopped')
     command('open new tab');status('Click CORE Live toolbar icon')
     print('PASS actual extension permission, selected-tab capture handled, visible controls, reviewed click and type, stale target, speech replay dedup, tabs and stop')
