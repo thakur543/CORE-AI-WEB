@@ -10,7 +10,9 @@
   let stream = null, imageUrl = null, recognition = null, generation = 0, voiceGeneration = 0, taskGeneration = 0, replyText = '', speaking = null;
   let listening=false, working=false, choosingScreen=false, checkingVoice=false;
   const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), companionFallback=by('coreLiveCompanionFallback');
+  let fallbackArmed=false;
   function showNotice(message='', options={}){
+    fallbackArmed=!!options.popup;
     noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;companionFallback.hidden=!options.companion;
   }
   const details=by('coreLiveDetails'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
@@ -155,7 +157,11 @@
       showNotice('Task heard. Tap Task to review or ask CORE-LM for text.');
     }
   }
-  fallback.addEventListener('click',()=>showNotice('Opening Google in a new tab.'));
+  fallback.addEventListener('click',e=>{
+    if(!fallbackArmed){e.preventDefault();return;}
+    fallbackArmed=false;noticeMessage.textContent='Opening Google in a new tab.';
+    setTimeout(()=>{fallback.hidden=true;},0);
+  });
   async function startVoice(){
     if(!dialog.open || recognition || checkingVoice||choosingScreen && !stream)return;
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
