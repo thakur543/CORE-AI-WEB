@@ -1,7 +1,7 @@
 """Actual unpacked Chromium extension origin and read-only local model route.
 Test-only manifest and synthetic frame; not the released browser extension.
 """
-import argparse,json,sys,tempfile,threading
+import argparse,json,sys,tempfile,threading,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/"tools"))
@@ -34,7 +34,12 @@ def main(real):
             paired=req("/pair",{"intent":"read-only-qwen"})
             assert paired["status"]==200,paired
             print("PASS actual unpacked Chromium service-worker exact origin, fixed port and local token",flush=True)
-            data=req("/infer",{"id":"1"*32,"task":"Show me where the blue Open button is.","frame":frame})
+            started=req("/infer",{"id":"1"*32,"task":"Show me where the blue Open button is.","frame":frame})
+            assert started["status"]==202,started
+            for _ in range(300):
+                data=req("/result",{"id":"1"*32})
+                if data["status"]!=202:break
+                time.sleep(1)
             assert data["status"]==200 and data["data"]["status"]=="proposal",data
             result=data["data"]["proposal"];assert result["action"]=="guide",result
             x,y=result["x"]*.72,result["y"]*.48

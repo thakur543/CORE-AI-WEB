@@ -32,6 +32,12 @@ class Tests(unittest.TestCase):
         finally:conn.close()
     def pair(self):self.assertEqual(self.req("/pair",{"intent":"read-only-qwen"})[0],200)
     def frame(self,task="test",job="1"*32):return {"id":job,"task":task,"frame":PNG}
+    def completed(self,job):
+        for _ in range(100):
+            status,h,data=self.req("/result",{"id":job})
+            if status!=202:return status,h,data
+            time.sleep(.01)
+        self.fail("Result not completed")
     def test_denied_origins_hosts_and_routes(self):
         for origin in ("null","https://thakur543.github.io","chrome-extension://"+"b"*32):
             status,h,_=self.req("/pair",{"intent":"read-only-qwen"},origin=origin);self.assertEqual(status,403);self.assertNotIn("Access-Control-Allow-Origin",h)
@@ -52,9 +58,11 @@ class Tests(unittest.TestCase):
         h["Access-Control-Request-Headers"]="authorization";self.assertEqual(self.req("/infer",method="OPTIONS",headers=h)[0],403)
     def test_one_pair_valid_guide_replay_native_filter_and_stop(self):
         self.pair();self.assertEqual(self.req("/pair",{"intent":"read-only-qwen"})[0],409)
-        status,h,data=self.req("/infer",self.frame());self.assertEqual(status,200);self.assertEqual(data["proposal"]["action"],"guide")
+        self.assertEqual(self.req("/infer",self.frame())[0],202)
+        status,h,data=self.completed("1"*32);self.assertEqual(status,200);self.assertEqual(data["proposal"]["action"],"guide")
         self.assertEqual(h["Cache-Control"],"no-store");self.assertEqual(self.req("/infer",self.frame())[0],409)
-        status,h,data=self.req("/infer",self.frame("native","2"*32));self.assertEqual(data["proposal"]["action"],"none")
+        self.assertEqual(self.req("/infer",self.frame("native","2"*32))[0],202)
+        status,h,data=self.completed("2"*32);self.assertEqual(data["proposal"]["action"],"none")
         self.assertEqual(self.req("/stop",{"intent":"stop"})[0],200);self.assertTrue(self.brain.stopped)
         self.assertEqual(self.req("/infer",self.frame(job="3"*32))[0],403)
     def test_validation(self):
@@ -63,12 +71,13 @@ class Tests(unittest.TestCase):
             self.assertEqual(self.req("/infer",b)[0],400)
         self.assertFalse(self.brain.calls)
     def test_stop_active_vision(self):
-        self.pair();result=[]
-        thread=threading.Thread(target=lambda:result.append(self.req("/infer",self.frame("wait"))));thread.start()
+        self.pair();self.assertEqual(self.req("/infer",self.frame("wait"))[0],202)
         self.assertTrue(self.brain.enter.wait(2))
         self.assertEqual(self.req("/infer",self.frame(job="2"*32))[0],409)
-        self.assertEqual(self.req("/stop",{"intent":"stop"})[0],200);thread.join(5)
-        self.assertEqual(result[0][2]["status"],"stopped")
+        self.assertEqual(self.req("/result",{"id":"1"*32})[0],202)
+        self.assertEqual(self.req("/stop",{"intent":"stop"})[0],200)
+        self.assertEqual(self.req("/result",{"id":"1"*32})[0],403)
+        self.assertTrue(self.brain.stopped)
     def test_expiry(self):
         self.s.session.expires=time.monotonic()-1
         self.assertEqual(self.req("/pair",{"intent":"read-only-qwen"})[0],403)

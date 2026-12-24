@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import live_vision
 
 PORT=39330
-ROUTES=frozenset(("/pair","/infer","/stop"))
+ROUTES=frozenset(("/pair","/infer","/result","/stop"))
 TOKEN_HEADER="X-Core-Live-Extension-Token"
 ID=re.compile(r"[a-p]{32}\Z")
 JOB=re.compile(r"[0-9a-f]{32}\Z")
@@ -29,14 +29,14 @@ class Session:
         if brain is None or not 1<=ttl<=900:raise ValueError("Local Qwen and bounded session TTL required")
         self.origin="chrome-extension://"+extension_id
         self.brain=brain;self.token=secrets.token_urlsafe(32);self.expires=time.monotonic()+ttl
-        self.lock=threading.Lock();self.paired=False;self.revoked=False;self.active=None;self.seen=set()
+        self.lock=threading.Lock();self.paired=False;self.revoked=False;self.active=None;self.result=None;self.seen=set()
         self.timer=threading.Timer(ttl,self.stop);self.timer.daemon=True;self.timer.start()
     def valid(self,token):
         return isinstance(token,str) and TOKEN.fullmatch(token) is not None and not self.revoked and time.monotonic()<self.expires and hmac.compare_digest(token,self.token)
     def stop(self):
         with self.lock:
             if self.revoked:return
-            self.revoked=True;self.paired=False;self.token=secrets.token_urlsafe(32)
+            self.revoked=True;self.paired=False;self.result=None;self.token=secrets.token_urlsafe(32)
             if self.active:self.active[1].set()
         self.timer.cancel()
         self.brain.stop()
@@ -106,6 +106,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/stop":
             if body!={"intent":"stop"}:return self.reject(400,"Invalid Stop")
             s.stop();return self.respond(200,{"status":"stopped"},cors=True)
+        if self.path=="/result":
+            if set(body)!={"id"} or not isinstance(body["id"],str) or not JOB.fullmatch(body["id"]):
+                return self.reject(400,"Exact request ID required")
+            with s.lock:
+                if not s.valid(token):return self.reject(403,"Pairing token expired")
+                if s.active and s.active[0]==body["id"]:
+                    return self.respond(202,{"status":"pending"},cors=True)
+                if s.result and s.result[0]==body["id"]:
+                    reply=s.result[1];s.result=None
+                    return self.respond(200,reply,cors=True)
+            return self.reject(409,"Unknown or already consumed result")
         if set(body)!={"id","task","frame"} or not isinstance(body["id"],str) or not JOB.fullmatch(body["id"]):
             return self.reject(400,"Exactly one frame, task and random ID required")
         if body["frame"] is None:return self.reject(400,"Explicit selected-frame consent required")
@@ -115,8 +126,12 @@ class Handler(BaseHTTPRequestHandler):
         with s.lock:
             if not s.valid(token) or not s.paired:return self.reject(403,"Pairing token expired")
             if job in s.seen or len(s.seen)>=MAX_REQUESTS:return self.reject(409,"Duplicate or session limit")
-            if s.active:return self.reject(409,"One read-only inference at a time")
+            if s.active or s.result:return self.reject(409,"One read-only inference/result at a time")
             s.seen.add(job);s.active=(job,flag)
+        threading.Thread(target=self.infer,args=(s,token,job,body,flag),daemon=True).start()
+        return self.respond(202,{"status":"pending","id":job},cors=True)
+    @staticmethod
+    def infer(s,token,job,body,flag):
         reply={"status":"unavailable"}
         try:
             proposal=live_vision.validate_reply(s.brain.propose(body["task"],body["frame"],flag))
@@ -126,9 +141,8 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError,ValueError,TypeError,AttributeError):pass
         finally:
             with s.lock:
-                if flag.is_set() or not s.valid(token):reply={"status":"stopped"}
+                if not flag.is_set() and s.valid(token):s.result=(job,reply)
                 s.active=None
-        self.respond(200,reply,cors=True)
 
 def make_server(extension_id,brain,port=PORT,ttl=900):
     session=Session(extension_id,brain,ttl)
