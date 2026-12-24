@@ -5,6 +5,8 @@ on:
       - 'live-control.*'
       - 'tools/live_control.py'
       - 'tools/live_preview_server.py'
+      - 'tools/live_vision.py'
+      - 'tools/setup_live_qwen.py'
       - 'tests/live-*.py'
       - 'tests/live-*.cjs'
       - '.github/workflows/core-live-preview.yml'
@@ -26,9 +28,10 @@ jobs:
         with:
           node-version: '22'
       - run: python tests/live-preview-test.py
+      - run: python tests/live-vision-test.py
       - run: node tests/live-command-test.cjs
   chromium:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
