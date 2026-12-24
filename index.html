@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-title" content="CORE AI">
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
-<link rel="stylesheet" href="./core-live-app.css?v=5">
+<link rel="stylesheet" href="./core-live-app.css?v=6">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -336,26 +336,26 @@
 <script src="./app-install.js?v=1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
   <div id="coreLiveDetails" class="core-live-details" hidden>
-  <div class="core-live-detail-head"><div><strong>CORE Live task</strong><small>Local browser preview</small></div><button type="button" id="coreLiveCollapse" aria-label="Collapse CORE Live task panel" title="Collapse task panel">⌄</button></div>
+  <div class="core-live-detail-head"><div><strong>CORE Live task</strong><small>Local browser preview · explicit text answer</small></div><button type="button" id="coreLiveCollapse" aria-label="Collapse CORE Live task panel" title="Collapse task panel">⌄</button></div>
   <section class="core-live-task-section" aria-labelledby="coreLiveTaskHeading">
     <h3 id="coreLiveTaskHeading">Tell CORE Live your task</h3>
-    <label for="coreLiveTask">Write your task here or use local voice.</label>
+    <label for="coreLiveTask">Type or review your latest final spoken task.</label>
     <textarea id="coreLiveTask" maxlength="800" rows="2" placeholder="Try: Calculate 25 plus 37"></textarea>
     <div class="core-live-controls"><button type="button" id="coreLiveAsk">Ask CORE-LM (text only)</button><button type="button" id="coreLiveExample">Try example</button><label for="coreLiveVoiceLang">Voice language</label><select id="coreLiveVoiceLang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option></select><button type="button" id="coreLiveVoice">🎙 Speak task locally</button><button type="button" id="coreLiveVoicePack" hidden>Download browser voice pack</button></div>
-    <p id="coreLiveVoiceStatus" role="status">Voice requires browser on-device recognition and an installed language pack. Text always works.</p>
+    <p id="coreLiveVoiceStatus" role="status">Voice requires browser on-device recognition and an installed language pack. Only supported exact browser commands run directly; text Q&amp;A is always explicit.</p>
     <label class="core-live-muted"><input type="checkbox" id="coreLiveAutoSpeak"> Read answers aloud automatically (local voice only)</label>
     <div id="coreLiveReply" role="status" aria-live="polite" class="core-live-reply">The local text answer will appear here.</div>
     <div class="core-live-controls"><button type="button" id="coreLiveSpeak" disabled>🔊 Read answer aloud</button><button type="button" id="coreLiveDraft">Use text in main assistant</button><button type="button" id="coreLiveCopy">Copy task text</button><button type="button" id="coreLiveStop">Clear task &amp; media</button></div>
     <p class="core-live-muted">Ask CORE-LM uses the existing 2.55M model and local tools in the browser; it does not send your task to a cloud model, save this preview, read screen pixels, or operate other apps. No remote speech fallback. If voice is unsupported, type or use your device keyboard microphone (your device may send speech to its own provider). For Qwen screenshot interpretation, see the separate Windows companion below.</p>
   </section>
   <details id="coreLiveScreenOptions" class="core-live-option"><summary id="coreLiveScreenHeading">Screen &amp; screenshot</summary>
-    <p>Share a screen or choose a screenshot on this device. Private pixels stay in this tab. CORE-LM does not analyze the image here.</p>
+    <p>Starting CORE Live asks for screen-sharing permission where supported. You choose what to share, or decline. Private pixels stay in this tab. CORE-LM does not analyze the image here.</p>
     <div class="core-live-controls"><button type="button" id="coreLiveShare">Share screen</button><label for="coreLiveFile" class="core-live-button">Choose screenshot</label><input id="coreLiveFile" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" id="coreLiveFreeze" disabled>Freeze one frame</button></div>
     <p id="coreLiveStatus" role="status">Nothing shared. Start only when you are ready.</p>
     <div class="core-live-stage"><p id="coreLiveEmpty">The local screen or screenshot preview appears here.</p><video id="coreLiveVideo" autoplay muted playsinline hidden></video><canvas id="coreLiveFrame" hidden aria-label="Frozen screenshot held in this tab"></canvas><img id="coreLiveImage" alt="Your locally chosen screenshot" hidden></div>
   </details>
   <details id="coreLiveSetupOptions" class="core-live-capabilities core-live-option"><summary>Windows companion &amp; privacy</summary>
-  <ul><li><strong>Works here:</strong> permission-based screen preview (Windows desktop browsers where supported), local screenshot preview (including phones), freeze a frame, local CORE-LM text answers, optional on-device speech input and output, Stop &amp; clear.</li><li><strong>Qwen screen AI:</strong> not available on this public app. The separate Windows companion has a tested opt-in Qwen3.5-4B local desktop session with an approximately 3.43 GB first download; no paid AI API. Type or dictate a task, submit it to Qwen, and share a window for visual guidance on the newest selected frame. It can suggest a location, propose Calculator or Notepad, or inspect the foreground app with permission. Real Qwen on Windows CI identified a synthetic screen button in the browser session; physical microphone, speaker and native desktop permissions still need testing. CPU replies can take a minute or more.</li><li><strong>Not available:</strong> unrestricted mouse clicks, typing in arbitrary external apps, phone accessibility controls, continuous AI analysis, remote screen monitoring or Skydive-level speed. An optional separately launched Windows developer preview supports only selected Calculator and Notepad controls, with consent for each action.</li></ul>
+  <ul><li><strong>Works here:</strong> permission-based screen preview (Windows desktop browsers where supported), local screenshot preview (including phones), freeze a frame, local CORE-LM text answers, optional on-device speech input and output, exact spoken “Open Google” browser navigation (with explicit fallback if blocked), Stop &amp; clear.</li><li><strong>Qwen screen AI:</strong> not available on this public app. The separate Windows companion has a tested opt-in Qwen3.5-4B local desktop session with an approximately 3.43 GB first download; no paid AI API. Type or dictate a task, submit it to Qwen, and share a window for visual guidance on the newest selected frame. It can suggest a location, propose Calculator or Notepad, or inspect the foreground app with permission. Real Qwen on Windows CI identified a synthetic screen button in the browser session; physical microphone, speaker and native desktop permissions still need testing. CPU replies can take a minute or more.</li><li><strong>Not available:</strong> unrestricted mouse clicks, typing in arbitrary external apps, phone accessibility controls, continuous AI analysis, remote screen monitoring or Skydive-level speed. An optional separately launched Windows developer preview supports only selected Calculator and Notepad controls, with consent for each action.</li></ul>
   <div id="coreLiveWindowsLaunch" hidden><a id="coreLiveLaunchSetup" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-LAUNCHER.md" target="_blank" rel="noopener noreferrer">Create a one-click CORE Live desktop shortcut (one-time setup)</a><p class="core-live-muted">After setup, choose CORE Live from your Windows Desktop or Start menu, then use the companion link below. No browser launch handler or automatic startup is installed.</p></div>
   <a href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-PREVIEW.md" target="_blank" rel="noopener noreferrer">Set up CORE Live on Windows (one-time source setup)</a>
   <a href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-WINDOW-ACTIONS.md" target="_blank" rel="noopener noreferrer">Set up bounded Windows click and text actions (developer preview)</a>
@@ -370,8 +370,9 @@
       <button type="button" id="coreLiveTaskToggle" aria-expanded="false" aria-controls="coreLiveDetails" title="Open task and settings">Task</button>
       <button type="button" id="coreLiveClose" aria-label="Stop and close CORE Live" title="Stop and close CORE Live">Stop</button>
     </div>
+    <div id="coreLiveActionNotice" class="core-live-action-notice" hidden><span id="coreLiveActionMessage" role="status" aria-live="polite"></span><div class="core-live-action-buttons"><a id="coreLiveOpenFallback" href="https://www.google.com/" target="_blank" rel="noopener noreferrer" hidden>Open Google</a><button type="button" id="coreLiveRetryScreen" hidden>Retry screen</button><button type="button" id="coreLiveQuickPack" hidden>Get voice pack</button><a id="coreLiveCompanionFallback" href="http://127.0.0.1:39329/live-control.html" target="_blank" rel="noopener noreferrer" hidden>Windows companion</a></div></div>
   </div>
 </dialog>
-<script src="./core-live-app.js?v=4"></script>
+<script src="./core-live-app.js?v=5"></script>
 </body>
 </html>
