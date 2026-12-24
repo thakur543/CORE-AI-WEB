@@ -105,7 +105,7 @@ class Native:
                     else:key="classicEdit"
                     label="Empty note editor";kind="write"
                 if key in found:raise Rejected("Ambiguous duplicated control")
-                found[key]={"id":key,"label":label,"kind":kind,"runtime":runtime,"bounds":bounds,"wrapper":item,"state":display,"classic":classic}
+                found[key]={"id":key,"label":label,"kind":kind,"runtime":runtime,"bounds":bounds,"wrapper":item,"state":display,"classic":classic,"owner":identity}
             except Rejected:raise
             except Exception:continue
         if not found:raise Rejected("No supported, enabled controls in this window")
@@ -117,13 +117,16 @@ class Native:
         box=ctypes.WinDLL("user32",use_last_error=True).MessageBoxW
         box.argtypes=[wintypes.HWND,wintypes.LPCWSTR,wintypes.LPCWSTR,wintypes.UINT];box.restype=ctypes.c_int
         return box(None,message,"CORE Live · bounded window action",0x4|0x100|0x40000|0x40)==6
-    def run(self,target,text):
+    def run(self,target,text,cancel):
         # Pattern-based control invocation avoids sending physical mouse/keyboard events
         # to a different window. Type-like input is exact text to an empty ValuePattern.
-        w=target["wrapper"]
+        w=target["wrapper"];identity=target["owner"]
+        if cancel.is_set() or self.foreground()!=identity[0] or self.window(identity[0])[0]!=identity or tuple(w.element_info.runtime_id)!=target["runtime"] or self.rect(w)!=target["bounds"] or supported_path(self.process_path(w.element_info.process_id))!=identity[2]:raise Rejected("Native target changed")
+        if cancel.is_set() or self.foreground()!=identity[0]:raise Rejected("Stopped or focus changed")
         if target["kind"]=="invoke":w.iface_invoke.Invoke()
         elif target.get("classic"):
             h=target["classic"]
+            if self.classic_edit(w,identity)!=h or cancel.is_set() or self.foreground()!=identity[0]:raise Rejected("Editor target changed")
             if self.classic_message(h,0x000E)!=0:raise Rejected("Editor is no longer empty")
             buf=ctypes.create_unicode_buffer(text)
             if not self.classic_message(h,0x000C,0,ctypes.addressof(buf)):raise Rejected("Editor rejected text")
@@ -133,6 +136,7 @@ class Native:
         else:
             v=w.iface_value
             if v.CurrentIsReadOnly or v.CurrentValue!="":raise Rejected("Editor is no longer empty")
+            if cancel.is_set() or self.foreground()!=identity[0]:raise Rejected("Stopped or focus changed")
             v.SetValue(text)
             if v.CurrentValue!=text:raise Rejected("Text verification failed")
 
@@ -212,7 +216,7 @@ class Session:
             if self.cancel.wait(self.delay):raise Rejected("Stopped")
             final=self._snapshot()
             if signature(final)!=old or self.native.foreground()!=self.identity[0] or self.cancel.is_set():raise Rejected("Focus or target changed; nothing executed")
-            self.native.run(final[control],text)
+            self.native.run(final[control],text,self.cancel)
             self.history.append(target["label"])
             # A write consumes the empty note; don't read or overwrite its contents.
             if target["kind"]=="write":
