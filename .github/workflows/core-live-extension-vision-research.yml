@@ -1,0 +1,46 @@
+name: CORE Live read-only extension pairing research
+on:
+  pull_request:
+    paths:
+      - 'tools/extension_vision_bridge.py'
+      - 'tests/extension-vision-bridge*.py'
+      - '.github/workflows/core-live-extension-vision-research.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/extension-vision-bridge-test.py
+  extension-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: xvfb-run -a python tests/extension-vision-bridge-ui.py
+  real-qwen-windows:
+    needs: [contract, extension-browser]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install chromium
+      - run: python tools/setup_live_qwen.py
+      - run: python tests/extension-vision-bridge-ui.py --real
