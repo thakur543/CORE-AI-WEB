@@ -48,6 +48,7 @@ try:
             page.get_by_role('button',name='Run local calculator',exact=True).click()
             page.get_by_role('button',name='Calculation completed',exact=True).wait_for()
             assert '62' in page.locator('#messages .message.assistant').last.inner_text()
+            page.evaluate("() => { Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined}); }")
             if device=='mobile':page.locator('#navOpen').click()
             expect(page.locator('#coreLiveApp')).to_have_count(1)
             assert page.locator('#coreLiveApp img').evaluate('(img)=>img.complete && img.naturalWidth>0')
