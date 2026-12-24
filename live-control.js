@@ -11,71 +11,164 @@ function safeProposal(value){
 }
 if (typeof module!=="undefined"){module.exports={parse,safeProposal};return;}
 const $=id=>document.getElementById(id), labels={calculator:"Open Windows Calculator once",notepad:"Open Windows Notepad once",observe:"Read only the foreground executable name once"};
-let caps=null, stream=null, pending=null, proposed=null, speech=null, epoch=0, previous=null, spoken='';
-const local = location.protocol==="http:" && location.hostname==="127.0.0.1" && location.port==="39329";
-function result(message){$("result").textContent=message;}
-function resetProposal() {proposed=null;$("proposal").hidden=true;}
-function update(){ $("propose").disabled=!caps?.enabled||!!pending; $("confirm").disabled=!caps?.enabled||!!pending;
- $("analyze").disabled=!caps?.vision||!!pending; }
-function clearFrame(){ $("pointer").hidden=true;$("frame").removeAttribute("src");$("capture").hidden=true; }
+const local=location.protocol==="http:"&&location.hostname==="127.0.0.1"&&location.port==="39329";
+const Recognizer=window.SpeechRecognition||window.webkitSpeechRecognition;
+const lang=navigator.language||"en-IN", options={langs:[lang],processLocally:true};
+let caps=null,stream=null,pending=null,proposed=null,speech=null,epoch=0,previous=null,spoken="";
+let active=false,starting=false,stopping=false,voiceWanted=false,voiceChecking=false,speaking=false,turnTimer=0,replyTimer=0;
+const result=t=>$("result").textContent=t,voiceStatus=t=>$("voiceState").textContent=t;
+function resetProposal(){proposed=null;$("proposal").hidden=true;}
+function update(){
+ const working=!!pending||starting||stopping;
+ const state=stopping?"Stopping":pending?"Working"+(stream?" · Sharing":""):starting?"Choose a screen":proposed?"Review action"+(stream?" · Sharing":""):speech?"Listening"+(stream?" · Sharing":""):speaking?"Speaking"+(stream?" · Sharing":""):active?(stream?"Ready · Sharing":"Ready · Text / voice"):"Ready";
+ $("sessionState").textContent=state;$("sessionState").dataset.working=String(working);
+ $("share").disabled=!local||!(caps?.enabled||caps?.vision)||active||working;
+ $("stop").disabled=!active&&!working;
+ $("voice").disabled=!active||working||!!proposed||voiceChecking||!Recognizer;
+ $("voice").textContent=speech?"Pause mic":"Listen";
+ $("command").disabled=!active||working;
+ $("analyze").disabled=!active||working||!!proposed;
+ $("propose").disabled=!active||working||!caps?.enabled||!!proposed;
+ $("confirm").disabled=!active||working||!caps?.enabled||!proposed;
+}
+function clearFrame(){$("pointer").hidden=true;$("frame").removeAttribute("src");$("capture").hidden=true;}
 function actionId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");}
 async function boot(){
- if(!local){$("deviceState").textContent="Native controls are disabled on the public website and mobile browser.";update();return;}
- try{const r=await fetch("./live/capabilities",{headers:{"X-Core-Live":"1"},cache:"no-store"});
- caps=r.ok?await r.json():null;
+ if(!local){$("deviceState").textContent="Open the local Windows companion via your CORE Live shortcut for Qwen and device actions.";$("visionState").textContent="This hosted address cannot use the local companion.";update();return;}
+ try{const r=await fetch("./live/capabilities",{headers:{"X-Core-Live":"1"},cache:"no-store"});caps=r.ok?await r.json():null;
  if(caps?.schema!=="core-live/1")caps=null;
  $("windowActionLink").hidden=!caps?.windowActions;
- $("visionState").textContent=caps?.vision?"Qwen3.5-4B ready: ask a question, optionally share a screen.":"Qwen disabled; run the one-time setup and local Qwen launcher.";
- $("deviceState").textContent=caps?.enabled?"Windows local controls available. Each action requires a native confirmation.":"Native controls disabled. Launch the Windows preview with permission.";
+ $("visionState").textContent=caps?.vision?"Qwen3.5-4B ready · local only":"Qwen disabled. Run the one-time Qwen setup and launcher.";
+ $("deviceState").textContent=caps?.enabled?"Windows local controls available. Native approval required for each action.":"Native actions unavailable; screen guidance only when Qwen is ready.";
  }catch{$("deviceState").textContent="Local preview service unavailable.";}
  update();
 }
-$("commands").addEventListener("submit",e=>{e.preventDefault();resetProposal();const cmd=parse($("command").value);if(!caps?.enabled||pending)return result("Native controls unavailable.");if(!cmd)return result("Unsupported command. Nothing was executed.");proposed=cmd;$("plan").textContent=labels[cmd];$("proposal").hidden=false;result("Review the proposed action.");});
-$("discard").addEventListener("click",()=>{resetProposal();result("Proposal cancelled.");});
-const request=(path,body)=>fetch("./live/"+path,{method:"POST",headers:{"Content-Type":"application/json","X-Core-Live-Token":caps.token},body:JSON.stringify({...body,checkpoint:caps.checkpoint}),cache:"no-store"});
-$("confirm").addEventListener("click",async()=>{
- if(!caps?.enabled||!proposed||pending)return;const id=actionId();const cmd=proposed;
- pending={id};resetProposal();update();result("Waiting for native confirmation. Stop cancels pending execution.");
- try{const response=await request("execute",{id,command:cmd});const data=await response.json();if(pending?.id!==id)return;result(response.ok&&data.status==="completed"?(cmd==="observe"?"Foreground app: "+data.app:labels[cmd]+" requested successfully."):data.status==="declined"?"Declined. Nothing executed.":data.status==="stopped"?"Stopped.":data.error||"Action unavailable.");}catch{if(pending?.id===id)result("Connection failed; verify on the device before retrying.");}finally{if(pending?.id===id)pending=null;update();}
-});
-function stopVideo(){clearFrame();if(stream){for(const track of stream.getTracks())track.stop();stream=null;}$("screen").srcObject=null;$("screen").hidden=true;$("screenState").textContent="Screen sharing is off.";update();}
-$("share").addEventListener("click",async()=>{if(!navigator.mediaDevices?.getDisplayMedia){$("screenState").textContent="Screen sharing isn't supported here.";return;}stopVideo();const n=++epoch;try{const next=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});if(n!==epoch){next.getTracks().forEach(t=>t.stop());return;}stream=next;$("screen").srcObject=stream;$("screen").hidden=false;$("screenState").textContent="Screen preview is local. Stop when finished.";stream.getVideoTracks()[0].addEventListener("ended",()=>{void stop();},{once:true});update();}catch{$("screenState").textContent="Screen access not granted."; }});
-$("analyze").addEventListener("click",async()=>{
- if(!caps?.vision||pending)return;
- const task=$("command").value.trim();if(!task)return result("Describe what you want CORE Live to do.");
- const video=$("screen");if(stream&&(!video.videoWidth||!video.videoHeight))return result("Wait for the shared window preview.");
- resetProposal();clearFrame();
- let frame=null;if(stream){const c=document.createElement("canvas"),factor=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
- c.width=Math.max(1,Math.round(video.videoWidth*factor));c.height=Math.max(1,Math.round(video.videoHeight*factor));
- c.getContext("2d").drawImage(video,0,0,c.width,c.height);
- frame=c.toDataURL("image/png");if(frame.length>2700000)return result("Frame too large. Share a smaller window.");}
- const id=actionId();pending={id,kind:"vision"};update();if(frame){$("frame").src=frame;$("capture").hidden=false;}window.speechSynthesis?.cancel();spoken="";$("read").disabled=true;result("Qwen is working locally. CPU inference can take a minute or more. No cloud API.");
- try{const r=await request("vision",{id,task,frame,...(previous?{context:previous}: {})});const data=await r.json();if(pending?.id!==id)return;
-  const proposal=r.ok&&data.status==="proposal"&&data.brain==="Qwen3.5-4B (local)"?safeProposal(data.proposal):null;
-  if(!proposal)return result(data.status==="stopped"?"Stopped.":"Local vision unavailable or returned an invalid response. Nothing was executed.");
-  result("Qwen proposal: "+proposal.summary);previous={task,answer:proposal.summary};$("history").textContent="Previous task: "+task;spoken=proposal.summary;$("read").disabled=false;if($("autoRead").checked)readReply();
-  if(frame&&proposal.action==="guide"){$("pointer").style.left=(proposal.x/10)+"%";$("pointer").style.top=(proposal.y/10)+"%";$("pointer").hidden=false;}
-  else if(caps.enabled&&Object.hasOwn(labels,proposal.action)){
-   proposed=proposal.action;$("plan").textContent="Qwen proposes: "+labels[proposed]+". Review before running.";$("proposal").hidden=false;
-  }
- }catch{if(pending?.id===id)result("Local vision connection failed. No action executed.");}
- finally{if(pending?.id===id)pending=null;update();}
-});
-async function stop(){epoch++;previous=null;spoken="";$("history").textContent="";$("command").value="";$("read").disabled=true;window.speechSynthesis?.cancel();stopVideo();resetProposal();if(speech){speech.abort();speech=null;}const id=pending?.id;pending=null;update();
- if(id&&(caps?.enabled||caps?.vision)){try{const r=await request("stop",{id});result(r.ok?"Stopped pending action. Choose No if the native dialog is still visible. Actions already completed cannot be undone.":"Stop request could not be confirmed; choose No in the native dialog.");}catch{result("Stop request failed; choose No in the native dialog.");}}else result("Session stopped.");}
-$("stop").addEventListener("click",stop);window.addEventListener("pagehide",()=>{epoch++;window.speechSynthesis?.cancel();stopVideo();if(speech)speech.abort();if(pending?.id&&(caps?.enabled||caps?.vision)){fetch("./live/stop",{method:"POST",headers:{"Content-Type":"application/json","X-Core-Live-Token":caps.token},body:JSON.stringify({checkpoint:caps.checkpoint,id:pending.id}),keepalive:true}).catch(()=>{});}});
-const Recognizer=window.SpeechRecognition||window.webkitSpeechRecognition;
-const lang=navigator.language||"en-IN", voiceStatus=t=>$("voiceState").textContent=t;
-function readReply(){if(!spoken||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return voiceStatus("Local speech output unavailable.");const voice=speechSynthesis.getVoices().find(v=>v.localService===true&&v.lang.toLowerCase().split("-")[0]===lang.toLowerCase().split("-")[0]);if(!voice)return voiceStatus("No installed local voice for this language.");speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(spoken);u.voice=voice;u.lang=voice.lang;speechSynthesis.speak(u);}
+function pauseVoice(){clearTimeout(turnTimer);if(speech){const rec=speech;speech=null;try{rec.abort();}catch{}}update();}
+function queueVoice(){
+ clearTimeout(turnTimer);
+ if(active&&voiceWanted&&!starting&&!stopping&&!pending&&!proposed&&!speech&&!voiceChecking&&!speaking)
+  turnTimer=setTimeout(()=>{void beginVoice();},350);
+}
+function clearSpoken(){
+ clearTimeout(replyTimer);speaking=false;window.speechSynthesis?.cancel();spoken="";$("read").disabled=true;update();
+}
+function readReply(){
+ if(!spoken||!window.speechSynthesis||!window.SpeechSynthesisUtterance){voiceStatus("Local speech output unavailable.");queueVoice();return;}
+ const voice=speechSynthesis.getVoices().find(v=>v.localService===true&&v.lang.toLowerCase().split("-")[0]===lang.toLowerCase().split("-")[0]);
+ if(!voice){voiceStatus("No installed local voice for this language.");queueVoice();return;}
+ pauseVoice();clearTimeout(replyTimer);speechSynthesis.cancel();speaking=true;const n=epoch;
+ const u=new SpeechSynthesisUtterance(spoken);u.voice=voice;u.lang=voice.lang;
+ const ended=()=>{if(n!==epoch)return;clearTimeout(replyTimer);speaking=false;update();queueVoice();};
+ u.onend=ended;u.onerror=ended;
+ try{speechSynthesis.speak(u);replyTimer=setTimeout(()=>{if(n===epoch){speechSynthesis.cancel();ended();}},30000);}catch{ended();}
+ update();
+}
 $("read").addEventListener("click",readReply);
-const options={langs:[lang],processLocally:true};
-$("voice").disabled=!Recognizer;
-$("voice").addEventListener("click",async()=>{if(speech||!Recognizer)return;const n=epoch;
- if(typeof Recognizer.available!=="function")return voiceStatus("This browser cannot verify local speech. Type instead.");
- try{const availability=await Recognizer.available(options);if(n!==epoch)return;if(availability!=="available"){$("voicePack").hidden=availability!=="downloadable"||typeof Recognizer.install!=="function";return voiceStatus(availability==="downloadable"?"A local language pack is available. Download it explicitly, or type.":"Local speech is unavailable. Type instead.");}
- const rec=new Recognizer();if(!("processLocally" in rec))return voiceStatus("Local speech is unavailable.");rec.processLocally=true;if(rec.processLocally!==true)return voiceStatus("Local speech not confirmed.");speech=rec;rec.continuous=false;rec.interimResults=false;rec.lang=lang;rec.onresult=e=>{if(n!==epoch)return;$("command").value=e.results[0][0].transcript;voiceStatus("Task transcribed locally. Press Ask Qwen to submit.");};rec.onerror=()=>voiceStatus("Local microphone unavailable.");rec.onend=()=>{if(speech===rec)speech=null;};rec.start();
- }catch{speech=null;voiceStatus("Local microphone unavailable. Type instead.");}
+const request=(path,body,keepalive=false)=>fetch("./live/"+path,{method:"POST",headers:{"Content-Type":"application/json","X-Core-Live-Token":caps.token},body:JSON.stringify({...body,checkpoint:caps.checkpoint}),cache:"no-store",keepalive});
+function propose(cmd,source){
+ pauseVoice();proposed=cmd;$("plan").textContent=(source==="qwen"?"Qwen proposes: ":"Requested: ")+labels[cmd]+". Native confirmation is still required.";$("proposal").hidden=false;result("Review this supported action. Nothing has executed.");update();
+}
+$("discard").addEventListener("click",()=>{resetProposal();result("Proposal cancelled.");update();queueVoice();});
+$("confirm").addEventListener("click",async()=>{
+ if(!active||!caps?.enabled||!proposed||pending)return;const id=actionId(),cmd=proposed;pauseVoice();clearSpoken();pending={id,kind:"native"};resetProposal();update();result("Waiting for native confirmation. Stop cancels pending execution.");
+ try{const response=await request("execute",{id,command:cmd});const data=await response.json();if(pending?.id!==id)return;
+  const message=response.ok&&data.status==="completed"?(cmd==="observe"?"Foreground app: "+data.app:labels[cmd]+" requested successfully."):data.status==="declined"?"Declined. Nothing executed.":data.status==="stopped"?"Stopped.":data.error||"Action unavailable.";
+  result(message);spoken=message;$("read").disabled=false;
+ }catch{if(pending?.id===id)result("Connection failed; verify on the device before retrying.");}
+ finally{if(pending?.id===id){pending=null;update();if(spoken&&$("autoRead").checked)readReply();else queueVoice();}}
 });
-$("voicePack").addEventListener("click",async()=>{try{const ok=await Recognizer.install(options);voiceStatus(ok?"Local language pack installed. Press Speak task locally.":"Language pack unavailable.");if(ok)$("voicePack").hidden=true;}catch{voiceStatus("Language pack unavailable.");}});
-boot();
+function stopVideo(){clearFrame();if(stream){const old=stream;stream=null;for(const track of old.getTracks())track.stop();}$("screen").srcObject=null;$("screen").hidden=true;$("screenState").textContent="Screen sharing is off.";}
+function waitFrame(video){
+ if(video.videoWidth&&video.videoHeight)return Promise.resolve(true);
+ return new Promise(resolve=>{const done=()=>{clearTimeout(t);video.removeEventListener("loadedmetadata",done);resolve(!!(video.videoWidth&&video.videoHeight));};const t=setTimeout(done,3500);video.addEventListener("loadedmetadata",done,{once:true});});
+}
+$("share").addEventListener("click",async()=>{
+ if(!local||active||stopping||!(caps?.vision||caps?.enabled))return;
+ active=true;starting=true;voiceWanted=true;const n=++epoch;result("");voiceStatus("");update();
+ if(navigator.mediaDevices?.getDisplayMedia){
+  try{
+   const next=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+   if(n!==epoch){next.getTracks().forEach(t=>t.stop());return;}
+   stream=next;const video=$("screen");video.srcObject=stream;video.hidden=false;
+   stream.getVideoTracks()[0].addEventListener("ended",()=>{void stop();},{once:true});
+   $("screenState").textContent="Sharing locally · selected screen only.";
+   await waitFrame(video);
+  }catch{if(n===epoch)$("screenState").textContent="Screen permission declined. Voice and text only.";}
+ }else $("screenState").textContent="Screen capture unsupported. Voice and text only.";
+ if(n!==epoch)return;starting=false;update();void beginVoice();
+});
+async function analyze(task){
+ if(!active||!caps?.vision||pending||proposed)return;
+ const video=$("screen");let frame=null;
+ resetProposal();clearFrame();pauseVoice();clearSpoken();
+ if(stream){
+  if(!video.videoWidth||!video.videoHeight){result("The selected screen is not ready. Try speaking again.");queueVoice();return;}
+  const c=document.createElement("canvas"),factor=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
+  c.width=Math.max(1,Math.round(video.videoWidth*factor));c.height=Math.max(1,Math.round(video.videoHeight*factor));
+  c.getContext("2d").drawImage(video,0,0,c.width,c.height);frame=c.toDataURL("image/png");
+  if(frame.length>2700000){result("Frame too large. Share a smaller window.");queueVoice();return;}
+ }
+ const id=actionId();pending={id,kind:"vision"};update();
+ if(frame){$("frame").src=frame;$("capture").hidden=false;}result("Qwen is working locally. CPU inference can take a minute or more.");
+ try{const r=await request("vision",{id,task,frame,...(previous?{context:previous}:{})});const data=await r.json();if(pending?.id!==id)return;
+  const p=r.ok&&data.status==="proposal"&&data.brain==="Qwen3.5-4B (local)"?safeProposal(data.proposal):null;
+  if(!p){result(data.status==="stopped"?"Stopped.":"Local Qwen unavailable or returned an invalid response. Nothing was executed.");return;}
+  result("Qwen: "+p.summary);previous={task,answer:p.summary};$("history").textContent="Previous task: "+task;spoken=p.summary;$("read").disabled=false;
+  if(frame&&p.action==="guide"){$("pointer").style.left=(p.x/10)+"%";$("pointer").style.top=(p.y/10)+"%";$("pointer").hidden=false;result("Qwen: "+p.summary+" (See Details for suggested location.)");}
+  else if(caps.enabled&&Object.hasOwn(labels,p.action)){propose(p.action,"qwen");result("Qwen: "+p.summary+" Review the action before running.");}
+ }catch{if(pending?.id===id)result("Local Qwen connection failed. No action executed.");}
+ finally{if(pending?.id===id){pending=null;update();if(spoken&&$("autoRead").checked)readReply();else queueVoice();}}
+}
+function routeTask(raw){
+ const task=String(raw||"").trim().replace(/\s+/g," ");
+ if(!active||starting||stopping||pending||proposed||!task||task.length>500)return false;
+ $("command").value=task;pauseVoice();const cmd=parse(task);
+ if(cmd&&caps?.enabled){clearSpoken();propose(cmd,"direct");return true;}
+ if(caps?.vision){void analyze(task);return true;}
+ result("Unsupported task without local Qwen. Nothing was executed.");queueVoice();return false;
+}
+$("commands").addEventListener("submit",e=>{e.preventDefault();routeTask($("command").value);});
+$("propose").addEventListener("click",()=>{if(!active||pending||proposed)return;const cmd=parse($("command").value);if(!caps?.enabled||!cmd){result("Unsupported command. Nothing was executed.");return;}clearSpoken();propose(cmd,"direct");});
+async function stop(){
+ const n=++epoch;active=false;starting=false;voiceWanted=false;voiceChecking=false;pauseVoice();previous=null;clearSpoken();$("history").textContent="";$("command").value="";stopVideo();resetProposal();$("details").open=false;
+ const id=pending?.id;pending=null;stopping=!!id;voiceStatus("");update();
+ if(id&&(caps?.enabled||caps?.vision)){try{const r=await request("stop",{id});if(n===epoch)result(r.ok?"Stopped pending action. Choose No if the native dialog is still visible. Completed actions cannot be undone.":"Stop request unconfirmed; choose No in the native dialog.");}catch{if(n===epoch)result("Stop request failed; choose No in the native dialog.");}}
+ else result("Session stopped.");
+ if(n===epoch){stopping=false;update();}
+}
+$("stop").addEventListener("click",()=>{void stop();});
+window.addEventListener("pagehide",()=>{epoch++;active=false;voiceWanted=false;pauseVoice();clearSpoken();stopVideo();const id=pending?.id;pending=null;if(id&&caps){request("stop",{id},true).catch(()=>{});}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&(active||pending))void stop();});
+async function beginVoice(){
+ if(!active||!voiceWanted||starting||stopping||pending||proposed||speaking||speech||voiceChecking)return;
+ if(!Recognizer||typeof Recognizer.available!=="function"){voiceWanted=false;voiceStatus("Verified local speech is unavailable in this browser. Type instead.");update();return;}
+ const n=epoch;voiceChecking=true;update();
+ try{
+  const availability=await Recognizer.available(options);if(n!==epoch||!active||!voiceWanted)return;
+  if(availability!=="available"){
+   voiceWanted=false;$("voicePack").hidden=availability!=="downloadable"||typeof Recognizer.install!=="function";
+   voiceStatus(availability==="downloadable"?"Download the local speech pack, or type instead.":"Verified local speech is unavailable. Type instead.");return;
+  }
+  const rec=new Recognizer();if(!("processLocally" in rec))throw Error("Local speech unsupported.");rec.processLocally=true;if(rec.processLocally!==true)throw Error("Local speech unavailable.");
+  speech=rec;rec.continuous=false;rec.interimResults=true;rec.lang=lang;const seen=new Set();let submitted=false;
+  rec.onresult=e=>{
+   if(n!==epoch||speech!==rec||submitted||!active)return;
+   const finals=[];for(let i=Number.isInteger(e.resultIndex)?e.resultIndex:0;i<e.results.length;i++){
+    const row=e.results[i];if(!row?.isFinal||seen.has(i))continue;seen.add(i);const t=String(row[0]?.transcript||"").trim();if(t)finals.push(t);
+   }
+   if(!finals.length)return;
+   submitted=true;const task=finals.join(" ").trim();voiceStatus("Heard: "+task);
+   // Invalidate recognition synchronously before sending; repeated final events and
+   // interim snapshots cannot re-enter routeTask. No auto-generated browser click.
+   pauseVoice();routeTask(task);
+  };
+  rec.onerror=()=>{if(n!==epoch||speech!==rec)return;voiceWanted=false;voiceStatus("Local microphone unavailable or no speech heard. Tap Listen to retry, or type.");};
+  rec.onend=()=>{if(n!==epoch||speech!==rec)return;speech=null;voiceWanted=false;update();if(!submitted)voiceStatus("Listening ended. Tap Listen to try again.");};
+  voiceStatus("Listening locally… speak a task.");rec.start();
+ }catch{if(n===epoch){speech=null;voiceWanted=false;voiceStatus("Local microphone unavailable. Tap Listen or type.");}}
+ finally{if(n===epoch){voiceChecking=false;update();}}
+}
+$("voice").addEventListener("click",()=>{if(speech){voiceWanted=false;pauseVoice();voiceStatus("Microphone paused.");}else if(active){voiceWanted=true;void beginVoice();}});
+$("voicePack").addEventListener("click",async()=>{if(!active||typeof Recognizer?.install!=="function")return;const n=epoch;try{const ok=await Recognizer.install(options);if(n!==epoch)return;voiceStatus(ok?"Local speech installed. Tap Listen.":"Language pack unavailable.");if(ok)$("voicePack").hidden=true;}catch{if(n===epoch)voiceStatus("Language pack unavailable.");}});
+update();boot();
 })();
