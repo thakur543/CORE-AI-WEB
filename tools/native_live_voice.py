@@ -1,6 +1,6 @@
 """Optional Windows installed desktop SAPI only; no network or cloud fallback."""
 from __future__ import annotations
-import os,threading,time
+import os,re,threading,time
 
 def microsoft_desktop(token,kind):
     try:
@@ -9,6 +9,17 @@ def microsoft_desktop(token,kind):
         name=key.rsplit("\\",1)[-1]
         return ("\\microsoft\\speech\\"+kind+"\\tokens\\" in key and "microsoft" in vendor and (name.startswith("ms-") or kind=="voices" and name.startswith("tts_ms_")))
     except Exception:return False
+
+def microphone_tokens(inputs):
+    """Do not select stereo mix, monitor output, or arbitrary loopback input."""
+    result=[]
+    for i in range(inputs.Count):
+        token=inputs.Item(i)
+        try:
+            label=str(token.GetDescription()).casefold()
+            if re.search(r"\b(?:microphone|mic)\b",label) and not re.search(r"stereo mix|loopback|what u hear|monitor output",label):result.append(token)
+        except Exception:pass
+    return result
 
 class LocalVoice:
     def __init__(self):
@@ -36,9 +47,9 @@ class LocalVoice:
                 valid=[engines.Item(i) for i in range(engines.Count) if microsoft_desktop(engines.Item(i),"recognizers")]
                 if not valid:raise OSError("No installed Microsoft desktop recognizer")
                 recognizer.Recognizer=valid[0]
-                inputs=recognizer.GetAudioInputs("","")
-                if not inputs.Count:raise OSError("No installed microphone")
-                recognizer.AudioInput=inputs.Item(0)
+                inputs=microphone_tokens(recognizer.GetAudioInputs("",""))
+                if not inputs:raise OSError("No identifiable installed microphone input")
+                recognizer.AudioInput=inputs[0]
                 context=recognizer.CreateRecoContext()
                 context.EventInterests=16 # only completed recognition, not hypotheses
                 grammar=context.CreateGrammar(1);grammar.DictationLoad("",0)
