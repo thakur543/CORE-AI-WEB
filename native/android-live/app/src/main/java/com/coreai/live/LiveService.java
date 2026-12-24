@@ -83,13 +83,13 @@ public final class LiveService extends AccessibilityService {
         TextView title=new TextView(this);title.setText("CORE Live active — FIXTURE ONLY");title.setTextColor(Color.BLACK);
         message=new TextView(this);message.setTextColor(Color.BLACK);message.setText("Choose an exact harmless test action. Manual test planner; not Qwen.");
         LinearLayout row=new LinearLayout(this);
-        tap=new Button(this);tap.setText("Capture + tap demo");tap.setOnClickListener(v->capture(false));row.addView(tap);
-        type=new Button(this);type.setText("Capture + fill note");type.setOnClickListener(v->capture(true));row.addView(type);
+        tap=new Button(this); tap.setAllCaps(false);tap.setText("Capture + tap demo");tap.setOnClickListener(v->capture(false));row.addView(tap);
+        type=new Button(this); type.setAllCaps(false);type.setText("Capture + fill note");type.setOnClickListener(v->capture(true));row.addView(type);
         frame=new ImageView(this);frame.setAdjustViewBounds(true);frame.setMaxHeight(180);frame.setVisibility(View.GONE);
         LinearLayout actionRow=new LinearLayout(this);
-        approve=new Button(this);approve.setText("Approve exact action");approve.setEnabled(false);approve.setOnClickListener(v->executeApproved());actionRow.addView(approve);
-        reject=new Button(this);reject.setText("Reject");reject.setOnClickListener(v->{if(capturePending){stopSession();return;}clearProposal();setMessage("Rejected. No action taken.");});actionRow.addView(reject);
-        Button stop=new Button(this);stop.setText("Stop");stop.setOnClickListener(v->stopSession());actionRow.addView(stop);
+        approve=new Button(this); approve.setAllCaps(false);approve.setText("Approve exact action");approve.setEnabled(false);approve.setOnClickListener(v->executeApproved());actionRow.addView(approve);
+        reject=new Button(this); reject.setAllCaps(false);reject.setText("Reject");reject.setOnClickListener(v->{if(capturePending){stopSession();return;}clearProposal();setMessage("Rejected. No action taken.");});actionRow.addView(reject);
+        Button stop=new Button(this); stop.setAllCaps(false);stop.setText("Stop");stop.setOnClickListener(v->stopSession());actionRow.addView(stop);
         for(View child:new View[]{title,message,row,frame,actionRow})panel.addView(child);
         WindowManager.LayoutParams params=new WindowManager.LayoutParams(-1,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
           WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
