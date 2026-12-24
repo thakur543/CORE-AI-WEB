@@ -136,6 +136,7 @@ class Native:
             v.SetValue(text)
             if v.CurrentValue!=text:raise Rejected("Text verification failed")
 
+def saved(controls):return {k:{a:v for a,v in x.items() if a!='wrapper'} for k,x in controls.items()}
 def public(controls):return [{k:c[k] for k in ("id","label","kind")} for c in controls.values()]
 def signature(controls):
     return {k:(x["runtime"],x["bounds"],x["kind"],x["state"]) for k,x in controls.items()}
@@ -158,15 +159,16 @@ class Session:
         current,controls=self.native.inspect(self.identity[0])
         if current!=self.identity:raise Rejected("Selected window changed; re-arm")
         return controls
-    def arm(self):
+    def arm(self,external=None):
         self.reset()
         with self.lock:
             self.cancel=threading.Event()
+            if external is not None and external.is_set():raise Rejected("Stopped")
             if not self.native.consent("Select one installed Calculator or empty Notepad window. After Yes, focus that window within five seconds. No other application can be controlled."):raise Rejected("Declined")
-            if self.cancel.wait(self.delay):raise Rejected("Stopped")
+            if self.cancel.wait(self.delay) or (external is not None and external.is_set()):raise Rejected("Stopped")
             h=self.native.foreground();identity,controls=self.native.inspect(h)
             if self.cancel.is_set() or self.native.foreground()!=h:raise Rejected("Focus changed; retry")
-            self.identity=identity;self.controls=controls;self.deadline=time.monotonic()+MAX_AGE
+            self.identity=identity;self.controls=saved(controls);self.deadline=time.monotonic()+MAX_AGE
             return self.status()
     def status(self):
         self._active()
@@ -176,7 +178,7 @@ class Session:
         with self.lock:
             self._active()
             if self.identity[2]!="Calculator":raise Rejected("Qwen planning supports Calculator only; enter explicit literal text for Notepad")
-            fresh=self._snapshot();before=signature(fresh);self.controls=fresh
+            fresh=self._snapshot();before=signature(fresh);self.controls=saved(fresh)
             answer=brain.plan_window(task,self.status(),flag)
             if flag.is_set() or self.cancel.is_set():raise Rejected("Stopped")
             if signature(self._snapshot())!=before:raise Rejected("Calculator changed while planning; retry")
@@ -216,6 +218,6 @@ class Session:
             if target["kind"]=="write":
                 self.reset()
                 return {"status":"completed","detail":"Literal text inserted and verified; note session ended."}
-            try:self.controls=self._snapshot()
+            try:self.controls=saved(self._snapshot())
             except Rejected:self.reset();return {"status":"completed","detail":"Button invoked; selected controls changed, re-arm."}
             return {"status":"completed",**self.status()}
