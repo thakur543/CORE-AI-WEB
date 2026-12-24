@@ -46,3 +46,6 @@ jobs:
           python-version: '3.12'
       - run: python tools/setup_live_qwen.py
       - run: python tests/window-actions-qwen.py
+      - run: python -m pip install pywinauto==0.6.9 playwright==1.51.0
+      - run: python -m playwright install chromium
+      - run: python tests/window-actions-calculator-ui.py
