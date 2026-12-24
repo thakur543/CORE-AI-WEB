@@ -126,6 +126,46 @@ try:
     page.locator('#coreLiveClose').click()
     print('PASS unsupported screen and unsupported device task stay compact/manual',flush=True)
    ctx.close()
+  for spoken,expected_url in [
+   ('Open YouTube','https://www.youtube.com/'),('Open GitHub','https://github.com/'),
+   ('Open Wikipedia','https://www.wikipedia.org/'),('Open example.com','https://example.com/'),
+   ('Open https://example.com/Path?q=Mixed','https://example.com/Path?q=Mixed'),
+   ('Open http://example.com/','http://example.com/'),
+   ('Open localhost',None),('Open https://127.0.0.1/',None),('Open https://foo.local/',None),
+   ('Open https://192.168.1.4/',None),('Open https://user:password@example.com/',None),
+   ('Open javascript:alert(1)',None),('Open file:///C:/Windows',None),
+   ('Open Notepad',None),('Open example.com and github.com',None)]:
+   ctx=browser.new_context();seen=[]
+   def exact_route(route):
+    seen.append(route.request.url);route.fulfill(status=200,content_type='text/html',body='<h1>Fixture</h1>')
+   if expected_url:ctx.route(expected_url,exact_route)
+   page=setup(ctx)
+   page.evaluate('(s)=>{window.finalTask=s;window.screenMode="deny"}',spoken)
+   page.locator('#coreLiveApp').click();compact(page)
+   if expected_url:
+    with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveQuickVoice').click()
+    popup=info.value;popup.wait_for_url(expected_url,timeout=20000)
+    expect(popup.locator('h1')).to_have_text('Fixture')
+    assert seen==[expected_url],seen
+    assert page.evaluate('()=>calls.popup')==1
+    print('PASS actual destination once',spoken,expected_url,flush=True)
+   else:
+    page.locator('#coreLiveQuickVoice').click()
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('exact public website address')
+    assert page.evaluate('()=>calls.popup')==0
+    assert len(ctx.pages)==1
+    compact(page);print('PASS rejected ambiguous/local/unsafe/unsupported command',spoken,flush=True)
+   ctx.close()
+  ctx=browser.new_context();seen=[]
+  ctx.route('https://www.youtube.com/**',lambda route:(seen.append(route.request.url),route.fulfill(status=200,content_type='text/html',body='<h1>Fixture</h1>')))
+  page=setup(ctx)
+  page.evaluate('()=>{window.finalTask="Open YouTube";window.screenMode="deny";window.blockPopup=true}')
+  page.locator('#coreLiveApp').click();page.locator('#coreLiveQuickVoice').click()
+  expect(page.locator('#coreLiveOpenFallback')).to_have_attribute('href','https://www.youtube.com/')
+  with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveOpenFallback').click()
+  info.value.wait_for_url('https://www.youtube.com/')
+  assert seen==['https://www.youtube.com/'];ctx.close()
+  print('PASS dynamic explicit fallback opens exact requested destination',flush=True)
   browser.close()
 finally:
  server.shutdown();server.server_close()

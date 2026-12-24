@@ -13,6 +13,7 @@
   let fallbackArmed=false;
   function showNotice(message='', options={}){
     fallbackArmed=!!options.popup;
+    if(options.popup){fallback.href=options.popup;fallback.textContent='Open '+new URL(options.popup).hostname;}else fallback.removeAttribute('href');
     noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;companionFallback.hidden=!options.companion;
   }
   const details=by('coreLiveDetails'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
@@ -127,40 +128,58 @@
     image.onerror = () => { if(token === generation){ hideStage(); announce('This image could not be opened. Try another screenshot.'); } };
     image.src = imageUrl;
   });
-  // Only this exact, fixed public destination is a direct spoken browser action.
-  // Model output, arbitrary URLs and transcript fragments cannot open pages.
-  const GOOGLE_URL='https://www.google.com/';
+  // Deterministic explicit destination only; no model-generated URLs or search fallback.
+  const sites=new Map([['google','https://www.google.com/'],['youtube','https://www.youtube.com/'],['github','https://github.com/'],['wikipedia','https://www.wikipedia.org/']]);
   const normalizeUtterance=text=>String(text||'').normalize('NFKC').toLowerCase().trim().replace(/[.!?]+$/,'').trim().replace(/\s+/g,' ');
+  function destination(text){
+    const match=String(text||'').trim().match(/^open\s+(.+)$/i);
+    if(!match)return null;
+    const raw=match[1].trim();
+    const known=sites.get(normalizeUtterance(raw));if(known)return known;
+    if(raw.length>300||/[^\x21-\x7e]/.test(raw)||/[\\<>\"'\x60]/.test(raw))return null;
+    // Require a DNS hostname (not IPs, single-label/local names, encoded hosts,
+    // userinfo, or nonstandard ports); URL path/query case is preserved.
+    const explicit=/^https?:\/\//i.test(raw);
+    const parsed=raw.match(/^(?:https?:\/\/)?([a-z0-9.-]+)(?::(80|443))?(?:[/?#].*)?$/i);
+    if(!parsed||(!explicit&&/[/?#:]/.test(raw)))return null;
+    const host=parsed[1].toLowerCase();
+    if(host.length>253||!host.includes('.')||!host.split('.').every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x)))return null;
+    const suffix=host.split('.').pop();
+    if(!/^[a-z]{2,63}$/.test(suffix)||/^(local|localhost|internal|lan|home|test|invalid|onion|arpa|example|corp|intranet)$/.test(suffix)||/(^|\.)(localhost|localdomain)(\.|$)/.test(host))return null;
+    try{
+      const u=new URL(explicit?raw:'https://'+raw);
+      if(!['https:','http:'].includes(u.protocol)||u.hostname!==host||u.username||u.password||u.port)return null;
+      return u.href;
+    }catch(_){return null;}
+  }
   function finishUtterance(transcript,token){
     if(token!==voiceGeneration||!dialog.open||document.hidden)return;
     task.value=transcript.slice(0,800);clearReply();
-    if(normalizeUtterance(transcript)==='open google'){
-      // The browser may block async speech-triggered popups. Respect it.
-      // A blank tab is created only for this explicit final command; detach its
-      // opener before navigating to the fixed trusted destination.
+    const url=destination(transcript);
+    if(url){
       let child=null;
       try{
         child=window.open('about:blank','_blank');
         if(!child)throw Error('Popup blocked');
         child.opener=null;
-        child.location.replace(GOOGLE_URL);
-        if(dialog.open)showNotice('Google requested in a new tab.');
+        child.location.replace(url);
+        if(dialog.open)showNotice('Opening '+new URL(url).hostname+'. For a cross-tab microphone, use CORE Live Native.',{companion:true});
       }catch(_){
         try{child?.close();}catch(__){}
-        if(dialog.open)showNotice('Browser blocked the automatic tab. Open it explicitly.',{popup:true});
+        if(dialog.open)showNotice('Browser blocked the new tab. Open explicitly.',{popup:url});
       }
       return;
     }
     if(/^(?:open|launch|start|click|type|write|control|run|close)\b/i.test(transcript)){
-      showNotice('This browser session directly opens Google only. Other device tasks require the Windows companion.',{companion:true});
+      showNotice('Say Open Google, YouTube, GitHub, Wikipedia or an exact public website address. Other device tasks require the Windows companion.',{companion:true});
     }else{
       showNotice('Task heard. Tap Task to review or ask CORE-LM for text.');
     }
   }
   fallback.addEventListener('click',e=>{
     if(!fallbackArmed){e.preventDefault();return;}
-    fallbackArmed=false;noticeMessage.textContent='Opening Google in a new tab.';
-    setTimeout(()=>{fallback.hidden=true;},0);
+    fallbackArmed=false;noticeMessage.textContent='Opening the requested website in a new tab.';
+    setTimeout(()=>{fallback.hidden=true;fallback.removeAttribute('href');},0);
   });
   async function startVoice(){
     if(!dialog.open || recognition || checkingVoice||choosingScreen && !stream)return;
@@ -186,7 +205,7 @@
       session.lang=language;session.continuous=false;session.interimResults=false;
       const finals=new Map();let failed=false,finished=false;
       session.onstart=()=>{
-        if(recognition===session&&token===voiceGeneration){listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');showNotice('Say “Open Google”.');}
+        if(recognition===session&&token===voiceGeneration){listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');showNotice('Say “Open YouTube” or an exact website address.');}
       };
       session.onresult=e=>{
         if(recognition!==session||token!==voiceGeneration||!dialog.open||failed||finished)return;
