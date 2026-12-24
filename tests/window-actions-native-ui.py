@@ -71,7 +71,7 @@ window.SpeechSynthesisUtterance=class {constructor(t){this.text=t;}};""")
         accept_and_focus()
         expect(page.locator("#result")).to_contain_text("Literal text inserted and verified",timeout=20000)
         assert "Literal text inserted and verified" in page.evaluate("() => window.spoken")
-        print("MOCK local speech transcript → explicit submit → REAL Windows Notepad literal write + native consent → verified completion + MOCK local spoken result",flush=True)
+        print("MOCK local speech transcript -> explicit submit -> REAL Windows Notepad literal write + native consent -> verified completion + MOCK local spoken result",flush=True)
         page.locator("#stop").click()
         # Fresh scratch Notepad: CI simulated user opens a Find dialog. Production
         # does not emit this keyboard shortcut, only its allowlisted Cancel button.
@@ -100,7 +100,7 @@ window.SpeechSynthesisUtterance=class {constructor(t){this.text=t;}};""")
             expect(page.locator("#result")).to_contain_text("dialog closed and session ended",timeout=20000)
             assert native.find_closed(identity)
             assert "dialog closed and session ended" in page.evaluate("() => window.spoken")
-            print("MOCK local voice task cancel Find → REAL Notepad Find button native invocation and verified closure → MOCK local spoken result",flush=True)
+            print("MOCK local voice task cancel Find -> REAL Notepad Find button native invocation and verified closure -> MOCK local spoken result",flush=True)
         browser.close()
 finally:
     server.shutdown();server.server_close();thread.join()
