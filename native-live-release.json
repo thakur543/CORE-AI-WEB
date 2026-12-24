@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "entrypoint": "tools/core_live_native_launcher.py",
+  "files": [
+    "tools/core_live_native_launcher.py",
+    "tools/core_live_launcher.py",
+    "tools/core_live_overlay.py",
+    "tools/native_live_capture.py",
+    "tools/native_live_voice.py",
+    "tools/installed_apps.py",
+    "tools/native_notepad_adapter.py",
+    "tools/live_vision.py",
+    "tools/live_control.py",
+    "tools/desktop_observer.py",
+    "tools/window_actions.py"
+  ]
+}
