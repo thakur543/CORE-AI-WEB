@@ -1,6 +1,6 @@
 """Opt-in isolated visible local browser. No extension, existing profile, remote port, model actions."""
 from __future__ import annotations
-import ctypes, importlib, importlib.metadata, ipaddress, os, queue, re, socket, subprocess, sys, threading, time
+import ctypes, importlib, importlib.metadata, site, ipaddress, os, queue, re, socket, subprocess, sys, threading, time
 from urllib.parse import urlsplit
 PIN="1.51.0"
 SITES={"google":"https://www.google.com/","youtube":"https://www.youtube.com/","github":"https://github.com/","wikipedia":"https://www.wikipedia.org/"}
@@ -47,7 +47,8 @@ def consent(message):
     box=ctypes.WinDLL("user32").MessageBoxW
     return box(None,message,"CORE Live · dedicated browser",0x4|0x100|0x40000|0x40)==6
 def ensure_dependency(approve,cancel):
-    try:return importlib.metadata.version("playwright")==PIN
+    try:
+        if importlib.metadata.version("playwright")==PIN:return True
     except importlib.metadata.PackageNotFoundError:pass
     if cancel.is_set() or not approve("Install free, pinned Playwright "+PIN+" once for CORE Live browser commands? Uses installed Chrome/Edge; no browser download, extension or existing profile."):return False
     if cancel.is_set():return False
@@ -58,6 +59,7 @@ def ensure_dependency(approve,cancel):
             p.terminate();return False
     if p.returncode:return False
     importlib.invalidate_caches()
+    if site.ENABLE_USER_SITE:site.addsitedir(site.getusersitepackages())
     return importlib.metadata.version("playwright")==PIN
 # Fixed inspection code; never evaluate dictated text or webpage/model instructions.
 INSPECT="""e=>{const r=e.getBoundingClientRect(),form=e.closest('form'),meta=[e.tagName,e.type,e.name,e.id,e.getAttribute('autocomplete'),e.getAttribute('aria-label'),e.getAttribute('title'),e.getAttribute('placeholder'),e.getAttribute('href'),e.getAttribute('role')].filter(Boolean).join(' ');return {meta,tag:e.tagName,type:e.type||'',form:!!form,empty:'value'in e?e.value==='':false,readOnly:!!e.readOnly,visible:!!(r.width&&r.height&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))),rect:[r.x,r.y,r.width,r.height],expanded:e.getAttribute('aria-expanded'),editable:e.isContentEditable}}"""
@@ -82,7 +84,7 @@ class Browser:
     def checked(self,c):
         if not self.live(c):raise Rejected("Stopped")
     def loop(self):
-        self.pw=self.browser=self.context=self.page=None
+        self.pw=self.browser=self.context=self.page=None;self.current_cancel=None
         try:
             while not self.closed.is_set():
                 job=self.requests.get()
@@ -109,7 +111,7 @@ class Browser:
         from playwright.sync_api import sync_playwright
         self.pw=sync_playwright().start()
         for channel in ([self.channel] if self.channel else ["chrome","msedge"]):
-            try:self.browser=self.pw.chromium.launch(channel=channel,headless=self.headless,timeout=15000);break
+            try:self.browser=self.pw.chromium.launch(channel=channel,headless=self.headless,chromium_sandbox=True,timeout=15000);break
             except Exception:continue
         if not self.browser:raise Rejected("Installed Chrome or Edge not available")
         self.context=self.browser.new_context(accept_downloads=False)
@@ -117,6 +119,7 @@ class Browser:
         def route(r):
             # Gate all document navigations (including redirects) against public URL/DNS.
             try:
+                if self.closed.is_set() or (self.current_cancel is not None and self.current_cancel.is_set()):r.abort();return
                 if r.request.resource_type=="document" and not self.validator(r.request.url):r.abort();return
                 r.continue_()
             except Exception:
@@ -130,7 +133,8 @@ class Browser:
         if not self.validator(self.page.url) or DENY.search(urlsplit(self.page.url).path):raise Rejected("Restricted or sensitive page; manual only")
         return self.page
     def action(self,cmd,c):
-        kind,label,literal=cmd
+        kind,label,literal=cmd;self.current_cancel=c
+        if self.context is None and kind not in ('open','new','invalid'):raise Rejected('Say Open browser or a public website first')
         if kind=="invalid":raise Rejected("Use an exact public website address")
         if kind=="open" and not self.validator(label):raise Rejected("Public website DNS/address required")
         fresh=self.context is None;self.start(c);self.checked(c)
