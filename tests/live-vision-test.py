@@ -24,7 +24,7 @@ class VisionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d);(p/"runtime").mkdir();f=p/"runtime"/"file";f.write_bytes(b"ok")
             (p/"runtime-manifest.json").write_text(json.dumps({"release":v.RUNTIME_RELEASE,"files":{"file":v.sha256(f)}}))
-            self.assertEqual(v.verify_runtime(p),p/"runtime")
+            self.assertEqual(v.verify_runtime(p),(p/"runtime").resolve())
             f.write_bytes(b"tamper")
             with self.assertRaises(ValueError):v.verify_runtime(p)
     def setUp(self):
