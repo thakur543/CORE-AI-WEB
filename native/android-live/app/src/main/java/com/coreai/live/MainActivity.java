@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
         permission.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         modelImport = new Button(this);modelImport.setAllCaps(false);modelImport.setText("Choose local Qwen model (3 GB)");modelImport.setOnClickListener(v->choose(71));
         projectorImport=new Button(this);projectorImport.setAllCaps(false);projectorImport.setText("Choose local vision projector");projectorImport.setOnClickListener(v->choose(72));
-        task=new EditText(this);task.setHint("Fixture task for Qwen (optional)");task.setSingleLine(true);task.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(180)});
+        task=new EditText(this);task.setContentDescription("CORE Live fixture task");task.setHint("Fixture task for Qwen (optional)");task.setSingleLine(true);task.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(180)});
         start = new Button(this);start.setAllCaps(false);start.setText("Start fixture session");
         start.setOnClickListener(v -> {
             LiveService live = LiveService.instance;
@@ -44,7 +44,7 @@ public final class MainActivity extends Activity {
     private void choose(int request){
         if(importing)return;
         if(LiveService.instance!=null)LiveService.instance.stopSession();
-        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("application/octet-stream");startActivityForResult(picker,request);
+        Intent picker=new Intent(Intent.ACTION_OPEN_DOCUMENT);picker.addCategory(Intent.CATEGORY_OPENABLE);picker.setType("*/*");startActivityForResult(picker,request);
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||(request!=71&&request!=72))return;

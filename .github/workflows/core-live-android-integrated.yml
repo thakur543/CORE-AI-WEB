@@ -61,13 +61,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install native/android-live/fixture/build/outputs/apk/debug/fixture-debug.apk
-            adb install native/android-live/app/build/outputs/apk/debug/app-debug.apk
+            gradle -p native/android-live :app:installDebug
             # Test-only same-UID model provisioning. Physical users import through Android's SAF picker.
             adb shell run-as com.coreai.live mkdir -p files/qwen
             adb shell -T "run-as com.coreai.live sh -c 'cat > files/qwen/model.gguf'" < model/model.gguf
             adb shell -T "run-as com.coreai.live sh -c 'cat > files/qwen/mmproj.gguf'" < model/mmproj.gguf
             adb shell run-as com.coreai.live sha256sum files/qwen/model.gguf files/qwen/mmproj.gguf
-            gradle -p native/android-live :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.live.ModelActionFlowTest || (adb logcat -d -s CORELocalPlanner:* AndroidRuntime:E; exit 1)
+            gradle -p native/android-live :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.live.ModelActionFlowTest || (adb logcat -d -s CORELocalPlanner:* AndroidRuntime:E; cat native/android-live/app/build/outputs/androidTest-results/connected/debug/*.xml || true; adb shell uiautomator dump /sdcard/window.xml && adb shell cat /sdcard/window.xml || true; exit 1)
       - name: Store instrumentation results
         if: always()
         uses: actions/upload-artifact@v4
