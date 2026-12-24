@@ -62,6 +62,7 @@ try:
         try:find.wait("visible",timeout=10)
         except Exception:
             print("SKIPPED real button invocation: native Notepad has no classic Find dialog.",flush=True)
+            print("Synthetic runner Notepad button inventory:",[(b.element_info.automation_id,b.element_info.name) for b in note.descendants(control_type="Button")],flush=True)
         else:
             page.locator("#arm").click();accept_and_focus(find.wrapper_object())
             expect(page.locator("#state")).to_contain_text("Armed: Notepad Find",timeout=15000)
