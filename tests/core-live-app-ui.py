@@ -39,8 +39,7 @@ try:
    if mobile:
     page.evaluate("() => { Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined}); window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined }")
     # Open the side navigation on the emulated phone.
-    if not page.locator('#coreLiveApp').is_visible():
-     page.locator('#navOpen').click()
+    page.locator('#navOpen').click()
    else:page.evaluate(desktop)
    page.locator('#coreLiveApp').click()
    page.locator('#coreLiveDialog').wait_for(state='visible')
