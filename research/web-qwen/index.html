@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://huggingface.co https://*.hf.co https://*.huggingface.co https://*.xethub.hf.co; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="./research.css"><title>CORE Live WebGPU vision research</title></head>
+<body><main><h1>CORE Live WebGPU vision research</h1>
+<p><strong>Research only.</strong> Qwen3.5-4B (ONNX) local inference on a compatible device. Not integrated into public CORE AI. No cloud task processing, Windows actions, or phone cross-app control.</p>
+<p>This requires a separate <strong>3.80 GB</strong> verified model download, compatible WebGPU hardware, available GPU memory and local browser storage. No model files download automatically. Device support and speed are not guaranteed.</p>
+<p id="status" role="status">Checking device only…</p>
+<button id="prepare" disabled>Download and verify local model (3.80 GB)</button>
+<button id="stop" disabled>Stop and clear session</button>
+<section id="session" hidden>
+<h2>Ask about one frame</h2>
+<button id="fixture">Use synthetic blue square</button>
+<label>Choose local image <input id="file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<button id="capture">Choose a screen and capture one still</button>
+<p>No recording; capture ends immediately after one still. Choose only a frame you are comfortable analyzing locally.</p>
+<canvas id="frame" width="0" height="0" hidden aria-label="Local selected image"></canvas>
+<label for="task">Task (max 500 characters)</label><textarea id="task" maxlength="500" rows="3">What color is the square? Answer in one word.</textarea>
+<button id="ask" disabled>Analyze locally with Qwen</button>
+<pre id="answer" role="status"></pre>
+</section></main><script type="module" src="./research.js"></script></body></html>
