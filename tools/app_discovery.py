@@ -50,7 +50,20 @@ class DiscoverNative(Native):
                 sid,_=self.security.GetTokenInformation(t,self.security.TokenIntegrityLevel)
                 level=sid.GetSubAuthority(sid.GetSubAuthorityCount()-1)
                 elevated=self.security.GetTokenInformation(t,self.security.TokenElevation)
-                if elevated or level>=0x3000:raise Rejected("Elevated or protected app; manual use only")
+                if level>=0x3000:raise Rejected("Elevated or protected app; manual use only")
+                # A genuinely restricted medium token can retain TokenElevation from
+                # its source token. Require a restricting SID list, no effective
+                # administrator membership and no enabled privileges except traverse.
+                # No normal elevated/admin token passes this condition.
+                if elevated:
+                    if not self.security.IsTokenRestricted(t):raise Rejected("Elevated or protected app; manual use only")
+                    imp=self.security.DuplicateToken(t,2)
+                    try:
+                        admins=self.security.ConvertStringSidToSid("S-1-5-32-544")
+                        if self.security.CheckTokenMembership(imp,admins):raise Rejected("Elevated or protected app; manual use only")
+                    finally:imp.Close()
+                    enabled={self.security.LookupPrivilegeName(None,luid) for luid,attrs in self.security.GetTokenInformation(t,self.security.TokenPrivileges) if attrs&2}
+                    if enabled-{"SeChangeNotifyPrivilege"}:raise Rejected("Elevated or protected app; manual use only")
             finally:t.Close()
             created=str(self.proc.GetProcessTimes(h)["CreationTime"])
             path=self.process_path(pid)
