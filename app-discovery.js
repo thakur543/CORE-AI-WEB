@@ -1,0 +1,20 @@
+"use strict";
+(()=>{const $=x=>document.getElementById(x);let caps=null,busy=false,epoch=0,pending=null;
+const local=location.protocol==="http:"&&location.hostname==="127.0.0.1"&&location.port==="39329";
+const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+function update(){for(const k of ["arm","refresh","guide","prepare","confirm"]){$(k).disabled=busy||!caps?.appDiscovery||(k==="guide"&&!caps?.vision)||(k==="prepare"&&!$("control").options.length);}}
+async function call(op,data={}){const res=await fetch("./live/discovery/"+op,{method:"POST",headers:{"Content-Type":"application/json","X-Core-Live-Token":caps.token},body:JSON.stringify({id:id(),checkpoint:caps.checkpoint,...data}),cache:"no-store"});const d=await res.json();if(!res.ok)throw Error(d.error||"Unavailable.");return d;}
+function render(d){if(d.app){$("active").hidden=false;$("state").textContent="Selected: "+d.app+" ("+d.expires_seconds+" seconds remaining)";$("catalog").replaceChildren();$("control").replaceChildren();for(const t of d.controls){const li=document.createElement("li");li.textContent=t.label+" ("+t.type+")"+(t.verb?" · can "+t.verb:" · guide only");li.dataset.target=t.id;$("catalog").append(li);if(t.verb){const o=new Option(t.verb+" "+t.label,t.id);o.dataset.verb=t.verb;$("control").add(o);}}}
+if(d.guidance){$("guidance").textContent=d.guidance.summary;for(const li of $("catalog").children)if(li.dataset.target===d.guidance.target){li.style.fontWeight="bold";li.style.color="#8ed3ff";}}
+if(d.proposal){pending=d.proposal;$("detail").textContent=d.verb+" → "+d.target;$("proposal").hidden=false;}
+if(d.status==="completed"){$("result").textContent=d.detail;if(!d.app)$("active").hidden=true;}
+else if(d.status==="armed"||d.status==="observed")$("result").textContent="Visible controls observed. Guidance and actions require separate requests.";
+else if(d.status==="guidance")$("result").textContent="Read-only guidance. No execution.";
+}
+async function run(op,data={}){if(busy||!caps?.appDiscovery)return;const n=++epoch;busy=true;pending=null;$("proposal").hidden=true;$("guidance").textContent="";$("result").textContent=op==="arm"||op==="confirm"?"Approve native prompt, then refocus the selected app.":op==="guide"?"Qwen is working locally…":"Checking selected controls…";update();try{const d=await call(op,data);if(n===epoch)render(d);}catch(e){if(n===epoch)$("result").textContent=e.message;}finally{if(n===epoch){busy=false;update();}}}
+$("arm").onclick=()=>run("arm");$("refresh").onclick=()=>run("refresh");$("guide").onclick=()=>run("guide",{task:$("task").value});$("prepare").onclick=()=>{const o=$("control").selectedOptions[0];if(o)run("prepare",{target:o.value,verb:o.dataset.verb});};$("confirm").onclick=()=>{if(pending)run("confirm",{proposal:pending});};
+async function stop(){epoch++;busy=false;pending=null;$("active").hidden=true;$("proposal").hidden=true;$("catalog").replaceChildren();$("control").replaceChildren();$("guidance").textContent="";$("task").value="";$("detail").textContent="";$("state").textContent="Disarmed.";update();if(caps?.appDiscovery){try{await call("stop");$("result").textContent="Stopped. Choose No if a native prompt remains. Completed actions cannot be undone.";}catch{$("result").textContent="Stop not confirmed; choose No in native prompt.";}}}
+$("stop").onclick=stop;$("discard").onclick=stop;
+window.addEventListener("pagehide",()=>{if(caps?.appDiscovery)fetch("./live/discovery/stop",{method:"POST",headers:{"Content-Type":"application/json","X-Core-Live-Token":caps.token},body:JSON.stringify({id:id(),checkpoint:caps.checkpoint}),keepalive:true}).catch(()=>{});});
+(async()=>{if(!local){$("state").textContent="Unavailable on hosted app. Start the Windows discovery launcher.";return;}try{const r=await fetch("./live/capabilities",{headers:{"X-Core-Live":"1"},cache:"no-store"});caps=r.ok?await r.json():null;$("state").textContent=caps?.appDiscovery?"Ready. Select one window.":"Discovery disabled. Use the optional Windows discovery launcher.";}catch{$("state").textContent="Local service unavailable.";}update();})();
+})();
