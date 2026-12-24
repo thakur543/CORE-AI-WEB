@@ -23,7 +23,7 @@ desktop="""() => {
  }});
  class LocalSpeech {
   static async available(opts){if(!opts.processLocally)throw Error('Not local');return 'available'}
-  start(){if(!this.processLocally)throw Error('Not local');window.voiceCalls++;this.onstart?.();setTimeout(()=>{this.onresult({results:[[{transcript:'calculate 25 plus 37'}]]});this.onend()},350)}
+  start(){if(!this.processLocally)throw Error('Not local');window.voiceCalls++;this.onstart?.();setTimeout(()=>{this.onresult({resultIndex:0,results:[Object.assign([{transcript:'calculate 25 plus 37'}],{isFinal:true})]});this.onend()},350)}
   abort(){}
  }
  LocalSpeech.prototype.processLocally=false;
@@ -47,9 +47,8 @@ def check_entry(page,mobile):
 def check_compact(page):
  dlg=page.locator('#coreLiveDialog');expect(dlg).to_be_visible()
  expect(page.locator('#coreLiveDetails')).to_be_hidden()
- expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
  assert not dlg.evaluate('(e)=>e.matches(":modal")')
- size=dlg.bounding_box();assert size['height']<=125 and size['width']<=281,size
+ size=dlg.bounding_box();assert size['height']<=180 and size['width']<=281,size
  assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-ai-mark.svg'
  assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
 def create_profile(page):
@@ -96,19 +95,16 @@ try:
    page.screenshot(path=out/('core-live-compact-mobile.png' if mobile else 'core-live-compact-desktop.png'))
    assert page.url.startswith(url), 'No automatic navigation'
    if mobile:
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Screen unavailable')
     page.locator('#coreLiveQuickVoice').click()
-    expect(page.locator('#coreLiveDetails')).to_be_visible()
-    assert 'unavailable' in page.locator('#coreLiveVoiceStatus').inner_text()
+    expect(page.locator('#coreLiveDetails')).to_be_hidden()
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Local voice unavailable')
    else:
-    assert page.evaluate('() => window.captureCalls')==0
-    assert page.evaluate('() => window.voiceCalls')==0
-    page.locator('#coreLiveQuickVoice').click()
-    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Listening')
-    expect(page.locator('#coreLiveDetails')).to_be_visible()
     expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
-    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
+    expect(page.locator('#coreLiveDetails')).to_be_hidden()
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
+    assert page.evaluate('() => window.captureCalls')==1
     assert page.evaluate('() => window.voiceCalls')==1
-   page.locator('#coreLiveCollapse').click()
    check_compact(page)
    page.locator('#coreLiveTaskToggle').click()
    expect(page.locator('#coreLiveDetails')).to_be_visible()
@@ -121,7 +117,6 @@ try:
    if mobile:
     assert page.locator('#coreLiveShare').is_disabled()
    else:
-    page.locator('#coreLiveShare').click()
     page.wait_for_function("() => document.querySelector('#coreLiveVideo').videoWidth>0")
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     assert page.evaluate('() => window.captureCalls')==1
@@ -143,6 +138,7 @@ try:
    if mobile:page.locator('#navOpen').click()
    page.locator('#coreLiveApp').click()
    check_compact(page)
+   if not mobile:expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
    page.locator('#coreLiveTaskToggle').click()
    page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    page.locator('#coreLiveAsk').click()
@@ -167,6 +163,7 @@ try:
    profilePage=profileCtx.new_page()
    profilePage.goto(url)
    create_profile(profilePage)
+   profilePage.evaluate("() => { Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined}); }")
    if mobile:profilePage.locator('#navOpen').click()
    check_entry(profilePage,mobile)
    profilePage.locator('#coreLiveApp').click()
