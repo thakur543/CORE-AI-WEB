@@ -19,7 +19,7 @@ public final class FixtureActionService extends AccessibilityService {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private AppCatalog catalog; private AppCatalog.Candidate selected;
     private long deadline;private int generation;private boolean entered;
-    private WindowManager wm;private LinearLayout panel;private TextView message;private Button approve;
+    private WindowManager wm;private LinearLayout panel,approvalSlot;private TextView message;private Button approve;
     private Proposal pending;
     private record Snapshot(int window,String open,String note,String status,Rect opens,Rect notes){}
     private record Proposal(Snapshot state,boolean type,long expires,int epoch){}
@@ -45,9 +45,23 @@ public final class FixtureActionService extends AccessibilityService {
     void stopNow(){
         selected=null;entered=false;generation++;clear();
         if(panel!=null&&wm!=null)try{wm.removeViewImmediate(panel);}catch(RuntimeException ignored){}
-        panel=null;message=null;approve=null;
+        panel=null;message=null;approve=null;approvalSlot=null;
     }
-    private void clear(){pending=null;if(approve!=null)approve.setEnabled(false);}
+    private void clear(){pending=null;setApproval("No pending fixture action",false);}
+    private void publish(String text){
+        if(panel==null||message==null)return;
+        int index=panel.indexOfChild(message);
+        if(index<0)return;
+        // New visible accessibility node prevents stale overlay status caches after proposal changes.
+        panel.removeView(message);TextView next=new TextView(this);next.setTextColor(Color.BLACK);next.setText(text);
+        panel.addView(next,index);message=next;next.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    }
+    private void setApproval(String label,boolean enabled){
+        if(approvalSlot==null)return;
+        approvalSlot.removeAllViews();approve=button(label,()->execute());approve.setEnabled(enabled);
+        approvalSlot.addView(approve,new LinearLayout.LayoutParams(-1,-2));
+        approve.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+    }
     private String rootBlock="NONE";
     private AccessibilityNodeInfo selectedRoot(){
         if(selected==null||SystemClock.elapsedRealtime()>=deadline){rootBlock="SESSION_ENDED";return null;}
@@ -88,11 +102,12 @@ public final class FixtureActionService extends AccessibilityService {
         TextView identity=new TextView(this);identity.setText(selected.label+"\n"+selected.packageName);identity.setTextColor(Color.BLACK);
         message=new TextView(this);message.setTextColor(Color.BLACK);message.setText("Choose one exact approved fixture task; no AI model.");
         LinearLayout row=new LinearLayout(this);row.addView(button("Review tap Open demo",()->propose(false)),new LinearLayout.LayoutParams(0,-2,1f));row.addView(button("Review fill sample note",()->propose(true)),new LinearLayout.LayoutParams(0,-2,1f));
+        approvalSlot=new LinearLayout(this);approvalSlot.setOrientation(LinearLayout.VERTICAL);
         LinearLayout controls=new LinearLayout(this);
-        approve=button("Approve fixture action",()->execute());approve.setEnabled(false);controls.addView(approve);
-        controls.addView(button("Reject",()->{clear();message.setText("Rejected. No action taken.");}));
+        setApproval("No pending fixture action",false);
+        controls.addView(button("Reject",()->{clear();publish("Rejected. No action taken.");}));
         controls.addView(button("Stop",()->stopNow()));
-        for(View v:new View[]{title,identity,message,row,controls})panel.addView(v);
+        for(View v:new View[]{title,identity,message,row,approvalSlot,controls})panel.addView(v);
         WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,-2,WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
           WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
         p.gravity=Gravity.BOTTOM;try{wm.addView(panel,p);}catch(RuntimeException e){stopNow();}
@@ -120,16 +135,16 @@ public final class FixtureActionService extends AccessibilityService {
         }finally{if(open!=null)open.recycle();if(note!=null)note.recycle();if(status!=null)status.recycle();root.recycle();}
     }
     private void propose(boolean type){
-        clear();Snapshot now=snapshot();if(now==null){if(active()&&message!=null)message.setText("Fixture controls unavailable. No action taken.");else stopNow();return;}
+        clear();Snapshot now=snapshot();if(now==null){if(active()&&message!=null)publish("Fixture controls unavailable. No action taken.");else stopNow();return;}
         pending=new Proposal(now,type,SystemClock.elapsedRealtime()+30000,generation);
-        approve.setEnabled(true);
-        message.setText(type?"Replace visible note with '"+SAMPLE+"'.":"Tap the visible Open demo button.");
-        Proposal captured=pending;handler.postDelayed(()->{if(pending==captured){clear();if(message!=null)message.setText("Proposal expired. Review again.");}},30000);
+        setApproval(type?"Approve replace note: "+SAMPLE:"Approve tap Open demo",true);
+        publish(type?"Replace visible note with '"+SAMPLE+"'.":"Tap the visible Open demo button.");
+        Proposal captured=pending;handler.postDelayed(()->{if(pending==captured){clear();if(message!=null)publish("Proposal expired. Review again.");}},30000);
     }
     private void execute(){
         Proposal proposal=pending;clear();
         if(proposal==null||proposal.epoch()!=generation||SystemClock.elapsedRealtime()>=proposal.expires()||!proposal.state().equals(snapshot())){
-            if(message!=null)message.setText("Screen changed or proposal expired. No action taken.");return;
+            if(message!=null)publish("Screen changed or proposal expired. No action taken.");return;
         }
         AccessibilityNodeInfo root=selectedRoot(),n=null;if(root==null){stopNow();return;}
         boolean done=false;
@@ -144,13 +159,13 @@ public final class FixtureActionService extends AccessibilityService {
                 done=n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             }
         }finally{if(n!=null)n.recycle();root.recycle();}
-        if(!done){message.setText("Android refused action. No further action.");return;}
-        message.setText("Checking updated fixture...");
+        if(!done){publish("Android refused action. No further action.");return;}
+        publish("Checking updated fixture...");
         int epoch=generation;handler.postDelayed(()->{
             if(epoch!=generation||selected==null)return;
             Snapshot fresh=snapshot();
             boolean verified=fresh!=null&&fresh.window()==proposal.state().window()&&(proposal.type()?SAMPLE.equals(fresh.note()):"Demo opened successfully".equals(fresh.status()));
-            message.setText(verified?"Verified fixture result. Review another task.":"Result not verified. Inspect manually.");
+            publish(verified?"Verified fixture result. Review another task.":"Result not verified. Inspect manually.");
         },500);
     }
 }

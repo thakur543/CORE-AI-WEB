@@ -52,17 +52,17 @@ public class FixtureActionFlowTest {
         assertNotNull("Task field missing",task);task.setText("Open "+label);click("Review installed app");
         click("Approve open + fixture tasks");
         check(title);check("CORE Live active — FIXTURE ONLY");check("Demo not opened");
-        click("Review tap Open demo");check("Tap the visible Open demo button.");
+        click("Review tap Open demo");check("Tap the visible Open demo button.");check("Approve tap Open demo");
         click("Reject");check("Rejected. No action taken.");check("Demo not opened");
         if(stale){
             click("Review tap Open demo");
             UiObject2 note=dev.wait(Until.findObject(By.res(pkg,"fixture_note")),10000);assertNotNull(note);note.setText("Changed by test user");
-            click("Approve fixture action");check("Screen changed or proposal expired. No action taken.");check("Demo not opened");
+            click("Approve tap Open demo");check("Screen changed or proposal expired. No action taken.");check("Demo not opened");
         }
-        click("Review tap Open demo");click("Approve fixture action");
+        click("Review tap Open demo");click("Approve tap Open demo");
         check("Demo opened successfully");check("Verified fixture result. Review another task.");
-        click("Review fill sample note");check("Replace visible note with 'CORE Live harmless sample'.");click("Approve fixture action");
-        check("CORE Live harmless sample");check("Verified fixture result. Review another task.");
+        click("Review fill sample note");check("Replace visible note with 'CORE Live harmless sample'.");click("Approve replace note: CORE Live harmless sample");
+        check("CORE Live harmless sample")");check("Verified fixture result. Review another task.");
         click("Stop");assertTrue(dev.wait(Until.gone(By.text("CORE Live active — FIXTURE ONLY")),5000));
         reopen();
     }
