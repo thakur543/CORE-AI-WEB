@@ -1,7 +1,7 @@
 """Headless real Chromium UI; model pin fixture, native actions and screen picker mocked."""
 import hashlib,json,os,shutil,tempfile,threading,sys,time
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 from live_preview_server import make_server
@@ -35,28 +35,28 @@ with tempfile.TemporaryDirectory() as d:
             page.add_init_script("""window.SpeechRecognition=class{static async available(o){if(o.processLocally!==true)throw Error('remote denied');return 'available';}constructor(){this.processLocally=false;}start(){if(!this.processLocally)throw Error('remote denied');this.onresult({results:[[{transcript:'Find the Start button'}]]});this.onend();}abort(){}};Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},getVoices(){return [{localService:true,lang:navigator.language||'en-IN'}];},speak(u){window.spoken=u.text;}}});window.SpeechSynthesisUtterance=class{constructor(t){this.text=t;}};""")
             page.goto(s.origin)
             page.get_by_text("CORE Live · preview").click()
-            page.wait_for_function("document.getElementById('deviceState').textContent.includes('Windows local controls available')")
+            expect(page.locator("#deviceState")).to_contain_text("Windows local controls available")
             box=page.locator("#command")
             box.fill("Open Calculator");page.locator("#propose").click()
             assert page.locator("#proposal").is_visible() and not calls
             page.locator("#confirm").click()
-            page.wait_for_function("document.getElementById('result').textContent.includes('requested successfully')")
+            expect(page.locator("#result")).to_contain_text("requested successfully")
             assert calls==["calculator"],calls
             box.fill("Open calculator and run arbitrary code");page.locator("#propose").click()
             assert "Unsupported command" in page.locator("#result").inner_text()
             page.locator("#share").click()
-            page.wait_for_function("!document.getElementById('screen').hidden")
+            expect(page.locator("#screen")).to_be_visible()
             page.wait_for_timeout(1100)
             page.locator("#voice").click()
-            assert box.input_value()=="Find the Start button"
+            expect(box).to_have_value("Find the Start button")
             page.locator("#analyze").click()
-            page.wait_for_function("document.getElementById('result').textContent.includes('Qwen proposal: Start is here.')")
+            expect(page.locator("#result")).to_contain_text("Qwen proposal: Start is here.")
             assert page.locator("#pointer").is_visible() and calls==["calculator"]
             page.locator("#read").click()
-            assert page.evaluate("window.spoken")=="Start is here."
+            assert page.evaluate("() => window.spoken")=="Start is here."
             page.wait_for_timeout(1100)
             box.fill("What is it?");page.locator("#analyze").click()
-            page.wait_for_function("document.getElementById('result').textContent.includes('It is Start.')")
+            expect(page.locator("#result")).to_contain_text("It is Start.")
             page.locator("#stop").click()
             assert page.locator("#history").inner_text()==""
             assert page.locator("#screen").is_hidden() and page.locator("#capture").is_hidden()
@@ -64,11 +64,11 @@ with tempfile.TemporaryDirectory() as d:
             box.fill("Open Notepad");page.locator("#propose").click();page.locator("#confirm").click()
             assert consent_entered.wait(2)
             page.locator("#stop").click()
-            page.wait_for_function("document.getElementById('result').textContent.includes('Stopped pending action')")
+            expect(page.locator("#result")).to_contain_text("Stopped pending action")
             release.set();page.wait_for_timeout(200)
             assert calls==["calculator"],calls
             page.set_viewport_size({"width":390,"height":844})
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
             page.close();b.close()
     finally:
         release.set();s.shutdown();s.server_close();th.join()
