@@ -171,7 +171,7 @@
       return;
     }
     if(/^(?:open|launch|start|click|type|write|control|run|close)\b/i.test(transcript)){
-      showNotice('Use an exact public website address. Other device tasks require the Windows companion.',{companion:true});
+      showNotice('Say Open plus a public website address.',{companion:true});
     }else{
       showNotice('Task heard. Tap Task to review or ask CORE-LM for text.');
     }

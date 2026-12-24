@@ -119,7 +119,7 @@ try:
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('Screen unavailable')
     assert page.evaluate('() => window.calls.voice')==0
     page.locator('#coreLiveQuickVoice').click()
-    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Other device tasks require the Windows companion')
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('public website address')
     expect(page.locator('#coreLiveCompanionFallback')).to_be_visible()
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
     assert page.evaluate('() => window.calls.popup')==0 and seen==[]
@@ -151,7 +151,7 @@ try:
     print('PASS actual destination once',spoken,expected_url,flush=True)
    else:
     page.locator('#coreLiveQuickVoice').click()
-    expect(page.locator('#coreLiveActionMessage')).to_contain_text('exact public website address')
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('public website address')
     assert page.evaluate('()=>calls.popup')==0
     assert len(ctx.pages)==1
     compact(page);print('PASS rejected ambiguous/local/unsafe/unsupported command',spoken,flush=True)
