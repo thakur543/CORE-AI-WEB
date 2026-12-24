@@ -224,13 +224,12 @@ public final class SessionService extends Service {
         if(!active){stopSelf();return;}
         active=false;token=null;transcript=null;micEnabled=false;stopSpeech();clearProjection();handler.removeCallbacksAndMessages(null);
         lastEndReason=reason;
-        if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }
     @Override public void onTaskRemoved(Intent rootIntent){super.onTaskRemoved(rootIntent);/* no restart; current visible service may finish its bounded session */}
     @Override public android.os.IBinder onBind(Intent i){return null;}
     @Override public void onDestroy(){
-        if(active){active=false;lastEndReason="Android ended CORE Live session.";if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();}
+        if(active){active=false;lastEndReason="Android ended CORE Live session.";}
         transcript=null;micEnabled=false;stopSpeech();clearProjection();handler.removeCallbacksAndMessages(null);
         if(registered)try{unregisterReceiver(locked);}catch(IllegalArgumentException ignored){}
         if(instance==this)instance=null;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();

@@ -25,9 +25,41 @@ jobs:
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build Android launcher and two real fixtures
         run: gradle -p native/android-launcher :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :fixtureOne:assembleDebug :fixtureTwo:assembleDebug
-      - name: Verify narrow app permissions
+      - name: Audit actual launcher manifest, permission allowlist and DEX
         run: |
-          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions native/android-launcher/app/build/outputs/apk/debug/app-debug.apk | grep -E 'android.permission.(INTERNET|QUERY_ALL_PACKAGES|WRITE_SECURE_SETTINGS)'
+          set -euo pipefail
+          APK=native/android-launcher/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p android-audit
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | tee android-audit/APK-permissions.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | tee android-audit/APK-manifest.txt
+          python3 - "$APK" <<'PY'
+          import re, sys, zipfile
+          from pathlib import Path
+          expected = {"android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS",
+                      "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+                      "android.permission.FOREGROUND_SERVICE_MICROPHONE", "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"}
+          permissions = set(re.findall(r"uses-permission: name='([^']+)'", Path("android-audit/APK-permissions.txt").read_text()))
+          assert permissions == expected, (permissions, expected)
+          manifest = Path("android-audit/APK-manifest.txt").read_text()
+          assert len(re.findall(r"E: service\s",manifest)) == 1
+          assert ".SessionService" in manifest and "BIND_ACCESSIBILITY_SERVICE" not in manifest
+          assert "E: receiver " not in manifest and "E: provider " not in manifest
+          banned = [b"FixtureActionService", b"AccessibilityService", b"AccessibilityNodeInfo", b"AccessibilityWindowInfo",
+                    b"android/view/accessibility", b"android/accessibilityservice", b"performAction", b"dispatchGesture",
+                    b"TYPE_ACCESSIBILITY_OVERLAY", b"ACTION_ACCESSIBILITY_SETTINGS", b"BIND_ACCESSIBILITY_SERVICE",
+                    b"fixture_service_description", b"Approve open + fixture tasks", b"Open Android fixture permissions",
+                    b"Review tap Open demo", b"Review fill sample note"]
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              dex = [n for n in archive.namelist() if re.fullmatch(r"classes\d*\.dex", n)]
+              assert dex, "No DEX files"
+              assert not any("fixture_service" in n for n in archive.namelist())
+              for name in dex:
+                  data = archive.read(name)
+                  hits = [x.decode() for x in banned if x in data]
+                  assert not hits, (name, hits)
+          print("PASS exact permission allowlist, single service manifest, zero forbidden accessibility/tap/type DEX strings")
+          PY
+          ! grep -R -E 'FixtureActionService|BIND_ACCESSIBILITY_SERVICE|android\.accessibilityservice|ACTION_ACCESSIBILITY_SETTINGS|AccessibilityNodeInfo|dispatchGesture|TYPE_ACCESSIBILITY_OVERLAY' native/android-launcher/app/src/main
       - name: Enable emulator KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -45,29 +77,26 @@ jobs:
           script: |
             adb install native/android-launcher/fixtureOne/build/outputs/apk/debug/fixtureOne-debug.apk
             adb install native/android-launcher/fixtureTwo/build/outputs/apk/debug/fixtureTwo-debug.apk
+            gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.SecuritySurfaceTest || (adb logcat -d -s CORELeastPrivilege:* AndroidRuntime:E; cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
             gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.ForegroundSessionTest || (adb logcat -d -s COREForegroundTest:* AndroidRuntime:E; cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
             gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.MediaProjectionTest || (adb logcat -d -s COREProjectionTest:* COREProjection:* AndroidRuntime:E; cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
             gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.LaunchFlowTest || (cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
-            gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.FixtureActionFlowTest || (adb logcat -d -s COREFixtureAction:* AndroidRuntime:E; cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
-      - name: Verify developer APK signing, permissions and checksum
+      - name: Record security-review candidate signing and checksum
         run: |
           set -euo pipefail
           APK=native/android-launcher/app/build/outputs/apk/debug/app-debug.apk
-          mkdir -p android-developer-test
-          cp "$APK" android-developer-test/CORE-Live-Android-developer-test.apk
-          cd android-developer-test
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs CORE-Live-Android-developer-test.apk | tee APK-signature.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CORE-Live-Android-developer-test.apk | tee APK-badging.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions CORE-Live-Android-developer-test.apk | tee APK-permissions.txt
-          ! grep -E 'android.permission.(INTERNET|QUERY_ALL_PACKAGES|WRITE_SECURE_SETTINGS)' APK-permissions.txt
-          sha256sum CORE-Live-Android-developer-test.apk | tee SHA256SUMS.txt
-          stat -c '%s bytes' CORE-Live-Android-developer-test.apk | tee SIZE.txt
+          cp "$APK" android-audit/CORE-Live-Android-security-review-candidate.apk
+          cd android-audit
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs CORE-Live-Android-security-review-candidate.apk | tee APK-signature.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CORE-Live-Android-security-review-candidate.apk | tee APK-badging.txt
+          sha256sum CORE-Live-Android-security-review-candidate.apk | tee SHA256SUMS.txt
+          stat -c '%s bytes' CORE-Live-Android-security-review-candidate.apk | tee SIZE.txt
           git -C .. rev-parse HEAD > SOURCE_COMMIT.txt
-          printf '%s\n' 'Developer-test debug APK only. No Play Store approval, production signature or automatic updates. Install only through Android normal supported installation flow; do not defeat security warnings or restrictions.' > INSTALL-CAUTION.txt
+          printf '%s\n' 'SECURITY REVIEW CANDIDATE ONLY. Not an installation release. Previous fixture-enabled APK is retired. Do not install or distribute pending official review. Keep Play Protect enabled.' > REVIEW-ONLY.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: CORE-Live-Android-developer-test
-          path: android-developer-test/
+          name: CORE-Live-Android-security-review-candidate
+          path: android-audit/
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
