@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import action_preview_server as base
 import live_control
+import live_vision
 from desktop_observer import observe_once
 
 LIVE_ASSETS = {"/live-control.html":"text/html", "/live-control.js":"application/javascript", "/live-control.css":"text/css"}
@@ -18,7 +19,8 @@ class Handler(base.PreviewHandler):
             if not self.valid_host() or self.headers.get("X-Core-Live") != "1" or self.headers.get("Origin") not in (None,self.server.origin):
                 return self.response(403, {"error":"Same-origin requests only"})
             return self.response(200, {"schema":"core-live/1","enabled":self.server.live_enabled,
-                "token":self.server.live_token if self.server.live_enabled else None,
+                "vision":self.server.vision is not None,
+                "token":self.server.live_token if self.server.live_enabled or self.server.vision is not None else None,
                 "checkpoint":self.server.checkpoint})
         if path in LIVE_ASSETS or path in ("/","/index.html"):
             if not self.valid_host():
@@ -37,13 +39,13 @@ class Handler(base.PreviewHandler):
             return self.response(200,html.encode(),"text/html; charset=utf-8")
         return super().do_GET()
 
-    def live_body(self):
-        if not self.permitted_origin() or not self.server.live_enabled or not hmac.compare_digest(self.headers.get("X-Core-Live-Token",""),self.server.live_token):
+    def live_body(self, limit=512):
+        if not self.permitted_origin() or not (self.server.live_enabled or self.server.vision is not None) or not hmac.compare_digest(self.headers.get("X-Core-Live-Token",""),self.server.live_token):
             self.response(403,{"error":"Enabled local session required"});return None
         if self.headers.get_content_type() != "application/json" or self.headers.get("Transfer-Encoding"):
             self.response(415,{"error":"JSON only"});return None
         sizes=self.headers.get_all("Content-Length",[])
-        if len(sizes)!=1 or not sizes[0].isdigit() or not 1<=int(sizes[0])<=512:
+        if len(sizes)!=1 or not sizes[0].isdigit() or not 1<=int(sizes[0])<=limit:
             self.response(413,{"error":"Invalid size"});return None
         try:
             b=json.loads(self.rfile.read(int(sizes[0])))
@@ -54,9 +56,9 @@ class Handler(base.PreviewHandler):
         return b
 
     def do_POST(self):
-        if self.path not in ("/live/execute","/live/stop"):
+        if self.path not in ("/live/execute","/live/stop","/live/vision"):
             return super().do_POST()
-        body=self.live_body()
+        body=self.live_body(2_701_000 if self.path=="/live/vision" else 512)
         if body is None:return
         job=body["id"]
         if self.path=="/live/stop":
@@ -67,8 +69,16 @@ class Handler(base.PreviewHandler):
                 if len(self.server.cancelled)>256:
                     self.server.live_enabled=False
                 entry=self.server.active
-                if entry and entry[0]==job:entry[1].set()
+                cancel_model=False
+                if entry and entry[0]==job:
+                    entry[1].set()
+                    cancel_model=entry[2]=="vision"
+            if cancel_model and self.server.vision is not None:self.server.vision.stop()
             return self.response(200,{"status":"stopped"})
+        if self.path=="/live/vision":
+            if self.server.vision is None:return self.response(403,{"error":"Qwen model not configured"})
+            return self.analyze(body)
+        if not self.server.live_enabled:return self.response(403,{"error":"Windows native actions disabled"})
         cmd=body.get("command")
         if set(body)!={"id","checkpoint","command"} or not isinstance(cmd,str) or cmd not in COMMANDS:
             return self.response(400,{"error":"Only explicit built-in commands are supported"})
@@ -81,7 +91,7 @@ class Handler(base.PreviewHandler):
                 return self.response(403,{"error":"Restart local session to continue"})
             if self.server.active:return self.response(409,{"error":"Another action is pending"})
             if time.monotonic()-self.server.last_live < 1:return self.response(429,{"error":"Wait before another action"})
-            self.server.last_live=time.monotonic(); self.server.active=(job,flag);self.server.consumed.add(job)
+            self.server.last_live=time.monotonic(); self.server.active=(job,flag,"native");self.server.consumed.add(job)
         status={"status":"unavailable","command":cmd}
         try:
             if cmd=="observe":
@@ -102,7 +112,32 @@ class Handler(base.PreviewHandler):
             with self.server.live_lock:self.server.active=None
         return self.response(200,status)
 
-def make_server(root, port=39329, allow=False, available=None, consent=None, launch=None, observer=None):
+    def analyze(self, body):
+        job=body["id"]
+        if set(body)!={"id","checkpoint","task","frame"}:
+            return self.response(400,{"error":"Exactly one task and shared frame required"})
+        try:live_vision.build_payload(body["task"],body["frame"])
+        except ValueError:return self.response(400,{"error":"Invalid task or frame"})
+        flag=threading.Event()
+        with self.server.live_lock:
+            if job in self.server.cancelled or job in self.server.consumed:return self.response(409,{"error":"Action stopped or already used"})
+            if self.server.active:return self.response(409,{"error":"Another action is pending"})
+            if len(self.server.consumed)>=256 or len(self.server.cancelled)>256:return self.response(403,{"error":"Restart local session"})
+            if time.monotonic()-self.server.last_live<1:return self.response(429,{"error":"Wait before another action"})
+            self.server.active=(job,flag,"vision");self.server.last_live=time.monotonic();self.server.consumed.add(job)
+        result={"status":"unavailable"}
+        try:
+            proposal=live_vision.validate_reply(self.server.vision.propose(body["task"],body["frame"],flag))
+            if not flag.is_set():result={"status":"proposal","brain":"Qwen3.5-4B (local)","proposal":proposal}
+        except (OSError,ValueError,TypeError,AttributeError):
+            pass
+        finally:
+            with self.server.live_lock:
+                if flag.is_set():result={"status":"stopped"}
+                self.server.active=None
+        return self.response(200,result)
+
+def make_server(root, port=39329, allow=False, available=None, consent=None, launch=None, observer=None, vision=None):
     # Reuse original pinned-package validation; pass no allow flag for old preview endpoint.
     root=Path(root).resolve()
     meta=json.loads((root/"evidence/action-training-v2.json").read_text("utf8"))
@@ -114,7 +149,7 @@ def make_server(root, port=39329, allow=False, available=None, consent=None, lau
     server.enabled=False;server.token=secrets.token_urlsafe(32);server.checkpoint=expected
     server.action_lock=threading.Lock();server.last_action=0;server.observer=observe_once
     server.live_enabled=bool(allow and (live_control.available() if available is None else available))
-    server.live_token=secrets.token_urlsafe(32);server.live_lock=threading.Lock()
+    server.vision=vision;server.live_token=secrets.token_urlsafe(32);server.live_lock=threading.Lock()
     server.active=None;server.cancelled=set();server.consumed=set();server.last_live=0
     server.live_consent=consent or live_control.ask_launch;server.live_launch=launch or live_control.launch_builtin
     server.live_observer=observer or live_control.observe_cancellable
@@ -123,13 +158,21 @@ def make_server(root, port=39329, allow=False, available=None, consent=None, lau
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--allow-live",action="store_true",help="Windows only; still asks native permission per action")
+    cli.add_argument("--allow-qwen",action="store_true",help="Opt into separate local Qwen screen analysis; requires setup")
     cli.add_argument("--open-browser",action="store_true",help="Open the local CORE AI interface after binding")
     cli.add_argument("--web-root",type=Path,default=Path(__file__).resolve().parents[1])
     args=cli.parse_args()
-    server=make_server(args.web_root,allow=args.allow_live)
+    vision=None
+    if args.allow_qwen:
+        try:vision=live_vision.VisionBrain(live_vision.default_dir())
+        except (ValueError,OSError) as exc:
+            print("Qwen unavailable. Run SETUP-CORE-LIVE-QWEN.bat first:",str(exc),flush=True)
+    server=make_server(args.web_root,allow=args.allow_live,vision=vision)
     print("CORE AI Live:",server.origin,"| native actions:", "confirmation required" if server.live_enabled else "disabled",flush=True)
     if args.open_browser:
         timer=threading.Timer(0.3,webbrowser.open,args=(server.origin+"/",));timer.daemon=True;timer.start()
     try:server.serve_forever()
     except KeyboardInterrupt:pass
-    finally:server.server_close()
+    finally:
+        server.server_close()
+        if vision is not None:vision.stop()
