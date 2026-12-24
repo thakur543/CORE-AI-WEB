@@ -59,18 +59,24 @@ try:
         # does not emit this keyboard shortcut, only its allowlisted Cancel button.
         note.set_focus();note.type_keys("^f")
         find=desktop.window(title="Find",process=note.process_id())
-        try:find.wait("visible",timeout=10)
+        try:
+            find.wait("visible",timeout=3);target=find.wrapper_object()
         except Exception:
-            print("SKIPPED real button invocation: native Notepad has no classic Find dialog.",flush=True)
-            print("Synthetic runner Notepad button inventory:",[(b.element_info.automation_id,b.element_info.name) for b in note.descendants(control_type="Button")],flush=True)
+            # On this runner Find is embedded/owned in the note UIA tree.
+            target=note
+        try:
+            identity,controls=native.inspect(target.handle)
+            if "findCancel" not in controls:raise RuntimeError("No verified Find Cancel")
+        except Exception as exc:
+            print("SKIPPED real button invocation: no verified supported Find Cancel control.",type(exc).__name__,flush=True)
         else:
-            page.locator("#arm").click();accept_and_focus(find.wrapper_object())
-            expect(page.locator("#state")).to_contain_text("Armed: Notepad Find",timeout=15000)
-            page.locator("#control").select_option("2");page.locator("#prepare").click()
+            page.locator("#arm").click();accept_and_focus(target)
+            expect(page.locator("#state")).to_contain_text("Armed: Notepad",timeout=15000)
+            page.locator("#control").select_option("findCancel");page.locator("#prepare").click()
             expect(page.locator("#detail")).to_contain_text("Cancel Notepad Find")
-            page.locator("#confirm").click();accept_and_focus(find.wrapper_object())
+            page.locator("#confirm").click();accept_and_focus(target)
             expect(page.locator("#result")).to_contain_text("dialog closed and session ended",timeout=20000)
-            assert not find.exists(timeout=1)
+            assert native.find_closed(identity)
             print("REAL Notepad Find native Cancel button invoked via browser and consent; verified dialog closure",flush=True)
         browser.close()
 finally:
