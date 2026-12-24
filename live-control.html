@@ -13,8 +13,8 @@
   <form id="commands"><label class="sr-only" for="command">Type a task instead</label><input id="command" maxlength="500" autocomplete="off" placeholder="Or type a task" disabled><button id="analyze" type="submit" disabled>Send</button></form>
   <div id="proposal" hidden><p id="plan"></p><button id="confirm" type="button">Review and run</button><button id="discard" type="button">Cancel proposal</button></div>
   <div id="result" role="status" aria-live="polite"></div>
+  <video id="screen" autoplay muted playsinline hidden aria-label="Selected local screen preview"></video>
   <details id="details"><summary>Details &amp; controls</summary>
-    <video id="screen" autoplay muted playsinline hidden></video>
     <figure id="capture" hidden><figcaption>Last analyzed frame (not live)</figcaption><div class="frame"><img id="frame" alt="Last selected screen frame"><span id="pointer" hidden aria-label="Suggested location"></span></div></figure>
     <button id="propose" type="button" disabled>Prepare supported direct action</button>
     <button id="read" type="button" disabled>Read answer aloud</button>

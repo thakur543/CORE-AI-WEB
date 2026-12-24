@@ -78,9 +78,21 @@ $("confirm").addEventListener("click",async()=>{
  finally{if(pending?.id===id){pending=null;update();if(spoken&&$("autoRead").checked)readReply();else queueVoice();}}
 });
 function stopVideo(){clearFrame();if(stream){const old=stream;stream=null;for(const track of old.getTracks())track.stop();}$("screen").srcObject=null;$("screen").hidden=true;$("screenState").textContent="Screen sharing is off.";}
-function waitFrame(video){
- if(video.videoWidth&&video.videoHeight)return Promise.resolve(true);
- return new Promise(resolve=>{const done=()=>{clearTimeout(t);video.removeEventListener("loadedmetadata",done);resolve(!!(video.videoWidth&&video.videoHeight));};const t=setTimeout(done,3500);video.addEventListener("loadedmetadata",done,{once:true});});
+function frameReady(video){return video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0;}
+async function waitFrame(video){
+ try{await Promise.race([video.play(),new Promise(r=>setTimeout(r,3500))]);}catch{}
+ if(!frameReady(video))await new Promise(resolve=>{
+  const done=()=>{clearTimeout(t);video.removeEventListener("loadeddata",done);resolve();};
+  const t=setTimeout(done,3500);video.addEventListener("loadeddata",done,{once:true});
+ });
+ // A decoded video frame is required before automatic speech can submit.
+ // Wait for the next presented frame when supported; sources with no
+ // changing pixels may not deliver another frame, so use the decoded one.
+ if(frameReady(video)&&typeof video.requestVideoFrameCallback==="function")await new Promise(resolve=>{
+  let cb;const done=()=>{clearTimeout(t);if(cb!==undefined)video.cancelVideoFrameCallback?.(cb);resolve();};
+  const t=setTimeout(done,450);cb=video.requestVideoFrameCallback(done);
+ });
+ return frameReady(video);
 }
 $("share").addEventListener("click",async()=>{
  if(!local||active||stopping||!(caps?.vision||caps?.enabled))return;
@@ -92,7 +104,7 @@ $("share").addEventListener("click",async()=>{
    stream=next;const video=$("screen");video.srcObject=stream;video.hidden=false;
    stream.getVideoTracks()[0].addEventListener("ended",()=>{void stop();},{once:true});
    $("screenState").textContent="Sharing locally · selected screen only.";
-   await waitFrame(video);
+   const ready=await waitFrame(video);if(n===epoch&&!ready)$("screenState").textContent="Sharing selected screen; waiting for first decoded frame.";
   }catch{if(n===epoch)$("screenState").textContent="Screen permission declined. Voice and text only.";}
  }else $("screenState").textContent="Screen capture unsupported. Voice and text only.";
  if(n!==epoch)return;starting=false;update();void beginVoice();
@@ -102,7 +114,7 @@ async function analyze(task){
  const video=$("screen");let frame=null;
  resetProposal();clearFrame();pauseVoice();clearSpoken();
  if(stream){
-  if(!video.videoWidth||!video.videoHeight){result("The selected screen is not ready. Try speaking again.");queueVoice();return;}
+  if(!frameReady(video)){result("The selected screen is not ready. Try speaking again.");queueVoice();return;}
   const c=document.createElement("canvas"),factor=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
   c.width=Math.max(1,Math.round(video.videoWidth*factor));c.height=Math.max(1,Math.round(video.videoHeight*factor));
   c.getContext("2d").drawImage(video,0,0,c.width,c.height);frame=c.toDataURL("image/png");
