@@ -22,7 +22,11 @@ public class MediaProjectionTest {
     private void main(Runnable r){InstrumentationRegistry.getInstrumentation().runOnMainSync(r);}
     private String visible(){try{ByteArrayOutputStream b=new ByteArrayOutputStream();dev.dumpWindowHierarchy(b);return b.toString("UTF-8");}catch(Exception e){return "(hierarchy unavailable)";}}
     private UiObject2 find(String text){UiObject2 b=dev.wait(Until.findObject(By.text(text)),1500);if(b==null){try{new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(text));}catch(Exception ignored){}b=dev.wait(Until.findObject(By.text(text)),7000);}assertNotNull(text+" / "+visible(),b);return b;}
-    private void click(String text){find(text).click();}
+    private void click(String text){
+        find(text);
+        UiObject2 b=dev.wait(Until.findObject(By.text(text).enabled(true)),10000);
+        assertNotNull("Enabled control: "+text+" / "+visible(),b);b.click();
+    }
     private UiObject2 match(String expression){return dev.wait(Until.findObject(By.text(Pattern.compile(expression,Pattern.CASE_INSENSITIVE))),8000);}
     private boolean armed(){AtomicBoolean x=new AtomicBoolean();main(()->{SessionService s=SessionService.instance;x.set(s!=null&&s.screenArmed());});return x.get();}
     private boolean pending(){AtomicBoolean x=new AtomicBoolean();main(()->{SessionService s=SessionService.instance;x.set(s!=null&&s.screenCapturePending());});return x.get();}
