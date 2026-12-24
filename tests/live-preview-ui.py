@@ -17,7 +17,12 @@ with tempfile.TemporaryDirectory() as d:
         if cmd=="notepad":
             consent_entered.set(); release.wait(8)
         return True
-    s=make_server(p,port=39329,allow=True,available=True,consent=confirm,launch=calls.append)
+    class MockVision:
+        def propose(self,task,frame,flag):
+            assert task=="Find the Start button" and frame.startswith("data:image/png;base64,")
+            return {"action":"guide","summary":"Start is here.","x":250,"y":750}
+        def stop(self):pass
+    s=make_server(p,port=39329,allow=True,available=True,consent=confirm,launch=calls.append,vision=MockVision())
     th=threading.Thread(target=s.serve_forever,daemon=True);th.start()
     try:
         with sync_playwright() as pw:
@@ -37,8 +42,13 @@ with tempfile.TemporaryDirectory() as d:
             assert "Unsupported command" in page.locator("#result").inner_text()
             page.locator("#share").click()
             page.wait_for_function("!document.getElementById('screen').hidden")
+            page.wait_for_timeout(1100)
+            box.fill("Find the Start button")
+            page.locator("#analyze").click()
+            page.wait_for_function("document.getElementById('result').textContent.includes('Qwen proposal: Start is here.')")
+            assert page.locator("#pointer").is_visible() and calls==["calculator"]
             page.locator("#stop").click()
-            assert page.locator("#screen").is_hidden()
+            assert page.locator("#screen").is_hidden() and page.locator("#capture").is_hidden()
             page.wait_for_timeout(1100)
             box.fill("Open Notepad");page.locator("#propose").click();page.locator("#confirm").click()
             assert consent_entered.wait(2)
