@@ -7,6 +7,7 @@ on:
       - 'tools/live_preview_server.py'
       - 'tools/live_vision.py'
       - 'tests/window-actions-*.py'
+      - 'tests/window-actions-*.cjs'
       - 'START-CORE-LIVE-WINDOW-ACTIONS.bat'
       - 'SETUP-CORE-LIVE-WINDOW-ACTIONS.bat'
       - '.github/workflows/window-actions.yml'
@@ -25,6 +26,7 @@ jobs:
           node-version: '22'
       - run: python tests/window-actions-test.py
       - run: node --check window-actions.js
+      - run: node tests/window-actions-voice.cjs
   native-notepad:
     runs-on: windows-latest
     timeout-minutes: 15
