@@ -108,3 +108,5 @@
 #coreLiveDialog[data-mobile="true"] #coreLiveQuickVoice[data-voice-mode="type"] span{display:block}
 #coreLiveDialog[data-mobile="true"] .core-live-stage img{max-height:30dvh}
 @media(max-width:360px){#coreLiveDialog[data-mobile="true"] .core-live-primary-actions button{font-size:.8rem}}
+
+.core-live-offline-voice{margin:6px 0;padding:8px;border:1px solid #8295bf5c;border-radius:10px;background:#17233ad9}.core-live-offline-voice p{margin:0 0 6px;font-size:.82rem;color:#d7e4f7}.core-live-offline-voice button{min-height:44px;white-space:normal}

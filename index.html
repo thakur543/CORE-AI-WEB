@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-title" content="CORE AI">
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
-<link rel="stylesheet" href="./core-live-app.css?v=8">
+<link rel="stylesheet" href="./core-live-app.css?v=9">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -345,6 +345,10 @@
     <div class="core-live-controls core-live-primary-actions"><button type="button" id="coreLiveAsk">Ask CORE-LM (text only)</button><button type="button" id="coreLiveNavigate" disabled>Open website</button><button type="button" id="coreLiveQuickScreenshot" hidden>Choose screenshot</button><button type="button" id="coreLiveExample">Try example</button></div>
     <p id="coreLiveNavigationHint" class="core-live-muted" role="status">For a website, type Open YouTube or an exact public address, then press Open website.</p>
     <div class="core-live-controls core-live-voice-controls"><label for="coreLiveVoiceLang">Voice language</label><select id="coreLiveVoiceLang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option></select><button type="button" id="coreLiveVoice">🎙 Speak task locally</button><button type="button" id="coreLiveVoicePack" hidden>Download browser voice pack</button></div>
+    <div id="coreLiveOfflineVoicePanel" class="core-live-offline-voice" hidden>
+      <p id="coreLiveOfflineStatus" role="status">Optional offline English speech recognition. Downloads a 47 MB voice pack once, not your audio.</p>
+      <div class="core-live-controls"><button type="button" id="coreLiveOfflineInstall">Enable offline English mic (47 MB)</button><button type="button" id="coreLiveOfflineStart" hidden>Start offline mic</button><button type="button" id="coreLiveOfflineStop" hidden>Stop offline mic / download</button><button type="button" id="coreLiveOfflineRemove" hidden>Remove voice pack</button></div>
+    </div>
     <p id="coreLiveVoiceStatus" role="status">Voice requires browser on-device recognition and an installed language pack. Only supported exact browser commands run directly; text Q&amp;A is always explicit.</p>
     <label class="core-live-muted"><input type="checkbox" id="coreLiveAutoSpeak"> Read answers aloud automatically (local voice only)</label>
     <div id="coreLiveReply" role="status" aria-live="polite" class="core-live-reply">The local text answer will appear here.</div>
@@ -377,6 +381,7 @@
     <div id="coreLiveActionNotice" class="core-live-action-notice" hidden><span id="coreLiveActionMessage" role="status" aria-live="polite"></span><div class="core-live-action-buttons"><a id="coreLiveOpenFallback" target="_blank" rel="noopener noreferrer" hidden>Open website</a><button type="button" id="coreLiveRetryScreen" hidden>Retry screen</button><button type="button" id="coreLiveQuickPack" hidden>Get voice pack</button><a id="coreLiveCompanionFallback" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer" hidden>Native setup</a></div></div>
   </div>
 </dialog>
-<script src="./core-live-app.js?v=7"></script>
+<script src="./core-offline-voice.js?v=1"></script>
+<script src="./core-live-app.js?v=8"></script>
 </body>
 </html>

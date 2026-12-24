@@ -8,6 +8,7 @@
   if (windowsLaunch) windowsLaunch.hidden = !(navigator.userAgentData?.platform === 'Windows' || /^Win/.test(navigator.platform || '') || /Windows NT/.test(navigator.userAgent || ''));
   const video = by('coreLiveVideo'), image = by('coreLiveImage'), frame = by('coreLiveFrame'), file = by('coreLiveFile'), freeze = by('coreLiveFreeze'), share = by('coreLiveShare'), task = by('coreLiveTask'), voice = by('coreLiveVoice'), lang = by('coreLiveVoiceLang'), empty = by('coreLiveEmpty'), status = by('coreLiveStatus');
   let stream = null, imageUrl = null, recognition = null, generation = 0, voiceGeneration = 0, taskGeneration = 0, replyText = '', speaking = null;
+  let offlineSession=null,offlineSetup=null,offlineReady=false;
   let listening=false, working=false, choosingScreen=false, checkingVoice=false, pickingFile=false, pickGeneration=0, deferredFile=null;
   const mobileExperience=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1) || matchMedia('(max-width:760px) and (pointer:coarse)').matches;
   const localSpeechCapable=()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;return !!(Speech&&typeof Speech.available==='function'&&Speech.prototype&&('processLocally' in Speech.prototype));};
@@ -33,7 +34,9 @@
   taskToggle.addEventListener('click',()=>setDetails(details.hidden,true));
   by('coreLiveCollapse').addEventListener('click',()=>setDetails(false,true));
   function voiceDisabled(value){
-    const typeFallback=mobileExperience()&&!localSpeechCapable();
+    const fallback=mobileExperience()&&!localSpeechCapable();
+    const offlineCapable=!!window.CoreOfflineVoice?.capable();
+    const typeFallback=fallback&&!offlineCapable;
     voice.disabled=value||typeFallback;quickVoice.disabled=value;
     quickVoice.dataset.voiceMode=typeFallback?'type':'local';
     quickVoice.querySelector('span').textContent=typeFallback?'Type':'Speak';
@@ -53,8 +56,8 @@
     by('coreLiveMobileHelp').hidden=!mobile;by('coreLiveQuickScreenshot').hidden=!mobile;
     by('coreLivePhoneSetup').hidden=!mobile;by('coreLiveSetupHeading').textContent=mobile?'Phone preview & privacy':'Windows companion & privacy';
     share.disabled=!supported();share.title=mobile?'Phone preview: choose a screenshot instead':'Share screen where browser supported';
-    voiceDisabled(false);
-    if(mobile&&!localSpeechCapable())voiceNotice('Local voice unavailable. Type here or use your device keyboard microphone (your keyboard provider may process speech online).');
+    voiceDisabled(false);refreshOffline();
+    if(mobile&&!localSpeechCapable())voiceNotice(window.CoreOfflineVoice?.capable()?'Enable offline English voice once (47 MB). No microphone or cloud audio during download.':'Local voice unavailable. Type here or use your device keyboard microphone (your keyboard provider may process speech online).');
     updateTaskActions();
   }
   const hideStage = () => {
@@ -71,9 +74,11 @@
   };
   const stopVoice = () => {
     voiceGeneration++; listening=false; checkingVoice=false;
+    const offline=offlineSession;offlineSession=null;offline?.stop();
+    const setup=offlineSetup;offlineSetup=null;setup?.abort();
     const old = recognition; recognition = null;
     if (old) try { old.abort(); } catch (_) {}
-    voiceDisabled(false); sessionState();
+    voiceDisabled(false);updateOfflineControls();sessionState();
   };
   const reset = ({clearTask = true} = {}) => {
     stopStream(); stopVoice(); hideStage(); clearReply(); pack.hidden=true; voiceNotice('Voice requires browser on-device recognition and an installed language pack. Text always works.');
@@ -101,7 +106,7 @@
     if(supported())void requestShare(true);
     else if(mobileExperience()){
       announce('Phone screen sharing and other app control are unavailable. Choose a screenshot for local preview instead.');
-      showNotice(localSpeechCapable()?'Phone preview ready. Type or speak a task, or choose a screenshot.':'Phone preview ready. Type or use your device keyboard microphone; screenshot viewing is local.');
+      showNotice(localSpeechCapable()?'Phone preview ready. Type or speak a task, or choose a screenshot.':window.CoreOfflineVoice?.capable()?'Phone preview ready. Type a task or enable offline English voice.':'Phone preview ready. Type or use your device keyboard microphone; screenshot viewing is local.');
     }else{announce('Screen sharing is unavailable in this browser. Choose a local screenshot instead.');showNotice('Screen unavailable here. Tap the mic to speak, or Task to type.');}
   });
   by('coreLiveClose').addEventListener('click',()=>closeSession(true));
@@ -266,10 +271,62 @@
     fallbackArmed=false;noticeMessage.textContent='Opening the requested website in a new tab.';
     setTimeout(()=>{fallback.hidden=true;fallback.removeAttribute('href');},0);
   });
+  const offlinePanel=by('coreLiveOfflineVoicePanel'),offlineInstall=by('coreLiveOfflineInstall'),offlineStart=by('coreLiveOfflineStart'),offlineStop=by('coreLiveOfflineStop'),offlineRemove=by('coreLiveOfflineRemove'),offlineStatus=by('coreLiveOfflineStatus');
+  function updateOfflineControls(){
+    const capable=mobileExperience()&&!!window.CoreOfflineVoice?.capable();
+    offlinePanel.hidden=!capable;
+    const active=!!offlineSession||!!offlineSetup;
+    offlineInstall.hidden=offlineReady||active;offlineStart.hidden=!offlineReady||active;
+    offlineRemove.hidden=!offlineReady||active;offlineStop.hidden=!active;
+  }
+  async function refreshOffline(){
+    updateOfflineControls();
+    if(offlinePanel.hidden)return;
+    const token=voiceGeneration;
+    const present=await window.CoreOfflineVoice.present();
+    if(token!==voiceGeneration)return;
+    offlineReady=present;updateOfflineControls();
+    if(!offlineSession&&!offlineSetup)offlineStatus.textContent=present?'English voice pack installed on this device. Tap Start offline mic.':'Optional English speech pack: 47 MB initial download, runs on this device. No audio uploads.';
+  }
+  function revealOffline(){
+    if(!mobileExperience()||!window.CoreOfflineVoice?.capable())return false;
+    setDetails(true);updateOfflineControls();void refreshOffline();
+    offlinePanel.scrollIntoView({block:'nearest'});
+    showNotice(offlineReady?'Tap Start offline mic to speak English.':'Enable the offline English mic once (47 MB), then speak.');
+    return true;
+  }
+  offlineInstall.addEventListener('click',async()=>{
+    if(!dialog.open||document.hidden||offlineSetup||offlineSession)return;
+    stopVoice();stopSpeaking();
+    const token=voiceGeneration,controller=new AbortController();offlineSetup=controller;
+    updateOfflineControls();offlineStatus.textContent='Preparing offline voice pack. Microphone is off.';
+    try{
+      await window.CoreOfflineVoice.install(controller.signal,message=>{if(token===voiceGeneration)offlineStatus.textContent=message;});
+      if(token!==voiceGeneration||!dialog.open)return;
+      offlineReady=true;offlineStatus.textContent='Offline English pack installed. Tap Start offline mic to speak.';showNotice('Offline voice ready. Tap Start offline mic.');
+    }catch(e){
+      if(token===voiceGeneration&&dialog.open){offlineReady=false;offlineStatus.textContent=e?.message==='Offline app not ready. Refresh online and retry.'?e.message:'Could not download or verify the offline pack. Retry with internet/storage available.';showNotice('Offline pack not installed.');}
+    }finally{if(token===voiceGeneration){offlineSetup=null;updateOfflineControls();}}
+  });
+  function startOfflineVoice(){
+    if(!dialog.open||document.hidden||offlineSession||offlineSetup)return;
+    if(!offlineReady){revealOffline();return;}
+    stopVoice();stopSpeaking();const token=voiceGeneration;checkingVoice=true;voiceDisabled(true);sessionState();
+    offlineSession=window.CoreOfflineVoice.start({
+      onState(message){if(token!==voiceGeneration||!dialog.open)return;offlineStatus.textContent=message;voiceNotice(message);listening=message.startsWith('Listening');checkingVoice=!listening;sessionState();showNotice(message);},
+      onFinal(transcript){if(token!==voiceGeneration||!dialog.open||document.hidden)return;offlineSession=null;listening=checkingVoice=false;voiceDisabled(false);updateOfflineControls();sessionState();offlineStatus.textContent='Final English speech transcribed locally. Microphone stopped.';voiceNotice('Final spoken task received locally.');finishUtterance(transcript,token);},
+      onError(message){if(token!==voiceGeneration||!dialog.open)return;offlineSession=null;listening=checkingVoice=false;voiceDisabled(false);updateOfflineControls();sessionState();offlineStatus.textContent=message;voiceNotice(message);showNotice(message);}
+    });
+    updateOfflineControls();
+  }
+  offlineStart.addEventListener('click',startOfflineVoice);
+  offlineStop.addEventListener('click',()=>{stopVoice();offlineStatus.textContent='Stopped. No microphone or speech processor is active.';showNotice('Offline voice stopped.');void refreshOffline();});
+  offlineRemove.addEventListener('click',async()=>{stopVoice();await window.CoreOfflineVoice.remove();offlineReady=false;updateOfflineControls();offlineStatus.textContent='Offline voice pack removed.';showNotice('Offline voice pack removed.');});
   async function startVoice(){
-    if(!dialog.open || recognition || checkingVoice||choosingScreen && !stream)return;
+    if(!dialog.open || recognition || offlineSession || offlineSetup || checkingVoice||choosingScreen && !stream)return;
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Speech || typeof Speech.available !== 'function' || !('processLocally' in Speech.prototype)) {
+      if(mobileExperience()&&window.CoreOfflineVoice?.capable()){if(offlineReady)startOfflineVoice();else revealOffline();return;}
       voiceNotice('On-device voice is unavailable in this browser. Type or use your keyboard microphone (your keyboard provider may process speech online).');
       if(mobileExperience())setDetails(true,true);
       showNotice('Local voice unavailable. Type the task or use your device keyboard microphone.');return;
@@ -281,6 +338,7 @@
       const available = await Speech.available({langs:[language],processLocally:true});
       if (token !== voiceGeneration || !dialog.open || document.hidden) return;
       if (available !== 'available') {
+        if(mobileExperience()&&window.CoreOfflineVoice?.capable()){revealOffline();return;}
         const downloadable=available==='downloadable'&&typeof Speech.install==='function';
         pack.hidden=!downloadable;
         voiceNotice(downloadable?'A local language pack is available. Download it explicitly or type.':'On-device language pack unavailable. Type instead; no online speech starts.');

@@ -1,11 +1,12 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.16.3-pwa12-phone-fallback';
+const CACHE = CACHE_PREFIX + '0.16.3-pwa13-offline-voice';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
-  "./core-live-app.css?v=8",
-  "./core-live-app.js?v=7",
+  "./core-live-app.css?v=9",
+  "./core-live-app.js?v=8",
+  "./core-offline-voice.js?v=1",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
   "./assets/core-live-mark.svg",
@@ -85,6 +86,12 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   // No API calls, credentials, user files, auth redirects or other-site data are cached.
   if (req.method !== 'GET' || url.origin !== SCOPE.origin) return;
+  // This exact virtual model URL can only be served from the explicitly
+  // installed, integrity-verified pack. No remote fallback or audio requests.
+  if(url.href===new URL('./core-offline-voice-model.v1.tar.gz',SCOPE).href){
+    event.respondWith((async()=> (await (await caches.open('core-ai-offline-voice:'+SCOPE.href+':v1')).match(req)) || new Response('Offline voice pack not installed',{status:404}))());
+    return;
+  }
   const home = req.mode === 'navigate' && !url.search && (url.href === SCOPE.href || url.href === index);
   if (!home && !assets.has(url.href)) return;
   event.respondWith((async () => {
