@@ -35,7 +35,7 @@
     const v=normalize(type,input);
     return identify(type+':'+v,mask(type,v));
   }
-  async function saveHere(ref,pass,action,backup,consent,valid=()=>true){
+  async function saveHere(ref,pass,action,backup,consent,valid=()=>true,remember=false){
     const id=fields.get(ref);
     if(!consent)throw Error('Choose whether to use encrypted storage on this device.');
     if(!id||Date.now()-id.time>validTime||window.CoreProfile.current()!==id.generation)throw stale();
@@ -48,7 +48,7 @@
     let retained=false;
     try{retained=!!(await navigator.storage?.persist?.());}catch{}
     if(!valid()||id.generation!==window.CoreProfile.current())throw stale();
-    await window.CoreProfile.openAccount(id,pass,action,backup,true);
+    await window.CoreProfile.openAccount(id,pass,action,backup,true,remember===true);
     fields.delete(ref);
     return retained;
   }

@@ -122,25 +122,37 @@
     render(heading('Use storage on this device?','CORE AI needs your permission to open or create encrypted storage for this account in this browser.')+
       '<strong id="maskedId"></strong><div class="acc-storage"><p>Chats, saved sites, memory and workspace settings stay here. This does not grant access to other files.</p>'+
       '<p>Use the same browser and device to return. Clearing site data removes local copies. Export an encrypted backup before changing devices.</p>'+
+      '<label class="acc-remember"><input id="accountRemember" type="checkbox" checked><span>Keep me signed in on this device until I log out</span></label><small>Only select this on a trusted device. Anyone using this browser profile could open your chats until you log out. On shared devices, uncheck to require your passphrase again.</small>'+
       '<p>Private tools, attachments and detected secrets are excluded. Online features may send requests to their service.</p></div>'+
       (hasGuest()?'<p class="acc-warning">Continuing clears this guest workspace and closes project files. Save any unsaved edits first.</p>':'')+
       submit('Allow device storage')+button('back','Go back','link')+button('guest','Decline and use guest mode'),
       {back:()=>{const cb=previous;active=null;previous=null;cb();},guest},async ok=>{
         const {ref,pass,action,backup}=active;
-        const kept=await A.saveHere(ref,pass,action,backup,true,ok);
+        const remember=$('#accountRemember').checked;
+        const kept=await A.saveHere(ref,pass,action,backup,true,ok,remember);
         if(!P.view().profile)return;
         discard();
-        window.CoreMemoryUI.note(kept?'Signed in. Encrypted storage is persistent on this device.':'Signed in. The browser may clear local data under storage pressure. Keep an encrypted backup.');
+        window.CoreMemoryUI.note(P.view().persistent?'Signed in on this trusted device until you log out. Keep an encrypted backup.':remember?'Signed in, but this browser could not safely remember the session. You may need to unlock again.':kept?'Signed in for this tab. Encrypted storage remains on this device.':'Signed in for this tab. Keep an encrypted backup.');
       });
     $('#maskedId').textContent=ref.label;
   }
-  d.addEventListener('cancel',e=>{e.preventDefault();if(!d.querySelector('button:disabled'))guest();});
-  window.addEventListener('pagehide',()=>{closing=true;discard();});
-  window.addEventListener('pageshow',e=>{closing=false;if(e.persisted&&!P.view().profile)welcome();});
+  d.addEventListener('cancel',e=>{e.preventDefault();if(d.querySelector('button')&&!d.querySelector('button:disabled'))guest();});
+  window.addEventListener('pagehide',()=>{closing=true;discard();},{capture:true});
+  function checkRemembered(previous=false){
+    render(heading('Checking local sign-in','Restoring a remembered session on this trusted device, if available.'));
+    const id=step;
+    (previous?P.resumePrevious():P.resume()).then(ok=>{
+      if(!ok&&step===id&&d.open)welcome();
+    });
+  }
+  window.addEventListener('pageshow',e=>{closing=false;if(e.persisted&&!P.view().profile)checkRemembered(true);});
   window.addEventListener('coreprofile',e=>{
     if(!e.detail.reset)return;
     discard();
-    if(!closing&&!P.view().profile)welcome();
+    if(!closing&&!P.view().profile){
+      if(e.detail.restoring)render(heading('Refreshing local account','Your encrypted chats changed in another tab. Refreshing this same account.'));
+      else welcome();
+    }
   });
   window.CoreAccountUI=Object.freeze({open:welcome});
   const pending=A.finish();
@@ -148,5 +160,5 @@
     render(heading('Checking sign-in','Confirming your identity with the provider.')+button('back','Cancel'),{back:()=>welcome()});
     const id=step;
     pending.then(ref=>{if(step===id)verified(ref);}).catch(()=>{if(id===step){welcome();note('Sign-in could not be verified. Please try again.');}});
-  }else if(!P.view().profile)welcome();
+  }else if(!P.view().profile)checkRemembered();
 })();

@@ -14,8 +14,8 @@
 <link rel="stylesheet" href="./site-ui.css?v=0.16.2">
 <link rel="stylesheet" href="./live-ui.css?v=0.16.2">
 <link rel="stylesheet" href="./studio.css?v=0.16.2">
-<link rel="stylesheet" href="./navigation.css?v=0.16.2">
-<link rel="stylesheet" href="./accounts.css?v=0.16.2">
+<link rel="stylesheet" href="./navigation.css?v=0.16.2-device-session1">
+<link rel="stylesheet" href="./accounts.css?v=0.16.2-device-session1">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CORE AI">
@@ -57,16 +57,18 @@
       </section>
     </div>
     <div class="nav-user">
-      <button type="button" id="navProfile" data-page="memory" title="Sign in or manage your account">
+      <button type="button" id="navProfile" aria-haspopup="menu" aria-expanded="false" aria-controls="profileMenu" title="Account menu">
         <span id="navAvatar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0"/></svg></span>
         <span class="nav-person"><strong id="navName">Guest</strong><small id="learnStatus">This tab only</small></span>
       </button>
       <button id="coreLiveApp" type="button" class="core-live-profile-button" title="Open CORE Live" aria-label="Open CORE Live" aria-haspopup="dialog" aria-controls="coreLiveDialog"><img src="./assets/core-live-mark.svg" alt="" aria-hidden="true" width="24" height="24"></button>
-      <button id="lockQuick" type="button" class="session-exit" title="End guest session">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg>
-        <span id="exitCaption">End guest</span>
-      </button>
-      <button id="navUnlock" type="button" class="nav-icon" title="Sign in" aria-label="Sign in"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      <div id="profileMenu" role="menu" aria-label="Account options" hidden>
+        <p id="profileMenuName" role="none">Guest</p>
+        <button id="navUnlock" type="button" role="menuitem">Sign in</button>
+        <button id="profileMemory" type="button" role="menuitem">Knowledge &amp; Memory</button>
+        <button id="profileSettings" type="button" role="menuitem">Settings</button>
+        <button id="lockQuick" type="button" role="menuitem"><span id="exitCaption">End guest</span></button>
+      </div>
     </div>
   </aside>
   <nav id="morePanel" aria-label="More tools" hidden>
@@ -278,10 +280,10 @@
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.16.2"></script>
-<script src="./profile.js?v=0.16.2"></script>
+<script src="./profile.js?v=0.16.2-device-session1"></script>
 <script src="./auth-config.js?v=0.16.2"></script>
-<script src="./accounts.js?v=0.16.2"></script>
-<script src="./memory-ui.js?v=0.16.2"></script>
+<script src="./accounts.js?v=0.16.2-device-session1"></script>
+<script src="./memory-ui.js?v=0.16.2-device-session1"></script>
 <script src="./reason.js?v=0.16.2"></script>
 <script src="./study.js?v=0.16.2"></script>
 <script src="./workbench.js?v=0.16.2"></script>
@@ -320,10 +322,10 @@
 <script src="./brand-art.js?v=0.16.2"></script>
 <script src="./image-reply.js?v=0.16.2"></script>
 <script src="./core-code.js?v=0.16.2"></script>
-<script src="./navigation.js?v=0.16.2"></script>
+<script src="./navigation.js?v=0.16.2-device-session1"></script>
 <script src="./app.js?v=0.16.3-observation-preview"></script>
 <script src="./workspace-modules.js?v=0.16.2"></script>
-<script src="./account-ui.js?v=0.16.2"></script>
+<script src="./account-ui.js?v=0.16.2-device-session1"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">
 <h2 id="coreInstallTitle">Install CORE AI</h2>
 <p>Use CORE AI in its own app window, with the same on-device CORE-LM.</p>
