@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CORE Live Browser Control (preview)",
-  "version": "0.1.0",
-  "description": "Explicitly selected browser tabs, local voice and reviewed page actions.",
+  "version": "0.2.0",
+  "description": "Explicitly selected browser tabs, local voice, reviewed page actions and optional read-only local Qwen.",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
@@ -27,6 +27,9 @@
     }
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
-  }
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:39330"
+  },
+  "optional_host_permissions": [
+    "http://127.0.0.1/*"
+  ]
 }
