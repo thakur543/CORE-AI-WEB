@@ -1,0 +1,75 @@
+"""Synthetic screen frames and mocked model/test boundary; no external services."""
+import base64, hashlib, json, struct, sys, tempfile, threading, unittest, urllib.request, urllib.error
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root/"tools"))
+import live_vision as v
+from live_preview_server import make_server
+# Header suffices for boundary tests; actual model tests use valid drawn PNGs.
+FRAME="data:image/png;base64,"+base64.b64encode(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"+struct.pack(">II",40,40)+b"\x08\x02\x00\x00\x00"+b"\x00"*4).decode()
+VALID={"action":"guide","summary":"Click the visible button.","x":245,"y":600}
+class VisionTests(unittest.TestCase):
+    def test_request_no_external_image(self):
+        payload=v.build_payload("Where is Start?",FRAME)
+        self.assertEqual(payload["model"],v.MODEL_ALIAS)
+        self.assertEqual(payload["messages"][1]["content"][1]["image_url"]["url"],FRAME)
+        for bad in ("https://example.com/private.png","file:///secret.png","data:image/png;base64,abc!"):
+            with self.assertRaises(ValueError):v.build_payload("test",bad)
+        with self.assertRaises(ValueError):v.build_payload("",FRAME)
+    def test_text_and_bounded_context(self):
+        ctx={"task":"Where is Start?","answer":"Start is here."}
+        payload=v.build_payload("What is it?",None,ctx)
+        self.assertEqual(payload["messages"][1]["content"],ctx["task"])
+        self.assertEqual(payload["messages"][2]["content"],ctx["answer"])
+        self.assertEqual(len(payload["messages"][3]["content"]),1)
+        with self.assertRaises(ValueError):v.build_payload("test",FRAME,{"task":"x"*501,"answer":"y"})
+    def test_response_schema(self):
+        self.assertEqual(v.validate_reply(VALID),VALID)
+        for bad in ({"action":"type","x":0,"y":0,"summary":"hack"},dict(VALID,x=1001),dict(VALID,y=True),dict(VALID,action="notepad"),dict(VALID,summary="line\nbreak"),dict(VALID,extra="secret")):
+            with self.assertRaises(ValueError):v.validate_reply(bad)
+    def test_local_runtime_manifest_rejects_change(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);(p/"runtime").mkdir();f=p/"runtime"/"file";f.write_bytes(b"ok")
+            (p/"runtime-manifest.json").write_text(json.dumps({"release":v.RUNTIME_RELEASE,"files":{"file":v.sha256(f)}}))
+            self.assertEqual(v.verify_runtime(p),(p/"runtime").resolve())
+            f.write_bytes(b"tamper")
+            with self.assertRaises(ValueError):v.verify_runtime(p)
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();p=Path(self.tmp.name);(p/"evidence").mkdir();raw=b"model-fixture";self.digest=hashlib.sha256(raw).hexdigest();(p/"core-lm.json").write_bytes(raw);(p/"engine.js").write_text("const checkpoint='"+self.digest+"'");(p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":self.digest}))
+        self.calls=[];self.native=[];self.entered=threading.Event();self.release=threading.Event()
+        outer=self
+        class Model:
+            def propose(self,task,frame,cancel):
+                outer.calls.append((task,frame))
+                if task=="slow":
+                    outer.entered.set();outer.release.wait(3)
+                return dict(VALID)
+            def stop(self):outer.release.set()
+        self.s=make_server(p,port=0,allow=True,available=True,consent=lambda c:True,launch=self.native.append,vision=Model());self.t=threading.Thread(target=self.s.serve_forever,daemon=True);self.t.start()
+        self.origin=self.s.origin;self.token=self.req("/live/capabilities",None,{"X-Core-Live":"1"})[1]["token"]
+    def tearDown(self):
+        self.release.set();self.s.shutdown();self.s.server_close();self.t.join();self.tmp.cleanup()
+    def req(self,path,body,headers):
+        r=urllib.request.Request(self.origin+path,data=None if body is None else json.dumps(body).encode(),headers=headers)
+        try:
+            with urllib.request.urlopen(r,timeout=5) as f:return f.status,json.loads(f.read())
+        except urllib.error.HTTPError as e:return e.code,json.loads(e.read())
+    def post(self,prompt="test",frame=FRAME,extra=None,h=None):
+        body={"id":"a"*32,"checkpoint":self.digest,"task":prompt,"frame":frame}
+        if extra:body.update(extra)
+        headers={"Origin":self.origin,"Content-Type":"application/json","X-Core-Live-Token":self.token}
+        if h:headers.update(h)
+        return self.req("/live/vision",body,headers)
+    def test_local_vision_proposes_never_executes(self):
+        status,data=self.post();self.assertEqual(status,200);self.assertEqual(data["brain"],"Qwen3.5-4B (local)");self.assertEqual(data["proposal"],VALID);self.assertFalse(self.native)
+        self.assertEqual(self.post()[0],409);self.assertEqual(len(self.calls),1)
+    def test_invalid_requests_do_not_reach_model(self):
+        self.assertEqual(self.post(frame="https://example.invalid")[0],400)
+        self.assertEqual(self.post(extra={"provider":"cloud"})[0],400)
+        self.assertEqual(self.post(h={"Origin":"https://example.invalid"})[0],403)
+        self.assertFalse(self.calls)
+    def test_model_cancel(self):
+        results=[];t=threading.Thread(target=lambda:results.append(self.post("slow")));t.start();self.assertTrue(self.entered.wait(1))
+        r=self.req("/live/stop",{"id":"a"*32,"checkpoint":self.digest},{"Origin":self.origin,"Content-Type":"application/json","X-Core-Live-Token":self.token})
+        self.assertEqual(r[1]["status"],"stopped");t.join();self.assertEqual(results[0][1]["status"],"stopped");self.assertFalse(self.native)
+if __name__=="__main__":unittest.main(verbosity=2)

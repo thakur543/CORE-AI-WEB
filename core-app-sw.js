@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.16.3-pwa3-live-voice';
+const CACHE = CACHE_PREFIX + '0.16.3-pwa4-live-companion';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",

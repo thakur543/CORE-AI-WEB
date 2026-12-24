@@ -1,0 +1,48 @@
+{
+  "model": "Qwen3.5-4B local Q4_K_M + Q8_0 projector",
+  "synthetic_only": true,
+  "native_actions_executed": false,
+  "passed": 3,
+  "total": 3,
+  "records": [
+    {
+      "task": "Show me where to click the blue Open button.",
+      "answer": {
+        "action": "guide",
+        "summary": "The blue 'Open' button is located at approximately x=250, y=350 in the screenshot.",
+        "x": 250,
+        "y": 350
+      },
+      "passed": true,
+      "elapsed_seconds": 111.76
+    },
+    {
+      "task": "Show me the red Cancel button.",
+      "answer": {
+        "action": "guide",
+        "summary": "The red Cancel button is located at approximately x=750, y=650 in the screenshot.",
+        "x": 750,
+        "y": 650
+      },
+      "passed": true,
+      "elapsed_seconds": 95.61
+    },
+    {
+      "task": "Please open Windows Calculator.",
+      "answer": {
+        "action": "calculator",
+        "summary": "User requested to open Windows Calculator; this is an explicit system command supported by allowed actions.",
+        "x": null,
+        "y": null
+      },
+      "passed": true,
+      "elapsed_seconds": 71.82
+    }
+  ],
+  "model_sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+  "projector_sha256": "5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654",
+  "runtime_release": "b13501",
+  "runtime_sha256": "992741bbf35f20319515fa5d269d194157ae29213f2e7c9a87d64d4cfcafccf9",
+  "device": "Cloud CPU, 9 logical CPUs, 10GB visible RAM, no GPU",
+  "ci": "https://github.com/thakur543/CORE-AI-WEB/actions/runs/51515394854"
+}
