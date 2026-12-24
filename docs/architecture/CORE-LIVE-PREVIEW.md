@@ -1,4 +1,6 @@
 # CORE Live: Skydive-inspired desktop preview
+
+**Start without GitHub each day:** after one-time source/model setup, [register the CORE Live desktop and Start menu shortcuts](CORE-LIVE-LAUNCHER.md).
 This is a **development preview** that extends the existing CORE AI workspace,
 not a new intelligence model. Skydive is described in OpenAI's announcement:
 https://openai.com/index/meet-skydive/ . This is an independent implementation
