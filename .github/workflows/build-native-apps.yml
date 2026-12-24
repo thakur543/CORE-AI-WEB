@@ -1,0 +1,51 @@
+name: Build native CORE AI previews
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: gradle -p native/android :app:assembleDebug
+      - name: Check bundled checkpoint
+        run: |
+          unzip -p native/android/app/build/outputs/apk/debug/app-debug.apk assets/core-lm.json | sha256sum | grep 9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CORE-AI-Android-debug-preview
+          path: native/android/app/build/outputs/apk/debug/app-debug.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: dotnet publish native/windows/CoreAI.csproj -c Release -r win-x64 --self-contained true -o dist/windows
+      - name: Verify bundled checkpoint
+        shell: pwsh
+        run: |
+          if ((Get-FileHash dist/windows/web/core-lm.json).Hash.ToLower() -ne '9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd') { throw 'Bad model hash' }
+          if (-not (Test-Path 'dist/windows/CORE AI.exe')) { throw 'Missing EXE' }
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" native/windows/CoreAI.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CORE-AI-Windows-installer-preview
+          path: dist/CORE-AI-Windows-Setup-preview.exe
