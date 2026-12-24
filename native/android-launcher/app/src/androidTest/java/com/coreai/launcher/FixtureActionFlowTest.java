@@ -46,7 +46,10 @@ public class FixtureActionFlowTest {
     }
     private void launchAndAct(String pkg,String title,boolean stale) throws Exception {
         String label=ctx.getPackageManager().getActivityInfo(new ComponentName(pkg,pkg+".FixtureActivity"),0).loadLabel(ctx.getPackageManager()).toString();
+        if(!findText("Start 5-minute session").isEnabled())click("Stop session");
         click("Start 5-minute session");
+        UiObject2 notifyAllow=dev.wait(Until.findObject(By.text("Allow")),3000);if(notifyAllow!=null)notifyAllow.click();
+        assertTrue(dev.wait(Until.hasObject(By.desc("CORE Live launch task").enabled(true)),15000));
         UiObject2 task=dev.wait(Until.findObject(By.desc("CORE Live launch task")),15000);
         if(task==null){try{new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().description("CORE Live launch task"));}catch(UiObjectNotFoundException ignored){}task=dev.wait(Until.findObject(By.desc("CORE Live launch task")),10000);}
         assertNotNull("Task field missing",task);task.setText("Open "+label);click("Review installed app");
@@ -65,6 +68,7 @@ public class FixtureActionFlowTest {
         check("CORE Live harmless sample");check("Verified fixture result. Review another task.");
         click("Stop");assertTrue(dev.wait(Until.gone(By.text("CORE Live active — FIXTURE ONLY")),5000));
         reopen();
+        if(!findText("Start 5-minute session").isEnabled())click("Stop session");
     }
     @Test public void approvedNativePostLaunchTasksInTwoFixtures() throws Exception {
         Configurator.getInstance().setUiAutomationFlags(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);

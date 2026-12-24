@@ -2,6 +2,7 @@ package com.coreai.launcher;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
@@ -12,25 +13,26 @@ import android.view.View;
 import java.util.*;
 
 public final class MainActivity extends Activity {
-    static final long SESSION_MS=300000, CONSENT_MS=30000;
-    static final int MIC_REQUEST=71;
+    static final long CONSENT_MS=30000;
+    static final int MIC_REQUEST=71, NOTIFY_REQUEST=72;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private AppCatalog catalog;
     private TextView status,target;
     private EditText task;
-    private Button begin, review, approve, approveFixture, reject, stop, speak, fixtureSettings;
+    private Button begin, review, approve, approveFixture, reject, stop, speak, fixtureSettings, closeWindow;
     private LinearLayout choices;
-    private boolean active, speaking;
-    private int generation, speechGeneration;
+    private boolean active,resumed,pendingStart;
+    private int generation,serviceRevision=-1,transcriptRevision;
+    private String serviceId;
     private long deadline, consentDeadline;
     private AppCatalog.Candidate pending;
-    private SpeechRecognizer recognizer;
+    private final Runnable poll=new Runnable(){public void run(){if(resumed){syncService();handler.postDelayed(this,250);}}};
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);catalog=new AppCatalog(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(22,26,22,22);
         TextView title=new TextView(this);title.setText("CORE Live — Android app launcher");title.setTextSize(23);
-        TextView info=new TextView(this);info.setText("Open visible installed launcher apps by exact name. Review the package and activity before approval. No network. Optional task panel is restricted to two same-signer research fixtures; no general app automation.");
+        TextView info=new TextView(this);info.setText("Start a visible 5-minute local session. Notification permission is required. Close this window or switch apps and the session stays available via its notification; Stop ends it. Launch review/approval always stays in this visible window. No network or general app automation.");
         begin=button("Start 5-minute session",()->startSession()); 
         task=new EditText(this);task.setSingleLine(true);task.setHint("Open installed app name");task.setContentDescription("CORE Live launch task");task.setFilters(new InputFilter[]{new InputFilter.LengthFilter(180)});
         task.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int d){}public void onTextChanged(CharSequence s,int a,int b,int c){clearProposal();if(active)status.setText("Task changed. Review the app before approval.");}public void afterTextChanged(Editable e){}});
@@ -43,29 +45,59 @@ public final class MainActivity extends Activity {
         fixtureSettings=button("Open Android fixture permissions",()->{endSession("Session ended for settings.");startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));});
         reject=button("Reject proposal",()->{clearProposal();status.setText("Rejected. No app opened.");});
         stop=button("Stop session",()->endSession("Stopped. No app opened."));
+        closeWindow=button("Close window (keep session)",()->{clearProposal();finish();});
         status=new TextView(this);
-        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,approveFixture,reject,stop,fixtureSettings})box.addView(v);
+        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,approveFixture,reject,stop,closeWindow,fixtureSettings})box.addView(v);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
-        endSession("Ready. Start a session to open an app.");
+        renderInactive(SessionService.lastEndReason);
     }
     private Button button(String label,Runnable run){Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setOnClickListener(v->run.run());return b;}
+    private SessionService service(){SessionService svc=SessionService.instance;return svc!=null&&svc.valid()?svc:null;}
     private boolean sessionValid(){
-        if(active&&SystemClock.elapsedRealtime()<deadline)return true;
-        if(active)endSession("Session expired. No app opened.");
-        return false;
+        SessionService svc=service();
+        if(svc==null){if(active)renderInactive(SessionService.lastEndReason);return false;}
+        if(!active||!Objects.equals(serviceId,svc.id()))syncService();
+        return resumed&&active&&Objects.equals(serviceId,svc.id())&&SystemClock.elapsedRealtime()<deadline;
     }
     private void startSession(){
-        endSession("");active=true;deadline=SystemClock.elapsedRealtime()+SESSION_MS;int epoch=++generation;
-        task.setEnabled(true);review.setEnabled(true);stop.setEnabled(true);
-        speak.setEnabled(Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(this));
-        begin.setEnabled(false);
-        status.setText(speak.isEnabled()?"Session active. Type or speak Open <app name>.":"Session active. On-device speech unavailable; type Open <app name>.");
-        handler.postDelayed(()->{if(active&&generation==epoch)endSession("Session expired. No app opened.");},SESSION_MS);
+        if(!resumed||service()!=null)return;
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY_REQUEST);return;
+        }
+        if(!SessionService.notificationAllowed(this)){status.setText("Notification permission required. Enable CORE Live notifications in Android settings first.");return;}
+        if(!SessionService.unlocked(this)){status.setText("Unlock the phone before starting CORE Live.");return;}
+        try{
+            startForegroundService(new Intent(this,SessionService.class).setAction(SessionService.START));
+            status.setText("Starting visible local session…");begin.setEnabled(false);
+            handler.postDelayed(()->{if(resumed&&service()==null)renderInactive(SessionService.lastEndReason);},1500);
+        }catch(RuntimeException e){renderInactive("Android refused foreground session. Nothing started.");}
+    }
+    private void syncService(){
+        SessionService svc=service();
+        if(svc==null){if(active)renderInactive(SessionService.lastEndReason);return;}
+        if(!active||!Objects.equals(serviceId,svc.id())){
+            active=true;serviceId=svc.id();generation++;serviceRevision=-1;transcriptRevision=0;
+            clearProposal();deadline=svc.until();task.setEnabled(true);review.setEnabled(true);stop.setEnabled(true);begin.setEnabled(false);closeWindow.setEnabled(true);
+        }
+        speak.setEnabled(SessionService.localSpeech(this)&&!svc.listening());
+        int next=svc.transcriptRevision();
+        if(next!=transcriptRevision){
+            String text=svc.takeTranscript(transcriptRevision);transcriptRevision=next;
+            if(text!=null){task.setText(text);status.setText("Transcript ready. Review the exact installed app; no action taken.");}
+        }
+        if(serviceRevision!=svc.revision()){
+            serviceRevision=svc.revision();
+            if(pending==null&&svc.message()!=null)status.setText(svc.message());
+        }
+    }
+    private void renderInactive(String message){
+        active=false;serviceId=null;generation++;clearProposal();
+        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);closeWindow.setEnabled(false);begin.setEnabled(true);status.setText(message);}
     }
     private void endSession(String message){
-        active=false;generation++;clearProposal();stopSpeech();
+        SessionService svc=SessionService.instance;if(svc!=null)svc.end(message);
         if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();
-        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);begin.setEnabled(true);status.setText(message);}
+        renderInactive(message);
     }
     private void clearProposal(){
         pending=null;consentDeadline=0;
@@ -104,7 +136,7 @@ public final class MainActivity extends Activity {
         Intent exact=catalog.revalidate(chosen);
         if(exact==null){clearProposal();status.setText("App changed or became unavailable. No app opened.");return;}
         long remainingDeadline=deadline;
-        endSession(withFixture?"Opening approved fixture with optional action panel.":"Opening approved app. Session ended.");
+        clearProposal();status.setText(withFixture?"Opening approved fixture with optional action panel.":"Opening approved app. Session remains active in notification.");
         if(withFixture){
             FixtureActionService service=FixtureActionService.instance;
             if(service==null||!service.arm(chosen,remainingDeadline)){status.setText("Fixture action permission or target unavailable. No app opened.");return;}
@@ -116,9 +148,7 @@ public final class MainActivity extends Activity {
     }
     private void requestSpeech(){
         if(!sessionValid())return;
-        if(Build.VERSION.SDK_INT<31||!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){
-            status.setText("On-device speech unavailable; type your task.");return;
-        }
+        if(!SessionService.localSpeech(this)){status.setText("On-device speech unavailable; type your task.");return;}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC_REQUEST);return;
         }
@@ -126,38 +156,29 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
-        if(request!=MIC_REQUEST||!sessionValid())return;
-        if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)listen();else status.setText("Microphone denied. Type your task.");
+        boolean granted=results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED;
+        if(request==NOTIFY_REQUEST){
+            if(granted){if(resumed)startSession();else pendingStart=true;}
+            else renderInactive("Notification denied. Session not started.");
+        }else if(request==MIC_REQUEST){
+            if(granted&&resumed&&sessionValid())listen();
+            else status.setText(granted?"Tap Speak when visible.":"Microphone denied. Type your task.");
+        }
     }
     private void listen(){
-        if(!sessionValid()||Build.VERSION.SDK_INT<31||!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)||speaking)return;
-        stopSpeech();clearProposal();speaking=true;int speechEpoch=++speechGeneration;
-        try{
-            recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-            recognizer.setRecognitionListener(new RecognitionListener(){
-                private boolean valid(){return active&&speaking&&speechGeneration==speechEpoch&&SystemClock.elapsedRealtime()<deadline;}
-                public void onReadyForSpeech(Bundle b){if(valid())status.setText("Listening on-device. Speak one app name task.");}
-                public void onBeginningOfSpeech(){} public void onRmsChanged(float f){} public void onBufferReceived(byte[] b){}
-                public void onEndOfSpeech(){} public void onPartialResults(Bundle b){} public void onEvent(int t,Bundle b){}
-                public void onError(int e){if(valid()){stopSpeech();status.setText("Local recognition unavailable or failed. Type your task.");}}
-                public void onResults(Bundle results){if(valid()){
-                    ArrayList<String> values=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    stopSpeech();
-                    if(values==null||values.isEmpty()){status.setText("No speech result. Type your task.");return;}
-                    task.setText(values.get(0));status.setText("Transcript ready. Review the exact installed app; no action taken.");
-                }}
-            });
-            Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-              .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1).putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false);
-            recognizer.startListening(intent);
-            status.setText("Starting on-device microphone...");
-            handler.postDelayed(()->{if(speaking&&speechGeneration==speechEpoch){stopSpeech();status.setText("Listening timed out. Type your task.");}},15000);
-        }catch(RuntimeException e){stopSpeech();status.setText("On-device speech unavailable. Type your task.");}
+        if(!sessionValid())return;
+        clearProposal();
+        SessionService svc=service();
+        if(svc==null||!svc.enableMicAndListen())status.setText("Local microphone unavailable. Type your task.");
     }
-    private void stopSpeech(){
-        speaking=false;speechGeneration++;
-        if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(RuntimeException ignored){} recognizer=null;}
+    @Override protected void onResume(){
+        super.onResume();resumed=true;
+        if(pendingStart){pendingStart=false;startSession();}
+        syncService();handler.removeCallbacks(poll);handler.post(poll);
     }
-    @Override protected void onStop(){super.onStop();if(active)endSession("Session ended when app left foreground.");}
-    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);stopSpeech();super.onDestroy();}
+    @Override protected void onPause(){
+        resumed=false;generation++;if(pending!=null)status.setText("Proposal cleared when window left foreground. Review again.");clearProposal();handler.removeCallbacks(poll);super.onPause();
+    }
+    @Override protected void onStop(){super.onStop();handler.removeCallbacks(poll);}
+    @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);super.onDestroy();}
 }
