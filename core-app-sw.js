@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.16.3-pwa13-offline-voice';
+const CACHE = CACHE_PREFIX + '0.16.3-pwa14-android-review-copy';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
