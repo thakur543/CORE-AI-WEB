@@ -75,6 +75,18 @@ class Native:
         if pid!=identity[1] or supported_path(self.process_path(pid))!="Notepad":return None
         if self.gui.GetWindowLong(h,-16)&0x0820: return None # ES_READONLY or ES_PASSWORD
         return h if self.classic_message(h,0x000E)==0 else None
+    def find_cancel(self,item):
+        e=item.element_info
+        if e.automation_id!="2" or e.name!="Cancel":return False
+        parent=item.parent();p=parent.element_info
+        if supported_path(self.process_path(p.process_id))!="Notepad":return False
+        if p.class_name!="#32770" and p.name!="Find":return False
+        return any(b.element_info.automation_id=="1" and b.element_info.name=="Find Next" for b in parent.descendants(control_type="Button"))
+    def find_closed(self,identity):
+        if not self.gui.IsWindow(identity[0]):return True
+        current,root=self.window(identity[0])
+        if current!=identity:raise Rejected("Selected Notepad changed; closure unverified")
+        return not any(self.find_cancel(b) and b.is_visible() for b in root.descendants(control_type="Button"))
     def controls(self,identity,root):
         hwnd,pid,app,rect=identity;found={};display=None
         if app=="Calculator":
@@ -85,7 +97,7 @@ class Native:
                         if m:display=m.group(1).strip();break
                 except Exception:continue
             if display is None:raise Rejected("Calculator display not safely observable")
-        items=root.descendants(control_type="Button") if app in ("Calculator","Notepad Find") else root.descendants(control_type="Edit")+root.descendants(control_type="Document")
+        items=root.descendants(control_type="Button") if app=="Calculator" else root.descendants(control_type="Button")+root.descendants(control_type="Edit")+root.descendants(control_type="Document")
         for item in items:
             try:
                 e=item.element_info;key=str(e.automation_id);classic=None
@@ -94,15 +106,16 @@ class Native:
                 bounds=self.rect(item)
                 if not (rect[0]<=bounds[0]<bounds[2]<=rect[2] and rect[1]<=bounds[1]<bounds[3]<=rect[3]):continue
                 runtime=tuple(e.runtime_id)
-                if app=="Notepad Find":
-                    if key!="2" or e.name!="Cancel":continue
-                    item.iface_invoke;label="Cancel Notepad Find";kind="invoke"
+                if app in ("Notepad","Notepad Find") and e.control_type=="Button":
+                    if not self.find_cancel(item):continue
+                    item.iface_invoke;label="Cancel Notepad Find";kind="invoke";key="findCancel"
                 elif app=="Calculator":
                     if key not in CALC:continue
                     # A supported InvokePattern is required.
                     item.iface_invoke
                     label=CALC[key];kind="invoke"
                 else:
+                    if app=="Notepad Find":continue
                     classic=self.classic_edit(item,identity)
                     if classic is None:
                         if key not in EDIT_IDS:continue
@@ -114,6 +127,7 @@ class Native:
                 found[key]={"id":key,"label":label,"kind":kind,"runtime":runtime,"bounds":bounds,"wrapper":item,"state":display,"classic":classic,"owner":identity}
             except Rejected:raise
             except Exception:continue
+        if "findCancel" in found:return {"findCancel":found["findCancel"]}
         if not found:raise Rejected("No supported, enabled controls in this window")
         return found
     def inspect(self,hwnd):
@@ -252,9 +266,9 @@ class Session:
                 return {"status":"completed","detail":"Literal text inserted and verified; note session ended."}
             # UIA Invoke can return before the provider refreshes its numeric display.
             time.sleep(.25)
-            if self.identity[2]=="Notepad Find":
+            if control=="findCancel":
                 for _ in range(10):
-                    if not self.native.gui.IsWindow(self.identity[0]):break
+                    if self.native.find_closed(self.identity):break
                     time.sleep(.1)
                 else:raise Rejected("Find dialog closure not verified; check Notepad")
                 self.reset();return {"status":"completed","detail":"Notepad Find Cancel button invoked; dialog closed and session ended."}
