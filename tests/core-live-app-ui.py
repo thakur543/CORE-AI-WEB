@@ -49,7 +49,7 @@ def check_compact(page):
  expect(page.locator('#coreLiveDetails')).to_be_hidden()
  expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
  assert not dlg.evaluate('(e)=>e.matches(":modal")')
- size=dlg.bounding_box();assert size['height']<=125 and size['width']<=351,size
+ size=dlg.bounding_box();assert size['height']<=125 and size['width']<=281,size
  assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-ai-mark.svg'
  assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
 def create_profile(page):
