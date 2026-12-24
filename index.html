@@ -21,6 +21,7 @@
 <meta name="apple-mobile-web-app-title" content="CORE AI">
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
+<link rel="stylesheet" href="./core-live-app.css?v=1">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -44,6 +45,7 @@
         <button type="button" class="nav-item" data-page="code"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Core Code</button>
         <button type="button" class="nav-item" data-page="plugins"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8M7.5 5.5l9 5"/></svg>Plugins</button>
         <button type="button" class="nav-item" id="navMore" aria-controls="morePanel" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0m12 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0m12 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>More<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" class="nav-item" id="coreLiveApp" aria-haspopup="dialog">CORE Live · preview</button>
         <button type="button" class="nav-item" id="coreInstallApp" aria-haspopup="dialog">Install CORE AI</button>
       </nav>
       <section class="nav-group" aria-label="Projects">
@@ -330,5 +332,22 @@
 <p>Browsers and operating systems may separate local profiles. Transfer encrypted backups to move chats. This app does not control other programs or phones.</p>
 <button type="button" data-close-install>Close</button></dialog>
 <script src="./app-install.js?v=1"></script>
+<dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
+  <header class="core-live-header"><div><small>LOCAL PREVIEW · NO MODEL DOWNLOAD</small><h2 id="coreLiveTitle">CORE Live</h2></div><button type="button" id="coreLiveClose" aria-label="Close CORE Live">Close</button></header>
+  <p>Share a screen or choose a screenshot on this device. Private pixels stay in this tab. CORE-LM does not analyze the image here.</p>
+  <div class="core-live-controls"><button type="button" id="coreLiveShare">Share screen</button><label for="coreLiveFile" class="core-live-button">Choose screenshot</label><input id="coreLiveFile" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" id="coreLiveFreeze" disabled>Freeze one frame</button><button type="button" id="coreLiveStop">Stop &amp; clear</button></div>
+  <p id="coreLiveStatus" role="status">Nothing shared. Start only when you are ready.</p>
+  <div class="core-live-stage"><p id="coreLiveEmpty">The local screen or screenshot preview appears here.</p><video id="coreLiveVideo" autoplay muted playsinline hidden></video><canvas id="coreLiveFrame" hidden aria-label="Frozen screenshot held in this tab"></canvas><img id="coreLiveImage" alt="Your locally chosen screenshot" hidden></div>
+  <label for="coreLiveTask">What would you like CORE AI to help with?</label>
+  <textarea id="coreLiveTask" maxlength="800" rows="3" placeholder="Describe the task or screenshot in words."></textarea>
+  <div class="core-live-controls"><label for="coreLiveVoiceLang">Voice language</label><select id="coreLiveVoiceLang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option></select><button type="button" id="coreLiveVoice">Dictate locally</button><button type="button" id="coreLiveDraft">Use text in assistant</button><button type="button" id="coreLiveCopy">Copy task text</button></div>
+  <p class="core-live-muted">Local speech requires a supported browser and installed language pack; it never falls back to online speech here. The assistant receives typed or dictated text only, not your screen. Review before pressing Send.</p>
+  <section class="core-live-capabilities" aria-label="Capabilities and limitations"><h3>What can it do?</h3>
+  <ul><li><strong>Works here:</strong> permission-based screen preview (Windows desktop browsers where supported), local screenshot preview (including phones), freeze a frame, text drafting and optional on-device speech, Stop &amp; clear.</li><li><strong>Qwen screen AI:</strong> not available on this public app. The separate Windows companion has a tested opt-in Qwen3.5-4B CPU preview with an approximately 3.43 GB first download; no paid AI API. It can suggest a location on one still, propose Calculator or Notepad, or inspect the foreground app with permission. The real model passed 3 synthetic tests; physical Windows operation still needs testing.</li><li><strong>Not available:</strong> automatic mouse clicks, typing in external apps, phone accessibility controls, continuous AI analysis, remote screen monitoring or Skydive-level speed.</li></ul>
+  <a href="https://github.com/thakur543/CORE-AI-WEB/blob/core-ai/live-control-preview/docs/architecture/CORE-LIVE-PREVIEW.md" target="_blank" rel="noopener noreferrer">Read Windows companion setup and testing limits</a>
+  <a href="http://127.0.0.1:39329/live-control.html" target="_blank" rel="noopener noreferrer">Open Windows companion (only if you already started it)</a>
+  <p class="core-live-muted">The local companion opens separately on loopback. This public app does not connect to it, transfer screenshots or launch code. Do not bypass browser/OS security warnings.</p></section>
+</dialog>
+<script src="./core-live-app.js?v=1"></script>
 </body>
 </html>
