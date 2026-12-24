@@ -14,7 +14,8 @@ class Fake:
     def consent(self,message):
         if self.before_consent:self.before_consent()
         return self.allow
-    def run(self,target,text):
+    def run(self,target,text,cancel):
+        if cancel.is_set():raise Rejected('Stopped')
         self.calls.append((target["id"],text));self.state="2"
 class Tests(unittest.TestCase):
     def setUp(self):
