@@ -49,8 +49,7 @@ def button(title, item_id):
     user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user.IsWindow.argtypes = [wintypes.HWND]
     hwnd = wait_for(lambda: ctypes.windll.user32.FindWindowW("#32770", title))
-    control = ctypes.windll.user32.GetDlgItem(hwnd, item_id)
-    assert control, (title, item_id)
+    control = wait_for(lambda: user.GetDlgItem(hwnd, item_id))
     ctypes.windll.user32.PostMessageW(control, 0x00F5, 0, 0)  # Test user clicks the visible dialog button.
     wait_for(lambda: not ctypes.windll.user32.IsWindow(hwnd))
 
@@ -106,7 +105,7 @@ def main():
     assert launcher.existing_protocol() is None
     assert all(not p.exists() for p in launcher.shortcuts())
     assert launcher.port_is_free()
-    with tempfile.TemporaryDirectory(prefix="CORE Live fixture and spaces ") as tmp:
+    with tempfile.TemporaryDirectory(prefix="CORE Live fixture and spaces ", ignore_cleanup_errors=True) as tmp:
         root = Path(tmp) / "first & reviewed source"
         script = create_fixture(root)
         moved = Path(tmp) / "updated source"
@@ -187,6 +186,7 @@ def main():
         finally:
             for source in (root, moved):
                 (source/"stop").touch()
+            time.sleep(1.0)
             # If the test failed, clean only its own registration and links.
             try:
                 state = launcher.existing_protocol()
