@@ -1,0 +1,32 @@
+"""Actual Windows desktop GDI frame -> real Qwen via native overlay.
+Synthetic fixture display and mocked final speech, no physical user mic."""
+import sys,time,tkinter as tk
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/"tools"));sys.path.insert(0,str(ROOT/"tests"))
+from native_live_capture import NativeCapture
+from core_live_overlay import Overlay
+from live_vision import VisionBrain,default_dir
+# Reuse test fixture from the native lifecycle test without importing a hyphenated name.
+import importlib.util
+spec=importlib.util.spec_from_file_location("fixture",ROOT/"tests/native-live-overlay-ui.py")
+mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+NativeCapture.dpi_aware();base=NativeCapture();assert base.secure_ok()
+root,monitor=mod.fixture(base);win=tk.Toplevel(root);voice=mod.Voice();cap=mod.CountCapture(base)
+brain=VisionBrain(default_dir())
+app=Overlay(win,cap,voice,lambda:brain,consent=lambda monitors:monitor)
+try:
+    root.update();app.start_button.invoke();assert app.session and cap.calls==0
+    mod.spin(root,lambda:voice.final is not None)
+    voice.emit("Show me where the blue Open button is.")
+    mod.spin(root,lambda:app.answer is not None,timeout=320)
+    p=app.answer;assert p["action"]=="guide",p
+    x,y=p["x"]/1000,p["y"]/1000
+    assert .09<=x<=.42 and .30<=y<=.47,(x,y,p)
+    assert cap.calls==1,cap.calls
+    print("PASS native overlay actual GDI selected desktop capture -> final speech once -> REAL pinned Qwen blue Open pointer",x,y,p["summary"],flush=True)
+    app.stop_button.invoke();assert app.session is None and app.frame is None
+    mod.spin(root,lambda:not app.stopping);assert brain.process is None
+    print("PASS native Stop killed real Qwen child and cleared frame",flush=True)
+finally:
+    if app.session:app.stop()
+    brain.stop();root.destroy()

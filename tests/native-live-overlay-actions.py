@@ -1,0 +1,59 @@
+"""Actual native Windows fixed Notepad action through floating overlay voice UI.
+Real native consent and launch; synthetic final speech, no arbitrary commands."""
+import sys,time,tkinter as tk,importlib.util
+from pathlib import Path
+from pywinauto import Desktop
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/"tools"))
+from native_live_capture import NativeCapture
+from core_live_overlay import Overlay,fixed_action
+import live_control
+from window_actions import Native
+spec=importlib.util.spec_from_file_location("fixture",ROOT/"tests/native-live-overlay-ui.py");mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+assert fixed_action("Open  Notepad!")=="notepad"
+for text in ("Open Notepad and type hello","Notepad.exe","open google","run arbitrary command"):
+    assert fixed_action(text) is None,text
+NativeCapture.dpi_aware();base=NativeCapture();root,monitor=mod.fixture(base);win=tk.Toplevel(root);cap=mod.CountCapture(base);voice=mod.Voice()
+app=Overlay(win,cap,voice,lambda:(_ for _ in ()).throw(AssertionError("Qwen should not run for fixed launch")),consent=lambda monitors:monitor)
+desktop=Desktop(backend="uia");native=Native();calls=[];real_launch=live_control.launch_builtin
+def launch(cmd):calls.append(cmd);return real_launch(cmd)
+live_control.launch_builtin=launch
+def notes():
+    found={}
+    for w in desktop.windows():
+        try:
+            if native.window(w.handle)[0][2]=="Notepad":found[w.handle]=w
+        except Exception:pass
+    return found
+baseline=set(notes());opened={}
+def dialog():
+    d=desktop.window(title="CORE AI Live — confirm action")
+    mod.spin(root,lambda:d.exists(timeout=.1) and d.is_visible(),timeout=20)
+    return d
+try:
+    root.update();app.start_button.invoke();mod.spin(root,lambda:voice.final is not None)
+    voice.emit("Open Notepad");d=dialog();assert cap.calls==0 and not calls
+    d.child_window(title="No",control_type="Button").invoke()
+    mod.spin(root,lambda:app.summary.get()=="Declined. Nothing executed.")
+    assert not calls and set(notes())==baseline
+    print("PASS native floating overlay final voice -> actual native No -> no launch/frame",flush=True)
+    voice.emit("Open Notepad");d=dialog();d.child_window(title="Yes",control_type="Button").invoke()
+    mod.spin(root,lambda:app.summary.get()=="Notepad launch requested successfully.")
+    for _ in range(30):
+        opened={h:w for h,w in notes().items() if h not in baseline}
+        if opened:break
+        root.update();time.sleep(.5)
+    assert opened and calls==["notepad"] and cap.calls==0,(opened,calls)
+    print("PASS native floating overlay final voice -> real native Yes -> actual Notepad window, one fixed launch",flush=True)
+    voice.emit("Open Notepad");d=dialog();app.stop_button.invoke()
+    assert app.session is None
+    d.child_window(title="Yes",control_type="Button").invoke()
+    mod.spin(root,lambda:not app.stopping)
+    assert calls==["notepad"] and cap.calls==0
+    print("PASS Stop before late native Yes prevented second launch",flush=True)
+finally:
+    if app.session:app.stop()
+    live_control.launch_builtin=real_launch
+    root.destroy()
+    for w in opened.values():
+        try:w.close()
+        except Exception:pass
