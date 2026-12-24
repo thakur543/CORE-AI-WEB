@@ -129,6 +129,7 @@ class Handler(base.PreviewHandler):
                 active=self.server.active
                 if active and active[2].startswith("window-"):active[1].set()
             if active and active[2]=="window-plan" and self.server.vision is not None:self.server.vision.stop()
+            if not active:session.reset()
             # Don't wait for a native dialog to close; pending work sees the flag.
             return self.response(200,{"status":"stopped"})
         flag=threading.Event()
@@ -143,7 +144,7 @@ class Handler(base.PreviewHandler):
             if isinstance(session.native,window_actions.Native):
                 import comtypes
                 comtypes.CoInitializeEx(0);initialized=True
-            if op=="arm":result={"status":"armed",**session.arm()}
+            if op=="arm":result={"status":"armed",**session.arm(flag)}
             elif op=="prepare":
                 if not isinstance(body["control"],str):raise ValueError("Invalid control")
                 result={"status":"proposal",**session.prepare(body["control"],body["text"])}
@@ -161,6 +162,7 @@ class Handler(base.PreviewHandler):
         except Exception:
             return self.response(409,{"error":"Native UI Automation unavailable"})
         finally:
+            if flag.is_set():session.reset()
             if initialized:comtypes.CoUninitialize()
             with self.server.live_lock:self.server.active=None
 
