@@ -41,13 +41,21 @@ try:
     # Open the side navigation on the emulated phone.
     page.locator('#navOpen').click()
    else:page.evaluate(desktop)
+   page.evaluate("""() => {
+    window.spoken=[];
+    Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+     getVoices:()=>[{name:'remote-test',lang:'en-IN',localService:false},{name:'local-test',lang:'en-IN',localService:true}],
+     speak:u=>{if(!u.voice.localService)throw Error('Remote voice forbidden');window.spoken.push(u.text);u.onend?.()},cancel:()=>{}
+    }});
+    window.SpeechSynthesisUtterance=class { constructor(t){this.text=t} };
+   }""")
    page.locator('#coreLiveApp').click()
    page.locator('#coreLiveDialog').wait_for(state='visible')
    assert 'not available on this public app' in page.locator('#coreLiveDialog').inner_text()
    if mobile:
     assert page.locator('#coreLiveShare').is_disabled()
     page.locator('#coreLiveVoice').click()
-    assert 'unavailable' in page.locator('#coreLiveStatus').inner_text()
+    assert 'unavailable' in page.locator('#coreLiveVoiceStatus').inner_text()
    else:
     assert page.evaluate('window.captureCalls')==0
     page.locator('#coreLiveShare').click()
@@ -66,6 +74,13 @@ try:
    assert page.locator('#coreLiveImage').is_hidden()
    assert page.locator('#coreLiveTask').input_value()==''
    page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
+   page.locator('#coreLiveAsk').click()
+   page.wait_for_function("document.querySelector('#coreLiveReply').innerText.includes('62')")
+   page.locator('#coreLiveSpeak').click()
+   assert page.evaluate("window.spoken.length===1 && window.spoken[0].includes('62')")
+   page.locator('#coreLiveAutoSpeak').check()
+   page.locator('#coreLiveAsk').click()
+   page.wait_for_function("window.spoken.length===2")
    page.locator('#coreLiveDraft').click()
    page.locator('#coreLiveDialog').wait_for(state='hidden')
    assert page.locator('#promptInput').input_value()=='Calculate 25 plus 37'
@@ -74,7 +89,7 @@ try:
    health=page.evaluate('async () => await window.BrowserLM.start()')
    assert health['chat_parameters']==2552832
    assert not errors,errors
-   print('PASS', ('mobile' if mobile else 'desktop'), 'local-only preview/stop, task draft, no AI claims, original model',flush=True)
+   print('PASS', ('mobile' if mobile else 'desktop'), 'local-only preview/stop, actual local model answer 62, local TTS mock, task draft, original model',flush=True)
    ctx.close()
   browser.close()
 finally:
