@@ -1,0 +1,23 @@
+name: Validate CORE Live web app
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-app:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check core-live-app.js && node tests/installable-apps-test.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install chromium --with-deps
+      - run: python tests/core-live-app-ui.py
