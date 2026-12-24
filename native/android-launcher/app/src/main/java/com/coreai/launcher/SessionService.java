@@ -6,6 +6,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.net.Uri;
+import android.graphics.Bitmap;
 import android.os.*;
 import android.speech.*;
 import java.util.*;
@@ -13,7 +14,7 @@ import java.util.*;
 /** User-started visible foreground session. No background launch or restart. */
 public final class SessionService extends Service {
     static final long SESSION_MS=300000L, SPEECH_MS=15000L;
-    static final String START="com.coreai.launcher.START_SESSION",STOP="com.coreai.launcher.STOP_SESSION",LISTEN="com.coreai.launcher.LISTEN_ONCE";
+    static final String START="com.coreai.launcher.START_SESSION",STOP="com.coreai.launcher.STOP_SESSION",LISTEN="com.coreai.launcher.LISTEN_ONCE",CAPTURE="com.coreai.launcher.CAPTURE_ONE";
     static final String TOKEN="session_token";
     static final String CHANNEL="core_live_active_session";
     static final int NOTIFICATION=4071;
@@ -26,6 +27,10 @@ public final class SessionService extends Service {
     private String token,transcript,message;
     private int revision,transcriptRevision;
     private SpeechRecognizer recognizer;
+    private OneFrameProjection projection;
+    private Bitmap latestFrame;
+    private boolean capturePending;
+    private int frameRevision;
     private final BroadcastReceiver locked=new BroadcastReceiver(){
         @Override public void onReceive(Context c,Intent i){if(active)end("Device locked. Session stopped.");}
     };
@@ -63,13 +68,14 @@ public final class SessionService extends Service {
             if(active)return START_NOT_STICKY; // never reset/extend a running deadline
             if(!notificationAllowed(this)||!unlocked(this)){lastEndReason="Notification permission or unlocked display required. Session not started.";stopSelf();return START_NOT_STICKY;}
             token=UUID.randomUUID().toString();deadline=SystemClock.elapsedRealtime()+SESSION_MS;
-            active=true;micEnabled=false;transcript=null;transcriptRevision=0;revision=0;
+            active=true;micEnabled=false;transcript=null;transcriptRevision=0;revision=0;latestFrame=null;frameRevision=0;capturePending=false;
             message=localSpeech(this)?"Session active. Type or speak Open <app name>.":"Session active. On-device speech unavailable; type Open <app name>.";
             try{foreground(false);}catch(RuntimeException e){end("Android refused foreground session. Nothing started.");return START_NOT_STICKY;}
             handler.post(guard);
         }else if(active&&token!=null&&token.equals(intent.getStringExtra(TOKEN))){
             if(STOP.equals(action))end("Stopped. No app opened.");
             else if(LISTEN.equals(action)&&valid()&&micEnabled)listen();
+            else if(CAPTURE.equals(action)&&valid())captureOne();
         }else if(!active)stopSelf(); // stale notification cannot start a session
         return START_NOT_STICKY;
     }
@@ -81,19 +87,22 @@ public final class SessionService extends Service {
     private Notification notification(){
         Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openUi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        String text=speaking?"Listening on-device · Stop anytime":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
+        String text=speaking?"Listening on-device · Stop anytime":capturePending?"One frame in 3 seconds · close shade":projection!=null?"OS screen permission · capture one frame":latestFrame!=null?"Local frame ready · open to view":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
         Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("CORE Live active · 5-minute session").setContentText(text).setContentIntent(openUi)
             .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_SERVICE)
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",action(STOP,2)).build());
-        if(micEnabled&&!speaking)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,"Listen once locally",action(LISTEN,3)).build());
+        if(micEnabled&&!speaking&&!capturePending)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,"Listen once locally",action(LISTEN,3)).build());
+        if(projection!=null&&!capturePending&&!speaking)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_camera,"Capture one frame",action(CAPTURE,4)).build());
         return b.build();
     }
-    private void foreground(boolean microphone){
+    private void foreground(boolean microphone){foreground(microphone,projection!=null);}
+    private void foreground(boolean microphone,boolean screen){
         Notification n=notification();
         if(Build.VERSION.SDK_INT>=34){
             int type=ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
             if(microphone)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            if(screen)type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
             startForeground(NOTIFICATION,n,type);
         }else if(Build.VERSION.SDK_INT>=30&&microphone)startForeground(NOTIFICATION,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         else startForeground(NOTIFICATION,n);
@@ -134,7 +143,7 @@ public final class SessionService extends Service {
         listen();return true;
     }
     private void listen(){
-        if(!valid()||!micEnabled||speaking||!localSpeech(this))return;
+        if(!valid()||!micEnabled||speaking||capturePending||!localSpeech(this))return;
         stopSpeech();transcript=null;speaking=true;int epoch=speechTurn.begin();
         try{
             recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
@@ -164,13 +173,56 @@ public final class SessionService extends Service {
             handler.postDelayed(()->{if(active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline)){stopSpeech();publish("Listening timed out. Type your task.");}},SPEECH_MS);
         }catch(RuntimeException e){stopSpeech();publish("On-device speech unavailable. Type your task.");}
     }
+    boolean screenArmed(){return projection!=null&&projection.armed();}
+    boolean screenCapturePending(){return capturePending;}
+    Bitmap lastFrame(){return valid()?latestFrame:null;}
+    int frameRevision(){return frameRevision;}
+    /** Only a visibly resumed Activity may pass the fresh Android OS consent result. */
+    boolean armProjection(int code,Intent data){
+        if(Build.VERSION.SDK_INT<34||!valid()||projection!=null||capturePending||code!=Activity.RESULT_OK||data==null)return false;
+        latestFrame=null;frameRevision++;
+        OneFrameProjection p=new OneFrameProjection(this,handler,new OneFrameProjection.Result(){
+            public void frame(Bitmap bitmap){
+                if(!valid()||projection==null){bitmap.recycle();return;}
+                projection=null;capturePending=false;latestFrame=bitmap;frameRevision++;
+                try{foreground(micEnabled,false);}catch(RuntimeException e){end("Screen capture service ended by Android.");return;}
+                publish("One local screen frame captured. Open to view. No AI analysis.");
+            }
+            public void failed(){
+                projection=null;capturePending=false;
+                if(valid()){try{foreground(micEnabled,false);}catch(RuntimeException e){end("Screen capture service ended by Android.");return;}publish("Screen frame unavailable. Ask for fresh permission to retry.");}
+            }
+            public void revoked(){projection=null;capturePending=false;latestFrame=null;end("Screen permission revoked. Session stopped.");}
+        });
+        try{
+            foreground(micEnabled,true);
+            projection=p;
+            if(!p.arm(code,data))throw new IllegalStateException("Projection permission unavailable");
+            publish("Screen permission granted. Switch to your chosen app, then tap Capture one frame in the notification.");
+            return true;
+        }catch(RuntimeException e){
+            p.stop();projection=null;capturePending=false;
+            try{foreground(micEnabled,false);}catch(RuntimeException failed){end("Android refused screen capture service.");return false;}
+            publish("Android refused screen permission. No frame captured.");return false;
+        }
+    }
+    private void captureOne(){
+        if(!valid()||projection==null||capturePending||speaking)return;
+        final OneFrameProjection p=projection;capturePending=true;publish("One frame in 3 seconds. Close the notification shade.");
+        android.util.Log.i("COREProjection","Explicit notification frame request accepted");
+        handler.postDelayed(()->{if(valid()&&projection==p&&capturePending)p.capture();},2800);
+    }
+    private void clearProjection(){
+        OneFrameProjection p=projection;projection=null;capturePending=false;latestFrame=null;frameRevision++;
+        if(p!=null)p.stop();
+    }
     private void stopSpeech(){
         speaking=false;speechTurn.cancel();
         if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(RuntimeException ignored){}recognizer=null;}
     }
     void end(String reason){
         if(!active){stopSelf();return;}
-        active=false;token=null;transcript=null;micEnabled=false;stopSpeech();handler.removeCallbacksAndMessages(null);
+        active=false;token=null;transcript=null;micEnabled=false;stopSpeech();clearProjection();handler.removeCallbacksAndMessages(null);
         lastEndReason=reason;
         if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
@@ -179,7 +231,7 @@ public final class SessionService extends Service {
     @Override public android.os.IBinder onBind(Intent i){return null;}
     @Override public void onDestroy(){
         if(active){active=false;lastEndReason="Android ended CORE Live session.";if(FixtureActionService.instance!=null)FixtureActionService.instance.stopNow();}
-        transcript=null;micEnabled=false;stopSpeech();handler.removeCallbacksAndMessages(null);
+        transcript=null;micEnabled=false;stopSpeech();clearProjection();handler.removeCallbacksAndMessages(null);
         if(registered)try{unregisterReceiver(locked);}catch(IllegalArgumentException ignored){}
         if(instance==this)instance=null;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }

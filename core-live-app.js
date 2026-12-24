@@ -298,7 +298,7 @@
   offlineInstall.addEventListener('click',async()=>{
     if(!dialog.open||document.hidden||offlineSetup||offlineSession)return;
     stopVoice();stopSpeaking();
-    const token=voiceGeneration,controller=new AbortController();offlineSetup=controller;
+    const token=voiceGeneration,controller=new AbortController();offlineSetup=controller;const timer=setTimeout(()=>controller.abort(),300000);
     updateOfflineControls();offlineStatus.textContent='Preparing offline voice pack. Microphone is off.';
     try{
       await window.CoreOfflineVoice.install(controller.signal,message=>{if(token===voiceGeneration)offlineStatus.textContent=message;});
@@ -306,7 +306,7 @@
       offlineReady=true;offlineStatus.textContent='Offline English pack installed. Tap Start offline mic to speak.';showNotice('Offline voice ready. Tap Start offline mic.');
     }catch(e){
       if(token===voiceGeneration&&dialog.open){offlineReady=false;offlineStatus.textContent=e?.message==='Offline app not ready. Refresh online and retry.'?e.message:'Could not download or verify the offline pack. Retry with internet/storage available.';showNotice('Offline pack not installed.');}
-    }finally{if(token===voiceGeneration){offlineSetup=null;updateOfflineControls();}}
+    }finally{clearTimeout(timer);if(token===voiceGeneration){offlineSetup=null;updateOfflineControls();}}
   });
   function startOfflineVoice(){
     if(!dialog.open||document.hidden||offlineSession||offlineSetup)return;
@@ -321,7 +321,7 @@
   }
   offlineStart.addEventListener('click',startOfflineVoice);
   offlineStop.addEventListener('click',()=>{stopVoice();offlineStatus.textContent='Stopped. No microphone or speech processor is active.';showNotice('Offline voice stopped.');void refreshOffline();});
-  offlineRemove.addEventListener('click',async()=>{stopVoice();await window.CoreOfflineVoice.remove();offlineReady=false;updateOfflineControls();offlineStatus.textContent='Offline voice pack removed.';showNotice('Offline voice pack removed.');});
+  offlineRemove.addEventListener('click',async()=>{stopVoice();const removed=await window.CoreOfflineVoice.remove();offlineReady=false;updateOfflineControls();offlineStatus.textContent=removed?'Offline voice pack removed.':'Downloaded archive removed. Another browser tab may still hold extracted model files; close other CORE AI tabs to release those files.';showNotice('Offline voice pack removed.');});
   async function startVoice(){
     if(!dialog.open || recognition || offlineSession || offlineSetup || checkingVoice||choosingScreen && !stream)return;
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;

@@ -14,9 +14,11 @@
   const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
   async function bytesVerified(r,s){
     if(!r?.ok)throw Error('Voice pack unavailable');
-    const bytes=await r.arrayBuffer();
-    if(bytes.byteLength!==s.bytes||await hash(bytes)!==s.sha)throw Error('Voice pack failed integrity check');
-    return bytes;
+    const bytes=new Uint8Array(s.bytes),reader=r.body?.getReader();let offset=0;
+    if(!reader)throw Error('Voice pack unavailable');
+    try{while(true){const {done,value}=await reader.read();if(done)break;if(offset+value.byteLength>s.bytes){await reader.cancel();throw Error('Voice pack exceeds expected size');}bytes.set(value,offset);offset+=value.byteLength;}}finally{reader.releaseLock();}
+    if(offset!==s.bytes||await hash(bytes.buffer)!==s.sha)throw Error('Voice pack failed integrity check');
+    return bytes.buffer;
   }
   async function present(){
     if(!capable())return false;
@@ -77,7 +79,7 @@
       if(context&&context.state!=='closed')void context.close().catch(()=>{});
       model=recognizer=context=mic=source=node=silent=null;
     };
-    const fail=message=>{if(!closed){finish();onError(message);}};
+    const fail=message=>{if(!closed){finish();queueMicrotask(()=>onError(message));}};
     timer=setTimeout(()=>fail('Offline voice session ended after five minutes. Tap mic to start again.'),300000);
     try{context=new AudioContext({sampleRate:16000});}catch(_){try{context=new AudioContext();}catch(__){fail('Local audio is not supported on this device.');return {stop:finish};}}
     const resume=context.resume();resume.catch(()=>{});
@@ -120,7 +122,8 @@
   async function remove(){
     await caches.delete(cacheName);
     // Vosk stores extracted model files (not audio) in its own IDBFS database.
-    if(window.indexedDB)try{indexedDB.deleteDatabase('/vosk');}catch(_){}
+    if(!window.indexedDB)return true;
+    return await new Promise(resolve=>{try{const request=indexedDB.deleteDatabase('/vosk'),timer=setTimeout(()=>resolve(false),3000);request.onsuccess=()=>{clearTimeout(timer);resolve(true);};request.onerror=request.onblocked=()=>{clearTimeout(timer);resolve(false);};}catch(_){resolve(false);}});
   }
   window.CoreOfflineVoice=Object.freeze({capable,present,install,start,remove});
 })();

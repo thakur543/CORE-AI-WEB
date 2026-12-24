@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.media.projection.MediaProjectionManager;
+import android.graphics.Bitmap;
 import android.os.*;
 import android.speech.*;
 import android.text.*;
@@ -14,12 +16,16 @@ import java.util.*;
 
 public final class MainActivity extends Activity {
     static final long CONSENT_MS=30000;
-    static final int MIC_REQUEST=71, NOTIFY_REQUEST=72;
+    static final int MIC_REQUEST=71, NOTIFY_REQUEST=72, SCREEN_REQUEST=73;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private AppCatalog catalog;
     private TextView status,target;
     private EditText task;
-    private Button begin, review, approve, approveFixture, reject, stop, speak, fixtureSettings, closeWindow;
+    private Button begin, review, approve, approveFixture, reject, stop, speak, fixtureSettings, closeWindow, allowScreen, viewFrame;
+    private ImageView screenFrame;
+    private String screenRequestId;
+    private Intent pendingProjection;
+    private int lastFrameRevision;
     private LinearLayout choices;
     private boolean active,resumed,pendingStart;
     private int generation,serviceRevision=-1,transcriptRevision;
@@ -32,7 +38,7 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);catalog=new AppCatalog(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(22,26,22,22);
         TextView title=new TextView(this);title.setText("CORE Live — Android app launcher");title.setTextSize(23);
-        TextView info=new TextView(this);info.setText("Start a visible 5-minute local session. Notification permission is required. Close this window or switch apps and the session stays available via its notification; Stop ends it. Launch review/approval always stays in this visible window. No network or general app automation.");
+        TextView info=new TextView(this);info.setText("Start a visible 5-minute local session. Notification permission is required. Close this window or switch apps and the session stays available via its notification; Stop ends it. Launch review/approval always stays in this visible window. No network or general app automation. Optional Android screen permission captures one explicitly requested local frame; no model analysis.");
         begin=button("Start 5-minute session",()->startSession()); 
         task=new EditText(this);task.setSingleLine(true);task.setHint("Open installed app name");task.setContentDescription("CORE Live launch task");task.setFilters(new InputFilter[]{new InputFilter.LengthFilter(180)});
         task.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int d){}public void onTextChanged(CharSequence s,int a,int b,int c){clearProposal();if(active)status.setText("Task changed. Review the app before approval.");}public void afterTextChanged(Editable e){}});
@@ -46,8 +52,11 @@ public final class MainActivity extends Activity {
         reject=button("Reject proposal",()->{clearProposal();status.setText("Rejected. No app opened.");});
         stop=button("Stop session",()->endSession("Stopped. No app opened."));
         closeWindow=button("Close window (keep session)",()->{clearProposal();finish();});
+        allowScreen=button("Allow one screen frame",()->requestScreen());
+        viewFrame=button("View last local frame",()->showFrame());
+        screenFrame=new ImageView(this);screenFrame.setAdjustViewBounds(true);screenFrame.setContentDescription("Local captured screen frame");screenFrame.setVisibility(View.GONE);
         status=new TextView(this);
-        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,approveFixture,reject,stop,closeWindow,fixtureSettings})box.addView(v);
+        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,approveFixture,reject,allowScreen,viewFrame,screenFrame,stop,closeWindow,fixtureSettings})box.addView(v);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         renderInactive(SessionService.lastEndReason);
     }
@@ -77,9 +86,11 @@ public final class MainActivity extends Activity {
         if(svc==null){if(active)renderInactive(SessionService.lastEndReason);return;}
         if(!active||!Objects.equals(serviceId,svc.id())){
             active=true;serviceId=svc.id();generation++;serviceRevision=-1;transcriptRevision=0;
-            clearProposal();deadline=svc.until();task.setEnabled(true);review.setEnabled(true);stop.setEnabled(true);begin.setEnabled(false);closeWindow.setEnabled(true);
+            clearProposal();lastFrameRevision=svc.frameRevision();deadline=svc.until();task.setEnabled(true);review.setEnabled(true);stop.setEnabled(true);begin.setEnabled(false);closeWindow.setEnabled(true);
         }
         speak.setEnabled(SessionService.localSpeech(this)&&!svc.listening());
+        allowScreen.setEnabled(Build.VERSION.SDK_INT>=34&&!svc.screenArmed());viewFrame.setEnabled(svc.lastFrame()!=null);
+        if(lastFrameRevision!=svc.frameRevision()){lastFrameRevision=svc.frameRevision();screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);}
         int next=svc.transcriptRevision();
         if(next!=transcriptRevision){
             String text=svc.takeTranscript(transcriptRevision);transcriptRevision=next;
@@ -92,7 +103,7 @@ public final class MainActivity extends Activity {
     }
     private void renderInactive(String message){
         active=false;serviceId=null;generation++;clearProposal();
-        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);closeWindow.setEnabled(false);begin.setEnabled(true);status.setText(message);}
+        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);closeWindow.setEnabled(false);allowScreen.setEnabled(false);viewFrame.setEnabled(false);screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);pendingProjection=null;screenRequestId=null;begin.setEnabled(true);status.setText(message);}
     }
     private void endSession(String message){
         SessionService svc=SessionService.instance;if(svc!=null)svc.end(message);
@@ -146,6 +157,40 @@ public final class MainActivity extends Activity {
             status.setText("Android declined launcher. No app opened.");
         }
     }
+    private void requestScreen(){
+        if(!sessionValid()||Build.VERSION.SDK_INT<34)return;
+        SessionService svc=service();
+        if(svc==null||svc.screenArmed())return;
+        MediaProjectionManager m=getSystemService(MediaProjectionManager.class);
+        if(m==null){status.setText("Android screen capture unavailable.");return;}
+        screenRequestId=svc.id();pendingProjection=null;clearProposal();
+        try{startActivityForResult(m.createScreenCaptureIntent(),SCREEN_REQUEST);}
+        catch(RuntimeException e){screenRequestId=null;status.setText("Android screen permission unavailable. No frame captured.");}
+    }
+    @Override protected void onActivityResult(int request,int code,Intent data){
+        super.onActivityResult(request,code,data);
+        if(request!=SCREEN_REQUEST)return;
+        SessionService svc=service();
+        if(code!=RESULT_OK||data==null||svc==null||!Objects.equals(screenRequestId,svc.id())){
+            pendingProjection=null;screenRequestId=null;status.setText("Screen permission denied or session ended. No frame captured.");return;
+        }
+        pendingProjection=data;
+        if(resumed)applyScreenPermission();
+    }
+    private void applyScreenPermission(){
+        Intent data=pendingProjection;pendingProjection=null;
+        SessionService svc=service();String id=screenRequestId;screenRequestId=null;
+        if(data==null||!resumed||svc==null||!Objects.equals(id,svc.id()))return;
+        if(!svc.armProjection(RESULT_OK,data))status.setText("Android screen permission unavailable. No frame captured.");
+        syncService();
+    }
+    private void showFrame(){
+        if(!sessionValid())return;
+        SessionService svc=service();Bitmap frame=svc==null?null:svc.lastFrame();
+        if(frame==null)return;
+        screenFrame.setImageBitmap(frame);screenFrame.setVisibility(View.VISIBLE);
+        status.setText("Local captured still frame. No model analysis or action.");
+    }
     private void requestSpeech(){
         if(!sessionValid())return;
         if(!SessionService.localSpeech(this)){status.setText("On-device speech unavailable; type your task.");return;}
@@ -174,10 +219,11 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();resumed=true;
         if(pendingStart){pendingStart=false;startSession();}
+        if(pendingProjection!=null)applyScreenPermission();
         syncService();handler.removeCallbacks(poll);handler.post(poll);
     }
     @Override protected void onPause(){
-        resumed=false;generation++;if(pending!=null)status.setText("Proposal cleared when window left foreground. Review again.");clearProposal();handler.removeCallbacks(poll);super.onPause();
+        resumed=false;generation++;screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);if(pending!=null)status.setText("Proposal cleared when window left foreground. Review again.");clearProposal();handler.removeCallbacks(poll);super.onPause();
     }
     @Override protected void onStop(){super.onStop();handler.removeCallbacks(poll);}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);super.onDestroy();}

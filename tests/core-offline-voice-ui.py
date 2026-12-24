@@ -67,6 +67,34 @@ try:
   assert page.locator('#coreLiveNavigate').is_disabled() and len(ctx.pages)==1
   assert requests==[('GET',runtime),('GET',model)]
   print('PASS actual Vosk offline speech final:',page.locator('#coreLiveTask').input_value(),'; mic and ASR worker stopped; no automatic navigation or network',flush=True)
+  # Real active audio must stop on normal page background, profile reset, and timeout.
+  def reopen():
+   page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
+   expect(page.locator('#coreLiveOfflineStart')).to_be_visible(timeout=10000)
+  def check_released():
+   assert page.evaluate("()=>micStreams.every(s=>s.getTracks().every(t=>t.readyState==='ended')) && voiceWorkers.at(-1).fixtureStopped")
+  for reason in ('hidden','logout','timeout'):
+   if reason=='timeout':
+    page.evaluate("""() => {const original=window.setTimeout;window.setTimeout=(fn,ms,...rest)=>{if(ms===300000)window.fixtureTimeout=fn;return original(fn,ms,...rest);}}""")
+   page.locator('#coreLiveOfflineStart').click()
+   expect(page.locator('#coreLiveOfflineStatus')).to_contain_text('Listening offline',timeout=90000)
+   if reason=='hidden':
+    page.evaluate("()=>{window.testHidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.testHidden});document.dispatchEvent(new Event('visibilitychange'));window.testHidden=false;}")
+   elif reason=='logout':page.evaluate("()=>window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset:true}}))")
+   else:page.evaluate("()=>window.fixtureTimeout()")
+   if reason=='timeout':expect(page.locator('#coreLiveOfflineStatus')).to_contain_text('five minutes')
+   else:expect(page.locator('#coreLiveDialog')).to_be_hidden()
+   check_released()
+   if reason!='timeout':reopen()
+   print('PASS real active microphone and ASR worker released on',reason,flush=True)
+  # Synchronous AudioContext construction failure must not leave a stale handle.
+  page.evaluate("()=>{window.originalContext=window.AudioContext;window.AudioContext=class{constructor(){throw Error('fixture')}};}")
+  page.locator('#coreLiveOfflineStart').click()
+  expect(page.locator('#coreLiveOfflineStatus')).to_contain_text('Local audio is not supported')
+  expect(page.locator('#coreLiveOfflineStart')).to_be_visible()
+  page.evaluate("()=>window.AudioContext=window.originalContext")
+  print('PASS synchronous audio initialization failure releases stale handle',flush=True)
+  before_denial=page.evaluate('()=>micCalls')
   # A permission-denied result is explicitly injected, while model itself is real.
   page.evaluate("()=>{navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('fixture','NotAllowedError')}}")
   page.locator('#coreLiveOfflineStart').click()
@@ -77,7 +105,7 @@ try:
   page.locator('#coreLiveOfflineStop').click()
   expect(page.locator('#coreLiveOfflineStart')).to_be_visible()
   page.wait_for_timeout(1500)
-  assert page.evaluate('()=>micCalls')==1
+  assert page.evaluate('()=>micCalls')==before_denial
   print('PASS Stop cancels pending model load',flush=True)
   # A separate, explicitly MOCKED recognizer final proves dispatch uses the
   # same safe command path and opens only after the user taps Open website.
