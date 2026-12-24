@@ -1,0 +1,33 @@
+name: Validate local remembered account and profile menu
+on:
+  pull_request:
+    paths:
+      - 'profile.js'
+      - 'accounts.js'
+      - 'account-ui.js'
+      - 'memory-ui.js'
+      - 'navigation.js'
+      - 'navigation.css'
+      - 'accounts.css'
+      - 'index.html'
+      - 'core-app-sw.js'
+      - 'tests/account-session-ui.py'
+      - '.github/workflows/account-session.yml'
+permissions:
+  contents: read
+jobs:
+  browser-account:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check profile.js && node --check accounts.js && node --check account-ui.js && node --check navigation.js && node --check memory-ui.js
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install chromium --with-deps
+      - run: python tests/account-session-ui.py

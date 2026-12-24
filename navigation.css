@@ -10,7 +10,6 @@
 #learnForm .reply-rating input{width:18px;margin:0;accent-color:var(--violet)}
 @media(max-width:760px){.reply-actions button{width:42px;height:42px}}
 #navDrawer #learnStatus:before{display:none}
-#navDrawer #lockQuick:not([hidden]){border:0;padding:0}
 #navDrawer .nav-user{gap:1px}
 #navDrawer .nav-user .nav-icon{width:32px}
 #navDrawer .nav-person small{font-size:11.5px}
@@ -82,18 +81,25 @@
 /* Text stays visible even on narrow drawers. The account name truncates first. */
 #navDrawer .nav-user{gap:4px}
 #navDrawer #navProfile .nav-person :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#navDrawer #lockQuick.session-exit:not([hidden]){
-  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  min-height:36px;width:auto;padding:0 10px;white-space:nowrap;
-  color:#c9cede;border:1px solid #303848;background:#131a26;border-radius:10px;
-  font:inherit;font-size:12.5px;font-weight:500;cursor:pointer
-}
-#navDrawer #lockQuick.session-exit:is(:hover,:focus-visible){background:#242a3d;border-color:#645b94;color:#fff}
 #navDrawer #lockQuick.session-exit:focus-visible,#settingsLogout:focus-visible{outline:2px solid #bba5ff;outline-offset:2px}
 .session-row :is(strong,p){overflow-wrap:anywhere}
 .session-row #settingsLogout{white-space:nowrap;flex:none}
 @media(max-width:760px){
-  #navDrawer #lockQuick.session-exit:not([hidden]),#settingsLogout{min-height:44px}
+  #profileMenu button,#settingsLogout{min-height:44px}
   .session-row{align-items:flex-start;flex-wrap:wrap}
 }
-@media(max-width:340px){#navDrawer .session-exit svg{display:none}}
+
+
+/* Account menu lives above the profile row, leaving the username and Live mark unobstructed. */
+#navDrawer .nav-user{position:relative}
+#navProfile{min-height:44px}
+#navProfile[aria-expanded=true]{background:#1d2331}
+#profileMenu{position:absolute;z-index:125;bottom:calc(100% + 5px);left:0;right:0;
+  background:#171d29;color:#edf0f9;border:1px solid #394153;border-radius:12px;padding:6px;
+  box-shadow:0 12px 28px #0008;max-height:calc(100dvh - 82px);overflow:auto}
+#profileMenu[hidden]{display:none!important}
+#profileMenuName{font-size:13px;color:#abb5c9;overflow-wrap:anywhere;padding:9px 10px;margin:0}
+#navDrawer #profileMenu button{box-sizing:border-box;width:100%;padding:10px 12px;min-height:40px;justify-content:flex-start;white-space:normal}
+#navDrawer #profileMenu #lockQuick{margin-top:4px;border-top:1px solid #32394b;color:#f1c4c4}
+#navDrawer #profileMenu button:hover,#navDrawer #profileMenu button:focus-visible{background:#292f3e;color:white}
+@media(max-width:760px){#navDrawer #profileMenu button{min-height:44px;font-size:15px}}

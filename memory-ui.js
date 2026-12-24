@@ -120,7 +120,7 @@
       controls('restore','Restore profile')+controls('unlock','Profile name')+
       (window.CoreAccountUI?controls('account','Sign in',true):controls('create','Create profile',true));
     box().innerHTML='<div class="content-page wm-page learn-page"><div class="wm-head page-intro"><div><div class="eyebrow">ON THIS DEVICE</div><h1>Knowledge <em>&amp; Memory</em></h1></div><div class="learn-controls">'+profileButtons+'</div></div>'+
-      '<section class="learn-summary"><div><span class="learn-state">'+esc(label(s))+'</span><h2>'+n+' saved '+(n===1?'item':'items')+'</h2><p>'+(s.profile?'Your facts and answers are encrypted at rest. Inactive profiles lock after 15 minutes.':'Memory lasts until this tab closes or reloads. Create a profile to keep it across visits.')+'</p></div>'+
+      '<section class="learn-summary"><div><span class="learn-state">'+esc(label(s))+'</span><h2>'+n+' saved '+(n===1?'item':'items')+'</h2><p>'+(s.profile?'Your facts and answers are encrypted at rest. '+(s.persistent?'This trusted browser keeps you signed in until you log out.':'Inactive profiles lock after 15 minutes.')+'':'Memory lasts until this tab closes or reloads. Create a profile to keep it across visits.')+'</p></div>'+
       '<div class="learn-metrics"><div><b>'+s.lessons.length+'</b>Answers</div><div><b>'+learned.docs.length+'</b>Wordings</div><div><b>'+new Set(s.turns.map(t=>t.threadId)).size+'</b>Chats</div></div></section>'+
       '<div class="learn-layout"><div><nav class="learn-tabs" aria-label="Memory types">'+[['facts','Facts'],['lessons','Answers'],['turns','Chat history']].map(([id,text])=>controls('tab',text,false,' data-group="'+id+'" aria-pressed="'+(tab===id)+'"')).join('')+'</nav>'+
       '<div class="learn-filter"><input id="learnSearch" type="search" aria-label="Search memory" placeholder="Search this list" value="'+esc(search)+'">'+
@@ -159,7 +159,7 @@
   function refresh(){
     const state=P.view();
     const b=$('#learnStatus');
-    if(b)b.textContent=state.profile?(state.settings.history?'Saved locally':'Saving off'):'This tab only';
+    if(b)b.textContent=state.profile?(state.persistent?'Signed in · local':state.settings.history?'Saved locally':'Saving off'):'This tab only';
     const lock=$('#lockQuick');
     if(lock){
       lock.hidden=false;
@@ -169,7 +169,7 @@
       $('#settingsLogout').textContent=lock.title;
       $('#sessionHeading').textContent=state.profile?'Signed in · '+state.profile:'Guest session';
       $('#sessionDescription').textContent=state.profile?
-        'Log out of this tab. Your saved chats and preferences stay encrypted on this device.':
+        (state.persistent?'Log out on this browser, including other open tabs. Saved chats stay encrypted.':'Log out of this tab. Saved chats remain encrypted on this device.'):
         'Leaving clears temporary chats and drafts from this tab.';
     }
   }
@@ -254,7 +254,7 @@
       if(action==='tab'){tab=b.dataset.group;search='';render();}
       if(['create','unlock','restore'].includes(action))profile(action);
       if(action==='account')window.CoreAccountUI?.open();
-      if(action==='lock')leaveSession();
+      if(action==='lock')await leaveSession();
       if(action==='backup')download('CORE-AI-encrypted-backup.json',await P.backup());
       if(action==='import')$('#learnFile').click();
       if(action==='new'||action==='edit')tab==='facts'?editFact(row):editLesson(row);
@@ -265,12 +265,12 @@
       if(action==='erase'&&confirm('Remove this entire '+(s.profile?'encrypted profile':'temporary memory')+' and its local history? Backups are separate. This cannot be undone.'))await P.erase();
     }catch(err){note(err.message);}
   });
-  function leaveSession(){
+  async function leaveSession(){
     const state=P.view();
     if(!state.profile&&!confirm('End this guest session? Chats, temporary memory and drafts in this tab will be cleared.'))return;
-    // Synchronously revoke the unlocked session and invalidate outstanding replies.
-    // The account dialog reopens via coreprofile. No encrypted record is erased.
-    P.lock();
+    // RAM locks synchronously; durable access is revoked in IndexedDB and all tabs.
+    // No encrypted record is erased. A failed revocation must be visible.
+    try{await P.logout();}catch(err){note(err.message);alert(err.message);}
   }
   $('#lockQuick').addEventListener('click',leaveSession);
   $('#settingsLogout').addEventListener('click',leaveSession);

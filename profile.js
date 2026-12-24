@@ -1,10 +1,12 @@
-// Profile names and passphrases stay in memory. IndexedDB holds authenticated ciphertext,
-// salt, nonce, revision and a lookup hash of the profile name. No host connection.
+// Vaults remain authenticated ciphertext. Explicit remembered-device sign-in stores a
+// NONEXTRACTABLE CryptoKey structured-cloned in IndexedDB, plus encrypted label and
+// session metadata. No passphrase, raw key, identity token or host connection.
 (() => {
   'use strict';
   const E=window.LessonEngine;
   const utf=new TextEncoder(), decoder=new TextDecoder('utf-8',{fatal:true});
-  const FORMAT='core-ai-vault/1', IDLE=15*60*1000;
+  const FORMAT='core-ai-vault/1', SESSION='core-ai-device-session/1', IDLE=15*60*1000;
+  const SLOT='active', SIGNAL='core-ai.device-session.changed/1', REVOKED='core-ai.device-session.revoked/1';
   const uid=()=>crypto.randomUUID();
   const now=()=>Date.now();
   const fresh=()=>({format:1,settings:{recall:true,auto:false,history:false},facts:[],lessons:[],turns:[]});
@@ -36,10 +38,20 @@
   let dbPromise;
   function db() {
     if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
-      const req=indexedDB.open('core-ai-profiles-v1',1);
-      req.onupgradeneeded=()=>req.result.createObjectStore('profiles',{keyPath:'id'});
-      req.onerror=()=>reject(Error('Browser storage is unavailable.'));
-      req.onsuccess=()=>resolve(req.result);
+      const req=indexedDB.open('core-ai-profiles-v1',2);
+      let blocked=false;
+      req.onupgradeneeded=()=>{
+        if(!req.result.objectStoreNames.contains('profiles'))req.result.createObjectStore('profiles',{keyPath:'id'});
+        if(!req.result.objectStoreNames.contains('sessions'))req.result.createObjectStore('sessions',{keyPath:'slot'});
+      };
+      req.onblocked=()=>{blocked=true;dbPromise=null;reject(Error('Close older CORE AI tabs, then reopen to update local encrypted storage.'));};
+      req.onerror=()=>{dbPromise=null;reject(Error('Browser storage is unavailable.'));};
+      req.onsuccess=()=>{
+        if(blocked){req.result.close();return;}
+        const conn=req.result;
+        conn.onversionchange=()=>{conn.close();dbPromise=null;memoryLock();};
+        resolve(conn);
+      };
     });
     return dbPromise;
   }
@@ -51,18 +63,63 @@
       r.onerror=()=>fail(Error('Could not read this profile.'));
     });
   }
-  async function replace(id,prior,entry){
+  async function readSession(){
     const conn=await db();
     return new Promise((ok,fail)=>{
-      const tx=conn.transaction('profiles','readwrite'), store=tx.objectStore('profiles');
+      const req=conn.transaction('sessions').objectStore('sessions').get(SLOT);
+      req.onsuccess=()=>ok(req.result);
+      req.onerror=()=>fail(Error('Cannot check remembered sign-in.'));
+    });
+  }
+  const sameSession=(a,b)=>!!a&&!!b&&a.id===b.id&&a.sid===b.sid;
+  const revoked=sid=>{try{return !!sid&&localStorage.getItem(REVOKED)===sid;}catch{return !!sid;}};
+  const canRemember=()=>{try{localStorage.setItem(SIGNAL,uid());return true;}catch{return false;}};
+  const tombstone=sid=>{try{if(sid)localStorage.setItem(REVOKED,sid);return true;}catch{return false;}};
+  const signal=()=>{try{localStorage.setItem(SIGNAL,uid());}catch{}};
+  async function claimSession(record){
+    const conn=await db();
+    return new Promise((ok,fail)=>{
+      const tx=conn.transaction('sessions','readwrite'),store=tx.objectStore('sessions');
       let conflict=false;
-      const r=store.get(id);
+      const r=store.get(SLOT);
       r.onsuccess=()=>{
-        if((r.result?.revision??null)!==prior){conflict=true;tx.abort();return;}
-        if(entry)store.put(entry);else store.delete(id);
+        if(r.result){conflict=true;tx.abort();return;}
+        try{store.add(record);}catch{tx.abort();}
       };
       tx.oncomplete=()=>ok();
-      tx.onabort=()=>fail(Error(conflict?'Profile changed in another tab. Lock, then unlock to refresh.':'Cannot save. Check browser storage space.'));
+      tx.onabort=()=>fail(Object.assign(Error(conflict?'An account is already signed in on this device. Reopen CORE AI and log out first.':'This browser could not safely remember the sign-in.'),{conflict}));
+    });
+  }
+  async function revokeSession(expected){
+    const conn=await db();
+    return new Promise((ok,fail)=>{
+      const tx=conn.transaction('sessions','readwrite'),store=tx.objectStore('sessions');
+      const r=store.get(SLOT);
+      r.onsuccess=()=>{if(sameSession(r.result,expected))store.delete(SLOT);};
+      tx.oncomplete=()=>ok();
+      tx.onabort=()=>fail(Error('Could not remove the remembered session. Clear this site’s browser data if you need to remove access.'));
+    });
+  }
+  // The active device session check and encrypted profile revision update share a
+  // transaction, preventing delayed work from writing after logout or a switch.
+  async function replace(id,prior,entry,sid=null){
+    const conn=await db();
+    return new Promise((ok,fail)=>{
+      const tx=conn.transaction(['profiles','sessions'],'readwrite'), store=tx.objectStore('profiles'),sessions=tx.objectStore('sessions');
+      let conflict=false,sessionConflict=false;
+      const session=sessions.get(SLOT);
+      session.onsuccess=()=>{
+        const active=session.result;
+        if(sid?(!active||active.sid!==sid||active.id!==id||revoked(sid)):!!active){sessionConflict=true;tx.abort();return;}
+        const r=store.get(id);
+        r.onsuccess=()=>{
+          if((r.result?.revision??null)!==prior){conflict=true;tx.abort();return;}
+          if(entry)store.put(entry);
+          else{store.delete(id);if(sid)sessions.delete(SLOT);}
+        };
+      };
+      tx.oncomplete=()=>ok();
+      tx.onabort=()=>fail(Error(sessionConflict?'The device sign-in changed. Log in again.':conflict?'Profile changed in another tab. Log out, then sign in to refresh.':'Cannot save. Check browser storage space.'));
     });
   }
   async function ident(name,scope) {
@@ -80,46 +137,117 @@
     r.cipher=b64(await crypto.subtle.encrypt(params(r),profile.key,utf.encode(JSON.stringify(state))));
     return r;
   }
-  async function decode(r,id,pass){
+  function validateRecord(r,id){
     if(!r||r.schema!==FORMAT||r.id!==id||typeof r.cipher!=='string'||typeof r.salt!=='string'||r.salt.length!==24||
       typeof r.iv!=='string'||r.iv.length!==16||typeof r.revision!=='string'||r.revision.length!==36||
       Object.keys(r).sort().join(',')!=='cipher,id,iv,revision,salt,schema')
       throw Error('Check the profile name or encrypted backup.');
+  }
+  async function decodeKey(r,id,key){
+    validateRecord(r,id);
+    return shape(JSON.parse(decoder.decode(await crypto.subtle.decrypt(params(r),key,un64(r.cipher)))));
+  }
+  async function decode(r,id,pass){
+    validateRecord(r,id);
     try{
       const key=await derive(pass,r.salt);
-      const bytes=await crypto.subtle.decrypt(params(r),key,un64(r.cipher));
-      const data=shape(JSON.parse(decoder.decode(bytes)));
-      return {key,data};
+      return {key,data:await decodeKey(r,id,key)};
     }catch{throw Error('Cannot unlock. Check your passphrase and the integrity of the backup.');}
   }
+  const sessionParams=r=>({name:'AES-GCM',iv:un64(r.iv),additionalData:utf.encode(JSON.stringify([SESSION,r.slot,r.id,r.salt,r.sid]))});
+  const nonextractable=k=>!!k&&k.type==='secret'&&k.extractable===false&&k.algorithm?.name==='AES-GCM'&&k.algorithm.length===256&&
+    Array.from(k.usages||[]).sort().join(',')==='decrypt,encrypt';
+  async function sealSession(profile){
+    if(!nonextractable(profile.key))throw Error('Cannot safely remember this key.');
+    const r={schema:SESSION,slot:SLOT,id:profile.id,salt:profile.salt,sid:uid(),key:profile.key,iv:b64(crypto.getRandomValues(new Uint8Array(12)))};
+    const meta={name:profile.name,id:r.id,salt:r.salt,sid:r.sid};
+    r.cipher=b64(await crypto.subtle.encrypt(sessionParams(r),r.key,utf.encode(JSON.stringify(meta))));
+    return r;
+  }
+  async function openSession(r){
+    if(!r||r.schema!==SESSION||r.slot!==SLOT||typeof r.id!=='string'||r.id.length!==44||
+       typeof r.salt!=='string'||r.salt.length!==24||typeof r.sid!=='string'||r.sid.length!==36||
+       typeof r.iv!=='string'||r.iv.length!==16||typeof r.cipher!=='string'||r.cipher.length>4096||!nonextractable(r.key)||
+       Object.keys(r).sort().join(',')!=='cipher,id,iv,key,salt,schema,sid,slot')throw Error('Invalid remembered sign-in.');
+    const meta=JSON.parse(decoder.decode(await crypto.subtle.decrypt(sessionParams(r),r.key,un64(r.cipher))));
+    if(!meta||Object.keys(meta).sort().join(',')!=='id,name,salt,sid'||meta.id!==r.id||meta.salt!==r.salt||meta.sid!==r.sid||
+       typeof meta.name!=='string'||!meta.name||meta.name.length>50||E.clean(meta.name)!==meta.name)throw Error('Remembered sign-in integrity check failed.');
+    const vault=await get(r.id);
+    if(!vault||vault.salt!==r.salt)throw Error('Remembered account not found.');
+    const state=await decodeKey(vault,r.id,r.key);
+    return {state,next:{id:r.id,salt:r.salt,key:r.key,sid:r.sid,name:meta.name,revision:vault.revision}};
+  }
 
-  let data=fresh(), account=null, generation=0, timer, timerEnd=0, queue=Promise.resolve();
+  let data=fresh(), account=null, generation=0, timer, timerEnd=0, queue=Promise.resolve(), previousSid=null, checking=false;
   const live=x=>!x.expires||x.expires>now();
   function prune(d){
     d.facts=d.facts.filter(live);d.lessons=d.lessons.filter(live);
     return d;
   }
   const bus=typeof BroadcastChannel==='function'?new BroadcastChannel('core-ai-learning-v1'):null;
-  const emit=reset=>window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset}}));
+  const emit=(reset,restoring=false)=>window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset,restoring}}));
   function touch(){
+    if(account?.sid){clearTimeout(timer);timerEnd=0;return;}
     if(!account&&!data.turns.length&&!data.facts.length&&!data.lessons.length&&!data.workspace)return;
-    if(timerEnd && now()>=timerEnd){lock();return;}
-    clearTimeout(timer);timerEnd=now()+IDLE;timer=setTimeout(lock,IDLE);
+    if(timerEnd&&now()>=timerEnd){memoryLock();return;}
+    clearTimeout(timer);timerEnd=now()+IDLE;timer=setTimeout(memoryLock,IDLE);
   }
-  function lock(){
-    generation++; clearTimeout(timer); timerEnd=0;
-    data=fresh(); account=null; emit(true);
+  function memoryLock(restoring=false){
+    generation++;clearTimeout(timer);timerEnd=0;
+    data=fresh();account=null;emit(true,restoring);
   }
-  function checkTime(){if(timerEnd&&now()>=timerEnd)lock();}
+  function checkTime(){if(timerEnd&&now()>=timerEnd)memoryLock();}
+  function publish(id,revision){bus?.postMessage({id,revision});if(account?.sid)signal();}
+  function invalidate(sid,id){
+    bus?.postMessage({revoked:true,sid,id});signal();
+  }
+  function logout(){
+    const prior=account;
+    if(!prior?.sid){memoryLock();return Promise.resolve();}
+    // Immediately invalidate this document and other tabs, even if a storage
+    // transaction later fails. The tombstone is a random session ID, not a key.
+    tombstone(prior.sid);
+    const removal=revokeSession(prior).then(()=>{invalidate(prior.sid,prior.id);}).catch(err=>{invalidate(prior.sid,prior.id);throw err;});
+    queue=Promise.allSettled([queue,removal]).then(()=>{});
+    memoryLock();invalidate(prior.sid,prior.id);
+    return removal;
+  }
+  async function syncSession(){
+    const prior=account;
+    if(!prior?.sid||checking)return;
+    checking=true;
+    try{
+      const active=await readSession();
+      if(account!==prior)return;
+      if(!sameSession(active,prior)||revoked(prior.sid)){memoryLock();return;}
+      const vault=await get(prior.id);
+      if(account!==prior)return;
+      if(!vault){memoryLock();return;}
+      if(vault.revision!==prior.revision){
+        memoryLock(true);
+        if(!await resume(prior.sid))emit(true);
+      }
+    }catch{if(account===prior)memoryLock();}
+    finally{checking=false;}
+  }
   if(bus)bus.onmessage=e=>{
     if(!account)return;
-    if(e.data?.opened&&e.data.id!==account.id){lock();return;}
-    if(e.data?.id===account.id && e.data.revision!==account.revision)lock();
+    if(e.data?.revoked&&e.data.sid===account.sid){memoryLock();return;}
+    if(e.data?.opened&&e.data.id!==account.id){memoryLock();return;}
+    if(e.data?.id===account.id&&e.data.revision!==account.revision){
+      if(account.sid)void syncSession();else memoryLock();
+    }
   };
+  window.addEventListener('storage',e=>{
+    if(e.key===REVOKED&&e.newValue&&e.newValue===account?.sid){memoryLock();return;}
+    if(e.key===SIGNAL||e.key===REVOKED||e.key===null)void syncSession();
+  });
   for(const ev of ['keydown','pointerdown','input'])window.addEventListener(ev,touch,{passive:true});
-  window.addEventListener('pagehide',lock);
-  document.addEventListener('visibilitychange',checkTime);
-  const publish=(id,revision)=>bus?.postMessage({id,revision});
+  window.addEventListener('pagehide',()=>{previousSid=account?.sid||null;memoryLock();});
+  document.addEventListener('visibilitychange',()=>{checkTime();if(!document.hidden)void syncSession();});
+  window.addEventListener('focus',()=>{void syncSession();});
+  // Fallback for a suspended tab or browsers without a working cross-tab channel.
+  setInterval(()=>{if(account?.sid&&!document.hidden)void syncSession();},2500);
   function ensure(g){if(g!==generation) throw Error('The profile changed. Please try again.');}
   function serialize(fn){
     const g=generation;
@@ -128,20 +256,21 @@
     return task;
   }
   function open(name,pass,action,backup=null){
-    return unlock(name,pass,action,backup,null);
+    return unlock(name,pass,action,backup,null,false);
   }
-  async function openAccount({scope,label},pass,action,backup,allowed){
+  async function openAccount({scope,label},pass,action,backup,allowed,remember=false){
     if(allowed!==true)throw Error('Allow local storage to open an account.');
     if(!/^(?:email|phone|verified):[^\s]{5,320}$/u.test(scope)||!label)throw Error('Check the sign-in details.');
-    return unlock(label,pass,action,backup,scope);
+    return unlock(label,pass,action,backup,scope,remember===true);
   }
-  async function unlock(name,pass,action,backup,scope) {
+  async function unlock(name,pass,action,backup,scope,remember) {
     if(!['create','unlock','restore'].includes(action))throw Error('Choose an account action.');
     name=E.clean(name);
     if(!name||name.length>50||!pass||pass.length>512)throw Error('Enter a profile name and passphrase.');
     if(action==='create'&&pass.length<12)throw Error('Use at least 12 characters for the passphrase.');
     return serialize(async g=>{
-      if(account)throw Error('Lock this profile before switching.');
+      if(account)throw Error('Log out before switching accounts.');
+      if(await readSession())throw Error('An account is already signed in on this device. Reopen CORE AI and log out first.');
       const id=await ident(name,scope),existing=await get(id);
       let next,state;
       if(action==='create'){
@@ -161,17 +290,52 @@
         state=result.data;
         if(restore){ensure(g);await replace(id,null,r);}
       }
+      if(remember&&canRemember()){
+        const record=await sealSession(next);ensure(g);
+        try{
+          await claimSession(record);ensure(g);
+          const saved=await readSession();
+          if(!sameSession(saved,record)||revoked(record.sid))throw Error('Remembered sign-in changed.');
+          const restored=await openSession(saved);ensure(g);
+          if(revoked(record.sid)||!sameSession(await readSession(),record))throw Error('Remembered sign-in changed.');
+          ensure(g);next=restored.next;state=restored.state;
+        }catch(err){
+          // If persistence was unavailable, keep memory-only sign-in only when
+          // no competing session exists. Never leave a stale durable key behind.
+          await revokeSession(record).catch(()=>{tombstone(record.sid);});
+          ensure(g);if(err.conflict||await readSession())throw err;
+        }
+      }
       ensure(g);data=prune(state);account=next;generation++;touch();emit(true);
-      bus?.postMessage({opened:true,id:next.id,revision:next.revision});
+      bus?.postMessage({opened:true,id:next.id,revision:next.revision});if(next.sid)signal();
     });
   }
+  // Only a fresh document may restore whichever remembered account is active.
+  // BFCache and same-account refresh pass their prior SID to forbid silent switching.
+  function resume(expectedSid=null){
+    return serialize(async g=>{
+      if(account)return true;
+      const row=await readSession();ensure(g);
+      if(!row||expectedSid&&row.sid!==expectedSid)return false;
+      try{
+        if(revoked(row.sid))throw Error('Remembered sign-in revoked.');
+        const {state,next}=await openSession(row);ensure(g);
+        const current=await readSession();ensure(g);
+        if(!sameSession(current,row)||revoked(row.sid))return false;
+        data=prune(state);account=next;generation++;touch();emit(true);return true;
+      }catch(err){
+        ensure(g);await revokeSession(row).catch(()=>{tombstone(row.sid);});invalidate(row.sid,row.id);return false;
+      }
+    }).catch(()=>false);
+  }
+  function resumePrevious(){const sid=previousSid;previousSid=null;return sid?resume(sid):Promise.resolve(false);}
   function change(fn){
     return serialize(async g=>{
       const next=prune(structuredClone(data));
       const out=fn(next);
       if(account){
         const prior=account.revision,record=await seal(account,next);
-        ensure(g);await replace(record.id,prior,record);ensure(g);
+        ensure(g);await replace(record.id,prior,record,account.sid||null);ensure(g);
         account.revision=record.revision;publish(record.id,record.revision);
       }
       ensure(g);data=next;touch();emit(false);
@@ -182,7 +346,7 @@
   function view(){
     checkTime();
     const copy=prune(structuredClone(data));
-    return {...copy,profile:account?.name||'',generation};
+    return {...copy,profile:account?.name||'',persistent:!!account?.sid,generation};
   }
   async function backup(){
     if(!account)throw Error('Unlock a private profile first.');
@@ -197,10 +361,10 @@
   function erase(){
     return serialize(async g=>{
       if(account){
-        const {id,revision}=account;
-        await replace(id,revision,null);publish(id,null);
+        const {id,revision,sid}=account;
+        await replace(id,revision,null,sid||null);if(sid){tombstone(sid);invalidate(sid,id);}else publish(id,null);
       }
-      ensure(g);lock();
+      ensure(g);memoryLock();
     });
   }
   function configure(name,value){
@@ -379,5 +543,5 @@
       d.workspace[group]=copy;
     }).then(touch);
   }
-  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock,backup,erase,configure,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
+  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
 })();
