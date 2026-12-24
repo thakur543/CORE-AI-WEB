@@ -24,7 +24,7 @@ jobs:
           packages: platform-tools
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Assemble both local-only components
-        run: gradle -p native/android-live :app:assembleDebug :app:assembleDebugAndroidTest :fixture:assembleDebug
+        run: gradle -p native/android-live :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :fixture:assembleDebug
       - name: No network permission
         run: |
           ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions native/android-live/app/build/outputs/apk/debug/app-debug.apk | grep android.permission.INTERNET

@@ -32,7 +32,7 @@ jobs:
       - name: Build package-contained executable and both APKs
         run: |
           ANDROID_NDK="$ANDROID_HOME/ndk/27.3.13750724" bash native/android-live/build-qwen-runtime.sh llama-src x86_64
-          gradle -p native/android-live :app:assembleDebug :app:assembleDebugAndroidTest :fixture:assembleDebug
+          gradle -p native/android-live :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :fixture:assembleDebug
           unzip -l native/android-live/app/build/outputs/apk/debug/app-debug.apk | grep libcore_qwen_exec.so
           ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions native/android-live/app/build/outputs/apk/debug/app-debug.apk | grep android.permission.INTERNET
       - name: Verify pinned public model test assets

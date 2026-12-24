@@ -53,7 +53,7 @@ public class ModelActionFlowTest {
         task.setText("Tap the visible blue Open demo button.");
         click("Start fixture session");exists("CORE Live active — FIXTURE ONLY");exists("Demo not opened");
         click("Capture + Ask Qwen");
-        UiObject2 modelResult=dev.wait(Until.findObject(By.text(Pattern.compile("Qwen proposed:.*|No valid Qwen proposal.*|Screen changed during local inference.*"))),275000);
+        UiObject2 modelResult=dev.wait(Until.findObject(By.text(Pattern.compile("Qwen proposed:.*|Qwen returned NONE.*|Local Qwen failed:.*|Screen changed during local inference.*"))),365000);
         assertNotNull("No actual Qwen result before deadline",modelResult);
         assertEquals("Qwen proposed: tap the test app's Open demo button.",modelResult.getText());
         exists("Demo not opened");

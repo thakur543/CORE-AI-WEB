@@ -33,7 +33,9 @@ public class FixtureFlowTest {
         exists("CORE Live Android — native research");
         // Enable using Android's genuine user-facing Settings screens, not shell mutation or privilege bypass.
         click("Open Android accessibility settings");
-        clickPattern("CORE Live research.*");
+        UiObject2 service=dev.wait(Until.findObject(By.text("CORE Live research (fixture only)")),10000);
+        if(service!=null)service.click();else clickPattern("CORE Live research.*");
+        assertFalse("Android restricted accessibility settings; do not override",dev.hasObject(By.textContains("Restricted setting")));
         UiObject2 toggle=dev.wait(Until.findObject(By.clazz("android.widget.Switch")),10000);
         if(toggle!=null){if(!toggle.isChecked()) toggle.click();}
         else clickPattern("Use CORE Live research.*");

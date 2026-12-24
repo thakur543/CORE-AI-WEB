@@ -52,7 +52,7 @@ public final class LiveService extends AccessibilityService {
         if(getPackageManager().checkSignatures(getPackageName(),FIXTURE)!=PackageManager.SIGNATURE_MATCH)return;
         pendingTask=task==null?"":task; armed=true; entered=false; int initial=epoch;
         handler.postDelayed(()->{if(armed&&epoch==initial&&!entered)stopSession();},15000);
-        handler.postDelayed(()->{if(armed&&epoch==initial)stopSession();},300000);
+        handler.postDelayed(()->{if(armed&&epoch==initial)stopSession();},420000);
     }
     void stopSession(){
         armed=false; entered=false; epoch++; capturePending=false; pendingTask="";
@@ -143,7 +143,7 @@ public final class LiveService extends AccessibilityService {
                 try{
                     if(armed&&generation==epoch&&before.equals(snapshot())){
                         Bitmap hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
-                        if(hardware!=null){int w=hardware.getWidth(),h=hardware.getHeight();float scale=Math.min(1f,640f/Math.max(w,h));
+                        if(hardware!=null){int w=hardware.getWidth(),h=hardware.getHeight();float scale=Math.min(1f,1024f/Math.max(w,h));
                             Bitmap scaled=Bitmap.createScaledBitmap(hardware,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true);
                             image=scaled.copy(Bitmap.Config.ARGB_8888,false);if(scaled!=hardware)scaled.recycle();hardware.recycle();}
                     }
@@ -172,15 +172,21 @@ public final class LiveService extends AccessibilityService {
         if(copy==null){finishCapture();clearProposal();setMessage("Unable to copy frame.");return;}
         LocalPlanner engine=new LocalPlanner(this);planner=engine;
         new Thread(()->{
-            String result=null;try{result=engine.query(copy,task);}catch(Exception error){android.util.Log.w("CORELocalPlanner","Local inference failed: "+error.getClass().getSimpleName());}finally{copy.recycle();}
-            final String action=result;
+            String result=null,category=null;
+            try{result=engine.query(copy,task);}
+            catch(LocalPlanner.Failure error){category=error.category;}
+            catch(Exception error){category="LOCAL_IO_OR_RUNTIME";}
+            finally{copy.recycle();}
+            final String action=result, reason=category;
+            // Non-sensitive fixed category only, never task/screenshot/model text.
+            android.util.Log.i("CORELocalPlanner","Outcome: "+(reason!=null?reason:("NONE".equals(action)?"NONE":"VALID_ALLOWLIST_LABEL")));
             handler.post(()->{
                 if(!armed||generation!=epoch)return;
                 planner=null;finishCapture();
                 if(!before.equals(snapshot())){clearProposal();setMessage("Screen changed during local inference. No action.");return;}
                 if("TAP_OPEN".equals(action))offerProposal(before,false,true);
                 else if("FILL_SAMPLE".equals(action))offerProposal(before,true,true);
-                else{clearProposal();setMessage("No valid Qwen proposal. No action taken.");}
+                else{clearProposal();setMessage("NONE".equals(action)?"Qwen returned NONE. No action taken.":"Local Qwen failed: "+(reason==null?"PARSE_MISMATCH":reason)+". No action taken.");}
             });
         },"core-local-qwen").start();
     }
