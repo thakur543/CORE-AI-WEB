@@ -253,7 +253,10 @@ class Session:
             # UIA Invoke can return before the provider refreshes its numeric display.
             time.sleep(.25)
             if self.identity[2]=="Notepad Find":
-                if self.native.gui.IsWindow(self.identity[0]):raise Rejected("Find dialog closure not verified")
+                for _ in range(10):
+                    if not self.native.gui.IsWindow(self.identity[0]):break
+                    time.sleep(.1)
+                else:raise Rejected("Find dialog closure not verified; check Notepad")
                 self.reset();return {"status":"completed","detail":"Notepad Find Cancel button invoked; dialog closed and session ended."}
             try:
                 observed=self._snapshot();self.controls=saved(observed)
