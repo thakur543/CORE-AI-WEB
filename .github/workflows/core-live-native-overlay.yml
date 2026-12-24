@@ -25,13 +25,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install pywinauto==0.6.9
+      - run: python -m pip install pywinauto==0.6.9 playwright==1.51.0
       - run: python -m py_compile tools/core_live_overlay.py tools/core_live_native_launcher.py tools/native_live_capture.py tools/native_live_voice.py
       - run: python tests/native-live-voice-contract.py
       - run: python tests/native-live-overlay-ui.py
       - run: python tests/native-live-overlay-actions.py
       - run: python tests/native-live-installed-apps.py
       - run: python tests/native-live-shortcut.py
+      - run: python tests/native-live-browser-ui.py
   real-qwen-windows:
     needs: actual-windows-overlay
     runs-on: windows-latest

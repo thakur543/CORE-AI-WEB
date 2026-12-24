@@ -60,3 +60,26 @@ these gates fail or the normal runner cannot access a safe desktop.
 Say/type **Open <exact Start menu app name>**. CORE Live looks only at verified current/common Start menu .lnk registrations with ordinary local executable targets in supported installation folders and no arguments/RunAs. It shows the exact app label, executable and shortcut before a separate default-No native approval. If several registrations share a label, choose one explicitly; unknown, stale, protected/security/administrative, shell/script, network, shortcut with arguments and unsupported apps remain manual. No arbitrary path, URL, command line or model-generated launch. Existing reviewed built-in Notepad fallback is separate from dynamic discovery. Microsoft Store packaged apps without a supported ordinary executable shortcut are not covered by this milestone. Opening an app does not grant general access to its contents; unsupported operations remain Qwen visual suggestions. Stop and the same five-minute session invalidate pending launches. App discovery needs the free pywin32 dependency offered by setup.
 
 After a fresh Notepad window is opened and uniquely identified by process/window identity, say **Write <literal text>** or **Cancel Find**. Two separate native approvals select/refocus exactly that newly opened Notepad and review the supported action. Only an empty editor accepts literal text; sensitive inputs, existing content, other windows and unknown actions remain manual. Stop/timeouts revoke the adapter. No generic UIA control or arbitrary app access. This bounded adapter requires pywinauto setup.
+
+## Dedicated browser commands (native preview)
+
+No extension and no remote debugging port. Say **Open browser**, **Open YouTube**,
+or **Open https://example.com/**. Review the one-time session prompt and optional
+pinned Playwright installation (free, uses already installed Chrome/Edge, no
+browser download). CORE Live opens a separate visible temporary browser profile;
+your everyday browser cookies, login and tabs are untouched. Stay in that
+browser for the controlled session. Say **Open new tab**, **Next tab**,
+**Previous tab**, or **Close tab** (review). Say **Click <exact visible
+accessible name>** or **Type <literal> into <exact visible field name>**. The
+selected control and site are reviewed before any page action. Only a safe,
+unique visible native browser-accessible control, no hidden, credential, form,
+payment, send, delete, CAPTCHA, privileged, ambiguous or sensitive targets.
+Unknown labels are manual. Literal typing only into empty fields; no overwrite.
+Clicks may vary by website: results distinguish observed change from unverified
+dispatch. Direct destinations must have public DNS names and public resolved
+addresses when checked; no IP literals, local hosts or non-web schemes.
+No general Qwen action plans; text and voice trigger deterministic operations.
+Stop or 5-minute expiry closes the temporary dedicated browser, so save work
+elsewhere first. Your existing browser and CORE Live overlay remain separate.
+The verified updater can carry the added source module in its existing manifest;
+no bootstrap changes or fresh ZIP required for installed updater users.

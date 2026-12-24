@@ -8,6 +8,7 @@ from live_vision import VisionBrain,default_dir,validate_reply
 import live_control
 from installed_apps import Catalog,requested_name,norm
 import native_notepad_adapter as note
+import native_live_browser as web
 
 SESSION_SECONDS=300
 BG="#10131f";FG="#e6e9fa";SUB="#aeb8cf";ACC="#8c76ef"
@@ -15,8 +16,9 @@ BG="#10131f";FG="#e6e9fa";SUB="#aeb8cf";ACC="#8c76ef"
 def default_brain():return VisionBrain(default_dir())
 
 class Overlay:
-    def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None):
+    def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None,browser_factory=web.Browser):
         self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent;self.app_catalog=app_catalog or Catalog()
+        self.browser_factory=browser_factory;self.browser_session=None
         self.events=queue.SimpleQueue();self.brain=None;self.brain_lock=threading.Lock()
         self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False;self.action_pending=False;self.selected_note=None;self.note_session=None
         self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.app_dialog=None;self.last_secure=0;self.capture_count=0
@@ -117,6 +119,9 @@ class Overlay:
         text=str(text).strip()
         if not text or len(text)>500:return
         self.voice_generation+=1;self.voice.stop();self.busy=True;self.frame=None;self.answer=None
+        browser_command=web.parse(text)
+        if browser_command:
+            self.run_browser(browser_command,s);return
         command=note.parse(text)
         if command:
             self.run_note(command,s);return
@@ -152,6 +157,19 @@ class Overlay:
                 if not s["cancel"].is_set():self.events.put(("error",s["id"],0,"Local Qwen or selected screen unavailable. No action executed."))
             finally:self.events.put(("done",s["id"],0,None))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
+    def run_browser(self,command,s):
+        self.action_pending=True;self.status.set("Dedicated browser · review");self.summary.set("Separate local browser, no extension. Stop closes it.");self.paint()
+        def action():
+            reply="Browser command unavailable."
+            try:
+                if not s["cancel"].is_set() and self.capture.secure_ok():
+                    if self.browser_session is None:self.browser_session=self.browser_factory()
+                    reply=self.browser_session.perform(command,s["cancel"])
+            except web.Rejected as e:reply=str(e)[:180]
+            except Exception:pass
+            finally:
+                if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
+        self.worker=threading.Thread(target=action,daemon=True);self.worker.start()
     def app_choices(self,name,apps,s):
         if not self.session or self.session is not s or s["cancel"].is_set():return
         if not apps:
@@ -224,14 +242,14 @@ class Overlay:
         if not self.session or self.busy or self.type_dialog:return
         self.voice.stop();self.voice_generation+=1
         d=tk.Toplevel(self.root);self.type_dialog=d;d.title("Type local task");d.transient(self.root);d.attributes("-topmost",True);d.configure(bg=BG)
-        tk.Label(d,text="Ask about selected display, or Open <exact Start menu app name>.",bg=BG,fg=FG).pack(padx=12,pady=8)
+        tk.Label(d,text="Open a public website, click a visible label, type into a field, or ask Qwen.",bg=BG,fg=FG).pack(padx=12,pady=8)
         field=tk.Entry(d,width=42);field.pack(padx=12,pady=8);field.focus_set()
         def done(send=False):
             text=field.get()[:500];self.type_dialog=None;d.destroy()
             if send and text.strip():self.task(text)
             else:self.listen()
         field.bind("<Return>",lambda e:done(True));d.protocol("WM_DELETE_WINDOW",done)
-        tk.Button(d,text="Ask local Qwen",command=lambda:done(True)).pack(pady=8)
+        tk.Button(d,text="Run task",command=lambda:done(True)).pack(pady=8)
     def show_details(self):
         if not self.answer or not self.frame or not self.session:return
         if self.detail:
@@ -270,6 +288,10 @@ class Overlay:
                 except Exception:pass
             worker=self.worker
             if worker and worker.is_alive():worker.join()
+            browser=self.browser_session;self.browser_session=None
+            if browser is not None:
+                try:browser.close()
+                except Exception:pass
             with self.brain_lock:brain=self.brain
             if brain is not None:
                 try:brain.stop()
