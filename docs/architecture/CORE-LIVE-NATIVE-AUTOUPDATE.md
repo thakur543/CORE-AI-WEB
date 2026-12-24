@@ -73,6 +73,8 @@ compromised local Windows account.
 3. Review and merge only approved release.
 4. Verify the exact merged source and advance/create
    core-ai/native-live-stable at that verified commit; check the ref after
-   update. A Pages deployment alone does not promote native source.
+   update. The stable push then runs a production Windows bootstrap/shortcut
+   smoke using the real public stable ref, not a fixture. Verify that smoke
+   before handing the one-time setup to users. A Pages deployment alone does not promote native source.
 5. Retain last-good version locally. Never advance stable to unverified
    experimental Store-app, extension, or broad native UIA drafts.

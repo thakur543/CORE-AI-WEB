@@ -9,10 +9,15 @@ on:
       - 'tests/native-live-updater*.py'
       - 'tests/native_updater_fixture.py'
       - '.github/workflows/native-live-updater.yml'
+  push:
+    branches:
+      - 'core-ai/native-live-stable'
+  create:
 permissions:
   contents: read
 jobs:
   contract:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -22,6 +27,7 @@ jobs:
           python-version: '3.12'
       - run: python tests/native-live-updater-test.py
   actual-windows-shortcut:
+    if: github.event_name == 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -32,6 +38,7 @@ jobs:
       - run: python tests/native-live-updater-test.py
       - run: python tests/native-live-updater-shortcut.py
   actual-public-archive:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -42,3 +49,16 @@ jobs:
       - run: python tests/native-live-updater-real-archive.py
         env:
           CORE_RELEASE_TEST_SHA: ${{ github.event.pull_request.head.sha }}
+
+  actual-production-stable-install:
+    if: github.event_name == 'push' || (github.event_name == 'create' && github.event.ref_type == 'branch' && github.event.ref == 'core-ai/native-live-stable')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pywinauto==0.6.9
+      - run: python tests/native-live-updater-stable-install.py
