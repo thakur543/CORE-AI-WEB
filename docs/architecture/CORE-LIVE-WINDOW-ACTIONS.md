@@ -1,6 +1,6 @@
 # CORE Live selected-window actions
 
-Development branch: Windows only; public CORE AI and the 2.55M CORE-LM are unchanged.
+Opt-in developer preview: Windows only; public CORE AI and the 2.55M CORE-LM are unchanged.
 This milestone intentionally does **not** offer arbitrary clicks, typing or unattended agents.
 
 ## Start (source checkout)
@@ -25,7 +25,7 @@ Use the reviewed GitHub source, not an unsigned installer. If a download is bloc
 6. Notepad: choose the empty editor, enter exact harmless literal text, prepare
    and confirm. Only a fresh empty editor is supported; no existing text is
    replaced, no file saved. The text is verified and the session ends.
-7. Classic Notepad also supports the **Cancel** button on its explicitly selected Find dialog. Open Find yourself, arm its dialog, prepare Cancel, approve and refocus it; closure is verified. Other dialog actions are refused.
+7. Notepad also supports the **Cancel** button on its explicitly selected Find dialog, including the verified embedded/owned Find control. Open Find yourself, arm its dialog or the containing Notepad window, prepare Cancel, approve and refocus it; closure is verified. Other dialog actions are refused.
 8. Stop/disarm clears the UI, cancels waiting/model processing and prevents
    further commands. An action already completed cannot be undone.
 
@@ -64,3 +64,9 @@ fresh Notepad through the actual browser entry and native dialog approvals
 actual pinned model inference with synthetic Calculator state. Physical laptop
 desktop, microphone and device-specific Calculator/Notepad versions must still
 be tested separately. No claim of unlimited Skydive parity.
+
+## Verified milestone (24 Dec 2026)
+- [Real Windows runner: literal write and real Find Cancel button invocation](https://github.com/thakur543/CORE-AI-WEB/actions/runs/51543723473/job/159298620609): actual installed Notepad, local browser entry, native user approvals driven by CI test, verified literal text and Find dialog closure.
+- [13 contract checks](https://github.com/thakur543/CORE-AI-WEB/actions/runs/51543723473/job/159298620902): action replay, stale window/display, focus switch, refusal, stop, exact text, five-step arithmetic sequence.
+- [Real Qwen control selection](https://github.com/thakur543/CORE-AI-WEB/actions/runs/51543723473/job/159298620972): correctly selected num2Button from synthetic allowed control inventory. Real installed Calculator action test explicitly skipped because the Windows runner had no supported Calculator UIA controls. **Real Calculator clicks and complete native arithmetic sequence are not verified.**
+- User device: physical Windows laptop permission and interaction tests still required. Not available for mobile or arbitrary apps. Existing CORE Live screen guidance remains available across user-selected supported windows; future accessible-app adapters require separate testing and approval boundaries. Unknown/custom/elevated/secure interfaces stay guidance/manual.
