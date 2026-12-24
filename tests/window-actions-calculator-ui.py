@@ -54,13 +54,15 @@ try:
         expect(page.locator("#detail")).to_contain_text("invoke → 2",timeout=240000)
         page.locator("#confirm").click();accept_and_focus()
         expect(page.locator("#display")).to_contain_text("Calculator display: 2",timeout=15000)
-        for key in ("plusButton","num3Button","equalButton"):
-            page.locator("#control").select_option(key);page.locator("#prepare").click()
+        page.locator("#task").fill("Calculate 2 + 3")
+        page.locator("#expression").click()
+        for i in range(5):
+            if i:page.locator("#next").click()
             expect(page.locator("#proposal")).to_be_visible()
             page.locator("#confirm").click();accept_and_focus()
             expect(page.locator("#result")).to_contain_text("Action completed",timeout=15000)
         expect(page.locator("#display")).to_contain_text("Calculator display: 5",timeout=15000)
-        print("REAL Calculator 2+3=5: one actual Qwen-selected control plus three explicitly selected and approved UIA invocations",flush=True)
+        print("REAL Calculator 2+3=5: one actual Qwen-selected control plus five planned and individually approved UIA invocations",flush=True)
         page.locator("#stop").click();browser.close()
 finally:
     server.shutdown();server.server_close();thread.join();brain.stop()
