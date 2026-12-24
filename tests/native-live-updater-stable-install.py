@@ -26,7 +26,11 @@ try:
     assert registration(root)["CoreLiveOwner"]==OWNER
     assert all(p.is_file() for p in paths)
     os.startfile(paths[0])
-    desktop=Desktop(backend="uia");window=desktop.window(title="CORE Live")
+    desktop=Desktop(backend="uia")
+    notice=desktop.window(title=base.NOTICE_TITLE);notice.wait("visible",timeout=150)
+    assert "Verified CORE Live update ready" in " ".join(x.window_text() for x in notice.descendants())
+    notice.child_window(title="OK",control_type="Button").invoke()
+    window=desktop.window(title="CORE Live")
     window.wait("visible",timeout=60)
     print("PASS actual production stable GitHub ref -> verified source -> installed real native shortcut -> real CORE Live overlay",sha,flush=True)
     window.close();window.wait_not("visible",timeout=20);time.sleep(1)
