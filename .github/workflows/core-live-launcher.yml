@@ -1,0 +1,23 @@
+name: Validate CORE Live Windows launcher
+on:
+  pull_request:
+    paths:
+      - 'tools/core_live_launcher.py'
+      - 'tests/core-live-launcher-windows.py'
+      - 'SETUP-CORE-LIVE-LAUNCHER.bat'
+      - 'UNINSTALL-CORE-LIVE-LAUNCHER.bat'
+      - '.github/workflows/core-live-launcher.yml'
+      - 'index.html'
+      - 'core-live-app.js'
+permissions:
+  contents: read
+jobs:
+  native-launch:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/core-live-launcher-windows.py

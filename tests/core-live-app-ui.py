@@ -33,7 +33,7 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
   for mobile in (False,True):
-   ctx=browser.new_context(**(p.devices['Pixel 7'] if mobile else {}))
+   ctx=browser.new_context(**(p.devices['Pixel 7'] if mobile else {'user_agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'}))
    page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(url);page.get_by_role('button',name='Use as guest',exact=True).click()
    if mobile:
@@ -52,6 +52,9 @@ try:
    page.locator('#coreLiveApp').click()
    page.locator('#coreLiveDialog').wait_for(state='visible')
    assert 'not available on this public app' in page.locator('#coreLiveDialog').inner_text()
+   assert page.locator('#coreLiveLaunch').get_attribute('href') == 'corelive://start'
+   assert page.locator('#coreLiveLaunch').is_visible() == (not mobile)
+   assert page.url.startswith(url), 'No automatic protocol navigation'
    if mobile:
     assert page.locator('#coreLiveShare').is_disabled()
     page.locator('#coreLiveVoice').click()

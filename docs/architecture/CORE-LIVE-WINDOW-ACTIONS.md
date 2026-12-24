@@ -1,5 +1,7 @@
 # CORE Live selected-window actions
 
+**Start without GitHub each day:** after one-time source/model setup, [register the CORE Live desktop shortcut and installed-app launch link](CORE-LIVE-LAUNCHER.md).
+
 Opt-in developer preview: Windows only; public CORE AI and the 2.55M CORE-LM are unchanged.
 This milestone intentionally does **not** offer arbitrary clicks, typing or unattended agents.
 

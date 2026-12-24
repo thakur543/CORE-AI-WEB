@@ -1,11 +1,11 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.16.3-pwa5-window-actions-guide';
+const CACHE = CACHE_PREFIX + '0.16.3-pwa6-local-launch';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
-  "./core-live-app.css?v=2",
-  "./core-live-app.js?v=2",
+  "./core-live-app.css?v=3",
+  "./core-live-app.js?v=3",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
   "./assets/app-icon.svg",
