@@ -41,17 +41,14 @@ def wait_for(fn, seconds=25):
 
 
 def button(title, item_id):
-    user = ctypes.windll.user32
-    user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
-    user.FindWindowW.restype = wintypes.HWND
-    user.GetDlgItem.argtypes = [wintypes.HWND, ctypes.c_int]
-    user.GetDlgItem.restype = wintypes.HWND
-    user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-    user.IsWindow.argtypes = [wintypes.HWND]
-    hwnd = wait_for(lambda: ctypes.windll.user32.FindWindowW("#32770", title))
-    control = wait_for(lambda: user.GetDlgItem(hwnd, item_id))
-    ctypes.windll.user32.PostMessageW(control, 0x00F5, 0, 0)  # Test user clicks the visible dialog button.
-    wait_for(lambda: not ctypes.windll.user32.IsWindow(hwnd))
+    # Same genuine Windows UIA dialog pathway as the existing native Notepad test.
+    from pywinauto import Desktop
+    dlg = Desktop(backend="uia").window(title=title)
+    dlg.wait("visible", timeout=25)
+    target = dlg.child_window(title={1:"OK", 6:"Yes", 7:"No"}[item_id], control_type="Button")
+    target.wait("visible enabled", timeout=15)
+    target.invoke()
+    dlg.wait_not("visible", timeout=20)
 
 
 def setup(script, *args, answer="y\n", good=True):
