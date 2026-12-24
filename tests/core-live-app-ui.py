@@ -136,9 +136,14 @@ try:
    page.locator('#coreLiveFile').set_input_files({'name':'safe.png','mimeType':'image/png','buffer':png})
    page.locator('#coreLiveImage').wait_for(state='visible')
    assert 'not uploaded or analyzed' in page.locator('#coreLiveStatus').inner_text()
-   page.locator('#coreLiveStop').click()
-   assert page.locator('#coreLiveImage').is_hidden()
+   page.locator('#coreLiveClose').click()
+   expect(page.locator('#coreLiveDialog')).to_be_hidden()
+   assert page.locator('#coreLiveImage').get_attribute('src') is None
    assert page.locator('#coreLiveTask').input_value()==''
+   if mobile:page.locator('#navOpen').click()
+   page.locator('#coreLiveApp').click()
+   check_compact(page)
+   page.locator('#coreLiveTaskToggle').click()
    page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    page.locator('#coreLiveAsk').click()
    expect(page.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)
