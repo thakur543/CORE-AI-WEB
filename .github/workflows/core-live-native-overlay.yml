@@ -4,6 +4,7 @@ on:
     paths:
       - 'tools/core_live_overlay.py'
       - 'tools/installed_apps.py'
+      - 'tools/native_notepad_adapter.py'
       - 'tools/core_live_native_launcher.py'
       - 'tools/native_live_*.py'
       - 'START-CORE-LIVE-NATIVE.bat'

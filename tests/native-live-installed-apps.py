@@ -38,29 +38,32 @@ def prompt():
     d=desktop.window(title="CORE AI Live — confirm app launch")
     mod.spin(root,lambda:d.exists(timeout=.1) and d.is_visible(),timeout=20);return d
 def finish(expected):
-    mod.spin(root,lambda:app.summary.get()==expected,timeout=15)
+    mod.spin(root,lambda:app.summary.get()==expected and not app.busy,timeout=15)
+def speak(text):
+    old=voice.final;voice.emit(text)
+    mod.spin(root,lambda:app.busy or voice.final is not old,timeout=15)
 try:
     root.update();app.start_button.invoke();mod.spin(root,lambda:voice.final is not None)
-    voice.emit("Open unknown fixture");finish("No unique supported Start menu app. Nothing executed.")
-    voice.emit("Open CORE Fixture With Args");finish("No unique supported Start menu app. Nothing executed.")
-    voice.emit("Open CORE Duplicate");mod.spin(root,lambda:app.app_dialog is not None)
+    speak("Open unknown fixture");finish("No unique supported Start menu app. Nothing executed.")
+    speak("Open CORE Fixture With Args");finish("No unique supported Start menu app. Nothing executed.")
+    speak("Open CORE Duplicate");mod.spin(root,lambda:app.app_dialog is not None)
     assert not desktop.window(title="CORE AI Live — confirm app launch").exists(timeout=.1)
     # Explicit collision UI, no default selection, cancel.
     mod.click_dialog(app.app_dialog,"Cancel");finish("Cancelled. Nothing executed.")
-    voice.emit("Open CORE Fixture Alpha");d=prompt();d.child_window(title="No",control_type="Button").invoke();finish("Declined. Nothing executed.")
+    speak("Open CORE Fixture Alpha");d=prompt();d.child_window(title="No",control_type="Button").invoke();finish("Declined. Nothing executed.")
     assert not desktop.window(title="CORE Fixture Alpha Window").exists(timeout=.1)
-    voice.emit("Open CORE Fixture Alpha");d=prompt();link(a,beta);d.child_window(title="Yes",control_type="Button").invoke();finish("App launch unavailable. Nothing executed.")
+    speak("Open CORE Fixture Alpha");d=prompt();link(a,beta);d.child_window(title="Yes",control_type="Button").invoke();finish("App launch unavailable. Nothing executed.")
     assert not desktop.window(title="CORE Fixture Alpha Window").exists(timeout=.1) and not desktop.window(title="CORE Fixture Beta Window").exists(timeout=.1)
     link(a,alpha)
     print("PASS unknown/arg rejected, ambiguity choice, native No, stale registered link revalidation",flush=True)
     for label,title in [("CORE Fixture Alpha","CORE Fixture Alpha Window"),("CORE Fixture Beta","CORE Fixture Beta Window")]:
-        voice.emit("Open "+label);d=prompt();d.child_window(title="Yes",control_type="Button").invoke();finish(label+" launch requested successfully.")
+        speak("Open "+label);d=prompt();d.child_window(title="Yes",control_type="Button").invoke();finish(label+" launch requested successfully.")
         target=desktop.window(title=title);mod.spin(root,lambda:target.exists(timeout=.1) and target.is_visible(),timeout=20);opened.append(target)
         print("PASS actual non-hardcoded registered app launched:",label,flush=True)
         target.close();target.wait_not("visible",timeout=10)
-    voice.emit("Open CORE Fixture Alpha");d=prompt();app.stop_button.invoke();d.child_window(title="Yes",control_type="Button").invoke();mod.spin(root,lambda:not app.stopping)
+    speak("Open CORE Fixture Alpha");d=prompt();app.stop_button.invoke();d.child_window(title="Yes",control_type="Button").invoke();mod.spin(root,lambda:not app.stopping)
     assert not desktop.window(title="CORE Fixture Alpha Window").exists(timeout=.2)
-    app.start_button.invoke();voice.emit("Open CORE Fixture Beta");d=prompt();clock[0]+=301;mod.spin(root,lambda:app.session is None);d.child_window(title="Yes",control_type="Button").invoke();mod.spin(root,lambda:not app.stopping)
+    app.start_button.invoke();speak("Open CORE Fixture Beta");d=prompt();clock[0]+=301;mod.spin(root,lambda:app.session is None);d.child_window(title="Yes",control_type="Button").invoke();mod.spin(root,lambda:not app.stopping)
     assert not desktop.window(title="CORE Fixture Beta Window").exists(timeout=.2) and cap.calls==0
     print("PASS Stop/timeout late Yes blocked; zero screenshots for app launches; duplicate final events routed once",flush=True)
 finally:

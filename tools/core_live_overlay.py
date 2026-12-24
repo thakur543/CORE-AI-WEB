@@ -7,6 +7,7 @@ from native_live_voice import LocalVoice
 from live_vision import VisionBrain,default_dir,validate_reply
 import live_control
 from installed_apps import Catalog,requested_name,norm
+import native_notepad_adapter as note
 
 SESSION_SECONDS=300
 BG="#10131f";FG="#e6e9fa";SUB="#aeb8cf";ACC="#8c76ef"
@@ -17,7 +18,7 @@ class Overlay:
     def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None):
         self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent;self.app_catalog=app_catalog or Catalog()
         self.events=queue.SimpleQueue();self.brain=None;self.brain_lock=threading.Lock()
-        self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False;self.action_pending=False
+        self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False;self.action_pending=False;self.selected_note=None;self.note_session=None
         self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.app_dialog=None;self.last_secure=0;self.capture_count=0
         self.status=tk.StringVar(value="Ready · screen access is off");self.timer=tk.StringVar(value="05:00");self.summary=tk.StringVar(value="Start Live to choose a display.")
         root.title("CORE Live");root.configure(bg=BG);root.resizable(False,False);root.attributes("-topmost",True)
@@ -116,8 +117,12 @@ class Overlay:
         text=str(text).strip()
         if not text or len(text)>500:return
         self.voice_generation+=1;self.voice.stop();self.busy=True;self.frame=None;self.answer=None
+        command=note.parse(text)
+        if command:
+            self.run_note(command,s);return
         name=requested_name(text)
         if name is not None:
+            self.selected_note=None
             self.action_pending=True;self.status.set("Looking for installed app");self.summary.set("Exact Start menu name only. No screen frame needed.");self.paint()
             def discover():
                 try:
@@ -174,7 +179,7 @@ class Overlay:
         label=app.label if app else "Notepad (Windows built-in)"
         self.status.set("Review native app launch");self.summary.set(label+" · awaiting confirmation.")
         def action():
-            reply="App launch unavailable. Nothing executed."
+            reply="App launch unavailable. Nothing executed.";before=None
             try:
                 if s["cancel"].is_set() or not self.capture.secure_ok() or self.clock()>=s["deadline"]:return
                 if app is not None and not self.app_catalog.revalidate(app):raise ValueError("Registered app changed")
@@ -183,10 +188,34 @@ class Overlay:
                 else:
                     with s["launch_lock"]:
                         if not s["cancel"].is_set() and self.capture.secure_ok() and self.clock()<s["deadline"]:
+                            before=None
+                            if app is None or app.target.name.casefold()=="notepad.exe":
+                                try:before=note.baseline()
+                                except Exception:pass
                             if app is None:live_control.launch_builtin("notepad")
                             else:self.app_catalog.launch(app)
                             reply=label+" launch requested successfully."
                         else:reply="Stopped. Nothing executed."
+                    if before is not None and not s["cancel"].is_set():
+                        try:selected=note.newly_opened(before,s["cancel"])
+                        except Exception:selected=None
+                        if selected:self.events.put(("launched_note",s["id"],0,selected))
+            except Exception:pass
+            finally:
+                if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
+        self.worker=threading.Thread(target=action,daemon=True);self.worker.start()
+    def run_note(self,command,s):
+        selected=self.selected_note
+        if not selected:
+            self.events.put(("action",s["id"],0,"Open a fresh Notepad with CORE Live first. Nothing executed."));return
+        self.action_pending=True;self.status.set("Review selected Notepad action");self.summary.set("Refocus the exact newly opened Notepad after native consent.");self.paint()
+        def action():
+            reply="Selected Notepad action unavailable. Nothing executed."
+            try:
+                if not s["cancel"].is_set() and self.capture.secure_ok():
+                    result=note.execute(selected,command,s["cancel"],lambda session:setattr(self,"note_session",session))
+                    if result.get("status")=="completed":reply=result["detail"]
+            except note.Rejected as e:reply=str(e)[:180]+". Nothing further executed."
             except Exception:pass
             finally:
                 if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
@@ -224,6 +253,8 @@ class Overlay:
         if not old:return
         self.session=None;self.generation+=1;self.voice_generation+=1
         with old["launch_lock"]:old["cancel"].set()
+        if self.note_session:self.note_session.cancel.set()
+        self.selected_note=None
         self.voice.stop();self.busy=False;self.frame=None;self.answer=None
         for attr in ("detail","type_dialog","app_dialog"):
             d=getattr(self,attr);setattr(self,attr,None)
@@ -278,6 +309,7 @@ class Overlay:
                 self.voice_generation+=1;tag=self.voice_generation
                 self.voice.speak(self.answer["summary"],lambda:self.events.put(("spoken",sid,tag,None)))
             elif kind=="apps":self.app_choices(data[0],data[1],s)
+            elif kind=="launched_note":self.selected_note=data
             elif kind=="action":
                 self.action_pending=False;self.busy=False;self.status.set(data);self.summary.set(data);self.paint()
                 self.voice_generation+=1;tag=self.voice_generation

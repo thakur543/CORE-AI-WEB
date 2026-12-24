@@ -13,7 +13,7 @@ def shortcuts():
             base.known_folder("A77F5D77-2E2B-44C3-A6A2-ABA601054A51")/"CORE Live Native.lnk"]
 def preflight():
     cli,gui=base.python_paths()
-    for name in ("tools/core_live_native_launcher.py","tools/core_live_overlay.py","tools/native_live_capture.py","tools/native_live_voice.py","tools/installed_apps.py","tools/live_vision.py"):
+    for name in ("tools/core_live_native_launcher.py","tools/core_live_overlay.py","tools/native_live_capture.py","tools/native_live_voice.py","tools/installed_apps.py","tools/native_notepad_adapter.py","tools/live_vision.py"):
         p=ROOT/name
         if not p.is_file() or p.is_symlink() or ROOT not in p.resolve().parents:raise RuntimeError("Extract the complete reviewed CORE AI source.")
     return cli,gui

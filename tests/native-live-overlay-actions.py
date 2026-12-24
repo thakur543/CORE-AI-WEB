@@ -43,6 +43,18 @@ try:
         root.update();time.sleep(.5)
     assert opened and calls==["notepad"] and cap.calls==0,(opened,calls)
     print("PASS native floating overlay final voice -> real native Yes -> actual Notepad window, one fixed launch",flush=True)
+    assert app.selected_note is not None,"Fresh Notepad identity not observed"
+    target=next(iter(opened.values()))
+    voice.emit("Write Hello from CORE Live")
+    bounded=desktop.window(title="CORE Live · bounded window action")
+    mod.spin(root,lambda:bounded.exists(timeout=.1) and bounded.is_visible(),timeout=20)
+    bounded.child_window(title="Yes",control_type="Button").invoke();target.set_focus()
+    bounded.wait_not("visible",timeout=3)
+    mod.spin(root,lambda:bounded.exists(timeout=.1) and bounded.is_visible(),timeout=20)
+    bounded.child_window(title="Yes",control_type="Button").invoke();target.set_focus()
+    mod.spin(root,lambda:app.summary.get()=="Literal text inserted and verified; note session ended.",timeout=20)
+    print("PASS freshly opened Notepad -> final literal write -> two real native approvals/refocus -> actual verified text",flush=True)
+
     voice.emit("Open Notepad");d=dialog();app.stop_button.invoke()
     assert app.session is None
     d.child_window(title="Yes",control_type="Button").invoke()
