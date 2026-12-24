@@ -121,7 +121,7 @@ class Handler(base.PreviewHandler):
         if body is None:return
         if session is None:return self.response(403,{"error":"Bounded Windows session disabled"})
         op=self.path.removeprefix("/live/window/")
-        fields={"arm":set(),"plan":{"task"},"prepare":{"control","text"},"confirm":{"proposal"},"stop":set()}
+        fields={"arm":set(),"plan":{"task"},"expression":{"task"},"next":set(),"prepare":{"control","text"},"confirm":{"proposal"},"stop":set()}
         if op not in fields or set(body)!=fields[op]|{"id","checkpoint"}:return self.response(400,{"error":"Invalid window request"})
         if op=="stop":
             session.cancel.set()
@@ -148,6 +148,8 @@ class Handler(base.PreviewHandler):
             elif op=="prepare":
                 if not isinstance(body["control"],str):raise ValueError("Invalid control")
                 result={"status":"proposal",**session.prepare(body["control"],body["text"])}
+            elif op=="expression":result=session.expression(body["task"])
+            elif op=="next":result=session.expression()
             elif op=="confirm":
                 if not isinstance(body["proposal"],str):raise ValueError("Invalid proposal")
                 result=session.confirm(body["proposal"])
