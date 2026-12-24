@@ -46,6 +46,10 @@ public class FixtureFlowTest {
         click("Capture + tap demo"); exists("Proposed: tap the test app's Open demo button."); exists("Demo not opened");
         click("Reject");exists("Rejected. No action taken.");exists("Demo not opened");
         click("Capture + tap demo");exists("Proposed: tap the test app's Open demo button.");
+        UiObject2 note=dev.wait(Until.findObject(By.res(FIXTURE,"fixture_note")),10000);
+        assertNotNull(note); note.setText("Person changed note");
+        click("Approve exact action");exists("Expired or screen changed. No action taken.");exists("Demo not opened");
+        click("Capture + tap demo");exists("Proposed: tap the test app's Open demo button.");
         click("Approve exact action");exists("Demo opened successfully");
         exists("Verified updated fixture. Choose another capture for the next step.");
         click("Capture + fill note");exists("Proposed: replace fixture note with 'CORE Live harmless sample'");
