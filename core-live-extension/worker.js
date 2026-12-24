@@ -5,19 +5,19 @@ const exact=(s)=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 const sensitive=/password|passcode|secret|credential|token|login|sign[ -]?in|sign[ -]?up|account|payment|credit|debit|bank|checkout|purchase|buy|order|send|submit|publish|post|delete|remove|erase|reset|security|permission|download|upload|install|share|transfer|confirm|authorize|otp|verification|wallet|message|email|phone|address|search|chat|comment|save/i;
 chrome.action.onClicked.addListener(tab=>{
  if(tab.incognito)return;
- sessions.set(tab.windowId,{tabId:tab.id,url:tab.url||'',pending:null,epoch:crypto.randomUUID()});
+ sessions.set(tab.windowId,{tabId:tab.id,url:tab.url||'',pending:null,created:new Set(),epoch:crypto.randomUUID()});
  chrome.sidePanel.open({windowId:tab.windowId}).catch(()=>{});
 });
 for(const ev of [chrome.tabs.onActivated,chrome.tabs.onUpdated,chrome.tabs.onRemoved]){
  ev.addListener((a,b,c)=>{for(const s of sessions.values()){if(ev===chrome.tabs.onActivated&&a.tabId!==s.tabId)s.pending=null;
- if(ev===chrome.tabs.onUpdated&&a===s.tabId&&(b.status==='loading'||b.url)){s.pending=null;s.url='';}
- if(ev===chrome.tabs.onRemoved&&a===s.tabId){s.pending=null;s.url='';}}});
+ if(ev===chrome.tabs.onUpdated&&(b.status==='loading'||b.url)){if(a===s.pending?.tabId)s.pending=null;if(a===s.tabId)s.url='';}
+ if(ev===chrome.tabs.onRemoved){s.created.delete(a);if(a===s.pending?.tabId)s.pending=null;if(a===s.tabId)s.url='';}}});
 }
 function pageOp(mode,arg){
  const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
  const bad=/password|passcode|secret|credential|token|login|sign[ -]?in|sign[ -]?up|account|payment|credit|debit|bank|checkout|purchase|buy|order|send|submit|publish|post|delete|remove|erase|reset|security|permission|download|upload|install|share|transfer|confirm|authorize|otp|verification|wallet|message|email|phone|address|search|chat|comment|save/i;
  const label=e=>norm(e.getAttribute('aria-label')||Array.from(e.labels||[]).map(l=>l.innerText).join(' ')||e.innerText||e.getAttribute('title')||'').slice(0,100);
- function visible(e){const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return e.isConnected&&!e.disabled&&!e.closest('[inert],[aria-hidden=true],[aria-disabled=true]')&&cs.visibility==='visible'&&cs.display!=='none'&&Number(cs.opacity)>0&&r.width>0&&r.height>0&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}
+ function visible(e){if(document.visibilityState!=='visible')return false;const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return e.isConnected&&!e.disabled&&!e.closest('[inert],[aria-hidden=true],[aria-disabled=true]')&&cs.visibility==='visible'&&cs.display!=='none'&&Number(cs.opacity)>0&&r.width>0&&r.height>0&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}
  function permitted(e){
   const l=label(e),meta=[l,e.name,e.id,e.autocomplete,e.placeholder,e.getAttribute('data-action')].join(' ');
   if(!l||bad.test(meta)||!visible(e)||e.closest('form,[contenteditable=true]'))return '';
@@ -69,7 +69,7 @@ async function request(m){
   const p=s.pending;s.pending=null;
   if(!p||p.token!==m.token||Date.now()>p.expires||p.tabId!==t.id||p.url!==t.url)throw Error('Review expired or tab changed.');
   if(sessions.get(w)!==s)throw Error('Stopped.');
-  if(p.action==='close'){await chrome.tabs.remove(t.id);return {status:'Selected tab closed.'}}
+  if(p.action==='close'){if(!armed&&!s.created.has(t.id))throw Error('Tab permission changed.');await chrome.tabs.remove(t.id);return {status:'Selected tab closed.'}}
   if(!armed)throw Error('Page permission changed.');
   const result=await onPage(t,'execute',{id:p.id,text:p.text},p.documentId);return {status:result.result};
  }
@@ -77,11 +77,12 @@ async function request(m){
  s.pending=null;const raw=String(m.text||'').trim(),cmd=exact(raw);
  if(!raw||raw.length>500)throw Error('Enter a short command.');
  if(cmd==='stop'){sessions.delete(w);return {status:'Stopped.'}}
- if(cmd==='open new tab'||cmd==='new tab'){await chrome.tabs.create({windowId:w});return {status:'New tab opened.'}}
+ if(cmd==='open new tab'||cmd==='new tab'){const created=await chrome.tabs.create({windowId:w});s.created.add(created.id);return {status:'New tab opened.'}}
  if(cmd==='next tab'||cmd==='previous tab'){const tabs=(await chrome.tabs.query({windowId:w})).sort((a,b)=>a.index-b.index);const i=tabs.findIndex(x=>x.id===t.id);await chrome.tabs.update(tabs[(i+(cmd==='next tab'?1:tabs.length-1))%tabs.length].id,{active:true});return {status:'Switched tab.'}}
  let dest=cmd==='open google'?'https://www.google.com/':/^open https?:\/\//i.test(raw)?raw.slice(5):null;
- if(dest){if(!allowed(dest)||dest.length>300)throw Error('Unsupported URL.');await chrome.tabs.create({windowId:w,url:new URL(dest).href});return {status:'Opened new tab.'}}
+ if(dest){if(!allowed(dest)||dest.length>300)throw Error('Unsupported URL.');const created=await chrome.tabs.create({windowId:w,url:new URL(dest).href});s.created.add(created.id);return {status:'Opened new tab.'}}
  const review=p=>{s.pending={...p,token:crypto.randomUUID(),tabId:t.id,url:t.url,expires:Date.now()+30000};return {review:p.summary,token:s.pending.token}};
+ if(cmd==='close tab'&&!armed&&!s.created.has(t.id))throw Error('Arm an ordinary page before closing it. Restricted tabs remain manual.');
  if(cmd==='close tab')return review({action:'close',summary:'Close selected browser tab? Save any unsaved work first.'});
  if(!armed)throw Error('Click CORE Live toolbar icon on the selected page before page actions.');
  let match=raw.match(/^click (.+)$/i),kind='click',label=match?.[1],literal;
