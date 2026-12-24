@@ -1,16 +1,11 @@
 """Actual installed Windows Chrome, native permission and tab verification.
-CI launches an isolated standard-user browser rather than weakening target elevation guard.
-If Windows CI cannot expose a standard user browser on its input desktop, record failure.
+The production standard-user/elevation guard is unchanged. Runner failure
+to provide such a browser is a blocker, not a skipped safety check.
 """
-import ctypes, os, pathlib, subprocess, sys, threading, time, secrets, concurrent.futures, http.server
-from ctypes import wintypes
+import os, pathlib, subprocess, sys, threading, time, tempfile, concurrent.futures, http.server
 from pywinauto import Desktop
 ROOT=pathlib.Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/"tools"))
 from browser_actions import BrowserNative,BrowserSession,Rejected,browser_path
-class SI(ctypes.Structure):
-    _fields_=[("cb",wintypes.DWORD),("reserved",wintypes.LPWSTR),("desktop",wintypes.LPWSTR),("title",wintypes.LPWSTR),("x",wintypes.DWORD),("y",wintypes.DWORD),("xs",wintypes.DWORD),("ys",wintypes.DWORD),("xc",wintypes.DWORD),("yc",wintypes.DWORD),("fill",wintypes.DWORD),("flags",wintypes.DWORD),("show",wintypes.WORD),("reserved2len",wintypes.WORD),("reserved2",ctypes.POINTER(ctypes.c_byte)),("stdin",wintypes.HANDLE),("stdout",wintypes.HANDLE),("stderr",wintypes.HANDLE)]
-class PI(ctypes.Structure):
-    _fields_=[("proc",wintypes.HANDLE),("thread",wintypes.HANDLE),("pid",wintypes.DWORD),("tid",wintypes.DWORD)]
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200);self.send_header("Content-Type","text/html");self.end_headers();self.wfile.write(b"<!doctype html><title>CORE native tab fixture</title><h1>Harmless local tab test</h1>")
@@ -19,19 +14,13 @@ url=f"http://127.0.0.1:{server.server_port}/"
 exe=next((p for b in [os.environ.get("ProgramFiles"),os.environ.get("ProgramFiles(x86)")] if b for p in [pathlib.Path(b)/"Google/Chrome/Application/chrome.exe",pathlib.Path(b)/"Microsoft/Edge/Application/msedge.exe"] if p.is_file()),None)
 assert exe,"Installed Chrome/Edge unavailable"
 native=BrowserNative();desktop=Desktop(backend="uia")
-user="corelive"+secrets.token_hex(4);password="A2!"+secrets.token_urlsafe(20)
-pi=PI();created=False
+profile=tempfile.TemporaryDirectory(prefix="core-live-browser-fixture-")
+proc=None
 def spawn():
-    global created
-    # Ephemeral CI runner account; never run on user computer. Standard Users only.
-    subprocess.run(["net","user",user,password,"/add"],check=True,capture_output=True)
-    created=True
-    fn=ctypes.WinDLL("advapi32",use_last_error=True).CreateProcessWithLogonW
-    fn.argtypes=[wintypes.LPCWSTR,wintypes.LPCWSTR,wintypes.LPCWSTR,wintypes.DWORD,wintypes.LPCWSTR,wintypes.LPWSTR,wintypes.DWORD,wintypes.LPVOID,wintypes.LPCWSTR,ctypes.POINTER(SI),ctypes.POINTER(PI)]
-    fn.restype=wintypes.BOOL
-    si=SI();si.cb=ctypes.sizeof(si);si.desktop="winsta0\\default"
-    args=ctypes.create_unicode_buffer(subprocess.list2cmdline([str(exe),"--no-first-run","--no-default-browser-check","--disable-default-apps","--new-window",url]))
-    if not fn(user,".",password,1,str(exe),args,0,None,str(exe.parent),ctypes.byref(si),ctypes.byref(pi)):raise ctypes.WinError(ctypes.get_last_error())
+    global proc
+    # Fresh profile, no existing user browser/work. Production inspects the actual
+    # resulting browser token; never assume it is standard user.
+    proc=subprocess.Popen([str(exe),"--user-data-dir="+profile.name,"--no-first-run","--no-default-browser-check","--disable-default-apps","--new-window",url],shell=False)
 def find_window():
     last="No fixture window"
     for _ in range(40):
@@ -39,7 +28,7 @@ def find_window():
             try:
                 if "CORE native tab fixture" not in win.window_text():continue
                 ident,state=native.inspect(win.handle)
-                if ident[1]!=pi.pid:continue
+                if ident[1]!=proc.pid:continue
                 return win,ident,state
             except Exception as e:last=str(e)
         time.sleep(.5)
@@ -73,10 +62,7 @@ try:
         except Rejected:pass
         print("PASS native consent decline and Stop",flush=True)
 finally:
-    if pi.pid:
-        subprocess.run(["taskkill","/PID",str(pi.pid),"/T","/F"],capture_output=True)
-    k=ctypes.WinDLL("kernel32")
-    if pi.proc:k.CloseHandle(pi.proc)
-    if pi.thread:k.CloseHandle(pi.thread)
-    if created:subprocess.run(["net","user",user,"/delete"],capture_output=True)
+    if proc is not None:
+        subprocess.run(["taskkill","/PID",str(proc.pid),"/T","/F"],capture_output=True)
+    profile.cleanup()
     server.shutdown()
