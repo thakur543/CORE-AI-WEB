@@ -4,7 +4,7 @@
   const dialog = by('coreLiveDialog'), open = by('coreLiveApp');
   if (!dialog || !open) return;
   const windowsLaunch = by('coreLiveWindowsLaunch');
-  // Only surface the fixed manual protocol link on Windows. Never navigate automatically.
+  // Only surface the local shortcut setup help on Windows. Never navigate automatically.
   if (windowsLaunch) windowsLaunch.hidden = !(navigator.userAgentData?.platform === 'Windows' || /^Win/.test(navigator.platform || '') || /Windows NT/.test(navigator.userAgent || ''));
   const video = by('coreLiveVideo'), image = by('coreLiveImage'), frame = by('coreLiveFrame'), file = by('coreLiveFile'), freeze = by('coreLiveFreeze'), share = by('coreLiveShare'), task = by('coreLiveTask'), voice = by('coreLiveVoice'), lang = by('coreLiveVoiceLang'), empty = by('coreLiveEmpty'), status = by('coreLiveStatus');
   let stream = null, imageUrl = null, recognition = null, generation = 0, voiceGeneration = 0, taskGeneration = 0, replyText = '', speaking = null;

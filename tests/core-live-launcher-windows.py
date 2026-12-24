@@ -1,4 +1,4 @@
-"""Real Windows user registration + .lnk and protocol launch of harmless fixture."""
+"""Real Windows user shortcut setup and .lnk launch of harmless fixture."""
 import ctypes
 from ctypes import wintypes
 import json
@@ -89,7 +89,7 @@ def reset_fixture(root):
 
 
 def verify_installed(root):
-    state = launcher.existing_protocol()
+    state = launcher.existing_registration()
     assert Path(state["CoreLiveScript"]).resolve() == (root / "tools" / "core_live_launcher.py").resolve(), state
     for path in launcher.shortcuts():
         assert path.is_file()
@@ -99,7 +99,7 @@ def verify_installed(root):
 def main():
     assert os.name == "nt"
     # A fresh Windows CI runner only; never overwrite external registrations/links.
-    assert launcher.existing_protocol() is None
+    assert launcher.existing_registration() is None
     assert all(not p.exists() for p in launcher.shortcuts())
     assert launcher.port_is_free()
     with tempfile.TemporaryDirectory(prefix="CORE Live fixture and spaces ", ignore_cleanup_errors=True) as tmp:
@@ -109,21 +109,21 @@ def main():
         newer = create_fixture(moved)
         try:
             setup(script, "--install", answer="n\n")
-            assert launcher.existing_protocol() is None
+            assert launcher.existing_registration() is None
             assert all(not p.exists() for p in launcher.shortcuts())
             print("PASS opt-in decline made no changes", flush=True)
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, launcher.REG_PATH) as key:
-                winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "Unrelated fixture registration")
+                winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "Unrelated fixture setup record")
             setup(script, "--install", good=False)
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, launcher.REG_PATH) as key:
                 assert winreg.QueryValueEx(key, "")[0] == "Unrelated fixture registration"
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, launcher.REG_PATH)
-            print("PASS unrelated protocol registration left untouched", flush=True)
+            print("PASS unrelated shortcut setup record left untouched", flush=True)
             setup(script, "--install")
             verify_installed(root)
             setup(script, "--install")
             verify_installed(root)
-            print("PASS real per-user handler and both .lnk targets, idempotent reinstall", flush=True)
+            print("PASS actual per-user setup record and both .lnk targets; idempotent reinstall", flush=True)
             bad = Path(tmp)/"incomplete"/"tools"
             bad.mkdir(parents=True)
             shutil.copy(script, bad/script.name)
@@ -139,24 +139,12 @@ def main():
             assert len((root/"starts").read_text().splitlines()) == 1
             reset_fixture(root)
             print("PASS real desktop shortcut launched exact fixed arguments; duplicate refused", flush=True)
-            for bad_arg in ("corelive://start?command=notepad", "corelive://start/extra",
+            for bad_arg in ("corelive://start", "corelive://start?command=notepad", "corelive://start/extra",
                             "corelive://start#fragment", "corelive://START", "--other"):
                 setup(script, bad_arg, good=False)
-            setup(script, launcher.SCHEME, "another argument", good=False)
-            # ShellExecute follows the actual HKCU handler; unsafe URI must never launch.
-            os.startfile("corelive://start?command=notepad")
-            time.sleep(1)
+            setup(script, "--desktop", "another argument", good=False)
             assert not (root/"started").exists()
-            # Protocol confirmation: No then Yes through real native dialog.
-            os.startfile(launcher.SCHEME)
-            button(launcher.START_TITLE, 7)
-            time.sleep(.8)
-            assert not (root/"started").exists()
-            os.startfile(launcher.SCHEME)
-            button(launcher.START_TITLE, 6)
-            verify_run(root, 2)
-            reset_fixture(root)
-            print("PASS actual registered URI rejected extra data; real No refused and Yes launched", flush=True)
+            print("PASS unexpected arguments and URI forms rejected; no web handler", flush=True)
             # Real occupied port; no process is terminated and no child launched.
             with socket.socket() as sock:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -176,7 +164,7 @@ def main():
             setup(newer, "--uninstall", answer="n\n")
             verify_installed(moved)
             setup(newer, "--uninstall")
-            assert launcher.existing_protocol() is None
+            assert launcher.existing_registration() is None
             assert all(not p.exists() for p in launcher.shortcuts())
             assert (root/"starts").exists() and (moved/"starts").exists()
             print("PASS consented uninstall removes registration and shortcuts, not source/data", flush=True)
@@ -186,7 +174,7 @@ def main():
             time.sleep(1.0)
             # If the test failed, clean only its own registration and links.
             try:
-                state = launcher.existing_protocol()
+                state = launcher.existing_registration()
                 if state and Path(state["CoreLiveScript"]).resolve() in (script.resolve(), newer.resolve()):
                     setup(newer, "--uninstall")
             except Exception as exc:

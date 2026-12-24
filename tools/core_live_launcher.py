@@ -13,12 +13,10 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = Path(__file__).resolve()
-SCHEME = "corelive://start"
-REG_PATH = r"Software\Classes\corelive"
+REG_PATH = r"Software\CORE AI Live\Launcher"
 OWNER = "CORE AI Live reviewed source launcher v1"
 ARGS = ("--allow-live", "--allow-qwen", "--allow-window-actions", "--open-browser")
 PORT = 39329
-START_TITLE = "CORE Live - launch request"
 NOTICE_TITLE = "CORE Live - local launcher"
 DESC = "Start the local CORE Live companion (no automatic actions)"
 
@@ -43,13 +41,8 @@ def preflight():
     return cli, gui
 
 
-def command(gui, script):
-    return f'"{gui}" -E "{script}" "%1"'
-
-
 def identity(gui, script):
-    return {"": "URL:CORE AI Live", "URL Protocol": "",
-            "CoreLiveOwner": OWNER, "CoreLivePython": str(gui),
+    return {"CoreLiveOwner": OWNER, "CoreLivePython": str(gui),
             "CoreLiveScript": str(script)}
 
 
@@ -67,55 +60,42 @@ def reg_info(root, path):
         for i in range(valuecount):
             name, value, typ = winreg.EnumValue(key, i)
             if typ != winreg.REG_SZ:
-                raise RuntimeError("CORE Live protocol has nonstandard values. No changes made.")
+                raise RuntimeError("CORE Live shortcut record has nonstandard values. No changes made.")
             values[name] = value
         return values, {winreg.EnumKey(key, i).casefold() for i in range(subcount)}
 
 
-def existing_protocol():
+def existing_registration():
     import winreg
     try:
         state, children = reg_info(winreg.HKEY_CURRENT_USER, REG_PATH)
     except FileNotFoundError:
-        try:
-            with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "corelive"):
-                pass
-        except FileNotFoundError:
-            return None
-        raise RuntimeError("Another application owns the corelive protocol. No changes made.")
+        return None
     try:
         old_gui, old_script = state["CoreLivePython"], state["CoreLiveScript"]
-        if (state != identity(old_gui, old_script) or children != {"shell"}
+        if (state != identity(old_gui, old_script) or children
                 or not Path(old_gui).is_absolute() or not Path(old_script).is_absolute()
                 or Path(old_gui).name.casefold() != "pythonw.exe"
-                or Path(old_script).name.casefold() != SCRIPT.name.casefold()
-                or reg_info(winreg.HKEY_CURRENT_USER, REG_PATH + r"\shell") != ({}, {"open"})
-                or reg_info(winreg.HKEY_CURRENT_USER, REG_PATH + r"\shell\open") != ({}, {"command"})
-                or reg_info(winreg.HKEY_CURRENT_USER, REG_PATH + r"\shell\open\command") !=
-                    ({"": command(old_gui, old_script)}, set())):
+                or Path(old_script).name.casefold() != SCRIPT.name.casefold()):
             raise ValueError()
-    except (KeyError, FileNotFoundError, ValueError):
-        raise RuntimeError("Another or changed corelive registration was found. No changes made.") from None
+    except (KeyError, ValueError):
+        raise RuntimeError("Another or changed CORE Live shortcut record was found. No changes made.") from None
     return state
 
 
-def write_protocol(state):
+def write_registration(state):
     import winreg
-    for path, values in ((REG_PATH, state),
-                         (REG_PATH + r"\shell\open\command",
-                          {"": command(state["CoreLivePython"], state["CoreLiveScript"])})):
-        with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_WRITE) as key:
-            for name, value in values.items():
-                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, REG_PATH, 0, winreg.KEY_WRITE) as key:
+        for name, value in state.items():
+            winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
 
 
-def remove_protocol():
+def remove_registration():
     import winreg
-    for suffix in (r"\shell\open\command", r"\shell\open", r"\shell", ""):
-        try:
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, REG_PATH + suffix)
-        except FileNotFoundError:
-            pass
+    try:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, REG_PATH)
+    except FileNotFoundError:
+        pass
 
 
 def known_folder(folder_id):
@@ -191,15 +171,15 @@ def check_links(paths, permitted):
 
 def install():
     _, gui = preflight()
-    old = existing_protocol()
+    old = existing_registration()
     new = identity(gui, SCRIPT)
     paths = shortcuts()
     allowed_links = [expected_link(new)] + ([expected_link(old)] if old else [])
     check_links(paths, allowed_links)
-    if not consent_console("Create/update per-user Desktop and Start menu shortcuts and the exact corelive://start handler?"):
+    if not consent_console("Create/update per-user CORE Live Desktop and Start menu shortcuts?"):
         return 0
     snapshots = {p: p.read_bytes() if p.exists() else None for p in paths}
-    changed_protocol = False
+    changed_registration = False
     temps = []
     try:
         for path in paths:
@@ -209,19 +189,19 @@ def install():
             if not same_link(link_data(temp, expected_link(new)), expected_link(new)):
                 raise RuntimeError("Shortcut verification failed.")
             os.replace(temp, path)
-        # A competing registration must not be overwritten.
-        if existing_protocol() != old:
-            raise RuntimeError("Protocol changed during setup. Retry after reviewing it.")
-        changed_protocol = True
-        write_protocol(new)
-        if existing_protocol() != new:
-            raise RuntimeError("Protocol verification failed.")
+        # A competing shortcut record must not be overwritten.
+        if existing_registration() != old:
+            raise RuntimeError("Shortcut record changed during setup. Retry after reviewing it.")
+        changed_registration = True
+        write_registration(new)
+        if existing_registration() != new:
+            raise RuntimeError("Shortcut record verification failed.")
     except Exception:
-        if changed_protocol:
+        if changed_registration:
             if old:
-                write_protocol(old)
+                write_registration(old)
             else:
-                remove_protocol()
+                remove_registration()
         for path, previous in snapshots.items():
             if previous is None:
                 path.unlink(missing_ok=True)
@@ -231,21 +211,21 @@ def install():
     finally:
         for temp in temps:
             temp.unlink(missing_ok=True)
-    print("Installed CORE Live desktop and Start menu shortcuts. The installed CORE AI app can request launch.")
+    print("Installed CORE Live desktop and Start menu shortcuts.")
     print("No background startup. Keep this reviewed source folder in place; reinstall if you move it.")
     return 0
 
 
 def uninstall():
     _, gui = python_paths()
-    state = existing_protocol()
+    state = existing_registration()
     paths = shortcuts()
     allowed_links = [expected_link(state or identity(gui, SCRIPT))]
     check_links(paths, allowed_links)
-    if not consent_console("Remove only the CORE Live launch shortcuts and local protocol registration?"):
+    if not consent_console("Remove only the CORE Live launch shortcuts and their local setup record?"):
         return 0
     if state:
-        remove_protocol()
+        remove_registration()
     for path in paths:
         path.unlink(missing_ok=True)
     print("Launch shortcuts removed. Model weights, chat data and source files are untouched.")
@@ -259,10 +239,9 @@ def consent_console(question):
         return False
 
 
-def message(text, title=NOTICE_TITLE, ask=False):
-    # Yes/No defaults to No, and this is a visible local Windows dialog.
-    flags = 0x00010000 | (0x00000100 | 0x24 if ask else 0x40)
-    return ctypes.windll.user32.MessageBoxW(None, text, title, flags) == 6
+def message(text, title=NOTICE_TITLE):
+    # Visible informational notice, no action consent or external URI.
+    ctypes.windll.user32.MessageBoxW(None, text, title, 0x00010040)
 
 
 def exclusive_start():
@@ -290,7 +269,7 @@ def port_is_free():
         return False
 
 
-def launch(from_uri):
+def launch():
     cli, _ = preflight()
     kernel, handle, already = exclusive_start()
     try:
@@ -300,12 +279,7 @@ def launch(from_uri):
         if not port_is_free():
             message("Local port 39329 is occupied. No other program was stopped or opened. Use your existing CORE Live session, or resolve the port conflict yourself.")
             return 1
-        if from_uri and not message(
-            "A website requested CORE Live. Start the local companion using your installed source? "
-            "No task text or screen data is accepted by this launcher. Windows actions still require approval.",
-            START_TITLE, ask=True):
-            return 0
-        # Check again after consent; only this fixed local script and arguments.
+        # Recheck immediately before the fixed local launch.
         if not port_is_free():
             message("Local port 39329 became occupied. CORE Live was not started.")
             return 1
@@ -321,7 +295,7 @@ def launch(from_uri):
 
 
 def main(argv):
-    if argv not in (["--install"], ["--uninstall"], ["--desktop"], [SCHEME]):
+    if argv not in (["--install"], ["--uninstall"], ["--desktop"]):
         return 2  # No URL suffix, query, fragment, text, arguments or other commands.
     setup = argv in (["--install"], ["--uninstall"])
     try:
@@ -329,7 +303,7 @@ def main(argv):
             return install()
         if argv == ["--uninstall"]:
             return uninstall()
-        return launch(argv == [SCHEME])
+        return launch()
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         if setup or os.name != "nt":
             print("CORE Live:", exc, file=sys.stderr)

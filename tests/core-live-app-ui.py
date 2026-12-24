@@ -52,9 +52,9 @@ try:
    page.locator('#coreLiveApp').click()
    page.locator('#coreLiveDialog').wait_for(state='visible')
    assert 'not available on this public app' in page.locator('#coreLiveDialog').inner_text()
-   assert page.locator('#coreLiveLaunch').get_attribute('href') == 'corelive://start'
-   assert page.locator('#coreLiveLaunch').is_visible() == (not mobile)
-   assert page.url.startswith(url), 'No automatic protocol navigation'
+   assert page.locator('#coreLiveLaunchSetup').get_attribute('href').endswith('/CORE-LIVE-LAUNCHER.md')
+   assert page.locator('#coreLiveLaunchSetup').is_visible() == (not mobile)
+   assert page.url.startswith(url), 'No automatic navigation'
    if mobile:
     assert page.locator('#coreLiveShare').is_disabled()
     page.locator('#coreLiveVoice').click()
