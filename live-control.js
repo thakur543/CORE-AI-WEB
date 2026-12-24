@@ -23,7 +23,7 @@ function update(){
  const state=stopping?"Stopping":pending?"Working"+(stream?" · Sharing":""):starting?"Choose a screen":proposed?"Review action"+(stream?" · Sharing":""):speech?"Listening"+(stream?" · Sharing":""):speaking?"Speaking"+(stream?" · Sharing":""):active?(stream?"Ready · Sharing":"Ready · Text / voice"):"Ready";
  $("sessionState").textContent=state;$("sessionState").dataset.working=String(working);
  $("share").disabled=!local||!(caps?.enabled||caps?.vision)||active||working;
- $("stop").disabled=!active&&!working;
+ $("stop").disabled=stopping||(!active&&!starting&&!pending);
  $("voice").disabled=!active||working||!!proposed||voiceChecking||!Recognizer;
  $("voice").textContent=speech?"Pause mic":"Listen";
  $("command").disabled=!active||working;
@@ -137,7 +137,7 @@ async function stop(){
  if(n===epoch){stopping=false;update();}
 }
 $("stop").addEventListener("click",()=>{void stop();});
-window.addEventListener("pagehide",()=>{epoch++;active=false;voiceWanted=false;pauseVoice();clearSpoken();stopVideo();const id=pending?.id;pending=null;if(id&&caps){request("stop",{id},true).catch(()=>{});}});
+window.addEventListener("pagehide",()=>{epoch++;active=false;voiceWanted=false;pauseVoice();clearSpoken();stopVideo();const id=pending?.id;pending=null;update();if(id&&caps){request("stop",{id},true).catch(()=>{});}});
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&(active||pending))void stop();});
 async function beginVoice(){
  if(!active||!voiceWanted||starting||stopping||pending||proposed||speaking||speech||voiceChecking)return;
