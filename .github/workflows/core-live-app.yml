@@ -21,6 +21,7 @@ jobs:
           python -m pip install playwright==1.51.0
           python -m playwright install chromium --with-deps
       - run: python tests/core-live-app-ui.py
+      - run: python tests/core-live-spoken-nav-ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
