@@ -1,0 +1,209 @@
+"""Opt-in isolated visible local browser. No extension, existing profile, remote port, model actions."""
+from __future__ import annotations
+import ctypes, importlib, importlib.metadata, ipaddress, os, queue, re, socket, subprocess, sys, threading, time
+from urllib.parse import urlsplit
+PIN="1.51.0"
+SITES={"google":"https://www.google.com/","youtube":"https://www.youtube.com/","github":"https://github.com/","wikipedia":"https://www.wikipedia.org/"}
+DENY=re.compile(r"(?i)password|passcode|secret|credential|token|login|sign[ -]?(in|up)|payment|credit|bank|checkout|purchase|buy|order|send|submit|publish|delete|remove|erase|reset|security|permission|download|upload|install|transfer|authorize|otp|verification|wallet|account|email|phone|address|card|captcha|subscribe")
+class Rejected(ValueError):pass
+def url_candidate(raw):
+    raw=raw.strip()
+    if raw.casefold() in SITES:return SITES[raw.casefold()]
+    if len(raw)>300 or re.search(r'[^\x21-\x7e]|[\\<>"\x60]',raw):return None
+    explicit=re.match(r"^https?://",raw,re.I)
+    m=re.fullmatch(r"(?:https?://)?([a-z0-9.-]+)(?::(80|443))?(?:[/?#].*)?",raw,re.I)
+    if not m or (not explicit and re.search(r"[/?#:]",raw)):return None
+    hostname=m[1].lower();labels=hostname.split(".")
+    if len(hostname)>253 or len(labels)<2 or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",x) for x in labels):return None
+    if not re.fullmatch(r"[a-z]{2,63}",labels[-1]) or labels[-1] in ("local","localhost","internal","lan","home","test","invalid","onion","arpa","example","corp","intranet") or "localhost" in labels:return None
+    u=raw if explicit else "https://"+raw
+    try:
+        p=urlsplit(u)
+        if p.username or p.password or p.hostname!=hostname or p.port not in (None,80 if p.scheme=="http" else 443):return None
+    except ValueError:return None
+    return u
+def public_url(url):
+    u=url_candidate(url)
+    if not u:return False
+    try:
+        addresses=socket.getaddrinfo(urlsplit(u).hostname,None)
+        return bool(addresses) and all(ipaddress.ip_address(a[4][0]).is_global for a in addresses)
+    except (OSError,ValueError):return False
+def parse(text):
+    raw=str(text).strip();low=raw.casefold()
+    if low in ("open browser","start browser","open new tab","new tab"):return ("new",None,None)
+    if low in ("next tab","previous tab","close tab"):return (low.split()[0],None,None)
+    if low.startswith("open "):
+        body=raw[5:].strip();u=url_candidate(body)
+        if u:return ("open",u,None)
+        if re.search(r"[:/\.]|^www\b",body,re.I):return ("invalid",None,None)
+        return None
+    if low.startswith("click "):return ("click",raw[6:].strip(),None)
+    m=re.fullmatch(r"type (.+) into (.+)",raw,re.I)
+    if m:return ("type",m[2].strip(),m[1])
+    return None
+def consent(message):
+    if os.name!="nt":return False
+    box=ctypes.WinDLL("user32").MessageBoxW
+    return box(None,message,"CORE Live · dedicated browser",0x4|0x100|0x40000|0x40)==6
+def ensure_dependency(approve,cancel):
+    try:return importlib.metadata.version("playwright")==PIN
+    except importlib.metadata.PackageNotFoundError:pass
+    if cancel.is_set() or not approve("Install free, pinned Playwright "+PIN+" once for CORE Live browser commands? Uses installed Chrome/Edge; no browser download, extension or existing profile."):return False
+    if cancel.is_set():return False
+    p=subprocess.Popen([sys.executable,"-m","pip","install","--user","playwright=="+PIN],shell=False,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    deadline=time.monotonic()+180
+    while p.poll() is None:
+        if cancel.wait(.2) or time.monotonic()>deadline:
+            p.terminate();return False
+    if p.returncode:return False
+    importlib.invalidate_caches()
+    return importlib.metadata.version("playwright")==PIN
+# Fixed inspection code; never evaluate dictated text or webpage/model instructions.
+INSPECT="""e=>{const r=e.getBoundingClientRect(),form=e.closest('form'),meta=[e.tagName,e.type,e.name,e.id,e.getAttribute('autocomplete'),e.getAttribute('aria-label'),e.getAttribute('title'),e.getAttribute('placeholder'),e.getAttribute('href'),e.getAttribute('role')].filter(Boolean).join(' ');return {meta,tag:e.tagName,type:e.type||'',form:!!form,empty:'value'in e?e.value==='':false,readOnly:!!e.readOnly,visible:!!(r.width&&r.height&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))),rect:[r.x,r.y,r.width,r.height],expanded:e.getAttribute('aria-expanded'),editable:e.isContentEditable}}"""
+class Browser:
+    """Single owner thread. Playwright control flows through its local process pipe."""
+    def __init__(self,approve=consent,validator=public_url,channel=None,headless=False,dependency=ensure_dependency):
+        self.approve=approve;self.validator=validator;self.channel=channel;self.headless=headless;self.dependency=dependency
+        self.requests=queue.Queue();self.closed=threading.Event();self.worker=threading.Thread(target=self.loop,daemon=True);self.worker.start()
+    def perform(self,command,cancel):
+        if self.closed.is_set():raise Rejected("Browser session ended")
+        result=queue.Queue(maxsize=1);self.requests.put((command,cancel,result))
+        while not cancel.is_set():
+            try:ok,value=result.get(timeout=.1);break
+            except queue.Empty:continue
+        else:raise Rejected("Stopped")
+        if not ok:raise Rejected(value)
+        return value
+    def close(self):
+        self.closed.set();self.requests.put(None)
+        self.worker.join(timeout=10)
+    def live(self,c):return not self.closed.is_set() and not c.is_set()
+    def checked(self,c):
+        if not self.live(c):raise Rejected("Stopped")
+    def loop(self):
+        self.pw=self.browser=self.context=self.page=None
+        try:
+            while not self.closed.is_set():
+                job=self.requests.get()
+                if job is None:break
+                cmd,c,out=job
+                try:out.put((True,self.action(cmd,c)))
+                except Rejected as e:out.put((False,str(e)))
+                except Exception:out.put((False,"Browser action unavailable or outcome unverified; check dedicated browser manually."))
+        finally:
+            for obj in (self.context,self.browser):
+                if obj:
+                    try:obj.close()
+                    except Exception:pass
+            if self.pw:
+                try:self.pw.stop()
+                except Exception:pass
+    def start(self,c):
+        if self.context:return
+        self.checked(c)
+        if not self.approve("Open a dedicated CORE Live browser window? It uses a fresh temporary profile, not your personal Chrome/Edge cookies. Stop or the 5-minute timeout closes this temporary browser; save work elsewhere. Each page click/type is reviewed."):raise Rejected("Browser permission declined")
+        self.checked(c)
+        if not self.dependency(self.approve,c):raise Rejected("Playwright not installed or install declined; browser unavailable")
+        self.checked(c)
+        from playwright.sync_api import sync_playwright
+        self.pw=sync_playwright().start()
+        for channel in ([self.channel] if self.channel else ["chrome","msedge"]):
+            try:self.browser=self.pw.chromium.launch(channel=channel,headless=self.headless,timeout=15000);break
+            except Exception:continue
+        if not self.browser:raise Rejected("Installed Chrome or Edge not available")
+        self.context=self.browser.new_context(accept_downloads=False)
+        self.context.set_default_timeout(3500);self.context.set_default_navigation_timeout(10000)
+        def route(r):
+            # Gate all document navigations (including redirects) against public URL/DNS.
+            try:
+                if r.request.resource_type=="document" and not self.validator(r.request.url):r.abort();return
+                r.continue_()
+            except Exception:
+                try:r.abort()
+                except Exception:pass
+        self.context.route("**/*",route)
+        self.page=self.context.new_page()
+    def safe_page(self):
+        if not self.page or self.page.is_closed() or self.page not in self.context.pages:raise Rejected("Selected tab closed; open a new tab")
+        if self.page.evaluate("document.visibilityState")!='visible':raise Rejected("Select the dedicated tab with next/previous tab first")
+        if not self.validator(self.page.url) or DENY.search(urlsplit(self.page.url).path):raise Rejected("Restricted or sensitive page; manual only")
+        return self.page
+    def action(self,cmd,c):
+        kind,label,literal=cmd
+        if kind=="invalid":raise Rejected("Use an exact public website address")
+        if kind=="open" and not self.validator(label):raise Rejected("Public website DNS/address required")
+        fresh=self.context is None;self.start(c);self.checked(c)
+        pages=list(self.context.pages)
+        if kind=="open":
+            self.checked(c);p=self.page if fresh else self.context.new_page();self.page=p
+            p.goto(label,wait_until="domcontentloaded");self.checked(c)
+            if not self.validator(p.url):raise Rejected("Destination not verified")
+            p.bring_to_front();return "Opened "+urlsplit(p.url).hostname+" in dedicated browser."
+        if kind=="new":
+            if not fresh:self.page=self.context.new_page()
+            self.page.bring_to_front();return "New dedicated browser tab opened."
+        if kind in ("next","previous"):
+            if self.page not in pages or len(pages)<2:raise Rejected("Need at least two dedicated browser tabs")
+            target=pages[(pages.index(self.page)+(1 if kind=="next" else -1))%len(pages)]
+            self.checked(c);target.bring_to_front();self.page=target
+            if target.evaluate("document.visibilityState")!='visible':raise Rejected("Tab activation unverified")
+            return "Selected "+kind+" tab in dedicated browser."
+        if kind=="close":
+            p=self.page
+            if p not in pages or len(pages)<2:raise Rejected("Last dedicated tab stays open; Stop closes browser")
+            before=p.url
+            if not self.approve("Close this dedicated tab? Save any unsaved work first.\n"+before[:300]):raise Rejected("Declined")
+            self.checked(c)
+            if p.is_closed() or p.url!=before or self.page is not p or list(self.context.pages)!=pages:raise Rejected("Tab changed; nothing closed")
+            p.close(run_before_unload=False)
+            if not p.is_closed():raise Rejected("Closure unverified")
+            self.page=self.context.pages[-1];self.page.bring_to_front();return "Selected tab closed and verified."
+        if kind not in ("click","type"):raise Rejected("Unsupported browser action")
+        if not label or len(label)>100 or DENY.search(label):raise Rejected("Sensitive or unsupported target")
+        if kind=="type" and (not literal or len(literal)>350 or DENY.search(literal) or any(ord(x)<32 for x in literal)):raise Rejected("Sensitive or unsupported literal")
+        p=self.safe_page();before=p.url
+        roles=["button","link","tab"] if kind=="click" else ["textbox"]
+        def candidates():
+            out=[]
+            for role in roles:
+                loc=p.get_by_role(role,name=label,exact=True)
+                for i in range(min(20,loc.count())):
+                    x=loc.nth(i)
+                    if x.is_visible() and x.is_enabled():out.append((role,x))
+            if len(out)!=1:raise Rejected("Need one unique visible accessible target")
+            return out[0]
+        role,loc=candidates();handle=loc.element_handle();meta=handle.evaluate(INSPECT)
+        def safe(m):
+            if not m["visible"] or m["form"] or m["editable"] or DENY.search(m["meta"]):return False
+            if kind=="type":return m["tag"] in ("INPUT","TEXTAREA") and m["type"] in ("text","textarea","") and m["empty"] and not m["readOnly"]
+            return role=="tab" or (m["tag"]=="BUTTON" and m["type"]=="button") or (m["tag"]=="A" and role=="link")
+        if not safe(meta):raise Rejected("Target is not a safe supported page control")
+        if role=="link":
+            href=handle.get_attribute("href")
+            from urllib.parse import urljoin
+            if not href or not self.validator(urljoin(before,href)):raise Rejected("Link destination not public")
+        summary=f"{kind.title()} {label} on {urlsplit(before).hostname}?"
+        if literal:summary+="\nExact literal: "+literal
+        if not self.approve(summary+"\nWebsite effects can vary."):raise Rejected("Declined")
+        self.checked(c)
+        if p.is_closed() or p.url!=before or self.page is not p or list(self.context.pages)!=pages or p.evaluate("document.visibilityState")!='visible':raise Rejected("Page changed; nothing executed")
+        newrole,newloc=candidates();newhandle=newloc.element_handle()
+        if newrole!=role or not handle.evaluate("(e,other)=>e===other",newhandle) or newhandle.evaluate(INSPECT)!=meta:raise Rejected("Control changed; nothing executed")
+        self.checked(c)
+        if kind=="type":
+            handle.fill(literal)
+            if handle.input_value()!=literal:raise Rejected("Literal result unverified")
+            return "Literal text inserted and verified."
+        # Read-only local page-state digest; no values, content or hashes leave this process.
+        import hashlib
+        def digest():return hashlib.sha256(p.locator("body").inner_text(timeout=2000).encode()).digest()
+        old=digest();handle.click(timeout=3000)
+        self.checked(c)
+        if p.url!=before or len(self.context.pages)!=len(pages):return "Click dispatched; browser navigation observed."
+        for _ in range(8):
+            try:
+                if digest()!=old or handle.evaluate(INSPECT)!=meta:return "Click dispatched; visible page change observed."
+            except Exception:return "Click dispatched; target changed."
+            p.wait_for_timeout(100)
+        return "Click dispatched; outcome not verified. Check browser."

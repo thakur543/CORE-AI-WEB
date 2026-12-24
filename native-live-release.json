@@ -12,6 +12,7 @@
     "tools/live_vision.py",
     "tools/live_control.py",
     "tools/desktop_observer.py",
-    "tools/window_actions.py"
+    "tools/window_actions.py",
+    "tools/native_live_browser.py"
   ]
 }
