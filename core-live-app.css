@@ -1,10 +1,10 @@
 /* CORE Live floats in the web workspace; it is never an OS overlay. */
-#coreLiveDialog{box-sizing:border-box;position:fixed;inset:auto auto max(14px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);margin:0;padding:0;border:0;background:transparent;color:#edf0ff;width:min(350px,calc(100vw - 20px));max-width:100%;max-height:calc(100dvh - 24px);overflow:visible;z-index:160;overscroll-behavior:contain}
+#coreLiveDialog{box-sizing:border-box;position:fixed;inset:auto auto max(14px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);margin:0;padding:0;border:0;background:transparent;color:#edf0ff;width:min(278px,calc(100vw - 20px));max-width:100%;max-height:calc(100dvh - 24px);overflow:visible;z-index:160;overscroll-behavior:contain}
 #coreLiveDialog:not([open]){display:none!important}
 #coreLiveDialog[open]{display:flex;flex-direction:column;align-items:center;gap:8px}
 #coreLiveDialog[data-expanded="true"]{width:min(450px,calc(100vw - 20px))}
 #coreLiveDialog [hidden]{display:none!important}
-.core-live-session{width:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
+.core-live-session{width:min(278px,100%);display:flex;flex-direction:column;align-items:center;gap:5px}
 .core-live-float-mark{display:grid;place-items:center;width:47px;height:47px;border-radius:50%;border:1px solid #46405e;background:#151624;box-shadow:0 5px 18px #0008}
 .core-live-float-mark img{display:block;width:39px;height:39px}
 .core-live-pill{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:7px 8px;border:1px solid #42465a;border-radius:27px;width:100%;background:#171a24f5;box-shadow:0 8px 34px #0009;backdrop-filter:blur(12px)}
@@ -12,8 +12,8 @@
 .core-live-pill button:is(:hover,:focus-visible){background:#38364d;border-color:#9285ca}
 .core-live-pill button:focus-visible,#coreLiveDialog button:focus-visible,#coreLiveDialog summary:focus-visible{outline:2px solid #b6a7ff;outline-offset:2px}
 .core-live-pill button:disabled{opacity:.55;cursor:not-allowed}
-#coreLiveQuickVoice{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 8px}
-#coreLiveQuickVoice svg{width:16px;height:16px;flex:none}
+#coreLiveQuickVoice{display:grid;place-items:center;width:40px;min-width:40px;padding:6px}#coreLiveQuickVoice span{display:none}
+#coreLiveQuickVoice svg{width:19px;height:19px;flex:none}
 #coreLiveClose{background:#442a36;color:#ffe0e5;border-color:#66404d}
 #coreLiveClose:is(:hover,:focus-visible){background:#623543;border-color:#e99bad}
 .core-live-pill-status{min-width:0;display:flex;flex-direction:column;line-height:1.12;padding-left:2px;gap:2px}
@@ -58,6 +58,7 @@
  #navDrawer #coreLiveApp img{width:30px;height:30px}
  #coreLiveDialog{bottom:max(10px,env(safe-area-inset-bottom))}
  .core-live-pill button{min-height:44px}
+ #coreLiveQuickVoice{width:44px;min-width:44px}
  .core-live-details{max-height:54dvh;padding:10px}
 }
-@media(max-width:360px){.core-live-pill{gap:3px;padding:6px}.core-live-pill button{padding:6px 7px;min-width:40px;font-size:12px}#coreLiveQuickVoice{gap:2px}#coreLiveQuickVoice svg{width:14px;height:14px}}
+@media(max-width:360px){.core-live-pill{gap:3px;padding:6px}.core-live-pill button{padding:6px 7px;min-width:40px;font-size:12px}#coreLiveQuickVoice svg{width:18px;height:18px}}
