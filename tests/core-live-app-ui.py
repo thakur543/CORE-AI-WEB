@@ -105,7 +105,8 @@ try:
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('Phone preview ready')
     page.locator('#coreLiveQuickVoice').click()
     expect(page.locator('#coreLiveDetails')).to_be_visible()
-    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Local voice unavailable')
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Enable the offline English mic')
+    expect(page.locator('#coreLiveOfflineInstall')).to_be_visible()
    else:
     expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
