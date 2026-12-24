@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'com.coreai.workspace'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.coreai.workspace.preview'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.16.3-preview'
+    }
+    sourceSets { main.assets.srcDir(layout.buildDirectory.dir("coreAssets")) }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+tasks.register('prepareCoreAssets', Sync) {
+    from('../../../') {
+        include '*.js','*.css','index.html','manifest.webmanifest','core-lm.json','assets/**'
+    }
+    into layout.buildDirectory.dir('coreAssets')
+}
+tasks.named('preBuild') { dependsOn('prepareCoreAssets') }
