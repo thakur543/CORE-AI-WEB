@@ -5,15 +5,14 @@ from pathlib import Path
 from pywinauto import Desktop
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/"tools"))
 from native_live_capture import NativeCapture
-from core_live_overlay import Overlay,fixed_action
+from core_live_overlay import Overlay
 import live_control
 from window_actions import Native
 spec=importlib.util.spec_from_file_location("fixture",ROOT/"tests/native-live-overlay-ui.py");mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
-assert fixed_action("Open  Notepad!")=="notepad"
-for text in ("Open Notepad and type hello","Notepad.exe","open google","run arbitrary command"):
-    assert fixed_action(text) is None,text
+class NoCatalog:
+    def find(self,name,cancel):return []
 NativeCapture.dpi_aware();base=NativeCapture();root,monitor=mod.fixture(base);win=tk.Toplevel(root);cap=mod.CountCapture(base);voice=mod.Voice()
-app=Overlay(win,cap,voice,lambda:(_ for _ in ()).throw(AssertionError("Qwen should not run for fixed launch")),consent=lambda monitors:monitor)
+app=Overlay(win,cap,voice,lambda:(_ for _ in ()).throw(AssertionError("Qwen should not run for fixed launch")),consent=lambda monitors:monitor,app_catalog=NoCatalog())
 desktop=Desktop(backend="uia");native=Native();calls=[];real_launch=live_control.launch_builtin
 def launch(cmd):calls.append(cmd);return real_launch(cmd)
 live_control.launch_builtin=launch
@@ -37,7 +36,7 @@ try:
     assert not calls and set(notes())==baseline
     print("PASS native floating overlay final voice -> actual native No -> no launch/frame",flush=True)
     voice.emit("Open Notepad");d=dialog();d.child_window(title="Yes",control_type="Button").invoke()
-    mod.spin(root,lambda:app.summary.get()=="Notepad launch requested successfully.")
+    mod.spin(root,lambda:app.summary.get()=="Notepad (Windows built-in) launch requested successfully.")
     for _ in range(30):
         opened={h:w for h,w in notes().items() if h not in baseline}
         if opened:break

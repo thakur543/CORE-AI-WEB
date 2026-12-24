@@ -5,8 +5,8 @@ echo Existing verified Qwen model setup is reused. If absent, run SETUP-CORE-LIV
 py -3 -c "import tkinter" || goto failed
 py -3 -c "import win32com.client, pythoncom" >nul 2>&1
 if not errorlevel 1 goto shortcuts
-echo Optional installed Windows desktop speech adapter needs pywin32. Typed tasks still work without it.
-choice /C YN /N /M "Install free pywin32 speech support [Y/N]? "
+echo Installed app discovery and optional desktop speech need pywin32. Typed Qwen guidance still works without it.
+choice /C YN /N /M "Install free app discovery and speech support [Y/N]? "
 if errorlevel 2 goto shortcuts
 py -3 -m pip install --user pywin32==311
 if errorlevel 1 echo Optional speech install failed. Typed tasks remain available.

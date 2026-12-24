@@ -6,20 +6,19 @@ from native_live_capture import NativeCapture
 from native_live_voice import LocalVoice
 from live_vision import VisionBrain,default_dir,validate_reply
 import live_control
+from installed_apps import Catalog,requested_name,norm
 
 SESSION_SECONDS=300
-FIXED_ACTIONS={"open notepad":"notepad"}
-def fixed_action(text):return FIXED_ACTIONS.get(re.sub(r"\s+"," ",text.strip().casefold()).rstrip(".!?"))
 BG="#10131f";FG="#e6e9fa";SUB="#aeb8cf";ACC="#8c76ef"
 
 def default_brain():return VisionBrain(default_dir())
 
 class Overlay:
-    def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None):
-        self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent
+    def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None):
+        self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent;self.app_catalog=app_catalog or Catalog()
         self.events=queue.SimpleQueue();self.brain=None;self.brain_lock=threading.Lock()
         self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False;self.action_pending=False
-        self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.last_secure=0;self.capture_count=0
+        self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.app_dialog=None;self.last_secure=0;self.capture_count=0
         self.status=tk.StringVar(value="Ready · screen access is off");self.timer=tk.StringVar(value="05:00");self.summary=tk.StringVar(value="Start Live to choose a display.")
         root.title("CORE Live");root.configure(bg=BG);root.resizable(False,False);root.attributes("-topmost",True)
         root.geometry(f"350x180+{max(10,root.winfo_screenwidth()-374)}+24");root.protocol("WM_DELETE_WINDOW",self.close)
@@ -117,24 +116,19 @@ class Overlay:
         text=str(text).strip()
         if not text or len(text)>500:return
         self.voice_generation+=1;self.voice.stop();self.busy=True;self.frame=None;self.answer=None
-        cmd=fixed_action(text)
-        if cmd:
-            self.action_pending=True;self.status.set("Review native action · Notepad");self.summary.set("Awaiting native confirmation. No screen frame needed.");self.paint()
-            def action():
-                reply="Notepad launch unavailable. Nothing executed."
+        name=requested_name(text)
+        if name is not None:
+            self.action_pending=True;self.status.set("Looking for installed app");self.summary.set("Exact Start menu name only. No screen frame needed.");self.paint()
+            def discover():
                 try:
                     if s["cancel"].is_set() or not self.capture.secure_ok():return
-                    if not live_control.ask_launch(cmd):reply="Declined. Nothing executed."
-                    else:
-                        with s["launch_lock"]:
-                            if not s["cancel"].is_set() and self.capture.secure_ok() and self.clock()<s["deadline"]:
-                                live_control.launch_builtin(cmd);reply="Notepad launch requested successfully."
-                            else:reply="Stopped. Nothing executed."
-                except (OSError,ValueError,TypeError,AttributeError):pass
-                finally:
-                    if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
-                    self.events.put(("done",s["id"],0,None))
-            self.worker=threading.Thread(target=action,daemon=True);self.worker.start();return
+                    apps=self.app_catalog.find(name,s["cancel"])
+                    if not s["cancel"].is_set():self.events.put(("apps",s["id"],0,(name,apps)))
+                except Exception:
+                    if not s["cancel"].is_set():
+                        if norm(name)=="notepad":self.events.put(("apps",s["id"],0,(name,[])))
+                        else:self.events.put(("action",s["id"],0,"App catalog unavailable. Nothing executed."))
+            self.worker=threading.Thread(target=discover,daemon=True);self.worker.start();return
         self.status.set("Working · selected screen, local Qwen");self.summary.set(text[:110]);self.paint()
         def work():
             try:
@@ -153,11 +147,55 @@ class Overlay:
                 if not s["cancel"].is_set():self.events.put(("error",s["id"],0,"Local Qwen or selected screen unavailable. No action executed."))
             finally:self.events.put(("done",s["id"],0,None))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
+    def app_choices(self,name,apps,s):
+        if not self.session or self.session is not s or s["cancel"].is_set():return
+        if not apps:
+            if norm(name)=="notepad":
+                # Prior explicitly reviewed Windows built-in fallback; not a discovered app.
+                self.confirm_app(None,s);return
+            self.events.put(("action",s["id"],0,"No unique supported Start menu app. Nothing executed."));return
+        if len(apps)==1:self.confirm_app(apps[0],s);return
+        d=tk.Toplevel(self.root);self.app_dialog=d;d.title("Choose installed app");d.transient(self.root);d.attributes("-topmost",True);d.configure(bg=BG)
+        tk.Label(d,text="Multiple registered apps have this name. Choose the exact identity.",bg=BG,fg=FG,wraplength=580).pack(padx=12,pady=8)
+        choice=tk.IntVar(value=-1)
+        for i,app in enumerate(apps):
+            tk.Radiobutton(d,text=app.label+"\n"+app.identity,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#293146",wraplength=580,justify="left").pack(anchor="w",padx=12,pady=4)
+        def done(select=False):
+            i=choice.get()
+            if select and not 0<=i<len(apps):return
+            self.app_dialog=None;d.destroy()
+            if self.session is not s or s["cancel"].is_set():return
+            if select:self.confirm_app(apps[i],s)
+            else:self.events.put(("action",s["id"],0,"Cancelled. Nothing executed."))
+        tk.Button(d,text="Review selected app",command=lambda:done(True)).pack(pady=5)
+        tk.Button(d,text="Cancel",command=done).pack(pady=5);d.protocol("WM_DELETE_WINDOW",done)
+    def confirm_app(self,app,s):
+        if self.session is not s or s["cancel"].is_set():return
+        label=app.label if app else "Notepad (Windows built-in)"
+        self.status.set("Review native app launch");self.summary.set(label+" · awaiting confirmation.")
+        def action():
+            reply="App launch unavailable. Nothing executed."
+            try:
+                if s["cancel"].is_set() or not self.capture.secure_ok() or self.clock()>=s["deadline"]:return
+                if app is not None and not self.app_catalog.revalidate(app):raise ValueError("Registered app changed")
+                approved=self.app_catalog.confirm(app) if app is not None else live_control.ask_launch("notepad")
+                if not approved:reply="Declined. Nothing executed."
+                else:
+                    with s["launch_lock"]:
+                        if not s["cancel"].is_set() and self.capture.secure_ok() and self.clock()<s["deadline"]:
+                            if app is None:live_control.launch_builtin("notepad")
+                            else:self.app_catalog.launch(app)
+                            reply=label+" launch requested successfully."
+                        else:reply="Stopped. Nothing executed."
+            except Exception:pass
+            finally:
+                if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
+        self.worker=threading.Thread(target=action,daemon=True);self.worker.start()
     def type_task(self):
         if not self.session or self.busy or self.type_dialog:return
         self.voice.stop();self.voice_generation+=1
         d=tk.Toplevel(self.root);self.type_dialog=d;d.title("Type local task");d.transient(self.root);d.attributes("-topmost",True);d.configure(bg=BG)
-        tk.Label(d,text="Ask about the selected display. One local frame.",bg=BG,fg=FG).pack(padx=12,pady=8)
+        tk.Label(d,text="Ask about selected display, or Open <exact Start menu app name>.",bg=BG,fg=FG).pack(padx=12,pady=8)
         field=tk.Entry(d,width=42);field.pack(padx=12,pady=8);field.focus_set()
         def done(send=False):
             text=field.get()[:500];self.type_dialog=None;d.destroy()
@@ -187,7 +225,7 @@ class Overlay:
         self.session=None;self.generation+=1;self.voice_generation+=1
         with old["launch_lock"]:old["cancel"].set()
         self.voice.stop();self.busy=False;self.frame=None;self.answer=None
-        for attr in ("detail","type_dialog"):
+        for attr in ("detail","type_dialog","app_dialog"):
             d=getattr(self,attr);setattr(self,attr,None)
             if d:
                 try:d.destroy()
@@ -239,6 +277,7 @@ class Overlay:
                 self.status.set("Qwen suggestion · no action executed");self.busy=False;self.paint()
                 self.voice_generation+=1;tag=self.voice_generation
                 self.voice.speak(self.answer["summary"],lambda:self.events.put(("spoken",sid,tag,None)))
+            elif kind=="apps":self.app_choices(data[0],data[1],s)
             elif kind=="action":
                 self.action_pending=False;self.busy=False;self.status.set(data);self.summary.set(data);self.paint()
                 self.voice_generation+=1;tag=self.voice_generation
