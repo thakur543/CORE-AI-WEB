@@ -32,6 +32,7 @@ with tempfile.TemporaryDirectory() as d:
             b=pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),headless=True,args=["--no-sandbox"])
             page=b.new_page(viewport={"width":1280,"height":800})
             page.add_init_script("""Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{value:async()=>{const c=document.createElement('canvas');c.width=120;c.height=80;c.getContext('2d').fillRect(0,0,120,80);return c.captureStream(4);}});""")
+            page.add_init_script("""window.SpeechRecognition=class{static async available(o){if(o.processLocally!==true)throw Error('remote denied');return 'available';}constructor(){this.processLocally=false;}start(){if(!this.processLocally)throw Error('remote denied');this.onresult({results:[[{transcript:'Find the Start button'}]]});this.onend();}abort(){}};Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},getVoices(){return [{localService:true,lang:navigator.language||'en-IN'}];},speak(u){window.spoken=u.text;}}});window.SpeechSynthesisUtterance=class{constructor(t){this.text=t;}};""")
             page.goto(s.origin)
             page.get_by_text("CORE Live · preview").click()
             page.wait_for_function("document.getElementById('deviceState').textContent.includes('Windows local controls available')")
@@ -46,10 +47,13 @@ with tempfile.TemporaryDirectory() as d:
             page.locator("#share").click()
             page.wait_for_function("!document.getElementById('screen').hidden")
             page.wait_for_timeout(1100)
-            box.fill("Find the Start button")
+            page.locator("#voice").click()
+            assert box.input_value()=="Find the Start button"
             page.locator("#analyze").click()
             page.wait_for_function("document.getElementById('result').textContent.includes('Qwen proposal: Start is here.')")
             assert page.locator("#pointer").is_visible() and calls==["calculator"]
+            page.locator("#read").click()
+            assert page.evaluate("window.spoken")=="Start is here."
             page.wait_for_timeout(1100)
             box.fill("What is it?");page.locator("#analyze").click()
             page.wait_for_function("document.getElementById('result').textContent.includes('It is Start.')")
