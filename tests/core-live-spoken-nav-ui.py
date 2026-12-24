@@ -69,7 +69,7 @@ try:
    ctx.route('https://www.google.com/**',intercept)
    page=setup(ctx)
    if mode=='grant':
-    with page.expect_popup(timeout=20000) as info:page.locator('#coreLiveApp').click()
+    with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveApp').click()
     popup=info.value;target(popup)
     assert seen==['https://www.google.com/'],seen
     assert len(ctx.pages)==2
@@ -88,7 +88,7 @@ try:
     expect(page.locator('#coreLiveOpenFallback')).to_be_visible()
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
     assert page.evaluate('() => window.calls.popup')==1 and seen==[] and len(ctx.pages)==1
-    with page.expect_popup(timeout=20000) as info:page.locator('#coreLiveOpenFallback').click()
+    with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveOpenFallback').click()
     popup=info.value;target(popup)
     assert seen==['https://www.google.com/'] and len(ctx.pages)==2
     popup.close();page.bring_to_front()
