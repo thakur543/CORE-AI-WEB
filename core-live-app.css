@@ -62,3 +62,11 @@
  .core-live-details{max-height:54dvh;padding:10px}
 }
 @media(max-width:360px){.core-live-pill{gap:3px;padding:6px}.core-live-pill button{padding:6px 7px;min-width:40px;font-size:12px}#coreLiveQuickVoice svg{width:18px;height:18px}}
+
+/* Compact spoken-action feedback. Never opens the large task panel automatically. */
+.core-live-action-notice{width:100%;box-sizing:border-box;background:#171a24f5;border:1px solid #42465a;border-radius:12px;padding:7px 9px;color:#e1e6f5;font-size:11.5px;line-height:1.35;text-align:center;box-shadow:0 6px 22px #0006;overflow-wrap:anywhere}
+.core-live-action-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.core-live-action-buttons:has(>:not([hidden])){margin-top:5px}
+.core-live-action-buttons a,.core-live-action-buttons button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;background:#303249;border:1px solid #656685;color:#f2efff;border-radius:7px;font:inherit;padding:4px 9px;text-decoration:none;cursor:pointer}
+.core-live-action-buttons a:is(:hover,:focus-visible),.core-live-action-buttons button:is(:hover,:focus-visible){border-color:#b6a7ff;background:#3d3a59}
+@media(max-width:760px){.core-live-action-buttons a,.core-live-action-buttons button{min-height:38px}}
