@@ -1,11 +1,15 @@
-# CORE AI installable apps preview
+# CORE AI installable web app
 
-One website, one existing 2,552,832-parameter CORE-LM. No external model, API key, app-store account, purchases or cloud profile sync are introduced.
+The same CORE AI website can be installed straight from a supported browser, with the approved 2,552,832-parameter CORE-LM. No installer file, external model, new cloud profile, app-store account or purchase is required.
 
-## Test before deployment
+Open https://thakur543.github.io/CORE-AI-WEB/ and choose **Install CORE AI** in the sidebar. If your browser doesn't offer an install prompt:
 
-Download the branch or clone it. From the checked-out directory run `python -m http.server 8765 --bind 127.0.0.1` and open `http://127.0.0.1:8765/` on that computer. Choose guest or unlock a profile. In the sidebar choose **Install CORE AI**, or install through the browser's menu. The app is a progressive web app (PWA), not an EXE/MSI or an APK; browser install support varies. Native device privileges remain off. 
+- Windows Edge: menu → Apps → Install this site as an app. Chrome: install icon/address bar or menu → Cast, save, and share → Install page as app (wording varies).
+- Android Chrome: menu → Add to Home screen or Install app.
+- iPhone/iPad Safari: Share → Add to Home Screen.
 
-Once approved and released to Pages, Windows Edge and Chrome users can install directly, Android Chrome can install as a home screen app, and iPhone/iPad Safari can add it to their home screen. The initial visit needs internet; the cache stores only the public app shell and the already integrity-pinned checkpoint, not private chats or arbitrary requests. The app can continue with basic local capabilities offline after static assets finish caching; online web tools will require connectivity. The browser may delete cached assets and can also store PWA data separately depending on platform. Export encrypted backups before switching browsers/devices and don't assume local profiles transfer. The service worker deliberately lets network responses take priority, caches no API calls, and does not register in the privileged 39328 observer preview. Future releases need to bump the worker cache revision and update all static URLs together. 
+The first visit needs network access to cache the public shell and integrity-pinned checkpoint. Local capabilities can continue offline after caching; web lookups need a connection. Apps may have a separate local profile by platform; save encrypted backups before changing browser/device. The PWA is not an EXE or APK and has no access to other apps or device controls. Browser installs require platform support. Never bypass a browser or operating system download warning to use CORE AI.
 
-Native EXE, Android APK, App Store publishing and device-control permissions are future packaging work, not delivered by this PWA. Real mobile install and Windows install tests need to run on the target devices. No change to production or the training model until review and validation.
+Developers can serve this checkout using `python -m http.server 8765 --bind 127.0.0.1` and open the local URL. The app uses a network-first, static-only cache and never caches API requests, external websites, auth callbacks, or private user files. The service worker is disabled for the privileged native observation preview at port 39328. Future releases must update the worker cache revision together with changed asset URLs.
+
+A separate native preview branch does not ship with this browser release. Desktop and Android viewport smoke tests verify the approved model and offline calculation; real physical-device installation and iOS behavior remain device-dependent.
