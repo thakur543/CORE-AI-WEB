@@ -42,18 +42,36 @@ try:
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True)
         page=browser.new_page()
+        page.add_init_script("""window.mockTranscript='write Hello from CORE Live';
+window.speechCalls=[];window.SpeechRecognition=class {
+ static async available(o){if(o.processLocally!==true)throw Error('remote recognition denied');return 'available';}
+ constructor(){this.processLocally=false;}
+ start(){if(this.processLocally!==true)throw Error('remote recognition denied');window.speechCalls.push('local recognition');this.onresult({results:[[{transcript:window.mockTranscript}]]});this.onend();}
+ abort(){}
+};Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},getVoices(){return [{localService:false,lang:'en-IN'},{localService:true,lang:'en-IN'}];},speak(u){if(!u.voice.localService)throw Error('remote speech denied');window.spoken=u.text;}}});
+window.SpeechSynthesisUtterance=class {constructor(t){this.text=t;}};""")
         page.goto(server.origin+"/window-actions.html")
         expect(page.locator("#state")).to_have_text("Ready. Arm one selected window.")
         page.locator("#arm").click()
         accept_and_focus()
         expect(page.locator("#state")).to_contain_text("Armed: Notepad",timeout=15000)
-        page.locator("#literal").fill("CORE Live Windows native test 123")
-        page.locator("#prepare").click()
-        expect(page.locator("#detail")).to_contain_text("CORE Live Windows native test 123")
+        page.evaluate("() => {window.mockTranscript='send email';}")
+        page.locator("#speak").click()
+        expect(page.locator("#task")).to_have_value("send email")
+        page.locator("#submitTask").click()
+        expect(page.locator("#result")).to_contain_text("Unsupported task")
+        expect(page.locator("#proposal")).to_be_hidden()
+        page.evaluate("() => {window.mockTranscript='write Hello from CORE Live';}")
+        page.locator("#speak").click()
+        expect(page.locator("#task")).to_have_value("write Hello from CORE Live")
+        expect(page.locator("#proposal")).to_be_hidden()
+        page.locator("#submitTask").click()
+        expect(page.locator("#detail")).to_contain_text("Exact text: Hello from CORE Live")
         page.locator("#confirm").click()
         accept_and_focus()
         expect(page.locator("#result")).to_contain_text("Literal text inserted and verified",timeout=20000)
-        print("Real Windows Notepad literal write verified through browser and native consent",flush=True)
+        assert "Literal text inserted and verified" in page.evaluate("() => window.spoken")
+        print("MOCK local speech transcript → explicit submit → REAL Windows Notepad literal write + native consent → verified completion + MOCK local spoken result",flush=True)
         page.locator("#stop").click()
         # Fresh scratch Notepad: CI simulated user opens a Find dialog. Production
         # does not emit this keyboard shortcut, only its allowlisted Cancel button.
@@ -72,12 +90,17 @@ try:
         else:
             page.locator("#arm").click();accept_and_focus(target)
             expect(page.locator("#state")).to_contain_text("Armed: Notepad",timeout=15000)
-            page.locator("#control").select_option("findCancel");page.locator("#prepare").click()
+            page.evaluate("() => {window.mockTranscript='cancel Find';}")
+            page.locator("#speak").click()
+            expect(page.locator("#task")).to_have_value("cancel Find")
+            expect(page.locator("#proposal")).to_be_hidden()
+            page.locator("#submitTask").click()
             expect(page.locator("#detail")).to_contain_text("Cancel Notepad Find")
             page.locator("#confirm").click();accept_and_focus(target)
             expect(page.locator("#result")).to_contain_text("dialog closed and session ended",timeout=20000)
             assert native.find_closed(identity)
-            print("REAL Notepad Find native Cancel button invoked via browser and consent; verified dialog closure",flush=True)
+            assert "dialog closed and session ended" in page.evaluate("() => window.spoken")
+            print("MOCK local voice task cancel Find → REAL Notepad Find button native invocation and verified closure → MOCK local spoken result",flush=True)
         browser.close()
 finally:
     server.shutdown();server.server_close();thread.join()
