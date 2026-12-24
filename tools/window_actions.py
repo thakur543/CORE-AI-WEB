@@ -129,7 +129,7 @@ class Native:
             if not self.classic_message(h,0x000C,0,ctypes.addressof(buf)):raise Rejected("Editor rejected text")
             read=ctypes.create_unicode_buffer(len(text)+4)
             self.classic_message(h,0x000D,len(read),ctypes.addressof(read))
-            if read.value.replace("\\r\\n","\\n")!=text:raise Rejected("Text verification failed")
+            if read.value.replace("\r\n","\n")!=text:raise Rejected("Text verification failed")
         else:
             v=w.iface_value
             if v.CurrentIsReadOnly or v.CurrentValue!="":raise Rejected("Editor is no longer empty")
@@ -193,7 +193,7 @@ class Session:
             target=fresh[control]
             if target["kind"]=="write":check_text(text)
             elif text is not None:raise Rejected("Calculator accepts button only")
-            self.controls=fresh
+            self.controls=saved(fresh)
             tid=secrets.token_hex(16)
             self.pending=(tid,control,text,signature(fresh),time.monotonic())
             return {"proposal":tid,"target":target["label"],"kind":target["kind"],"text":text}
@@ -218,6 +218,8 @@ class Session:
             if target["kind"]=="write":
                 self.reset()
                 return {"status":"completed","detail":"Literal text inserted and verified; note session ended."}
+            # UIA Invoke can return before the provider refreshes its numeric display.
+            time.sleep(.25)
             try:self.controls=saved(self._snapshot())
             except Rejected:self.reset();return {"status":"completed","detail":"Button invoked; selected controls changed, re-arm."}
             return {"status":"completed",**self.status()}
