@@ -28,13 +28,14 @@ assert note is not None,"Notepad not present on Windows test desktop"
 print("Real Notepad selected",note.handle,flush=True)
 server=make_server(ROOT,window_session=Session(native))
 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
-def accept_and_focus():
+def accept_and_focus(target=None):
+    target=target or note
     dialog=desktop.window(title="CORE Live · bounded window action")
     dialog.wait("visible",timeout=20)
     dialog.child_window(title="Yes",control_type="Button").invoke()
-    note.set_focus()
+    target.set_focus()
     for _ in range(20):
-        if native.foreground()==note.handle:return
+        if native.foreground()==target.handle:return
         time.sleep(.1)
     raise AssertionError("Cannot focus real Notepad after approval")
 try:
@@ -54,6 +55,22 @@ try:
         expect(page.locator("#result")).to_contain_text("Literal text inserted and verified",timeout=20000)
         print("Real Windows Notepad literal write verified through browser and native consent",flush=True)
         page.locator("#stop").click()
+        # Fresh scratch Notepad: CI simulated user opens a Find dialog. Production
+        # does not emit this keyboard shortcut, only its allowlisted Cancel button.
+        note.set_focus();note.type_keys("^f")
+        find=desktop.window(title="Find",process=note.process_id())
+        try:find.wait("visible",timeout=10)
+        except Exception:
+            print("SKIPPED real button invocation: native Notepad has no classic Find dialog.",flush=True)
+        else:
+            page.locator("#arm").click();accept_and_focus(find.wrapper_object())
+            expect(page.locator("#state")).to_contain_text("Armed: Notepad Find",timeout=15000)
+            page.locator("#control").select_option("2");page.locator("#prepare").click()
+            expect(page.locator("#detail")).to_contain_text("Cancel Notepad Find")
+            page.locator("#confirm").click();accept_and_focus(find.wrapper_object())
+            expect(page.locator("#result")).to_contain_text("dialog closed and session ended",timeout=20000)
+            assert not find.exists(timeout=1)
+            print("REAL Notepad Find native Cancel button invoked via browser and consent; verified dialog closure",flush=True)
         browser.close()
 finally:
     server.shutdown();server.server_close();thread.join()
