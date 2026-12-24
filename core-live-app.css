@@ -1,25 +1,63 @@
-#coreLiveDialog{box-sizing:border-box;background:#121827;color:#edf0ff;border:1px solid #3b465f;border-radius:18px;padding:20px;max-height:calc(100dvh - 32px);width:min(860px,calc(100vw - 24px));max-width:100%;overflow:auto;overscroll-behavior:contain}#coreLiveDialog::backdrop{background:#050914de}.core-live-header,.core-live-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.core-live-header{justify-content:space-between}.core-live-header small,.core-live-muted{color:#b5c2df;font-size:.9rem}.core-live-header h2{margin:4px 0}.core-live-controls{margin:12px 0}.core-live-controls button,.core-live-button,#coreLiveClose,#coreLiveVoiceLang{border:1px solid #4c6284;background:#253451;color:#fff;padding:10px 14px;border-radius:9px;cursor:pointer;font-size:.95rem}.core-live-controls button:disabled{opacity:.5;cursor:not-allowed}#coreLiveStop{background:#633044}#coreLiveFile{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.core-live-button:has(+ #coreLiveFile:focus-visible){outline:3px solid #7fe9df}.core-live-stage{min-height:110px;background:#080b12;border:1px solid #36405a;border-radius:12px;display:grid;place-items:center;text-align:center;color:#b8c5dc;padding:8px;overflow:hidden}.core-live-stage video,.core-live-stage img,.core-live-stage canvas{max-width:100%;max-height:38dvh;object-fit:contain}.core-live-stage [hidden]{display:none!important}#coreLiveTask{box-sizing:border-box;background:#080c16;border:1px solid #465572;color:#fff;border-radius:10px;width:100%;padding:12px;margin-top:8px;resize:vertical}.core-live-capabilities{border-top:1px solid #35415b;margin-top:16px;padding-top:8px}.core-live-capabilities li{margin:7px 0}.core-live-capabilities a{display:block;color:#87e9ed;margin:12px 0;overflow-wrap:anywhere}.core-live-capabilities p{margin-bottom:0}#coreLiveStatus{font-size:.9rem;color:#aeeae5}@media(max-width:600px){#coreLiveDialog{padding:14px}.core-live-controls button,.core-live-button{flex:1 0 auto}.core-live-stage video,.core-live-stage img,.core-live-stage canvas{max-height:30dvh}}
-#coreLiveDialog .core-live-task-section{border:1px solid #465572;background:#182137;border-radius:12px;padding:14px;margin:10px 0 20px}#coreLiveDialog h3{margin:0 0 8px}#coreLiveAsk{background:#474c9b;border-color:#8c9df0;font-weight:600}#coreLiveVoiceStatus{color:#aeeae5;font-size:.9rem;min-height:1em}.core-live-reply{background:#080c16;border:1px solid #465572;border-radius:10px;padding:12px;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:#e6efff;min-height:56px}#coreLiveVoicePack[hidden]{display:none!important}
-
-#coreLiveWindowsLaunch[hidden]{display:none!important}#coreLiveWindowsLaunch{padding:10px;border:1px solid #4c6284;border-radius:9px;margin:12px 0}#coreLiveWindowsLaunch a{margin:3px 0}#coreLiveWindowsLaunch p a{display:inline}
-
-/* One compact CORE Live launch control, next to Guest/profile in the nav footer. */
-#navDrawer #coreLiveApp.core-live-profile-button{position:relative;flex:0 0 36px;width:36px;height:36px;min-width:36px;padding:0;display:grid;place-items:center;border:1px solid #615481;border-radius:50%;background:radial-gradient(circle at 30% 20%,#30304d,#171c2d 70%);color:#f2ecff;box-shadow:0 0 0 1px #b9a6ff0c;cursor:pointer}
-#navDrawer #coreLiveApp img{display:block;width:23px;height:23px;flex:none}
-#navDrawer #coreLiveApp:is(:hover,:focus-visible){border-color:#a28fe8;background:#2f2948;box-shadow:0 0 0 3px #ad91ff2e}
+/* CORE Live floats in the web workspace; it is never an OS overlay. */
+#coreLiveDialog{box-sizing:border-box;position:fixed;inset:auto auto max(14px,env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);margin:0;padding:0;border:0;background:transparent;color:#edf0ff;width:min(350px,calc(100vw - 20px));max-width:100%;max-height:calc(100dvh - 24px);overflow:visible;z-index:160;overscroll-behavior:contain}
+#coreLiveDialog:not([open]){display:none!important}
+#coreLiveDialog[open]{display:flex;flex-direction:column;align-items:center;gap:8px}
+#coreLiveDialog[data-expanded="true"]{width:min(450px,calc(100vw - 20px))}
+#coreLiveDialog [hidden]{display:none!important}
+.core-live-session{width:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
+.core-live-float-mark{display:grid;place-items:center;width:47px;height:47px;border-radius:50%;border:1px solid #46405e;background:#151624;box-shadow:0 5px 18px #0008}
+.core-live-float-mark img{display:block;width:39px;height:39px}
+.core-live-pill{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:7px 8px;border:1px solid #42465a;border-radius:27px;width:100%;background:#171a24f5;box-shadow:0 8px 34px #0009;backdrop-filter:blur(12px)}
+.core-live-pill button{min-width:42px;min-height:40px;padding:7px 10px;border:1px solid transparent;border-radius:20px;background:#272b3b;color:#edf0ff;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.core-live-pill button:is(:hover,:focus-visible){background:#38364d;border-color:#9285ca}
+.core-live-pill button:focus-visible,#coreLiveDialog button:focus-visible,#coreLiveDialog summary:focus-visible{outline:2px solid #b6a7ff;outline-offset:2px}
+.core-live-pill button:disabled{opacity:.55;cursor:not-allowed}
+#coreLiveQuickVoice{display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 8px}
+#coreLiveQuickVoice svg{width:16px;height:16px;flex:none}
+#coreLiveClose{background:#442a36;color:#ffe0e5;border-color:#66404d}
+#coreLiveClose:is(:hover,:focus-visible){background:#623543;border-color:#e99bad}
+.core-live-pill-status{min-width:0;display:flex;flex-direction:column;line-height:1.12;padding-left:2px;gap:2px}
+.core-live-pill-status strong{font-size:10px;font-weight:600;letter-spacing:.25px;color:#aeb5ca;white-space:nowrap}
+#coreLiveSessionStatus{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#coreLiveSessionHint{font-size:9.5px;color:#aeb5ca;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-session-state="listening"] #coreLiveSessionStatus,[data-session-state="sharing"] #coreLiveSessionStatus{color:#84e7d1}
+[data-session-state="working"] #coreLiveSessionStatus{color:#c0afff}
+.core-live-details{width:100%;box-sizing:border-box;background:#141824;border:1px solid #434b60;border-radius:17px;padding:12px;max-height:min(60dvh,560px);overflow:auto;overscroll-behavior:contain;box-shadow:0 10px 32px #0008}
+.core-live-detail-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 2px 8px}
+.core-live-detail-head strong,.core-live-detail-head small{display:block}.core-live-detail-head small,.core-live-muted{color:#b5c2df;font-size:.8rem}
+#coreLiveCollapse{border:0;border-radius:8px;background:#272b3b;color:#fff;padding:4px 10px;cursor:pointer;font-size:18px;line-height:1.3}
+.core-live-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0}
+.core-live-controls button,.core-live-button,#coreLiveVoiceLang{border:1px solid #4c6284;background:#253451;color:#fff;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:.85rem}
+.core-live-controls button:disabled{opacity:.5;cursor:not-allowed}
+#coreLiveStop{background:#633044}
+#coreLiveFile{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.core-live-button:has(+ #coreLiveFile:focus-visible){outline:3px solid #7fe9df}
+.core-live-stage{min-height:90px;background:#080b12;border:1px solid #36405a;border-radius:10px;display:grid;place-items:center;text-align:center;color:#b8c5dc;padding:8px;overflow:hidden}
+.core-live-stage video,.core-live-stage img,.core-live-stage canvas{max-width:100%;max-height:26dvh;object-fit:contain}
+#coreLiveTask{box-sizing:border-box;background:#080c16;border:1px solid #465572;color:#fff;border-radius:10px;width:100%;padding:9px;margin-top:6px;resize:vertical}
+.core-live-option{border-top:1px solid #35415b;margin-top:10px;padding-top:8px;font-size:.86rem}
+.core-live-option summary{cursor:pointer;color:#c7d1e8;font-weight:650;padding:3px}
+.core-live-option p{line-height:1.4}.core-live-capabilities li{margin:7px 0}.core-live-capabilities a{display:block;color:#87e9ed;margin:10px 0;overflow-wrap:anywhere}
+#coreLiveStatus,#coreLiveVoiceStatus{font-size:.82rem;color:#aeeae5;min-height:1em}
+#coreLiveDialog .core-live-task-section{border:1px solid #465572;background:#182137;border-radius:11px;padding:10px;margin:3px 0 8px}
+#coreLiveDialog h3{margin:0 0 6px;font-size:.98rem}
+#coreLiveAsk{background:#474c9b;border-color:#8c9df0;font-weight:600}
+.core-live-reply{background:#080c16;border:1px solid #465572;border-radius:9px;padding:9px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;color:#e6efff;min-height:42px;font-size:.9rem}
+#coreLiveWindowsLaunch{padding:8px;border:1px solid #4c6284;border-radius:8px;margin:10px 0}
+#coreLiveWindowsLaunch a{margin:3px 0}
+#coreLiveWindowsLaunch p a{display:inline}
+/* Existing CORE AI aperture mark, with a small distinct outline indicator. */
+#navDrawer #coreLiveApp.core-live-profile-button{position:relative;flex:0 0 36px;width:36px;height:36px;min-width:36px;padding:0;display:grid;place-items:center;border:1px solid #49475b;border-radius:50%;background:#181b28;cursor:pointer}
+#navDrawer #coreLiveApp img{display:block;width:26px;height:26px;flex:none}
+.core-live-indicator{position:absolute;right:1px;bottom:1px;width:8px;height:8px;border:1.5px solid #161923;border-radius:50%;background:#80d8cb;box-shadow:0 0 0 1px #4b756c}
+#navDrawer #coreLiveApp:is(:hover,:focus-visible){border-color:#a28fe8;background:#28273b;box-shadow:0 0 0 3px #ad91ff2e}
 #navDrawer #coreLiveApp:focus-visible{outline:2px solid #c4b2ff;outline-offset:2px}
 #navDrawer #coreLiveApp:active{transform:scale(.96)}
-.core-live-heading{display:flex;align-items:center;gap:12px;min-width:0}
-.core-live-heading-mark{display:grid;place-items:center;width:46px;height:46px;flex:none;border:1px solid #615481;border-radius:50%;background:#22263d}
-.core-live-heading-mark img{display:block;width:31px;height:31px}
 @media(max-width:760px){
  #navDrawer #coreLiveApp.core-live-profile-button{width:44px;height:44px;min-width:44px;flex-basis:44px}
- #navDrawer #coreLiveApp img{width:26px;height:26px}
+ #navDrawer #coreLiveApp img{width:30px;height:30px}
+ #coreLiveDialog{bottom:max(10px,env(safe-area-inset-bottom))}
+ .core-live-pill button{min-height:44px}
+ .core-live-details{max-height:54dvh;padding:10px}
 }
-/* Preserve the accessible logout caption while reserving space for the profile and icon. */
-@media (min-width:761px) and (max-width:1220px),(max-width:360px){
- #navDrawer #lockQuick.session-exit:not([hidden]){position:relative;width:34px;padding-inline:0;gap:0}
- #navDrawer #lockQuick.session-exit svg{display:block!important}
- #navDrawer #lockQuick #exitCaption{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-}
-@media(max-width:360px){#navDrawer #lockQuick.session-exit:not([hidden]){width:40px;min-height:44px}}
+@media(max-width:360px){.core-live-pill{gap:3px;padding:6px}.core-live-pill button{padding:6px 7px;min-width:40px;font-size:12px}#coreLiveQuickVoice{gap:2px}#coreLiveQuickVoice svg{width:14px;height:14px}}
