@@ -24,14 +24,33 @@ public class ForegroundSessionTest {
     private long deadline(){AtomicLong x=new AtomicLong();main(()->{SessionService s=SessionService.instance;if(s!=null)x.set(s.until());});return x.get();}
     private void waitState(boolean state){for(int i=0;i<80;i++){if(active()==state)return;SystemClock.sleep(100);}fail("Foreground session active="+active()+" expected "+state);}
     private UiObject2 find(String text){UiObject2 b=dev.wait(Until.findObject(By.text(text)),1500);if(b==null){try{new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(text));}catch(Exception ignored){}b=dev.wait(Until.findObject(By.text(text)),10000);}assertNotNull(text,b);return b;}
-    private void click(String text){find(text).click();}
+    private void click(String text){find(text);UiObject2 b=dev.wait(Until.findObject(By.text(text).enabled(true)),10000);assertNotNull("Enabled control: "+text,b);b.click();}
     private void reopen(){
         Intent i=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());assertNotNull(i);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(i);find(TITLE);
     }
+    private boolean posted(){
+        android.app.NotificationManager n=ctx.getSystemService(android.app.NotificationManager.class);
+        if(n==null)return false;
+        for(android.service.notification.StatusBarNotification sbn:n.getActiveNotifications()){
+            android.app.Notification q=sbn.getNotification();
+            if(sbn.getId()==SessionService.NOTIFICATION&&(q.flags&android.app.Notification.FLAG_ONGOING_EVENT)!=0
+                &&NOTIFY.contentEquals(q.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)))return true;
+        }
+        return false;
+    }
     private void notification(){
+        for(int i=0;i<30&&!posted();i++)SystemClock.sleep(100);
+        assertTrue("Android NotificationManager confirms actual ongoing CORE Live notification",posted());
         dev.openNotification();
-        UiObject2 title=dev.wait(Until.findObject(By.text(NOTIFY)),10000);assertNotNull("Visible foreground notification",title);
+        UiObject2 title=dev.wait(Until.findObject(By.text(NOTIFY)),6000);
+        if(title==null){
+            // Normal system shade interaction can race with the Home animation in the emulator.
+            dev.pressBack();SystemClock.sleep(500);dev.openNotification();
+            title=dev.wait(Until.findObject(By.text(NOTIFY)),6000);
+        }
+        if(title==null)try{new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(NOTIFY));title=dev.wait(Until.findObject(By.text(NOTIFY)),5000);}catch(Exception ignored){}
+        assertNotNull("Visible foreground notification",title);
     }
     private void stopFromNotification(){
         notification();
