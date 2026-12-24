@@ -58,7 +58,7 @@ class Handler(base.PreviewHandler):
     def do_POST(self):
         if self.path not in ("/live/execute","/live/stop","/live/vision"):
             return super().do_POST()
-        body=self.live_body(2_701_000 if self.path=="/live/vision" else 512)
+        body=self.live_body(2_705_000 if self.path=="/live/vision" else 512)
         if body is None:return
         job=body["id"]
         if self.path=="/live/stop":
@@ -114,9 +114,9 @@ class Handler(base.PreviewHandler):
 
     def analyze(self, body):
         job=body["id"]
-        if set(body)!={"id","checkpoint","task","frame"}:
+        if set(body) not in ({"id","checkpoint","task","frame"},{"id","checkpoint","task","frame","context"}):
             return self.response(400,{"error":"Exactly one task and shared frame required"})
-        try:live_vision.build_payload(body["task"],body["frame"])
+        try:live_vision.build_payload(body["task"],body["frame"],body.get("context"))
         except ValueError:return self.response(400,{"error":"Invalid task or frame"})
         flag=threading.Event()
         with self.server.live_lock:
@@ -127,7 +127,9 @@ class Handler(base.PreviewHandler):
             self.server.active=(job,flag,"vision");self.server.last_live=time.monotonic();self.server.consumed.add(job)
         result={"status":"unavailable"}
         try:
-            proposal=live_vision.validate_reply(self.server.vision.propose(body["task"],body["frame"],flag))
+            args=(body["task"],body["frame"],flag)
+            proposal=live_vision.validate_reply(self.server.vision.propose(*args,context=body["context"]) if "context" in body else self.server.vision.propose(*args))
+            if body["frame"] is None and proposal["action"]=="guide":raise ValueError("No frame to annotate")
             if not flag.is_set():result={"status":"proposal","brain":"Qwen3.5-4B (local)","proposal":proposal}
         except (OSError,ValueError,TypeError,AttributeError):
             pass
@@ -170,7 +172,7 @@ if __name__=="__main__":
     server=make_server(args.web_root,allow=args.allow_live,vision=vision)
     print("CORE AI Live:",server.origin,"| native actions:", "confirmation required" if server.live_enabled else "disabled",flush=True)
     if args.open_browser:
-        timer=threading.Timer(0.3,webbrowser.open,args=(server.origin+"/",));timer.daemon=True;timer.start()
+        timer=threading.Timer(0.3,webbrowser.open,args=(server.origin+"/live-control.html",));timer.daemon=True;timer.start()
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:
