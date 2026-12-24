@@ -2,7 +2,7 @@
 import sys, threading, unittest, os, time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from window_actions import Session,Rejected,supported_path,check_text
+from window_actions import Session,Rejected,supported_path,check_text,CALC
 class Fake:
     def __init__(self,app="Calculator"):
         self.app=app;self.hwnd=42;self.geometry=(0,0,500,500);self.state="0" if app=="Calculator" else None
@@ -66,6 +66,22 @@ class Tests(unittest.TestCase):
             def plan_window(self,task,state,flag):return "num2Button"
         p=self.s.plan(Brain(),"press 2",threading.Event())
         self.assertEqual(p["target"],"2");self.assertFalse(self.n.calls)
+    def test_bounded_expression_queue(self):
+        class Calculator(Fake):
+            def inspect(self,h):
+                ident,_=super().inspect(h)
+                return ident,{k:{"id":k,"label":v,"kind":"invoke","runtime":(i,),"bounds":(10,10,20,20),"wrapper":None,"state":self.state} for i,(k,v) in enumerate(CALC.items())}
+        n=Calculator();s=Session(n,delay=0);s.arm()
+        p=s.expression("Calculate 2 + 3")
+        self.assertFalse(n.calls)
+        self.assertEqual(p["queued"],5)
+        for key in ("clearButton","num2Button","plusButton","num3Button","equalButton"):
+            self.assertEqual(s.queue[0],key)
+            result=s.confirm(p["proposal"])
+            self.assertEqual(n.calls[-1][0],key)
+            if result["queued"]:p=s.expression()
+        self.assertEqual(result["queued"],0)
+        with self.assertRaises(Rejected):s.expression("2 + 3; run shell")
     def test_forged_app(self):
         self.assertIsNone(supported_path(r"C:\Users\Me\notepad.exe"))
         self.assertIsNone(supported_path(r"C:\Temp\calc.exe"))
