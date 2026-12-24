@@ -9,6 +9,8 @@ from playwright.sync_api import sync_playwright,expect
 
 root=Path(__file__).resolve().parent
 class Quiet(SimpleHTTPRequestHandler):
+    # Cross-platform MIME, avoiding Windows registry extension overrides.
+    extensions_map={**SimpleHTTPRequestHandler.extensions_map, ".mjs":"application/javascript", ".js":"application/javascript", ".wasm":"application/wasm"}
     def log_message(self,*_):pass
 server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=root))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -22,6 +24,7 @@ try:
         page.on("request",lambda r: remote.append(r.url) if not r.url.startswith(url) else None)
         page.goto(url)
         expect(page.locator("body")).to_have_attribute("data-preflight",re.compile("eligible|blocked"),timeout=30_000)
+        print("Actual browser preflight status:",page.locator("#status").inner_text(),flush=True)
         expect(page.locator("body")).to_have_attribute("data-runtime","ready",timeout=30_000)
         assert not remote,remote
         print("PASS exact local runtime and SHA-256 implementation imported; zero external requests before explicit model setup",flush=True)
