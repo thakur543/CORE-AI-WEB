@@ -110,7 +110,7 @@ try:
    expect(page.locator('#coreLiveDetails')).to_be_visible()
    page.locator('#coreLiveSetupOptions summary').click()
    assert 'not available on this public app' in page.locator('#coreLiveSetupOptions').inner_text()
-   assert page.locator('#coreLiveLaunchSetup').get_attribute('href').endswith('/CORE-LIVE-LAUNCHER.md')
+   assert page.locator('#coreLiveLaunchSetup').get_attribute('href').endswith('/CORE-LIVE-NATIVE-OVERLAY.md')
    assert page.locator('#coreLiveLaunchSetup').is_visible() == (not mobile)
    page.locator('#coreLiveSetupOptions summary').click()
    page.locator('#coreLiveScreenOptions summary').click()
