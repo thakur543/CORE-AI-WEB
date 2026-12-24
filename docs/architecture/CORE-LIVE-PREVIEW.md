@@ -19,7 +19,7 @@ to disable native actions.
   Live video stays in the tab; optional Qwen analyzes one still only after
   the user explicitly requests it. No cloud upload or recording. Stop releases capture tracks; closing the tab stops them.
 - Type an explicit supported command, or optionally dictate into the draft
-  (the browser may use its vendor's speech service; no speech stored by CORE).
+  (browser must verify on-device speech; no remote fallback).
 - Review the proposal and click confirm. Native Windows confirmation defaults
   to No. Calculator and Notepad launch via fixed executables resolved from
   Windows' system directory; no shell, URL, arbitrary file path or arguments.
@@ -61,7 +61,7 @@ observation boundaries. Don't add persistent background control.
 
 ## Optional Qwen3.5-4B specialist (owner-approved)
 Keep CORE-LM as the main chat brain. Qwen is only used in the isolated CORE
-Live view when the user explicitly chooses **Analyze one frame with Qwen**.
+Live view when the user explicitly chooses **Ask Qwen (text + shared screen)**.
 It is an opt-in separate brain, not a replacement or weight merge.
 
 1. Run `SETUP-CORE-LIVE-QWEN.bat` once on Windows. It asks before downloading
@@ -78,12 +78,13 @@ It is an opt-in separate brain, not a replacement or weight merge.
    using CPU, one slot and 4096 context. No paid API key or subscription; device
    RAM, processing time, and electricity still apply. Test with a 16 GB laptop
    where possible; actual latency and available memory vary.
-3. Share a chosen window. Enter a task, then press Analyze one frame. A
+3. Share a chosen window if you need screen guidance, or ask without sharing. Enter a task (or use Speak task locally), then press Ask Qwen. Each submitted turn captures the latest shared frame, never a background recording. A
    downscaled still frame (maximum 960 px on longest side) is sent to an
    authenticated, child-process loopback inference endpoint, not the internet.
    Screenshots and tasks are not written to storage. One response is shown on
    a still image so any suggested marker is not mistaken for a live cursor.
-4. Guide markers are suggestions only. The model can also propose existing
+4. Use Read answer aloud or opt into Speak replies automatically. Only installed local voices are used; if unavailable read the text. The previous task and answer are held in RAM for one follow-up, erased on Stop. Speech recognition requires a browser with local recognition availability; explicitly install its local language pack if offered. Otherwise type. No remote fallback.
+5. Guide markers are suggestions only. The model can also propose existing
    Calculator, Notepad or foreground-observe tools; those still require
    explicit UI and native approval. Stop stops the screen, clears the frame,
    cancels the pending action or terminates the locally owned inference
@@ -96,3 +97,6 @@ fixed loopback child process receives a single explicit frame. The runtime's
 web UI is disabled and requests use a random per-process key. This is separate
 from public website inference and the Android preview. Physical-device smoke
 tests and held-out grounding tasks are required before an integrated release.
+
+## Source-first installation
+Download the source ZIP from the GitHub branch or use Git to clone the branch in a terminal. Do not bypass any security block. Inspect the setup and startup scripts, use your installed Windows Python and Chrome/Edge. Run the setup once, then `START-CORE-LIVE-QWEN.bat`, which opens the local CORE Live page directly. This is not an unsigned native installer, and does not make the hosted app a native desktop controller. Use http://127.0.0.1:39329/live-control.html only while the companion is running. On a CPU expect waiting time; this is not a continuous real-time visual inference stream.
