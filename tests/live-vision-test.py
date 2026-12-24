@@ -16,6 +16,13 @@ class VisionTests(unittest.TestCase):
         for bad in ("https://example.com/private.png","file:///secret.png","data:image/png;base64,abc!"):
             with self.assertRaises(ValueError):v.build_payload("test",bad)
         with self.assertRaises(ValueError):v.build_payload("",FRAME)
+    def test_text_and_bounded_context(self):
+        ctx={"task":"Where is Start?","answer":"Start is here."}
+        payload=v.build_payload("What is it?",None,ctx)
+        self.assertEqual(payload["messages"][1]["content"],ctx["task"])
+        self.assertEqual(payload["messages"][2]["content"],ctx["answer"])
+        self.assertEqual(len(payload["messages"][3]["content"]),1)
+        with self.assertRaises(ValueError):v.build_payload("test",FRAME,{"task":"x"*501,"answer":"y"})
     def test_response_schema(self):
         self.assertEqual(v.validate_reply(VALID),VALID)
         for bad in ({"action":"type","x":0,"y":0,"summary":"hack"},dict(VALID,x=1001),dict(VALID,y=True),dict(VALID,action="notepad"),dict(VALID,summary="line\nbreak"),dict(VALID,extra="secret")):
