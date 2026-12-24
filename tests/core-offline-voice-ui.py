@@ -69,6 +69,7 @@ try:
   print('PASS actual Vosk offline speech final:',page.locator('#coreLiveTask').input_value(),'; mic and ASR worker stopped; no automatic navigation or network',flush=True)
   # Real active audio must stop on normal page background, profile reset, and timeout.
   def reopen():
+   if page.locator('#accountDialog').is_visible():page.get_by_role('button',name='Use as guest',exact=True).click()
    page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
    expect(page.locator('#coreLiveOfflineStart')).to_be_visible(timeout=10000)
   def check_released():
