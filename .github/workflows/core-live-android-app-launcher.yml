@@ -49,6 +49,26 @@ jobs:
             gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.MediaProjectionTest || (adb logcat -d -s COREProjectionTest:* AndroidRuntime:E; cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
             gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.LaunchFlowTest || (cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
             gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.FixtureActionFlowTest || (adb logcat -d -s COREFixtureAction:* AndroidRuntime:E; cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
+      - name: Verify developer APK signing, permissions and checksum
+        run: |
+          set -euo pipefail
+          APK=native/android-launcher/app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p android-developer-test
+          cp "$APK" android-developer-test/CORE-Live-Android-developer-test.apk
+          cd android-developer-test
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs CORE-Live-Android-developer-test.apk | tee APK-signature.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging CORE-Live-Android-developer-test.apk | tee APK-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions CORE-Live-Android-developer-test.apk | tee APK-permissions.txt
+          ! grep -E 'android.permission.(INTERNET|QUERY_ALL_PACKAGES|WRITE_SECURE_SETTINGS)' APK-permissions.txt
+          sha256sum CORE-Live-Android-developer-test.apk | tee SHA256SUMS.txt
+          stat -c '%s bytes' CORE-Live-Android-developer-test.apk | tee SIZE.txt
+          git -C .. rev-parse HEAD > SOURCE_COMMIT.txt
+          printf '%s\n' 'Developer-test debug APK only. No Play Store approval, production signature or automatic updates. Install only through Android normal supported installation flow; do not defeat security warnings or restrictions.' > INSTALL-CAUTION.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CORE-Live-Android-developer-test
+          path: android-developer-test/
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
