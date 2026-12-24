@@ -1,0 +1,57 @@
+"""Browser smoke: desktop and Android emulated viewport, cached workspace offline."""
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import functools, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+url = 'http://127.0.0.1:' + str(server.server_port) + '/'
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=['--no-sandbox','--disable-dev-shm-usage'])
+        for device in ['desktop','mobile']:
+            options = {} if device == 'desktop' else p.devices['Pixel 7']
+            ctx = browser.new_context(**options)
+            page = ctx.new_page()
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(url, wait_until='domcontentloaded')
+            page.get_by_role('button', name='Use as guest', exact=True).click()
+            health = page.evaluate('async () => await window.BrowserLM.start()')
+            assert health['chat_parameters'] == 2552832, health
+            page.wait_for_function("() => !!navigator.serviceWorker.controller",timeout=60000)
+            assert 'Offline app assets cached' in page.locator('#coreInstallStatus').text_content()
+            session = ctx.new_cdp_session(page)
+            manifest = session.send('Page.getAppManifest')
+            assert not manifest.get('errors'), manifest
+            assert 'CORE AI' in manifest['data']
+            installability = session.send('Page.getInstallabilityErrors')
+            # Headless browser may lack installation UI; check actual manifest/icon/worker eligibility.
+            errors_for_assets = [e for e in installability.get('installabilityErrors',[]) if any(part in e['errorId'] for part in ('manifest','icon','service-worker'))]
+            assert not errors_for_assets, installability
+            page.locator('#coreInstallApp').count() == 1
+            # Verify the same approved model after a fresh offline navigation.
+            ctx.set_offline(True)
+            page.reload(wait_until='domcontentloaded')
+            page.get_by_role('button', name='Use as guest', exact=True).click()
+            health = page.evaluate('async () => await window.BrowserLM.start()')
+            assert health['chat_parameters'] == 2552832, health
+            page.locator('#agentModeButton').click()
+            page.locator('[data-mode=action]').click()
+            page.locator('#promptInput').fill('Calculate 25 plus 37')
+            page.locator('#sendButton').click()
+            page.get_by_role('button',name='Run local calculator',exact=True).click()
+            page.get_by_role('button',name='Calculation completed',exact=True).wait_for()
+            assert '62' in page.locator('#messages .message.assistant').last.inner_text()
+            assert not errors, errors
+            print('PASS',device,'same approved model offline; calculator result 62',flush=True)
+            ctx.close()
+        browser.close()
+finally:
+    server.shutdown()
+    server.server_close()
