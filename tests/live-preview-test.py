@@ -69,7 +69,7 @@ class Contract(unittest.TestCase):
         called=[];self.assertEqual(observe_cancellable(threading.Event(),lambda:False,lambda:called.append("read"))["status"],"declined");self.assertEqual(called,[])
     def test_static_no_source(self):
         with urllib.request.urlopen(self.origin+"/") as f:
-            html=f.read();self.assertEqual(html.count(b\'id="coreLiveApp"\'),1);self.assertNotIn("CORE Live ·".encode(),html)
+            html=f.read();self.assertEqual(html.count(b'id="coreLiveApp"'),1);self.assertNotIn("CORE Live ·".encode(),html)
         for path,mime in (("/assets/core-live-mark.svg","image/svg+xml"),("/core-live-app.js","application/javascript"),("/core-live-app.css","text/css")):
             with urllib.request.urlopen(self.origin+path) as f:self.assertTrue(f.headers["Content-Type"].startswith(mime))
         self.assertEqual(self.req("/tools/live_control.py")[0],404)
