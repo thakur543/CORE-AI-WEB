@@ -1,6 +1,6 @@
 """Opt-in CORE AI Live prototype; localhost only, no autonomous execution."""
 from __future__ import annotations
-import argparse, hashlib, hmac, json, re, secrets, threading, time
+import argparse, hashlib, hmac, json, re, secrets, threading, time, webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -123,10 +123,13 @@ def make_server(root, port=39329, allow=False, available=None, consent=None, lau
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--allow-live",action="store_true",help="Windows only; still asks native permission per action")
+    cli.add_argument("--open-browser",action="store_true",help="Open the local CORE AI interface after binding")
     cli.add_argument("--web-root",type=Path,default=Path(__file__).resolve().parents[1])
     args=cli.parse_args()
     server=make_server(args.web_root,allow=args.allow_live)
     print("CORE AI Live:",server.origin,"| native actions:", "confirmation required" if server.live_enabled else "disabled",flush=True)
+    if args.open_browser:
+        timer=threading.Timer(0.3,webbrowser.open,args=(server.origin+"/",));timer.daemon=True;timer.start()
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:server.server_close()
