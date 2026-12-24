@@ -60,7 +60,15 @@ class Native:
     def rect(wrapper):
         r=wrapper.rectangle();return (r.left,r.top,r.right,r.bottom)
     def controls(self,identity,root):
-        hwnd,pid,app,rect=identity;found={}
+        hwnd,pid,app,rect=identity;found={};display=None
+        if app=="Calculator":
+            for x in root.descendants(control_type="Text"):
+                try:
+                    if x.element_info.automation_id=="CalculatorResults" and supported_path(self.process_path(x.element_info.process_id))==app:
+                        m=re.fullmatch(r"(?:Display is )?([-0-9., eE+]{1,60})",x.element_info.name)
+                        if m:display=m.group(1).strip();break
+                except Exception:continue
+            if display is None:raise Rejected("Calculator display not safely observable")
         for item in root.descendants(control_type="Button" if app=="Calculator" else "Edit"):
             try:
                 e=item.element_info;key=str(e.automation_id)
@@ -80,7 +88,7 @@ class Native:
                     if value.CurrentIsReadOnly or value.CurrentValue!="":continue
                     label="Empty note editor";kind="write"
                 if key in found:raise Rejected("Ambiguous duplicated control")
-                found[key]={"id":key,"label":label,"kind":kind,"runtime":runtime,"bounds":bounds,"wrapper":item}
+                found[key]={"id":key,"label":label,"kind":kind,"runtime":runtime,"bounds":bounds,"wrapper":item,"state":display}
             except Rejected:raise
             except Exception:continue
         if not found:raise Rejected("No supported, enabled controls in this window")
@@ -105,7 +113,7 @@ class Native:
 
 def public(controls):return [{k:c[k] for k in ("id","label","kind")} for c in controls.values()]
 def signature(controls):
-    return {k:(x["runtime"],x["bounds"],x["kind"]) for k,x in controls.items()}
+    return {k:(x["runtime"],x["bounds"],x["kind"],x["state"]) for k,x in controls.items()}
 def check_text(text):
     if not isinstance(text,str) or not 1<=len(text)<=500 or any(ord(c)<32 and c not in "\n" for c in text):raise Rejected("Literal text only, 1–500 characters")
     if re.search(r"(?i)\b(password|passcode|otp|secret key|credit card|cvv|bank account|api.key)\b",text):raise Rejected("Sensitive text is not supported")
@@ -137,7 +145,7 @@ class Session:
             return self.status()
     def status(self):
         self._active()
-        return {"app":self.identity[2],"controls":public(self.controls),"history":list(self.history),"remaining":MAX_STEPS-len(self.history)}
+        return {"app":self.identity[2],"controls":public(self.controls),"history":list(self.history),"remaining":MAX_STEPS-len(self.history),"display":next(iter(self.controls.values()))["state"]}
     def prepare(self,control,text=None):
         with self.lock:
             self._active()
