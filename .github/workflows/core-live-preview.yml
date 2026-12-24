@@ -1,0 +1,40 @@
+name: CORE Live preview checks
+on:
+  pull_request:
+    paths:
+      - 'live-control.*'
+      - 'tools/live_control.py'
+      - 'tools/live_preview_server.py'
+      - 'tests/live-*.py'
+      - 'tests/live-*.cjs'
+      - '.github/workflows/core-live-preview.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tests/live-preview-test.py
+      - run: node tests/live-command-test.cjs
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/live-preview-ui.py
