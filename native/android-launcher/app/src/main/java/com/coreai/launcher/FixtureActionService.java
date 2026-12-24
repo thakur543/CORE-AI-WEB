@@ -48,13 +48,31 @@ public final class FixtureActionService extends AccessibilityService {
         panel=null;message=null;approve=null;
     }
     private void clear(){pending=null;if(approve!=null)approve.setEnabled(false);}
+    private String rootBlock="NONE";
+    private AccessibilityNodeInfo selectedRoot(){
+        if(selected==null||SystemClock.elapsedRealtime()>=deadline){rootBlock="SESSION_ENDED";return null;}
+        if(!eligible(selected)||catalog.revalidate(selected)==null){rootBlock="APP_IDENTITY_CHANGED";return null;}
+        if(getSystemService(KeyguardManager.class).isDeviceLocked()||!getSystemService(PowerManager.class).isInteractive()){rootBlock="DEVICE_LOCKED";return null;}
+        // An accessibility overlay may become the active accessibility window on touch.
+        // Instead use the single focused application window, never an overlay or arbitrary background app.
+        List<AccessibilityWindowInfo> windows=getWindows();AccessibilityNodeInfo chosen=null;int focusedApps=0;
+        try{
+            for(AccessibilityWindowInfo w:windows){
+                if(w.getType()!=AccessibilityWindowInfo.TYPE_APPLICATION||!w.isFocused())continue;
+                focusedApps++;
+                AccessibilityNodeInfo root=w.getRoot();if(root==null)continue;
+                if(selected.packageName.contentEquals(root.getPackageName())&&chosen==null)chosen=root;else root.recycle();
+            }
+            if(focusedApps!=1||chosen==null){
+                if(chosen!=null)chosen.recycle();
+                rootBlock="SELECTED_APP_NOT_FOCUSED";return null;
+            }
+            rootBlock="NONE";return chosen;
+        }finally{for(AccessibilityWindowInfo w:windows)w.recycle();}
+    }
     private boolean active(){
-        if(selected==null||SystemClock.elapsedRealtime()>=deadline||!eligible(selected)||catalog.revalidate(selected)==null||
-          getSystemService(KeyguardManager.class).isDeviceLocked()||!getSystemService(PowerManager.class).isInteractive())return false;
-        AccessibilityNodeInfo root=getRootInActiveWindow();
-        if(root==null)return false;
-        try{return selected.packageName.contentEquals(root.getPackageName())&&root.getWindow()!=null&&root.getWindow().getType()==AccessibilityWindowInfo.TYPE_APPLICATION;}
-        finally{root.recycle();}
+        AccessibilityNodeInfo root=selectedRoot();if(root==null)return false;
+        root.recycle();return true;
     }
     @Override public void onAccessibilityEvent(AccessibilityEvent e){
         if(selected==null)return;
@@ -89,18 +107,20 @@ public final class FixtureActionService extends AccessibilityService {
     private static Rect bounds(AccessibilityNodeInfo n){Rect r=new Rect();n.getBoundsInScreen(r);return r;}
     private static String str(CharSequence s){return s==null?"":s.toString();}
     private Snapshot snapshot(){
-        if(!active())return null;
-        AccessibilityNodeInfo root=getRootInActiveWindow(), open=null,note=null,status=null;if(root==null)return null;
+        AccessibilityNodeInfo root=selectedRoot(),open=null,note=null,status=null;if(root==null){android.util.Log.i("COREFixtureAction","Snapshot blocked: "+rootBlock);return null;}
         try{
             if(selected==null||!selected.packageName.contentEquals(root.getPackageName()))return null;
             open=one(root,"fixture_open");note=one(root,"fixture_note");status=one(root,"fixture_status");
-            if(open==null||note==null||status==null||!open.isClickable()||!note.isEditable()||!"Open demo".equals(str(open.getText())))return null;
+            if(open==null||note==null||status==null||!open.isClickable()||!note.isEditable()||!"Open demo".equals(str(open.getText()))){
+                android.util.Log.i("COREFixtureAction","Snapshot blocked: FIXTURE_NODE_UNAVAILABLE open="+(open!=null)+" note="+(note!=null)+" status="+(status!=null));
+                return null;}
+
             Rect ob=bounds(open),nb=bounds(note);if(ob.isEmpty()||nb.isEmpty())return null;
             return new Snapshot(root.getWindowId(),str(open.getText()),str(note.getText()),str(status.getText()),ob,nb);
         }finally{if(open!=null)open.recycle();if(note!=null)note.recycle();if(status!=null)status.recycle();root.recycle();}
     }
     private void propose(boolean type){
-        clear();Snapshot now=snapshot();if(now==null){stopNow();return;}
+        clear();Snapshot now=snapshot();if(now==null){if(active()&&message!=null)message.setText("Fixture controls unavailable. No action taken.");else stopNow();return;}
         pending=new Proposal(now,type,SystemClock.elapsedRealtime()+30000,generation);
         approve.setEnabled(true);
         message.setText(type?"Replace visible note with '"+SAMPLE+"'.":"Tap the visible Open demo button.");
@@ -111,7 +131,7 @@ public final class FixtureActionService extends AccessibilityService {
         if(proposal==null||proposal.epoch()!=generation||SystemClock.elapsedRealtime()>=proposal.expires()||!proposal.state().equals(snapshot())){
             if(message!=null)message.setText("Screen changed or proposal expired. No action taken.");return;
         }
-        AccessibilityNodeInfo root=getRootInActiveWindow(), n=null;if(root==null){stopNow();return;}
+        AccessibilityNodeInfo root=selectedRoot(),n=null;if(root==null){stopNow();return;}
         boolean done=false;
         try{
             if(selected==null||!selected.packageName.contentEquals(root.getPackageName())||root.getWindowId()!=proposal.state().window())return;

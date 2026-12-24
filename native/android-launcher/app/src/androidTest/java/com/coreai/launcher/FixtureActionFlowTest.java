@@ -10,6 +10,7 @@ import androidx.test.uiautomator.*;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.util.regex.Pattern;
+import java.io.ByteArrayOutputStream;
 
 @RunWith(AndroidJUnit4.class)
 public class FixtureActionFlowTest {
@@ -18,7 +19,10 @@ public class FixtureActionFlowTest {
     private UiObject2 findText(String label){
         UiObject2 obj=dev.wait(Until.findObject(By.text(label)),5000);
         if(obj==null)try{new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(label));}catch(UiObjectNotFoundException ignored){}
-        obj=dev.wait(Until.findObject(By.text(label)),10000);assertNotNull("Missing UI: "+label,obj);return obj;
+        obj=dev.wait(Until.findObject(By.text(label)),10000);
+        if(obj==null){String state="";try{ByteArrayOutputStream out=new ByteArrayOutputStream();dev.dumpWindowHierarchy(out);state=out.toString("UTF-8");}catch(Exception ignored){}
+            fail("Missing UI: "+label+"\n"+state);}
+        return obj;
     }
     private void click(String label){findText(label).click();}
     private void check(String label){findText(label);}

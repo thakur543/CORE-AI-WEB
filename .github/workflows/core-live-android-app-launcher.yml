@@ -46,7 +46,7 @@ jobs:
             adb install native/android-launcher/fixtureOne/build/outputs/apk/debug/fixtureOne-debug.apk
             adb install native/android-launcher/fixtureTwo/build/outputs/apk/debug/fixtureTwo-debug.apk
             gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.LaunchFlowTest || (cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
-            gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.FixtureActionFlowTest || (cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
+            gradle -p native/android-launcher :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.launcher.FixtureActionFlowTest || (adb logcat -d -s COREFixtureAction:* AndroidRuntime:E; cat native/android-launcher/app/build/outputs/androidTest-results/connected/debug/*.xml || true; exit 1)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
