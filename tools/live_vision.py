@@ -82,14 +82,21 @@ def validate_reply(value):
     elif value["x"] is not None or value["y"] is not None:raise ValueError("Native proposal coordinates must be null")
     return value
 
-def build_payload(prompt,frame):
+def build_payload(prompt,frame,context=None):
     if not isinstance(prompt,str) or not 1<=len(prompt.strip())<=500:
         raise ValueError("Provide a short task")
+    messages=[{"role":"system","content":SYSTEM}]
+    if context is not None:
+        if not isinstance(context,dict) or set(context)!={"task","answer"} or not all(isinstance(context[k],str) and 1<=len(context[k])<=limit for k,limit in (("task",500),("answer",240))):raise ValueError("Invalid previous turn")
+        messages.extend([{"role":"user","content":context["task"]},{"role":"assistant","content":context["answer"]}])
+    parts=[{"type":"text","text":prompt.strip()}]
+    if frame is not None:parts.append({"type":"image_url","image_url":{"url":image_data(frame)}})
+    else:parts[0]["text"] += "\nNo screen provided. Do not guess visual details or propose guide coordinates."
+    messages.append({"role":"user","content":parts})
     return {"model":MODEL_ALIAS,"stream":False,"temperature":0,"max_tokens":220,
         "chat_template_kwargs":{"enable_thinking":False},
         "response_format":{"type":"json_object","schema":SCHEMA},
-        "messages":[{"role":"system","content":SYSTEM},{"role":"user","content":[
-          {"type":"text","text":prompt.strip()},{"type":"image_url","image_url":{"url":image_data(frame)}}]}]}
+        "messages":messages}
 
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):raise ValueError("Inference redirect blocked")
@@ -139,8 +146,8 @@ class VisionBrain:
             except (OSError,ValueError,error.URLError):pass
             time.sleep(.5)
         self.stop();raise TimeoutError("Local model startup timed out")
-    def propose(self,prompt,frame,cancelled):
-        payload=build_payload(prompt,frame)
+    def propose(self,prompt,frame,cancelled,context=None):
+        payload=build_payload(prompt,frame,context)
         self.start(cancelled)
         if cancelled.is_set():raise OSError("Cancelled")
         try:
