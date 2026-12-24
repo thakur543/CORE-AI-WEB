@@ -51,6 +51,13 @@ def check_compact(page):
  size=dlg.bounding_box();assert size['height']<=180 and size['width']<=281,size
  assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-ai-mark.svg'
  assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
+def check_phone(page):
+ expect(page.locator('#coreLiveDialog')).to_be_visible()
+ expect(page.locator('#coreLiveDetails')).to_be_visible()
+ expect(page.locator('#coreLiveMobileHelp')).to_be_visible()
+ expect(page.locator('#coreLiveTask')).to_be_visible()
+ expect(page.locator('#coreLiveQuickScreenshot')).to_be_visible()
+ assert page.locator('#coreLiveShare').is_disabled()
 def create_profile(page):
  page.get_by_role('button',name='Create a local account',exact=True).click()
  page.locator('#accountKey').fill('live-icon-fixture@example.com')
@@ -91,13 +98,13 @@ try:
    if mobile:page.locator('#coreLiveApp').click()
    else:page.locator('#coreLiveApp').focus();page.locator('#coreLiveApp').press('Enter')
 
-   check_compact(page)
+   check_phone(page) if mobile else check_compact(page)
    page.screenshot(path=out/('core-live-compact-mobile.png' if mobile else 'core-live-compact-desktop.png'))
    assert page.url.startswith(url), 'No automatic navigation'
    if mobile:
-    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Screen unavailable')
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Phone preview ready')
     page.locator('#coreLiveQuickVoice').click()
-    expect(page.locator('#coreLiveDetails')).to_be_hidden()
+    expect(page.locator('#coreLiveDetails')).to_be_visible()
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('Local voice unavailable')
    else:
     expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
@@ -105,11 +112,13 @@ try:
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     assert page.evaluate('() => window.captureCalls')==1
     assert page.evaluate('() => window.voiceCalls')==1
-   check_compact(page)
-   page.locator('#coreLiveTaskToggle').click()
+   if not mobile:
+    check_compact(page)
+    page.locator('#coreLiveTaskToggle').click()
    expect(page.locator('#coreLiveDetails')).to_be_visible()
    page.locator('#coreLiveSetupOptions summary').click()
-   assert 'not available on this public app' in page.locator('#coreLiveSetupOptions').inner_text()
+   if mobile:expect(page.locator('#coreLivePhoneSetup')).to_be_visible()
+   else:assert 'not available on this public app' in page.locator('#coreLiveSetupOptions').inner_text()
    assert page.locator('#coreLiveLaunchSetup').get_attribute('href').endswith('/CORE-LIVE-NATIVE-OVERLAY.md')
    assert page.locator('#coreLiveLaunchSetup').is_visible() == (not mobile)
    page.locator('#coreLiveSetupOptions summary').click()
@@ -128,18 +137,31 @@ try:
     assert page.locator('#coreLiveFrame').is_visible()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
     assert page.evaluate("() => window.syntheticStream.getTracks().every(t=>t.readyState==='ended')")
-   page.locator('#coreLiveFile').set_input_files({'name':'safe.png','mimeType':'image/png','buffer':png})
+   with page.expect_file_chooser() as choice:
+    if mobile:page.locator('#coreLiveQuickScreenshot').click()
+    else:page.locator('label[for=coreLiveFile]').click()
+   if mobile:
+    page.evaluate("() => {window.fixtureHidden=true;Object.defineProperty(document,'hidden',{configurable:true,get:()=>window.fixtureHidden});document.dispatchEvent(new Event('visibilitychange'));}")
+    expect(page.locator('#coreLiveDialog')).to_be_visible()
+   choice.value.set_files({'name':'safe.png','mimeType':'application/octet-stream' if mobile else 'image/png','buffer':png})
+   if mobile:
+    page.evaluate("() => {window.fixtureHidden=false;document.dispatchEvent(new Event('visibilitychange'));}")
+   
    page.locator('#coreLiveImage').wait_for(state='visible')
    assert 'not uploaded or analyzed' in page.locator('#coreLiveStatus').inner_text()
-   page.locator('#coreLiveClose').click()
+   if mobile:
+    page.evaluate("() => {window.fixtureHidden=true;document.dispatchEvent(new Event('visibilitychange'));window.fixtureHidden=false;}")
+   else:page.locator('#coreLiveClose').click()
    expect(page.locator('#coreLiveDialog')).to_be_hidden()
    assert page.locator('#coreLiveImage').get_attribute('src') is None
    assert page.locator('#coreLiveTask').input_value()==''
    if mobile:page.locator('#navOpen').click()
    page.locator('#coreLiveApp').click()
-   check_compact(page)
-   if not mobile:expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
-   page.locator('#coreLiveTaskToggle').click()
+   if mobile:check_phone(page)
+   else:
+    check_compact(page)
+    expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
+    page.locator('#coreLiveTaskToggle').click()
    page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    page.locator('#coreLiveAsk').click()
    expect(page.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)
@@ -167,8 +189,10 @@ try:
    if mobile:profilePage.locator('#navOpen').click()
    check_entry(profilePage,mobile)
    profilePage.locator('#coreLiveApp').click()
-   check_compact(profilePage)
-   profilePage.locator('#coreLiveTaskToggle').click()
+   if mobile:check_phone(profilePage)
+   else:
+    check_compact(profilePage)
+    profilePage.locator('#coreLiveTaskToggle').click()
    profilePage.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    profilePage.locator('#coreLiveAsk').click()
    expect(profilePage.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)

@@ -99,6 +99,7 @@ public class LaunchFlowTest {
             assertTrue("Launcher not visible after stale target: "+visible(),stayed);
             assertFalse("Stale fixture should not open",dev.hasObject(By.text("Sunflower fixture is open")));
             boolean refusal=dev.hasObject(By.text("App changed or became unavailable. No app opened."))
+              ||dev.hasObject(By.text("App changed or became unavailable. Review it again."))
               ||dev.hasObject(By.text("No current proposal. Review the app again."))
               ||dev.hasObject(By.text("Proposal cleared when window left foreground. Review again."))||dev.hasObject(By.text("Proposal expired. Review the app again."));
             assertTrue("Missing explicit stale refusal: "+visible(),refusal);

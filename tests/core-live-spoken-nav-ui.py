@@ -166,6 +166,38 @@ try:
   info.value.wait_for_url('https://www.youtube.com/')
   assert seen==['https://www.youtube.com/'];ctx.close()
   print('PASS dynamic explicit fallback opens exact requested destination',flush=True)
+  # Real mobile browser navigation, mocked on-device speech only.
+  for mode in ('typed','voice','blocked','reject'):
+   ctx=browser.new_context(**p.devices['Pixel 7']);seen=[]
+   ctx.route('https://www.youtube.com/**',lambda route:(seen.append(route.request.url),route.fulfill(status=200,content_type='text/html',body='<h1>Phone fixture</h1>')))
+   page=setup(ctx);page.evaluate('()=>{window.finalTask="Open YouTube"}')
+   page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
+   expect(page.locator('#coreLiveDetails')).to_be_visible()
+   assert page.evaluate('()=>calls.screen===0 && calls.voice===0 && calls.popup===0')
+   if mode=='reject':
+    for invalid in ('Open Notepad','Open localhost','Open https://192.168.1.4/'):
+     page.locator('#coreLiveTask').fill(invalid)
+     expect(page.locator('#coreLiveNavigate')).to_be_disabled()
+    assert len(ctx.pages)==1 and seen==[]
+   else:
+    if mode=='voice':
+     page.locator('#coreLiveQuickVoice').click()
+     expect(page.locator('#coreLiveTask')).to_have_value('Open YouTube')
+    else:page.locator('#coreLiveTask').fill('Open YouTube')
+    expect(page.locator('#coreLiveNavigate')).to_be_enabled()
+    assert page.evaluate('()=>calls.popup')==0 and seen==[]
+    if mode=='blocked':
+     page.evaluate('()=>window.blockPopup=true')
+     page.locator('#coreLiveNavigate').click()
+     expect(page.locator('#coreLiveOpenFallback')).to_have_attribute('href','https://www.youtube.com/')
+     with ctx.expect_page() as info:page.locator('#coreLiveOpenFallback').click()
+    else:
+     with ctx.expect_page() as info:page.locator('#coreLiveNavigate').click()
+    popup=info.value;popup.wait_for_url('https://www.youtube.com/')
+    expect(popup.locator('h1')).to_have_text('Phone fixture')
+    assert seen==['https://www.youtube.com/'],seen
+   print('PASS mobile',mode,'explicit website navigation with no capture/automatic popups',flush=True)
+   ctx.close()
   browser.close()
 finally:
  server.shutdown();server.server_close()
