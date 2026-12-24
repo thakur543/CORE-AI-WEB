@@ -25,6 +25,7 @@ public class MediaProjectionTest {
     private void click(String text){find(text).click();}
     private UiObject2 match(String expression){return dev.wait(Until.findObject(By.text(Pattern.compile(expression,Pattern.CASE_INSENSITIVE))),8000);}
     private boolean armed(){AtomicBoolean x=new AtomicBoolean();main(()->{SessionService s=SessionService.instance;x.set(s!=null&&s.screenArmed());});return x.get();}
+    private boolean pending(){AtomicBoolean x=new AtomicBoolean();main(()->{SessionService s=SessionService.instance;x.set(s!=null&&s.screenCapturePending());});return x.get();}
     private Bitmap frame(){AtomicReference<Bitmap> x=new AtomicReference<>();main(()->{SessionService s=SessionService.instance;if(s!=null)x.set(s.lastFrame());});return x.get();}
     private void waitArmed(boolean yes){for(int i=0;i<100;i++){if(armed()==yes)return;SystemClock.sleep(100);}fail("Projection armed="+armed()+" expected "+yes+" / "+visible());}
     private void notification(){dev.openNotification();find(NOTIFY);}
@@ -47,8 +48,12 @@ public class MediaProjectionTest {
         dev.wait(Until.findObject(By.desc("CORE Live launch task").enabled(true)),8000).setText("Open Sunflower Workbench");
         click("Review installed app");click("Approve opening this app");find("Sunflower fixture is open");
         notification();UiObject2 capture=dev.wait(Until.findObject(By.text("Capture one frame")),2000);if(capture==null){expand();capture=dev.wait(Until.findObject(By.text("Capture one frame")),5000);}
-        assertNotNull("Explicit notification Capture one frame action / "+visible(),capture);capture.click();dev.pressBack();
-        Bitmap b=null;for(int n=0;n<100;n++){b=frame();if(b!=null)break;SystemClock.sleep(100);}
+        assertNotNull("Explicit notification Capture one frame action / "+visible(),capture);capture.click();
+        boolean accepted=false;for(int n=0;n<50;n++){if(pending()){accepted=true;break;}SystemClock.sleep(100);}
+        assertTrue("Notification action reached active foreground session / "+visible(),accepted);
+        if(!"com.coreai.launcher.fixture.one".equals(dev.getCurrentPackageName()))dev.pressBack();
+        assertNotNull("Fixture visible after closing notification shade",dev.wait(Until.findObject(By.text("Sunflower fixture is open")),2000));
+        Bitmap b=null;for(int n=0;n<160;n++){b=frame();if(b!=null)break;SystemClock.sleep(100);}
         assertNotNull("Actual local captured bitmap / "+visible(),b);assertTrue(b.getWidth()>0&&b.getHeight()>0&&b.getWidth()<=960&&b.getHeight()<=960);
         int blue=0;for(int y=0;y<b.getHeight();y+=2)for(int x=0;x<b.getWidth();x+=2){int c=b.getPixel(x,y);if(Math.abs(android.graphics.Color.red(c)-25)<12&&Math.abs(android.graphics.Color.green(c)-121)<12&&Math.abs(android.graphics.Color.blue(c)-216)<12)blue++;}
         assertTrue("Expected real blue synthetic fixture marker, found "+blue,blue>500);waitArmed(false);

@@ -87,7 +87,7 @@ public final class SessionService extends Service {
     private Notification notification(){
         Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openUi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        String text=speaking?"Listening on-device · Stop anytime":capturePending?"One frame in 2 seconds · close shade":projection!=null?"OS screen permission · capture one frame":latestFrame!=null?"Local frame ready · open to view":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
+        String text=speaking?"Listening on-device · Stop anytime":capturePending?"One frame in 3 seconds · close shade":projection!=null?"OS screen permission · capture one frame":latestFrame!=null?"Local frame ready · open to view":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
         Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("CORE Live active · 5-minute session").setContentText(text).setContentIntent(openUi)
             .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_SERVICE)
@@ -174,6 +174,7 @@ public final class SessionService extends Service {
         }catch(RuntimeException e){stopSpeech();publish("On-device speech unavailable. Type your task.");}
     }
     boolean screenArmed(){return projection!=null&&projection.armed();}
+    boolean screenCapturePending(){return capturePending;}
     Bitmap lastFrame(){return valid()?latestFrame:null;}
     int frameRevision(){return frameRevision;}
     /** Only a visibly resumed Activity may pass the fresh Android OS consent result. */
@@ -207,8 +208,9 @@ public final class SessionService extends Service {
     }
     private void captureOne(){
         if(!valid()||projection==null||capturePending||speaking)return;
-        final OneFrameProjection p=projection;capturePending=true;publish("One frame in 2 seconds. Close the notification shade.");
-        handler.postDelayed(()->{if(valid()&&projection==p&&capturePending)p.capture();},1800);
+        final OneFrameProjection p=projection;capturePending=true;publish("One frame in 3 seconds. Close the notification shade.");
+        android.util.Log.i("COREProjection","Explicit notification frame request accepted");
+        handler.postDelayed(()->{if(valid()&&projection==p&&capturePending)p.capture();},2800);
     }
     private void clearProjection(){
         OneFrameProjection p=projection;projection=null;capturePending=false;latestFrame=null;frameRevision++;
