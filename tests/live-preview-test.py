@@ -11,7 +11,9 @@ class Contract(unittest.TestCase):
         p=Path(self.tmp.name);(p/"evidence").mkdir();m=b"test model only";d=hashlib.sha256(m).hexdigest()
         (p/"core-lm.json").write_bytes(m);(p/"engine.js").write_text("const checkpoint='"+d+"'")
         (p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":d}))
-        (p/"index.html").write_text('<nav aria-label="Main"></nav>')
+        (p/"index.html").write_text('<nav aria-label="Main"></nav><div class="nav-user"><button id="coreLiveApp">Open CORE Live</button></div>')
+        (p/"assets").mkdir();(p/"assets/core-live-mark.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+        (p/"core-live-app.js").write_text("/* fixture */");(p/"core-live-app.css").write_text("/* fixture */")
         self.calls=[];self.consent=True;self.entered=threading.Event();self.release=threading.Event()
         self.server=make_server(p,port=0,allow=True,available=True,consent=lambda c:self.consent,launch=self.calls.append,observer=lambda flag:{"status":"completed","app":"notepad.exe","private_path":"secret"})
         self.t=threading.Thread(target=self.server.serve_forever,daemon=True);self.t.start()
@@ -66,6 +68,9 @@ class Contract(unittest.TestCase):
     def test_no_read_when_declined(self):
         called=[];self.assertEqual(observe_cancellable(threading.Event(),lambda:False,lambda:called.append("read"))["status"],"declined");self.assertEqual(called,[])
     def test_static_no_source(self):
-        with urllib.request.urlopen(self.origin+"/") as f: self.assertIn(b"CORE Live",f.read())
+        with urllib.request.urlopen(self.origin+"/") as f:
+            html=f.read();self.assertEqual(html.count(b\'id="coreLiveApp"\'),1);self.assertNotIn("CORE Live ·".encode(),html)
+        for path,mime in (("/assets/core-live-mark.svg","image/svg+xml"),("/core-live-app.js","application/javascript"),("/core-live-app.css","text/css")):
+            with urllib.request.urlopen(self.origin+path) as f:self.assertTrue(f.headers["Content-Type"].startswith(mime))
         self.assertEqual(self.req("/tools/live_control.py")[0],404)
 if __name__=="__main__":unittest.main(verbosity=2)
