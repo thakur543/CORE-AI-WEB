@@ -187,3 +187,57 @@
 }
 @media(prefers-reduced-motion:reduce){#coreLiveDialog *,#navDrawer #coreLiveApp{transition:none!important;animation:none!important}}
 @media(forced-colors:active){.core-live-pill,.core-live-details,.core-live-action-notice,.core-live-float-mark{border:1px solid ButtonText;background:Canvas;box-shadow:none}.core-live-pill button{border:1px solid ButtonText}#coreLiveSessionStatus{color:CanvasText}}
+
+/* Clear Liquid Glass: neutral only. No violet, mint, red, or tinted surfaces.
+ * Specular rims and blur supply depth, while the written state remains clear. */
+#coreLiveDialog{
+ --live-ink:#fafafa;--live-soft:#d4d4d4;--live-edge:#eeeeee71;--live-glint:#ffffffa6;--live-halo:#ffffff28;
+ --live-glass:linear-gradient(158deg,#ffffff32 0%,#ffffff0a 32%,transparent 67%),linear-gradient(132deg,#262626b0,#151515b5 54%,#36363694);
+ --live-shadows:inset 0 1px 1px var(--live-glint),inset 0 -1px 1px #ffffff28,0 0 0 1px #ffffff12,0 0 15px var(--live-halo),0 8px 30px #0009;
+ color:var(--live-ink);
+}
+#coreLiveDialog[data-expanded="true"],#coreLiveDialog[data-mobile="true"][data-expanded="true"]{width:min(320px,calc(100vw - 16px))}
+#coreLiveDialog[data-advanced="true"][data-expanded="true"]{width:min(420px,calc(100vw - 16px))}
+#coreLiveDialog:is([data-session-state="listening"],[data-session-state="sharing"],[data-session-state="working"]){--live-edge:#ffffffbf;--live-halo:#ffffff4c}
+#coreLiveDialog:is([data-session-state="listening"],[data-session-state="sharing"],[data-session-state="working"]) #coreLiveSessionStatus{color:#fff}
+.core-live-pill,.core-live-details,.core-live-action-notice{background:var(--live-glass);border-color:var(--live-edge);box-shadow:var(--live-shadows);backdrop-filter:blur(24px) saturate(0%);-webkit-backdrop-filter:blur(24px) saturate(0%)}
+.core-live-pill::before{background:radial-gradient(ellipse at 24% -20%,#ffffff52,transparent 57%)}
+.core-live-float-mark{background:radial-gradient(ellipse at 24% 9%,#ffffff80,transparent 62%),linear-gradient(155deg,#73737394,#2525259e);border-color:#eeeeee85;box-shadow:inset 0 1px 1px #fff8,0 0 8px #ffffff38}
+.core-live-float-mark img{filter:none}
+.core-live-pill button,.core-live-action-buttons button,.core-live-action-buttons a,#coreLiveDialog .core-live-controls button,.core-live-button,#coreLiveVoiceLang,#coreLiveCollapse{
+ background:linear-gradient(152deg,#ffffff29,#ffffff0c 53%,#1010104d);border:1px solid #ffffff48;box-shadow:inset 0 1px 1px #ffffff38,0 2px 6px #0004;color:#f5f5f5;
+}
+#coreLiveDialog #coreLiveAsk,#coreLiveClose,#coreLiveDialog #coreLiveStop{background:linear-gradient(150deg,#ffffff39,#ffffff10 55%,#30303094);border-color:#ffffff85;color:#fff}
+#coreLiveClose:is(:hover,:focus-visible),.core-live-pill button:is(:hover,:focus-visible),#coreLiveDialog button:is(:hover,:focus-visible){background:linear-gradient(140deg,#ffffff4c,#ffffff15);border-color:#fff;box-shadow:inset 0 1px 1px #ffffff70,0 0 9px #ffffff45;color:#fff}
+#coreLiveDialog[data-session-state="listening"] #coreLiveQuickVoice{border-color:#fff;box-shadow:inset 0 1px 1px #fffa,0 0 10px #ffffff70;color:#fff}
+#coreLiveDialog button:focus-visible,#coreLiveDialog summary:focus-visible,#navDrawer #coreLiveApp:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#coreLiveDialog .core-live-task-section,.core-live-offline-voice,.core-live-stage,#coreLiveTask,.core-live-reply,#coreLiveWindowsLaunch{background:linear-gradient(150deg,#ffffff12,#111111a8 58%,#2b2b2b8a);border-color:#ffffff39;color:#f5f5f5;box-shadow:inset 0 1px 0 #ffffff20}
+#coreLiveDialog #coreLiveVoiceLang option{background:#252525;color:#fff}
+#coreLiveDialog .core-live-muted,#coreLiveDialog small,#coreLiveDialog p,#coreLiveStatus,#coreLiveVoiceStatus,.core-live-option summary,.core-live-capabilities a{color:#e1e1e1}
+#navDrawer #coreLiveApp.core-live-profile-button{background:radial-gradient(ellipse at 22% 0%,#ffffff6b,transparent 63%),linear-gradient(145deg,#626262b7,#282828cf);border-color:#ffffff89;box-shadow:inset 0 1px 1px #ffffff8a,0 0 9px #ffffff27}
+#navDrawer #coreLiveApp .core-live-indicator{box-shadow:0 0 5px #ffffff70;background:#e7e7e7;border-color:#303030}
+.core-live-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+#coreLiveDialog .core-live-details{padding:9px;max-height:min(60dvh,520px);border-radius:22px}
+#coreLiveDialog .core-live-detail-head{padding:0 3px 4px}
+#coreLiveDialog .core-live-detail-head strong{font-size:12px;color:#f4f4f4}
+#coreLiveDialog .core-live-task-section{border:0;padding:0;background:none;box-shadow:none;margin:0}
+#coreLiveDialog #coreLiveTask{margin:0;padding:8px 10px;font-size:14px;min-height:42px;resize:vertical;max-height:120px}
+#coreLiveDialog .core-live-primary-actions{display:flex;justify-content:flex-end;gap:6px;margin:4px 0;}
+#coreLiveDialog .core-live-primary-actions button{min-height:36px;padding:5px 12px;border-radius:999px;font-size:12px;white-space:nowrap}
+#coreLiveDialog #coreLiveNavigate:disabled{display:none}
+#coreLiveDialog #coreLiveAdvanced{margin:3px 0 0;padding:3px 0 0;border-top:1px solid #ffffff29}
+#coreLiveDialog #coreLiveAdvanced>summary{font-size:11px;font-weight:500;color:#d6d6d6;padding:5px 3px;cursor:pointer}
+#coreLiveDialog .core-live-reply{max-height:140px;overflow:auto;min-height:0;margin:4px 0 6px}
+#coreLiveDialog[data-advanced="false"] .core-live-details{max-height:min(38dvh,285px)}
+@media(max-width:760px){
+ #coreLiveDialog #coreLiveTask{font-size:16px;min-height:48px}
+ #coreLiveDialog .core-live-primary-actions button{min-height:44px;min-width:60px}
+ #coreLiveDialog #coreLiveAdvanced>summary{min-height:28px;box-sizing:border-box;line-height:20px}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.core-live-pill,.core-live-details,.core-live-action-notice{background:linear-gradient(140deg,#383838,#222 60%,#383838)}}
+@media(forced-colors:active){.core-live-pill,.core-live-details,.core-live-action-notice,.core-live-float-mark{border:1px solid ButtonText;background:Canvas;box-shadow:none}.core-live-pill button{border:1px solid ButtonText}#coreLiveSessionStatus{color:CanvasText}}
+.core-live-action-buttons a:is(:hover,:focus-visible),#navDrawer #coreLiveApp:is(:hover,:focus-visible){background:linear-gradient(145deg,#ffffff38,#333333af);color:#fff;border-color:#ffffffb0;box-shadow:0 0 9px #ffffff33}
+/* The pill already names CORE Live; don't repeat a title row in the tiny prompt. */
+#coreLiveDialog[data-advanced="false"] .core-live-detail-head{display:none}
+#coreLiveDialog[data-advanced="false"] #coreLiveTask{height:48px;min-height:48px;max-height:110px;line-height:1.25}
+@media(max-width:760px){#coreLiveDialog[data-mobile="true"][data-advanced="false"] #coreLiveTask{height:54px;min-height:54px;max-height:110px;line-height:1.25}}

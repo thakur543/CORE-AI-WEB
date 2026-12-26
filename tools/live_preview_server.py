@@ -194,9 +194,13 @@ class Handler(base.PreviewHandler):
         return self.response(200,result)
 
 def make_server(root, port=39329, allow=False, available=None, consent=None, launch=None, observer=None, vision=None, window_session=None):
-    # Reuse original pinned-package validation; pass no allow flag for old preview endpoint.
+    # Match the main local action controller's active-model provenance and
+    # integrity gates: approved descendant, exact bytes and engine pin.
     root=Path(root).resolve()
-    meta=json.loads((root/"evidence/action-training-v2.json").read_text("utf8"))
+    previous=json.loads((root/"evidence/action-training-v2.json").read_text("utf8"))
+    meta=json.loads((root/"evidence/active-model.json").read_text("utf8"))
+    if meta["base_sha256"] != previous["candidate_sha256"]:
+        raise ValueError("The active checkpoint must descend from the verified action checkpoint")
     expected=meta["candidate_sha256"]
     if hashlib.sha256((root/"core-lm.json").read_bytes()).hexdigest()!=expected or ("const checkpoint='"+expected+"'") not in (root/"engine.js").read_text("utf8"):
         raise ValueError("Candidate and browser engine must match the training manifest")

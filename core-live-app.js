@@ -8,18 +8,18 @@
   if (windowsLaunch) windowsLaunch.hidden = !(navigator.userAgentData?.platform === 'Windows' || /^Win/.test(navigator.platform || '') || /Windows NT/.test(navigator.userAgent || ''));
   const video = by('coreLiveVideo'), image = by('coreLiveImage'), frame = by('coreLiveFrame'), file = by('coreLiveFile'), freeze = by('coreLiveFreeze'), share = by('coreLiveShare'), task = by('coreLiveTask'), voice = by('coreLiveVoice'), lang = by('coreLiveVoiceLang'), empty = by('coreLiveEmpty'), status = by('coreLiveStatus');
   let stream = null, imageUrl = null, recognition = null, generation = 0, voiceGeneration = 0, taskGeneration = 0, replyText = '', speaking = null;
-  let offlineSession=null,offlineSetup=null,offlineReady=false;
+  let offlineSession=null,offlineSetup=null,offlineReady=false,recognitionTimer=null;
   let listening=false, working=false, choosingScreen=false, checkingVoice=false, pickingFile=false, pickGeneration=0, deferredFile=null;
   const mobileExperience=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1) || matchMedia('(max-width:760px) and (pointer:coarse)').matches;
   const localSpeechCapable=()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;return !!(Speech&&typeof Speech.available==='function'&&Speech.prototype&&('processLocally' in Speech.prototype));};
-  const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), companionFallback=by('coreLiveCompanionFallback');
+  const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), quickSetup=by('coreLiveVoiceSetup'), companionFallback=by('coreLiveCompanionFallback');
   let fallbackArmed=false;
   function showNotice(message='', options={}){
     fallbackArmed=!!options.popup;
     if(options.popup){fallback.href=options.popup;fallback.textContent='Open '+new URL(options.popup).hostname;}else fallback.removeAttribute('href');
-    noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;companionFallback.hidden=!options.companion||mobileExperience();
+    noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;quickSetup.hidden=!options.setup;companionFallback.hidden=!options.companion||mobileExperience();
   }
-  const details=by('coreLiveDetails'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
+  const details=by('coreLiveDetails'), advanced=by('coreLiveAdvanced'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
   function sessionState(){
     const sharing=!!stream?.getVideoTracks().some(track=>track.readyState==='live');
     const state=listening?'Listening':working?'Working':sharing?'Sharing':choosingScreen?'Choose screen':checkingVoice?'Checking voice':'Ready';
@@ -28,9 +28,10 @@
     sessionHint.textContent=sharing?'Screen sharing on':!image.hidden||!frame.hidden?'Local still held':mobileExperience()?'Phone preview':'Local preview';
   }
   function setDetails(expanded,focus=false){
-    details.hidden=!expanded;dialog.dataset.expanded=String(expanded);taskToggle.setAttribute('aria-expanded',String(expanded));taskToggle.textContent=expanded?'Hide':'Task';taskToggle.title=expanded?'Collapse task panel':'Open task and settings';
+    details.hidden=!expanded;if(!expanded)advanced.open=false;dialog.dataset.expanded=String(expanded);dialog.dataset.advanced=String(advanced.open);taskToggle.setAttribute('aria-expanded',String(expanded));taskToggle.textContent=expanded?'Hide':'Task';taskToggle.title=expanded?'Collapse task prompt':'Type a task';
     if(focus){if(expanded)task.focus();else taskToggle.focus();}
   }
+  advanced.addEventListener('toggle',()=>{dialog.dataset.advanced=String(advanced.open);});
   taskToggle.addEventListener('click',()=>setDetails(details.hidden,true));
   by('coreLiveCollapse').addEventListener('click',()=>setDetails(false,true));
   function voiceDisabled(value){
@@ -46,7 +47,7 @@
   const ask = by('coreLiveAsk'), reply = by('coreLiveReply'), speak = by('coreLiveSpeak'), autoSpeak = by('coreLiveAutoSpeak'), voiceStatus = by('coreLiveVoiceStatus'), pack = by('coreLiveVoicePack');
   const voiceNotice = text => { voiceStatus.textContent = text; };
   const stopSpeaking = () => { if(speaking){ speaking=null; window.speechSynthesis?.cancel(); } };
-  const clearReply = () => { taskGeneration++; working=false; ask.disabled=false; replyText=''; reply.textContent='The local text answer will appear here.'; speak.disabled=true; stopSpeaking(); sessionState(); };
+  const clearReply = () => { taskGeneration++; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
   const announce = text => { status.textContent = text; };
   // Smartphone/PWA capture cannot operate other apps; avoid a nonfunctional screen permission prompt.
   const supported = () => !mobileExperience()&&typeof navigator.mediaDevices?.getDisplayMedia === 'function';
@@ -74,6 +75,7 @@
   };
   const stopVoice = () => {
     voiceGeneration++; listening=false; checkingVoice=false;
+    if(recognitionTimer!==null){clearTimeout(recognitionTimer);recognitionTimer=null;}
     const offline=offlineSession;offlineSession=null;offline?.stop();
     const setup=offlineSetup;offlineSetup=null;setup?.abort();
     const old = recognition; recognition = null;
@@ -98,15 +100,15 @@
   }
   open.addEventListener('click', () => {
     if (dialog.open) { taskToggle.focus(); return; }
-    reset();setDetails(mobileExperience());screenOptions.open=false;setupOptions.open=false;dialog.show();open.setAttribute('aria-expanded','true');
+    reset();setDetails(false);screenOptions.open=false;setupOptions.open=false;dialog.show();open.setAttribute('aria-expanded','true');
     if(matchMedia('(max-width:760px)').matches&&by('navOpen')?.getAttribute('aria-expanded')==='true')by('navClose')?.click();
     taskToggle.focus();sessionState();
     // getDisplayMedia is called synchronously in this profile-click gesture.
     // The picker itself grants access; no screen or mic is started before permission.
-    if(supported())void requestShare(true);
+    if(supported())void requestShare(false);
     else if(mobileExperience()){
       announce('Phone screen sharing and other app control are unavailable. Choose a screenshot for local preview instead.');
-      showNotice(localSpeechCapable()?'Phone preview ready. Type or speak a task, or choose a screenshot.':window.CoreOfflineVoice?.capable()?'Phone preview ready. Type a task or enable offline English voice.':'Phone preview ready. Type or use your device keyboard microphone; screenshot viewing is local.');
+      showNotice('');
     }else{announce('Screen sharing is unavailable in this browser. Choose a local screenshot instead.');showNotice('Screen unavailable here. Tap the mic to speak, or Task to type.');}
   });
   by('coreLiveClose').addEventListener('click',()=>closeSession(true));
@@ -145,7 +147,7 @@
     } catch (_) { if(token === generation){ hideStage(); announce('Screen sharing was cancelled or not permitted. Choose a screenshot instead.');showNotice('Screen not shared. Retry or tap the mic to speak.',{retry:true}); } }
     finally { if(token === generation){ choosingScreen=false;share.disabled = !supported();sessionState();} }
   }
-  share.addEventListener('click',()=>void requestShare(false));retryScreen.addEventListener('click',()=>void requestShare(true));
+  share.addEventListener('click',()=>void requestShare(false));retryScreen.addEventListener('click',()=>void requestShare(false));
   freeze.addEventListener('click', () => {
     if (!stream || !video.videoWidth || !video.videoHeight) { announce('Wait for the screen preview to be ready.'); return; }
     const scale = Math.min(1,960 / Math.max(video.videoWidth,video.videoHeight));
@@ -169,7 +171,7 @@
   }
   by('coreLiveQuickScreenshot').addEventListener('click',()=>{
     if(!dialog.open)return;
-    setDetails(true);beginFilePick();file.click();
+    setDetails(true);advanced.open=true;beginFilePick();file.click();
   });
   file.addEventListener('click',()=>{if(!pickingFile)beginFilePick();});
   file.addEventListener('cancel',()=>{
@@ -199,7 +201,7 @@
       if(token!==generation||!dialog.open)return;
       // Android file providers can omit MIME; validate the actual supported image header.
       if(!mime||(picked.type&&!['application/octet-stream',mime].includes(picked.type))){announce('Choose a valid PNG, JPEG or WebP screenshot under 10 MB.');return;}
-      screenOptions.open=true;imageUrl=URL.createObjectURL(picked);
+      setDetails(true);advanced.open=true;screenOptions.open=true;imageUrl=URL.createObjectURL(picked);
       image.onload=()=>{if(token===generation&&dialog.open){image.hidden=false;empty.hidden=true;sessionState();announce('Screenshot displayed locally. It is not uploaded or analyzed.');if(mobileExperience())image.scrollIntoView({block:'nearest'});}};
       image.onerror=()=>{if(token===generation){hideStage();announce('This image could not be opened. Try another screenshot.');}};
       image.src=imageUrl;
@@ -286,14 +288,27 @@
     const present=await window.CoreOfflineVoice.present();
     if(token!==voiceGeneration)return;
     offlineReady=present;updateOfflineControls();
-    if(!offlineSession&&!offlineSetup)offlineStatus.textContent=present?'English voice pack installed on this device. Tap Start offline mic.':'Optional English speech pack: 47 MB initial download, runs on this device. No audio uploads.';
+    if(!offlineSession&&!offlineSetup)offlineStatus.textContent=present?'Voice ready. Tap the mic to speak.':'Optional English speech pack: 47 MB initial download, runs on this device. No audio uploads.';
   }
   function revealOffline(){
     if(!mobileExperience()||!window.CoreOfflineVoice?.capable())return false;
-    setDetails(true);updateOfflineControls();void refreshOffline();
+    setDetails(true);advanced.open=true;updateOfflineControls();void refreshOffline();
     offlinePanel.scrollIntoView({block:'nearest'});
-    showNotice(offlineReady?'Tap Start offline mic to speak English.':'Enable the offline English mic once (47 MB), then speak.');
+    showNotice(offlineReady?'Voice ready. Tap the mic.':'Optional voice setup: choose Enable to download the English pack.');
     return true;
+  }
+  quickSetup.addEventListener('click',revealOffline);
+  function compactTyping(message,allowSetup=false){
+    advanced.open=false;setDetails(true,true);
+    showNotice(message,{setup:allowSetup});
+  }
+  async function cachedVoiceOrPrompt(token){
+    if(!mobileExperience()||!window.CoreOfflineVoice?.capable())return false;
+    const present=await window.CoreOfflineVoice.present().catch(()=>false);
+    if(token!==voiceGeneration||!dialog.open||document.hidden)return true;
+    offlineReady=present;updateOfflineControls();
+    if(present){startOfflineVoice();return true;}
+    compactTyping('Voice needs optional setup. You can type instead.',true);return true;
   }
   offlineInstall.addEventListener('click',async()=>{
     if(!dialog.open||document.hidden||offlineSetup||offlineSession)return;
@@ -303,14 +318,14 @@
     try{
       await window.CoreOfflineVoice.install(controller.signal,message=>{if(token===voiceGeneration)offlineStatus.textContent=message;});
       if(token!==voiceGeneration||!dialog.open)return;
-      offlineReady=true;offlineStatus.textContent='Offline English pack installed. Tap Start offline mic to speak.';showNotice('Offline voice ready. Tap Start offline mic.');
+      offlineReady=true;offlineStatus.textContent='Voice ready. Tap the microphone to speak.';showNotice('Voice ready. Tap the mic.');
     }catch(e){
       if(token===voiceGeneration&&dialog.open){offlineReady=false;offlineStatus.textContent=e?.message==='Offline app not ready. Refresh online and retry.'?e.message:'Could not download or verify the offline pack. Retry with internet/storage available.';showNotice('Offline pack not installed.');}
     }finally{clearTimeout(timer);if(token===voiceGeneration){offlineSetup=null;updateOfflineControls();}}
   });
   function startOfflineVoice(){
     if(!dialog.open||document.hidden||offlineSession||offlineSetup)return;
-    if(!offlineReady){revealOffline();return;}
+    if(!offlineReady){compactTyping('Voice needs optional setup. You can type instead.',true);return;}
     stopVoice();stopSpeaking();const token=voiceGeneration;checkingVoice=true;voiceDisabled(true);sessionState();
     offlineSession=window.CoreOfflineVoice.start({
       onState(message){if(token!==voiceGeneration||!dialog.open)return;offlineStatus.textContent=message;voiceNotice(message);listening=message.startsWith('Listening');checkingVoice=!listening;sessionState();showNotice(message);},
@@ -325,24 +340,24 @@
   async function startVoice(){
     if(!dialog.open || recognition || offlineSession || offlineSetup || checkingVoice||choosingScreen && !stream)return;
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Speech || typeof Speech.available !== 'function' || !('processLocally' in Speech.prototype)) {
-      if(mobileExperience()&&window.CoreOfflineVoice?.capable()){if(offlineReady)startOfflineVoice();else revealOffline();return;}
-      voiceNotice('On-device voice is unavailable in this browser. Type or use your keyboard microphone (your keyboard provider may process speech online).');
-      if(mobileExperience())setDetails(true,true);
-      showNotice('Local voice unavailable. Type the task or use your device keyboard microphone.');return;
-    }
     stopVoice(); stopSpeaking(); pack.hidden=true; const token = voiceGeneration; checkingVoice=true;voiceDisabled(true);sessionState();
-    showNotice('Checking on-device voice…');
+    showNotice('Checking voice…');
     try {
+      if (!Speech || typeof Speech.available !== 'function' || !('processLocally' in Speech.prototype)) {
+        if(await cachedVoiceOrPrompt(token))return;
+        if(token!==voiceGeneration||!dialog.open)return;
+        voiceNotice('On-device voice unavailable. Type or use your keyboard microphone (the keyboard provider may process speech online).');
+        compactTyping('Voice unavailable here. Type your task.');return;
+      }
       const language = lang.value;
       const available = await Speech.available({langs:[language],processLocally:true});
       if (token !== voiceGeneration || !dialog.open || document.hidden) return;
       if (available !== 'available') {
-        if(mobileExperience()&&window.CoreOfflineVoice?.capable()){revealOffline();return;}
+        if(await cachedVoiceOrPrompt(token))return;
         const downloadable=available==='downloadable'&&typeof Speech.install==='function';
         pack.hidden=!downloadable;
         voiceNotice(downloadable?'A local language pack is available. Download it explicitly or type.':'On-device language pack unavailable. Type instead; no online speech starts.');
-        showNotice(downloadable?'Local voice pack required.':'Local voice unavailable. Tap Task to type.',{pack:downloadable});return;
+        advanced.open=false;setDetails(true,true);showNotice(downloadable?'Voice needs optional setup. Type instead if you prefer.':'Voice unavailable. Type your task.',{pack:downloadable});return;
       }
       const session = new Speech(); recognition = session; checkingVoice=false;sessionState();
       session.processLocally=true;if(session.processLocally!==true)throw Error('Local recognition unavailable');
@@ -370,7 +385,7 @@
       };
       session.onend=()=>{
         if(recognition!==session||token!==voiceGeneration||finished)return;
-        finished=true;recognition=null;listening=false;checkingVoice=false;voiceDisabled(false);sessionState();
+        finished=true;recognition=null;listening=false;checkingVoice=false;if(recognitionTimer!==null){clearTimeout(recognitionTimer);recognitionTimer=null;}voiceDisabled(false);sessionState();
         if(failed||!dialog.open||document.hidden)return;
         const unique=[];
         for(const [,text] of [...finals.entries()].sort((a,b)=>a[0]-b[0])){
@@ -380,8 +395,9 @@
         if(transcript){voiceNotice('Final spoken task received locally.');finishUtterance(transcript,token);}
         else showNotice('No final speech received. Tap the mic to retry.');
       };
-      session.start();if(recognition===session&&!listening){checkingVoice=true;sessionState();voiceNotice('Waiting for local microphone permission.');showNotice('Waiting for microphone permission.');}
-    }catch(_){if(token===voiceGeneration){recognition=null;listening=false;checkingVoice=false;voiceNotice('Local voice unavailable. No online speech is used.');showNotice('Local microphone unavailable. Tap mic to retry or Task to type.');}}
+      session.start();if(recognition===session){recognitionTimer=setTimeout(()=>{if(recognition===session&&token===voiceGeneration){stopVoice();showNotice('Microphone stopped after five minutes.');}},300000);}
+      if(recognition===session&&!listening){checkingVoice=true;sessionState();voiceNotice('Waiting for local microphone permission.');showNotice('Waiting for microphone permission.');}
+    }catch(_){if(token===voiceGeneration){recognition=null;listening=false;checkingVoice=false;voiceNotice('Local voice unavailable. No online speech is used.');compactTyping('Microphone unavailable. Type your task.');}}
     finally{if(token===voiceGeneration&&!recognition){checkingVoice=false;listening=false;voiceDisabled(false);sessionState();}}
   }
   voice.addEventListener('click',startVoice);quickVoice.addEventListener('click',startVoice);
@@ -403,7 +419,7 @@
   speak.addEventListener('click', speakReply);
   by('coreLiveExample').addEventListener('click', () => { if(!task.value.trim()){task.value='Calculate 25 plus 37';task.dispatchEvent(new Event('input'));} task.focus(); });
   ask.addEventListener('click', async () => {
-    const question = task.value.trim();
+    const question = task.value.trim();reply.hidden=false;
     if(!question){ reply.textContent='Write your task above first.'; task.focus(); return; }
     if(!window.BrowserLM?.ask) { reply.textContent='The local model is unavailable. Refresh with internet to load it.'; return; }
     stopVoice(); stopSpeaking(); const token = ++taskGeneration; replyText=''; ask.disabled=true; speak.disabled=true;working=true;sessionState(); reply.textContent='CORE-LM is thinking locally…';

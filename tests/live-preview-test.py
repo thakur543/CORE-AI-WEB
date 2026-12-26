@@ -10,7 +10,9 @@ class Contract(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory()
         p=Path(self.tmp.name);(p/"evidence").mkdir();m=b"test model only";d=hashlib.sha256(m).hexdigest()
         (p/"core-lm.json").write_bytes(m);(p/"engine.js").write_text("const checkpoint='"+d+"'")
-        (p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":d}))
+        prior=hashlib.sha256(b"earlier action model fixture").hexdigest()
+        (p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":prior}))
+        (p/"evidence/active-model.json").write_text(json.dumps({"base_sha256":prior,"candidate_sha256":d}))
         (p/"index.html").write_text('<nav aria-label="Main"></nav><div class="nav-user"><button id="coreLiveApp">Open CORE Live</button></div>')
         (p/"assets").mkdir();(p/"assets/core-live-mark.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
         (p/"core-live-app.js").write_text("/* fixture */");(p/"core-live-app.css").write_text("/* fixture */")
@@ -67,6 +69,17 @@ class Contract(unittest.TestCase):
         self.assertEqual(observe_cancellable(event,lambda:True,lambda:called.append("read"))["status"],"stopped");self.assertEqual(called,[])
     def test_no_read_when_declined(self):
         called=[];self.assertEqual(observe_cancellable(threading.Event(),lambda:False,lambda:called.append("read"))["status"],"declined");self.assertEqual(called,[])
+    def test_active_checkpoint_integrity_and_provenance(self):
+        p=Path(self.tmp.name);meta_path=p/"evidence/active-model.json";original=json.loads(meta_path.read_text())
+        bad=dict(original,base_sha256="0"*64);meta_path.write_text(json.dumps(bad))
+        with self.assertRaisesRegex(ValueError,"descend from"):
+            make_server(p,port=0)
+        meta_path.write_text(json.dumps(original));(p/"core-lm.json").write_bytes(b"altered model")
+        with self.assertRaisesRegex(ValueError,"match the training manifest"):
+            make_server(p,port=0)
+        (p/"core-lm.json").write_bytes(b"test model only");(p/"engine.js").write_text("const checkpoint='"+"0"*64+"'")
+        with self.assertRaisesRegex(ValueError,"match the training manifest"):
+            make_server(p,port=0)
     def test_static_no_source(self):
         with urllib.request.urlopen(self.origin+"/") as f:
             html=f.read();self.assertEqual(html.count(b'id="coreLiveApp"'),1);self.assertNotIn("CORE Live ·".encode(),html)
