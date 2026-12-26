@@ -38,6 +38,9 @@ def parse(text):
         if u:return ("open",u,None)
         if re.search(r"[:/\.]|^www\b",body,re.I):return ("invalid",None,None)
         return None
+    if low in ("scroll down","scroll up","scroll to top","scroll to bottom"):
+        return ("scroll",low.split()[-1],None)
+    if low.startswith("highlight "):return ("highlight",raw[10:].strip(),None)
     if low.startswith("click "):return ("click",raw[6:].strip(),None)
     m=re.fullmatch(r"type (.+) into (.+)",raw,re.I)
     if m:return ("type",m[2].strip(),m[1])
@@ -163,16 +166,37 @@ class Browser:
             p.close(run_before_unload=False)
             if not p.is_closed():raise Rejected("Closure unverified")
             self.page=self.context.pages[-1];self.page.bring_to_front();return "Selected tab closed and verified."
-        if kind not in ("click","type"):raise Rejected("Unsupported browser action")
+        if kind=="scroll":
+            if label not in ("up","down","top","bottom"):raise Rejected("Unsupported direction")
+            p=self.safe_page();before=p.url
+            signature="() => [scrollY, innerHeight, document.scrollingElement.scrollHeight, performance.timeOrigin]"
+            snapshot=p.evaluate(signature)
+            if not self.approve("Scroll "+label+" on "+urlsplit(before).hostname+" in the dedicated browser?"):raise Rejected("Declined")
+            self.checked(c)
+            if self.safe_page() is not p or p.url!=before or list(self.context.pages)!=pages or p.evaluate(signature)!=snapshot:
+                raise Rejected("Page moved during review. Nothing executed.")
+            self.checked(c)
+            # No dictated strings are evaluated. Scroll only this visible document.
+            p.evaluate("""d=>{const top=d==='top'?0:d==='bottom'?document.scrollingElement.scrollHeight:
+              scrollY+innerHeight*.74*(d==='down'?1:-1);window.scrollTo({top,behavior:'instant'})}""",label)
+            self.checked(c)
+            if self.safe_page() is not p or p.url!=before:raise Rejected("Page changed. Check the result.")
+            after=p.evaluate(signature)
+            if after[3]!=snapshot[3] or (after[0]-snapshot[0])*(1 if label in ("down","bottom") else -1)<=0:
+                raise Rejected("Scroll not verified. Check whether the edge was reached.")
+            return "Browser scroll verified."
+        if kind not in ("click","type","highlight"):raise Rejected("Unsupported browser action")
         if not label or len(label)>100 or DENY.search(label):raise Rejected("Sensitive or unsupported target")
         if kind=="type" and (not literal or len(literal)>350 or DENY.search(literal) or any(ord(x)<32 for x in literal)):raise Rejected("Sensitive or unsupported literal")
         p=self.safe_page();before=p.url
-        roles=["button","link","tab"] if kind=="click" else ["textbox"]
+        roles=["button","link","tab"] if kind!="type" else ["textbox"]
         def candidates():
             out=[]
             for role in roles:
                 loc=p.get_by_role(role,name=label,exact=True)
-                for i in range(min(20,loc.count())):
+                count=loc.count()
+                if count>20:raise Rejected("Too many possible targets")
+                for i in range(count):
                     x=loc.nth(i)
                     if x.is_visible() and x.is_enabled():out.append((role,x))
             if len(out)!=1:raise Rejected("Need one unique visible accessible target")
@@ -195,6 +219,11 @@ class Browser:
         newrole,newloc=candidates();newhandle=newloc.element_handle()
         if newrole!=role or not handle.evaluate("(e,other)=>e===other",newhandle) or newhandle.evaluate(INSPECT)!=meta:raise Rejected("Control changed; nothing executed")
         self.checked(c)
+        if kind=="highlight":
+            handle.evaluate("""e=>e.animate([{outline:'4px solid #10e7e7',outlineOffset:'3px'},
+                {outline:'5px solid #ae99ff',outlineOffset:'5px'}],
+                {duration:850,iterations:4,direction:'alternate'}).playState""")
+            return "Highlighted the visible control. No click."
         if kind=="type":
             handle.fill(literal)
             if handle.input_value()!=literal:raise Rejected("Literal result unverified")

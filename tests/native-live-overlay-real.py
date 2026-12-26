@@ -23,6 +23,9 @@ try:
     x,y=p["x"]/1000,p["y"]/1000
     assert .09<=x<=.42 and .30<=y<=.47,(x,y,p)
     assert cap.calls==1,cap.calls
+    app.point_on_display();root.update()
+    assert app.marker and app.marker.winfo_viewable()
+    app.clear_marker();assert app.marker is None
     print("PASS native overlay actual GDI selected desktop capture -> final speech once -> REAL pinned Qwen blue Open pointer",x,y,p["summary"],flush=True)
     app.stop_button.invoke();assert app.session is None and app.frame is None
     mod.spin(root,lambda:not app.stopping);assert brain.process is None

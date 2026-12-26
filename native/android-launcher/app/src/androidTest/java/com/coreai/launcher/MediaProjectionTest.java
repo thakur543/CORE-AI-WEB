@@ -67,4 +67,29 @@ public class MediaProjectionTest {
         click("Stop session");SystemClock.sleep(500);assertFalse(armed());assertNull(frame());
         android.util.Log.i("COREProjectionTest","PASS local frame visible on request; Stop drops frame and projection");
     }
+    @Test public void marksAreLocalAndDisposable(){
+        AtomicInteger checks=new AtomicInteger();
+        main(()->{
+            FrameMarks view=new FrameMarks(InstrumentationRegistry.getInstrumentation().getTargetContext());
+            Bitmap image=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888);
+            image.eraseColor(android.graphics.Color.WHITE);
+            view.setImageBitmap(image);
+            view.layout(0,0,256,256);
+            long t=SystemClock.uptimeMillis();
+            for(int type:new int[]{android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP}){
+                android.view.MotionEvent event=android.view.MotionEvent.obtain(t,t,type,100,100,0);
+                view.onTouchEvent(event);event.recycle();
+            }
+            if(view.count()==1)checks.incrementAndGet();
+            Bitmap target=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888);
+            view.draw(new android.graphics.Canvas(target));
+            if(!target.sameAs(image))checks.incrementAndGet();
+            view.undo();target.eraseColor(android.graphics.Color.WHITE);
+            view.draw(new android.graphics.Canvas(target));
+            if(view.count()==0&&target.sameAs(image))checks.incrementAndGet();
+            view.clear();view.setImageDrawable(null);
+            image.recycle();target.recycle();
+        });
+        assertEquals(3,checks.get());
+    }
 }

@@ -9,6 +9,16 @@ rules. It cannot overlay the secure desktop, logon UI or every full-screen
 exclusive application. This is a Windows laptop milestone, not a phone or
 hosted cross-origin overlay.
 
+## Guided tasks and screen hints
+
+Use the latest source on Windows. With the panel focused, Ctrl+Shift+Space opens Type during an idle session. Escape in the panel, plan, details or task box ends the session. The visible Stop button still works. The shortcut only applies while this app has focus.
+
+- Try **Open Notepad then write Pack the blue samples**. Review each step before running it. The write adapter requires a newly identified, supported blank Notepad window opened by this session. A launch request by itself cannot verify an app. If the new target cannot be identified, the chain stops.
+- Try **Open Wikipedia then scroll down**. This uses a temporary, separate browser. Review **Scroll up**, **Scroll down**, **Scroll to top**, **Scroll to bottom** or **Highlight [exact button or link label]** when prompted. The browser checks the selected page again after approval. The highlight fades without a click. A scroll must move in the requested direction.
+- Use two to six short steps separated by “then”, “phir”, “फिर”, “తర్వాత” or an arrow. Edit the next step or cancel the remaining work. Retry only after checking the result. Finished actions cannot be undone. Keep “then” out of literal text in a chain. Use a single task for ordinary text.
+- For a location suggested by the local vision model, open Details and use **Show ring**. The temporary ring marks the last captured position for three seconds. The screen may have changed. The ring never clicks or moves the cursor.
+- The separate local web companion can follow a visual question as a shared window changes. See [the preview guide](CORE-LIVE-PREVIEW.md).
+
 ## One-time setup and daily use
 
 1. Extract the reviewed complete source ZIP. Existing verified Qwen model
@@ -45,7 +55,7 @@ and default accessible input desktop immediately before and after every
 single frame. No attempts to bypass protected content, UAC/lock screens or
 exclusive software. No continuous screenshot recording; frames and tasks
 exist only in RAM and the authenticated local Qwen child, never in chat files
-or external services. Existing CORE-LM and hosted UI are unchanged.
+or external services. The Windows adapter does not replace CORE-LM or connect to the hosted UI.
 
 ## Verification gate
 

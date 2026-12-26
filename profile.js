@@ -370,8 +370,20 @@
   function liveLanguage(value){
     checkTime();
     if(value===undefined)return account?data.settings.liveLanguage||'':'';
-    if(!account||!['','en-IN','en-US','hi-IN','te-IN'].includes(value))return Promise.reject(Error('Unlock a local account first.'));
+    if(!account||!['','en-IN','en-US','hi-IN','te-IN','ta-IN','bn-IN','mr-IN','gu-IN','kn-IN','ml-IN','es-ES','fr-FR','de-DE','pt-BR','it-IT','ja-JP','zh-CN','ko-KR','ar-SA'].includes(value))return Promise.reject(Error('Unlock a local account first.'));
     return change(d=>{if(value)d.settings.liveLanguage=value;else delete d.settings.liveLanguage;});
+  }
+  function liveOptions(value){
+    checkTime();
+    const sanitize=o=>({
+      pace:['slow','normal','fast'].includes(o.pace)?o.pace:'normal',
+      review:o.review===true,brief:o.brief===true,focus:o.focus===true,
+      key:['Space','KeyL','off'].includes(o.key)?o.key:'Space',
+      rules:typeof o.rules==='string'?o.rules.trim().slice(0,260):''
+    });
+    if(value===undefined)return account&&data.settings.liveOptions?sanitize(data.settings.liveOptions):null;
+    if(!account)return Promise.reject(Error('Unlock a local account first.'));
+    return change(d=>{if(value)d.settings.liveOptions=sanitize(value);else delete d.settings.liveOptions;});
   }
   function configure(name,value){
     if(!['auto','recall','history'].includes(name)) throw Error('Unknown setting.');
@@ -550,5 +562,5 @@
       d.workspace[group]=copy;
     }).then(touch);
   }
-  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,liveLanguage,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
+  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
 })();

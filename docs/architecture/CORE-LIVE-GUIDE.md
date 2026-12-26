@@ -1,0 +1,62 @@
+# CORE Live guide
+
+Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser tab. Enter as a guest or unlock a local account. Select CORE Live beside the account name. The floating glass panel starts with screen capture and microphone off.
+
+## Try it in a minute
+
+1. Choose **Task → More settings → Try a plan**. Read the three steps and select **Start plan**. Live opens Projects, opens Core Code and calculates 17 plus 8. It checks the active workspace after each move.
+2. Choose **Pause** before the next step or start using the workspace yourself. **Edit remaining** puts the unfinished instructions back in the task box. Send the revision to review a new plan. **Cancel** drops remaining work. Completed actions remain in place.
+3. Try **Point to New chat** with the sidebar visible. A mint outline appears for five seconds. Try **Draw on this page** for a temporary pen, arrows, boxes or circles. Undo removes the last mark. Done, resize or closing Live discards the drawing.
+4. Select **Screen → Choose screenshot** to mark up an image or use a colour sampler. Save PNG is an explicit local download that can contain private details. Check the preview first.
+
+## What works where
+
+| Capability | Browser workspace | Windows local companion | Windows native floating panel |
+| --- | --- | --- | --- |
+| Questions | On-device CORE-LM, local tools, separate public references | Optional Qwen vision and voice | Optional Qwen and installed Microsoft speech |
+| Seeing the screen | Selected image, frozen frame or local English text readings from a shared window | Selected still or changed frames during Follow | One selected display frame per visual task |
+| Acting | CORE workspace pages, visible scrolling, an empty draft, approved website opening | Reviewed Calculator, Notepad and foreground-app operations | Reviewed app launches, new Notepad, dedicated browser with verified actions |
+| Pointing | Highlight recognized text or a known control. Draw on the page or preview | Marker on the last analyzed image | Temporary display ring or a dedicated browser control outline |
+| Stop | Stop, Escape, tab hidden or account change | Stop, Escape, hidden page or share ended | Stop, Escape in the panel, hidden overlay, lock or five-minute expiry |
+
+A browser tab cannot drive unrelated desktop or phone apps. Phone web mode uses a screenshot. There is no new Android accessibility service, macOS native controller, remote desktop connection or automatic launch. The Windows build requires setup on the PC.
+
+## Screen tracking
+
+On a supported desktop browser, open **Screen** and choose **Share screen**. Select just the relevant window. Capture requests no system audio. Choose **Get English reader** once if needed, then **Watch locally**. The screen picker alone starts only the preview. The optional [Tesseract.js](https://github.com/naptha/tesseract.js) pack uses approximately 7 MB. Only public pack files are fetched. A verified worker processes the shared pixels in this tab. No screen recording is saved. Do not share passwords, private messages or payment details.
+
+The reader compares low-resolution frames, runs one recognition job at a time and displays the last processed image. Fast, Normal and Slow set a minimum delay of 0.7, 1.6 and 3.5 seconds between scans. Device processing takes extra time. A slow refresh rechecks unchanged views. Small text, animation and low contrast can cause mistakes. The reader can miss changes and private text. Manually check the result. Markup clears on a changed view.
+
+| Try saying or typing | Expected behaviour |
+| --- | --- |
+| Read my screen | Display the detected text. Review lines before reusing them. |
+| What changed? | Compare the two most recent different text readings. |
+| Highlight Save | Highlight a unique matching line. Multiple matches need a clearer label. |
+| Wait for Draft ready then open Projects | Wait up to 45 seconds for a stable, unique, complete line. Stop for review if the check fails. |
+| Explain the error on screen | Look for a recognized diagnostic and suggest a check. Unknown errors require a closer crop or more context. |
+| Open Assistant then draft in assistant Review these notes | Ask for approval before filling a blank composer. Live never sends the draft. |
+| Open Projects then scroll down | Verify the selected workspace and actual movement. A page too short to scroll stops the plan. |
+
+**Stop watching** ends OCR and returns to screen preview. **Freeze one frame** ends the stream and keeps a still. **Stop** ends the whole session and clears temporary work. Watching has a five-minute limit. A still can be cropped, read, annotated and saved. Screen text and model replies never act as commands. Online reference lookup requires a separate public query.
+
+## Voice, control and memory
+
+Use **Speak** to dictate. Partial text is a preview. Only finalized speech is considered. Website opening always needs a tap. For hands-free questions, turn on the checkbox in More settings and tap Speak. Local questions can get an automatic answer. Read aloud uses installed local voices. The microphone restarts between replies, up to five minutes after activation. A command, silence, interruption or microphone error can require a fresh tap. This is turn-taking speech. During playback use the mic button to interrupt, or press Stop. Saying “stop” works only while the microphone is listening.
+
+- The locale picker includes English (India and US), Hindi, Telugu, Tamil, Bengali, Marathi, Gujarati, Kannada, Malayalam, Spanish, French, German, Portuguese, Italian, Japanese, Chinese, Korean and Arabic. Recognition and playback depend on installed device support. Deeper intent handling still varies by language. English has the broadest coverage. Compatible phone browsers can optionally install the 47 MB [Vosk](https://alphacephei.com/vosk/) English pack.
+- **Ctrl+Shift+Space** works in this page. It opens the panel, pauses a running plan or interrupts active voice or an answer. In **More settings → Speed, shortcuts & personal rules** select Ctrl+Shift+L or Off. Browser and OS shortcuts may take precedence. Moving the mouse across the workspace, clicking or starting to type there pauses a running plan. Resume explicitly after checking.
+- Combine up to eight supported steps with “then” or an arrow. Plans accept workspace navigation, a draft, scroll, local questions and the screen checks above. Use **Confirm each step** for manual advancement. Unknown instructions are never run as code. Try “Always confirm”, “Keep it short” and “Never open Plugins” as separate lines. These are local guide preferences. They do not restrict manual actions in CORE AI or Windows.
+- **Recap this session** lists up to eight recent questions. Live keeps up to 16 exchanges in memory. The guest session stores no personal guide settings. An unlocked local account can opt into saving the speed, shortcut, reply length, focus, review rules and voice language. **Reset Live memory** clears the session and saved Live preferences. It leaves the main chat history and installed language packs alone.
+- The web UI uses the current CORE-LM checkpoint. This release adds tools and checks around the model. It does not train a new general model or guarantee correct answers. Review actions before approving them.
+
+## Desktop setup and cost
+
+The browser path requires no paid key, subscription or remote AI server. Optional downloads use bandwidth and local disk. The desktop model uses local CPU or GPU and can take over a minute per reply.
+
+- [Native Windows setup and examples](CORE-LIVE-NATIVE-OVERLAY.md) covers the always-on-top panel, approved task steps and dedicated browser. Chrome or Edge and a separately approved free Playwright dependency are needed for its browser commands.
+- [Windows screen guidance](CORE-LIVE-PREVIEW.md) covers the separate loopback preview and Follow screen changes. It reuses the verified local Qwen installation if available. A first setup can require around 3.43 GB of model files. Run one Windows companion at a time.
+- [Optional launch-time updates](CORE-LIVE-NATIVE-AUTOUPDATE.md) explains what the native shortcut installs and how it verifies releases. A hosted page cannot install or update Windows software on its own.
+
+## Verification
+
+Use the existing installable shell, workspace, browser navigation, native overlay, local preview and speech tests. Run `python tests/live-guide-ui.py` for plan and microphone checks with Playwright Chromium. Set `OCR_PACKS` to the same extracted, pinned packages used by `tests/reader-ui.py` to include actual changing-frame recognition. Run `python tests/native-live-guide.py` for the dedicated browser tests with a synthetic offline page. Windows-only checks exercise a synthetic display, the actual desktop overlay, installed browser and local vision runtime. A physical microphone and the user's device still require their own permissions.

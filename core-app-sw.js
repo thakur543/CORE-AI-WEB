@@ -1,14 +1,17 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.17.0-r7';
+const CACHE = CACHE_PREFIX + '0.17.0-r8';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
-  "./core-live-app.css?v=12",
-  "./live-reader.js?v=1",
-  "./live-workspace.js?v=1",
-  "./core-live-app.js?v=10",
-  "./core-offline-voice.js?v=1",
+  "./core-live-app.css?v=13",
+  "./live-reader.js?v=2",
+  "./live-workspace.js?v=2",
+  "./live-sight.js?v=1",
+  "./live-ink.js?v=1",
+  "./live-guide.js?v=1",
+  "./core-live-app.js?v=11",
+  "./core-offline-voice.js?v=2",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
   "./assets/core-live-mark.svg?v=glint2",
@@ -26,7 +29,7 @@ const SHELL = [
   "./navigation.css?v=0.17.0-device-session1",
   "./accounts.css?v=0.17.0-device-session1",
   "./lesson-engine.js?v=0.17.0",
-  "./profile.js?v=0.17.0-device-session1-lookup2",
+  "./profile.js?v=0.17.0-device-session1-lookup3",
   "./auth-config.js?v=0.17.0",
   "./accounts.js?v=0.17.0-device-session1",
   "./memory-ui.js?v=0.17.0-device-session1",

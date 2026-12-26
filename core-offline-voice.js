@@ -64,7 +64,7 @@
     }finally{URL.revokeObjectURL(object);}
   }
   // Session object created only from an explicit start gesture. One final utterance, no partial action.
-  function start({onState,onFinal,onError}){
+  function start({onState,onPartial,onFinal,onError}){
     const controller=new AbortController(),signal=controller.signal;
     let model=null,recognizer=null,context=null,mic=null,source=null,node=null,silent=null,closed=false,timer=null;
     const finish=()=>{
@@ -101,6 +101,9 @@
         const permitted=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1},video:false});
         if(closed){permitted.getTracks().forEach(t=>t.stop());return;}
         mic=permitted;recognizer=new model.KaldiRecognizer(context.sampleRate);
+        recognizer.on('partialresult',m=>{
+          if(!closed&&onPartial)onPartial(String(m?.result?.partial||'').trim().slice(0,800));
+        });
         recognizer.on('result',m=>{
           if(closed)return;
           const transcript=String(m?.result?.text||'').trim().slice(0,800);

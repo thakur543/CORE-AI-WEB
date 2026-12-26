@@ -250,7 +250,7 @@
    inset 0 0 8px #ffffff09,0 0 18px var(--live-halo),0 9px 30px #02071840;
  color:#fff;isolation:auto;transition:width .32s cubic-bezier(.18,.83,.27,1);
 }
-#coreLiveDialog[open]:not([data-expanded="true"]){width:min(var(--live-width),calc(100vw - 16px))}
+#coreLiveDialog[open]:not([data-expanded="true"]){transition:none;width:min(var(--live-width),calc(100vw - 16px))}
 #coreLiveDialog[open][data-expanded="true"]{width:min(372px,calc(100vw - 16px))}
 #coreLiveDialog[open][data-advanced="true"][data-expanded="true"]{width:min(466px,calc(100vw - 16px))}
 #coreLiveDialog .core-live-session{width:min(var(--live-width),100%);gap:8px}
@@ -337,3 +337,57 @@
 #coreLiveDialog[data-moving] .core-live-pill-status{cursor:grabbing}
 #coreLiveDialog .core-live-pill-status:focus-visible{outline:1px solid #fff;outline-offset:2px;border-radius:7px}
 #coreLiveDialog[data-session-state="sharing"] #coreLiveScreenMode{background-color:#ffffff28;border-color:#ffffffb0}
+
+/* Live controls follow the workstation glass palette. Keep all action targets inside the movable panel. */
+#coreLiveDialog :is(.live-block,#liveMission) {
+  margin:10px 0;padding:11px;border-radius:16px;min-width:0;overflow-wrap:anywhere;
+  border:1px solid #e1efff30;background:linear-gradient(125deg,#bddbff12,#03091435);
+  box-shadow:0 1px 0 #ffffff18 inset,0 7px 22px #06122c12
+}
+#coreLiveDialog :is(#liveMission,#liveSettings) strong{font-size:14px;font-weight:650;color:#e7f5ff}
+#coreLiveDialog .live-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#coreLiveDialog .live-bar button,#coreLiveDialog :is(#livePace,#liveKey,#liveTool,#liveTarget,#liveLabel,#liveRules) {
+  background:#06132670;color:#f1f7ff;max-width:100%;min-width:0;border:1px solid #def3ff38;border-radius:10px;
+  font:inherit;font-size:13px;padding:6px 9px;min-height:34px
+}
+#coreLiveDialog .live-bar button:hover{background:#c7e5ff27}
+#coreLiveDialog :is(#liveTarget,#liveLabel,#liveRules){width:100%;flex:1 1 0;line-height:1.5}
+#coreLiveDialog #liveRules{resize:vertical}
+#liveSettings>label{display:block;margin-top:7px}
+#liveSettings input[type=checkbox],#liveTalk{vertical-align:middle;width:16px;height:16px;accent-color:#acdcff}
+#coreLiveDialog #liveSteps{position:relative;padding:0 0 0 24px;margin:8px 0;max-height:min(23dvh,195px);overflow:auto;scrollbar-width:thin;white-space:pre-line;font-size:13px;line-height:1.5}
+#liveSteps li{padding:5px 2px;color:#d5e3f6}
+#liveSteps li[data-state=running]{color:#fff;font-weight:600}
+#liveSteps li[data-state=done],#coreLiveDialog[data-session-state=watching] #coreLiveSessionStatus{color:#a0f7db}
+#liveSteps li[data-state=failed]{color:#ffd0bc}
+#liveInterim{font-size:13px;color:#badfff;overflow-wrap:anywhere;max-height:72px;overflow:auto}
+#coreLiveDialog :is(#liveInk,#liveTool){vertical-align:middle}
+#liveInk{width:28px;height:30px;padding:1px;border:none;background:none;cursor:pointer}
+#liveMirror{display:block;touch-action:none;cursor:crosshair;max-width:100%;max-height:36dvh;border-radius:10px;margin:auto}
+#liveMirror[hidden],#coreLiveDialog [hidden]{display:none!important}
+#liveWatchLines{max-height:104px;overflow:auto;scrollbar-width:thin;margin:8px 0}
+#coreLiveDialog #liveWatchLines button{font-size:13px;line-height:1.5;display:block;width:100%;border:0;text-align:left;color:#f3f9ff;padding:6px;border-radius:8px;background:#ffffff08;overflow-wrap:anywhere}
+#coreLiveDialog #liveWatchLines button:hover{background:#73e0ff22}
+#coreLiveDialog :is(#liveProceed,#liveStartWatch){background:linear-gradient(125deg,#b3ffe4,#9fdaff);color:#051528;font-weight:650}
+#coreLiveDialog #liveEndWatch{color:#ffd4ce}
+#coreLiveDialog #liveVoiceState,#coreLiveDialog #liveWatchState{font-variant-numeric:tabular-nums}
+#coreLiveDialog .live-bar button,#coreLiveDialog :is(#liveTool,#liveKey,#livePace){cursor:pointer}
+@media(max-width:760px){
+ #coreLiveDialog .live-bar button,#coreLiveDialog :is(#livePace,#liveKey,#liveTool,#liveTarget,#liveLabel,#liveRules,#liveWatchLines button){min-height:44px;font-size:16px}
+ #coreLiveDialog .live-block{padding:8px}
+}
+
+#livePointer{box-sizing:border-box;position:fixed;z-index:176;border:3px solid #77ffda;border-radius:13px;pointer-events:none;box-shadow:0 0 0 1px #08182f,0 0 18px #54f5d681}
+#livePersonal{margin-top:10px}
+#livePersonal summary{padding:8px 0;color:#d5edff;list-style:revert}
+#livePersonal>label{display:block;margin:8px 0}
+#liveSheet{position:fixed;inset:0;z-index:155;isolation:isolate}
+#liveSheet[hidden],#livePointer[hidden]{display:none!important}
+#livePaper{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.live-drawing-tools{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:#fff;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px;border-radius:22px;background:#111a2acf;backdrop-filter:blur(15px);border:1px solid #ffffff54;box-shadow:0 6px 30px #080c2177;max-width:95vw;flex-wrap:wrap;width:max-content}
+.live-drawing-tools :is(button,select){font:inherit;font-size:13px;color:#fff;background:#ffffff0e;border:1px solid #fff4;border-radius:16px;padding:6px 10px;min-height:38px;cursor:pointer}
+.live-drawing-tools input{width:30px;height:32px;background:none;border:none}
+.live-drawing-tools option{background:#121827}
+.live-drawing-tools #liveFinished{background:#acffe5;color:#0d1c2a;font-weight:600}
+#coreLiveDialog .is-live-mic{background:#963c4db3;border-color:#ffacac}
+@media(max-width:760px){.live-drawing-tools :is(button,select){min-height:44px}}
