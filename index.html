@@ -323,17 +323,6 @@
 <script src="./image-reply.js?v=0.17.0"></script>
 <script src="./core-code.js?v=0.17.0"></script>
 <script src="./navigation.js?v=0.17.0-device-session1"></script>
-<script src="./app.js?v=0.17.0-lookup2"></script>
-<script src="./workspace-modules.js?v=0.17.0"></script>
-<script src="./account-ui.js?v=0.17.0-device-session1"></script>
-<dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">
-<h2 id="coreInstallTitle">Install CORE AI</h2>
-<p>Use CORE AI in its own app window, with the same on-device CORE-LM.</p>
-<ul><li><strong>Windows:</strong> In Microsoft Edge or Chrome, open the browser menu and choose Install this site as an app or Install CORE AI.</li><li><strong>Android:</strong> In Chrome, choose the three-dot menu → Add to Home screen → Install.</li><li><strong>iPhone/iPad:</strong> In Safari, choose Share → Add to Home Screen.</li></ul>
-<p id="coreInstallStatus" role="status">Preparing offline app assets…</p>
-<p>Browsers and operating systems may separate local profiles. Transfer encrypted backups to move chats. This app does not control other programs or phones.</p>
-<button type="button" data-close-install>Close</button></dialog>
-<script src="./app-install.js?v=1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
   <div id="coreLiveDetails" class="core-live-details" hidden>
   <div class="core-live-detail-head"><div><strong>CORE Live</strong></div><button type="button" id="coreLiveCollapse" aria-label="Collapse CORE Live task panel" title="Collapse task panel">⌄</button></div>
@@ -460,6 +449,17 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
+<script src="./app.js?v=0.17.0-lookup2"></script>
+<script src="./workspace-modules.js?v=0.17.0"></script>
+<script src="./account-ui.js?v=0.17.0-device-session1"></script>
+<dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">
+<h2 id="coreInstallTitle">Install CORE AI</h2>
+<p>Use CORE AI in its own app window, with the same on-device CORE-LM.</p>
+<ul><li><strong>Windows:</strong> In Microsoft Edge or Chrome, open the browser menu and choose Install this site as an app or Install CORE AI.</li><li><strong>Android:</strong> In Chrome, choose the three-dot menu → Add to Home screen → Install.</li><li><strong>iPhone/iPad:</strong> In Safari, choose Share → Add to Home Screen.</li></ul>
+<p id="coreInstallStatus" role="status">Preparing offline app assets…</p>
+<p>Browsers and operating systems may separate local profiles. Transfer encrypted backups to move chats. This app does not control other programs or phones.</p>
+<button type="button" data-close-install>Close</button></dialog>
+<script src="./app-install.js?v=1"></script>
 <script src="./core-offline-voice.js?v=2"></script>
 <script src="./live-reader.js?v=2"></script>
 <script src="./live-workspace.js?v=2"></script>
