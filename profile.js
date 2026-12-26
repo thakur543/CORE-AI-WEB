@@ -367,6 +367,12 @@
       ensure(g);memoryLock();
     });
   }
+  function liveLanguage(value){
+    checkTime();
+    if(value===undefined)return account?data.settings.liveLanguage||'':'';
+    if(!account||!['','en-IN','en-US','hi-IN','te-IN'].includes(value))return Promise.reject(Error('Unlock a local account first.'));
+    return change(d=>{if(value)d.settings.liveLanguage=value;else delete d.settings.liveLanguage;});
+  }
   function configure(name,value){
     if(!['auto','recall','history'].includes(name)) throw Error('Unknown setting.');
     return change(d=>{d.settings[name]=Boolean(value);});
@@ -544,5 +550,5 @@
       d.workspace[group]=copy;
     }).then(touch);
   }
-  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
+  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,liveLanguage,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
 })();

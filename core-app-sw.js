@@ -1,11 +1,13 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.17.0-r6';
+const CACHE = CACHE_PREFIX + '0.17.0-r7';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
-  "./core-live-app.css?v=11",
-  "./core-live-app.js?v=9",
+  "./core-live-app.css?v=12",
+  "./live-reader.js?v=1",
+  "./live-workspace.js?v=1",
+  "./core-live-app.js?v=10",
   "./core-offline-voice.js?v=1",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
@@ -13,7 +15,7 @@ const SHELL = [
   "./assets/app-icon.svg",
   "./app-install.js?v=1",
   "./app-install.css?v=1",
-  "./lm-worker.js?v=0.17.0",
+  "./lm-worker.js?v=0.17.0-2",
   "./core-lm.json?v=2751db1ee3a0",
   "./styles.css?v=0.17.0",
   "./workspace-modules.css?v=0.17.0",
@@ -24,15 +26,15 @@ const SHELL = [
   "./navigation.css?v=0.17.0-device-session1",
   "./accounts.css?v=0.17.0-device-session1",
   "./lesson-engine.js?v=0.17.0",
-  "./profile.js?v=0.17.0-device-session1-lookup1",
+  "./profile.js?v=0.17.0-device-session1-lookup2",
   "./auth-config.js?v=0.17.0",
   "./accounts.js?v=0.17.0-device-session1",
   "./memory-ui.js?v=0.17.0-device-session1",
-  "./reason.js?v=0.17.0",
-  "./study.js?v=0.17.0",
+  "./reason.js?v=0.17.0-2",
+  "./study.js?v=0.17.0-2",
   "./workbench.js?v=0.17.0",
   "./context.js?v=0.17.0",
-  "./browser-runtime.js?v=0.17.0",
+  "./browser-runtime.js?v=0.17.0-2",
   "./site-plan.js?v=0.17.0",
   "./site-art.js?v=0.17.0",
   "./site-styles.js?v=0.17.0",
@@ -56,12 +58,12 @@ const SHELL = [
   "./image-reply.js?v=0.17.0",
   "./core-code.js?v=0.17.0",
   "./navigation.js?v=0.17.0-device-session1",
-  "./app.js?v=0.17.0-lookup1",
+  "./app.js?v=0.17.0-lookup2",
   "./workspace-modules.js?v=0.17.0",
   "./account-ui.js?v=0.17.0-device-session1",
   "./decoder.js?v=0.17.0",
   "./programs.js?v=0.17.0",
-  "./engine.js?v=0.17.0"
+  "./engine.js?v=0.17.0-2"
 ];
 const assets = new Set(SHELL.map(path => new URL(path, SCOPE).href));
 const index = new URL('./index.html', SCOPE).href;

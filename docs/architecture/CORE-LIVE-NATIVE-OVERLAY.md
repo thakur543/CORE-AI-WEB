@@ -1,5 +1,7 @@
 # CORE Live native floating Windows overlay
 
+The idle Tk window is translucent on supported desktops and fades toward full contrast on hover. F8 toggles an opaque background. Active capture and permission dialogs use full opacity. These controls apply to the native source build. The web panel has its own backdrop blur and can only show the page beneath it.
+
 No browser extension, hosted bridge, additional network listener, paid API or
 auto-start. A native compact window stays above normal browser tabs and
 ordinary applications, subject to Windows protected/secure/exclusive display

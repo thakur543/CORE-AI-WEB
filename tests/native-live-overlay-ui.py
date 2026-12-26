@@ -70,6 +70,10 @@ def main():
     app=Overlay(win,cap,voice,lambda:brain,clock=lambda:clock[0])
     try:
         root.update();assert win.winfo_width()<=318 and win.winfo_height()<=145
+        app.toggle_glass()
+        assert float(win.attributes("-alpha"))>=.99
+        app.toggle_glass()
+        assert .80<=float(win.attributes("-alpha"))<.99
         def descendants(widget):
             for child in widget.winfo_children():
                 yield child

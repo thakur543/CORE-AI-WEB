@@ -252,3 +252,114 @@ const CoreReason=(()=>{
   }
   return {calc,logic,passage,pattern};
 })();
+
+// Verifiable local helpers shared by the text worker and the Live panel.
+// Each parser accepts one bounded task. Source text is never run as code.
+globalThis.CoreCoach=(()=>{
+  const diagnostics=[
+    [/\b(?:ZeroDivisionError|division by zero|divide by zero)\b/i,
+      'Check the denominator before dividing. Decide how your function should handle zero, then guard that case before computing the quotient.',
+      'A denominator of zero has no valid finite quotient. Check where that value came from, especially a count returned by a filter. Returning zero silently can hide missing data.',
+      'Test 6 divided by 3, then 6 divided by −3. For a zero denominator, verify that your chosen error or empty result is returned.'],
+    [/\bTypeError:.*(?:not a function|not callable)/i,
+      'The value being called is not callable. Check the value at the failing line and where it was assigned or imported.',
+      'A misspelled method, a default versus named import, or an assignment that replaced a function with its result can all cause this.',
+      'Check typeof fn in JavaScript or callable(fn) in Python immediately before the call. Then test both the normal call and a missing dependency.'],
+    [/\bTypeError:.*(?:undefined|null).*?(?:reading|properties)|\bTypeError: Cannot read propert(?:y|ies)/i,
+      'Inspect the object immediately before the failing property access. It may be null or undefined while data is loading.',
+      'Check whether the value was initialized, whether a lookup found a record and whether the response matches your expected schema. Optional chaining is appropriate only when absence is expected.',
+      'Test with a full response, an empty response and a delayed response. Give each state a deliberate UI result.'],
+    [/\bKeyError\s*:/i,
+      'A required key was missing. Compare the requested key with the input schema, including spelling, case and nesting.',
+      'Use a membership check for required keys so a bad input produces a clear validation error. Use dict.get only if the field is optional.',
+      'Test a record with the key, a missing key and an explicit None value. Check that missing data and a valid zero are handled separately.'],
+    [/\bIndexError:.*out of range/i,
+      'The index is outside the sequence. Check for an empty list and compare the index with the length at the failing line.',
+      'For n elements, Python indexes run from −n to n−1. When you need every value, iterate directly over the sequence.',
+      'Test the empty case, a single item and the last item in a longer list. Verify the index equal to the length is rejected.'],
+    [/\b(?:ModuleNotFoundError:|No module named\s+['"])/i,
+      'Check which Python interpreter launches the program and whether the module is installed in that environment.',
+      'A shell, an editor and a notebook can select different environments. A local file can also shadow a library. Confirm the package name in your project manifest before installing anything.',
+      'Compare python -m pip --version with the interpreter selected in your editor. Use the project’s approved dependency file, then repeat the failing import in that environment.'],
+    [/\b(?:JSONDecodeError|SyntaxError:.*(?:JSON|Unexpected token.*position))\b/i,
+      'Check the HTTP status and Content-Type, then inspect the first invalid character locally. An HTML error page often reaches the JSON parser after a failed request.',
+      'JSON requires double-quoted property names and forbids trailing commas. Inspect the status and Content-Type before parsing the response.',
+      'Test one valid object, an empty body, a malformed object and an HTML error response. Check that each failure produces an actionable message.'],
+    [/\b(?:EADDRINUSE|address already in use)\b/i,
+      'Another process may already be listening on that port. Check the port in the error and identify its owner before changing anything.',
+      'Starting two copies of a development server on the same interface and port usually causes a bind conflict.',
+      'Check your running development servers. If the existing one is intentional, choose an unused port for the new instance and verify the client uses that port.']
+  ];
+  function diagnose(s){
+    const found=diagnostics.find(([re])=>re.test(s));
+    if(!found)return;
+    const [,text,explanation,check]=found;
+    return {mode:'Local diagnostic · no execution',text:text+'\n\n'+check,explanation,check};
+  }
+  function numbers(line,request){
+    if(!/^\s*[+-]?\d{1,8}(?:\.\d{1,4})?(?:\s+[+-]?\d{1,8}(?:\.\d{1,4})?){1,50}\s*$/.test(line))return;
+    const op=request.match(/\b(sum|total|average|mean|minimum|maximum)\b/g);
+    if(op?.length!==1)return;
+    const xs=line.trim().split(/\s+/).map(Number),sum=xs.reduce((a,x)=>a+x,0);
+    const value=({sum,total:sum,average:sum/xs.length,mean:sum/xs.length,minimum:Math.min(...xs),maximum:Math.max(...xs)})[op[0]];
+    return {text:'The '+op[0]+' is '+Number(value.toPrecision(12))+' across '+xs.length+' numbers. Check the selected values before using this result.'};
+  }
+  const ratio=(p,q)=>{
+    if(!p)return '0';
+    let a=Math.abs(p),b=Math.abs(q);
+    while(b)[a,b]=[b,a%b];
+    const n=p*Math.sign(q)/a,d=Math.abs(q)/a;
+    return d===1?String(n):n+'/'+d;
+  };
+  function simultaneous(s){
+    const m=s.toLowerCase().replace(/−/g,'-').trim().replace(/^(?:please )?(?:solve|find x and y|solve for x and y|solve the system)\s*:?\s*/,'')
+      .replace(/[?.!]$/,'').match(/^([+-]?\d{0,5})\s*x\s*([+-])\s*(\d{0,5})\s*y\s*=\s*([+-]?\d{1,5})\s*(?:,?\s+and\s+|[,;\n])\s*([+-]?\d{0,5})\s*x\s*([+-])\s*(\d{0,5})\s*y\s*=\s*([+-]?\d{1,5})$/);
+    if(!m)return;
+    const coefficient=t=>t==='-'?-1:t==='+'||t===''?1:Number(t);
+    const a=coefficient(m[1]),b=coefficient(m[2]+m[3]),c=+m[4],d=coefficient(m[5]),e=coefficient(m[6]+m[7]),f=+m[8];
+    const det=a*e-b*d,dx=c*e-b*f,dy=a*f-c*d;
+    const mode='Two linear equations';
+    if(!det){
+      const bad=dx||dy||(!a&&!b&&c)||(!d&&!e&&f);
+      return {mode,text:bad?'No solution. The constraints contradict each other.':'Infinitely many solutions. There are fewer than two independent constraints.'};
+    }
+    const explanation='Eliminate y by multiplying the first equation by '+e+' and subtracting '+b+' times the second. This gives '+det+'x = '+dx+'. Eliminating x gives '+det+'y = '+dy+'.';
+    const check='Substitution gives '+ratio(a*dx+b*dy,det)+' and '+ratio(d*dx+e*dy,det)+', matching the right sides in order.';
+    return {mode,text:'x = '+ratio(dx,det)+', y = '+ratio(dy,det)+'\n\n'+explanation+'\n\n'+check,explanation,check};
+  }
+  const recipes=[
+    {topic:/\b(?:moving|rolling) average\b/,name:'moving_average',
+      explanation:'Slide a window over the input, adding each new value and removing the oldest. Only full windows produce results. Time is O(n) and the running sum uses constant extra space.',
+      check:'For [2, 4, 6, 8] and width 2 expect [3, 5, 7]. A window longer than the input gives []. Reject zero or negative widths.',
+      py:'def moving_average(values, width):\n    if type(width) is not int or width < 1:\n        raise ValueError("width must be a positive integer")\n    result = []\n    total = 0\n    for i, value in enumerate(values):\n        total += value\n        if i >= width:\n            total -= values[i - width]\n        if i >= width - 1:\n            result.append(total / width)\n    return result',
+      js:'function movingAverage(values, width) {\n  if (!Number.isInteger(width) || width < 1) throw new RangeError("Invalid width");\n  const result = [];\n  let total = 0;\n  for (let i = 0; i < values.length; i++) {\n    total += values[i];\n    if (i >= width) total -= values[i - width];\n    if (i >= width - 1) result.push(total / width);\n  }\n  return result;\n}'},
+    {topic:/\b(?:merge|combine) (?:overlapping )?(?:intervals|ranges)\b/,name:'merge_intervals',
+      explanation:'Sort closed intervals by start. Extend the last interval while they overlap, including at equal endpoints. Sorting takes O(n log n) time. The input is left unchanged.',
+      check:'For [[5, 7], [1, 3], [3, 4]] expect [[1, 4], [5, 7]]. Test an empty list and reject a reversed interval.',
+      py:'def merge_intervals(intervals):\n    result = []\n    for start, end in sorted(intervals):\n        if start > end:\n            raise ValueError("reversed interval")\n        if result and start <= result[-1][1]:\n            result[-1][1] = max(result[-1][1], end)\n        else:\n            result.append([start, end])\n    return result',
+      js:'function mergeIntervals(intervals) {\n  const result = [];\n  for (const [start, end] of [...intervals].sort((a, b) => a[0] - b[0])) {\n    if (start > end) throw new RangeError("Reversed interval");\n    const last = result[result.length - 1];\n    if (last && start <= last[1]) last[1] = Math.max(last[1], end);\n    else result.push([start, end]);\n  }\n  return result;\n}'},
+    {topic:/\b(?:find (?:the )?first (?:non[- ]?repeating|unique) (?:character|letter)|first unique character)\b/,name:'first_unique',
+      explanation:'Count Unicode code points and then check their original order. The first one with a count of one is the answer. This is case sensitive. Time is O(n) with O(k) storage for k distinct code points.',
+      check:'Try "swiss" for "w", "aabb" for no result and an empty string for no result.',
+      py:'from collections import Counter\n\ndef first_unique(text):\n    counts = Counter(text)\n    return next((c for c in text if counts[c] == 1), None)',
+      js:'function firstUnique(text) {\n  const counts = new Map();\n  for (const c of text) counts.set(c, (counts.get(c) || 0) + 1);\n  for (const c of text) if (counts.get(c) === 1) return c;\n  return null;\n}'}
+  ];
+  function answer(q,turns){
+    const math=simultaneous(q);if(math)return math;
+    if(q.length<1200&&!/\b(?:translate|rewrite|summarize|ignore|never|do not|no code)\b/i.test(q)){
+      const diag=diagnose(q);
+      if(diag&&!/\b(?:ZeroDivisionError|IndexError)\b/i.test(q))return diag;
+    }
+    let prompt=q.toLowerCase(),lang=prompt.match(/\b(?:javascript|js|py|python)\b/g);
+    if(lang?.length===1&&/^(?:(?:now |and |what about |do it |show it |the same )?(?:in )?)(?:javascript|js|py|python)(?: instead)?[.!?]*$/.test(prompt)&&turns.length){
+      prompt=turns.at(-1).toLowerCase();
+    }
+    if(lang?.length!==1||!/\b(?:write|make|create|implement|function|program|code|generate)\b/.test(prompt)||
+       /\b(?:without|don't|do not|never|instead of|except|only|streaming|weighted|exponential|pandas|numpy|case insensitive|exclusive|open intervals|in place|in-place|async|generator|recursive|named|called|typescript|regex)\b/.test(prompt))return;
+    const matches=recipes.filter(r=>r.topic.test(prompt));
+    if(matches.length!==1)return;
+    const r=matches[0],python=lang[0].startsWith('py'),code=python?r.py:r.js;
+    return {mode:'Code example · local template',snippet:code,language:python?'python':'javascript',text:r.explanation+'\n\n```'+(python?'python':'javascript')+'\n'+code+'\n```\n\nChecks to run\n'+r.check,explanation:r.explanation,check:r.check};
+  }
+  return Object.freeze({diagnose,numbers,answer});
+})();

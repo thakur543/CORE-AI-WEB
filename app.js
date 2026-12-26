@@ -362,11 +362,15 @@
     el.classList.add('browser-reply');
     if(reply.language||['form','jsEven','reverse','fizz','factorial'].includes(reply.topic)){
       const pre=document.createElement('pre'),code=document.createElement('code');
-      code.textContent=reply.text;pre.append(code);el.append(pre);
+      if(reply.snippet&&reply.explanation)el.append(document.createTextNode(reply.explanation));
+      code.textContent=reply.snippet||reply.text;pre.append(code);el.append(pre);
       const btn=document.createElement('button');btn.type='button';btn.className='secondary-button';
       btn.textContent='Copy code';
-      btn.onclick=async()=>{try{await navigator.clipboard.writeText(reply.text);btn.textContent='Copied ✓';}catch{toast('Select the code and copy it manually.');}};
+      btn.onclick=async()=>{try{await navigator.clipboard.writeText(reply.snippet||reply.text);btn.textContent='Copied ✓';}catch{toast('Select the code and copy it manually.');}};
       el.append(btn);
+      if(reply.snippet&&reply.check){
+        const note=document.createElement('p');note.textContent='Checks to run — '+reply.check;el.append(note);
+      }
     }else el.textContent=reply.text;
     el.title=reply.mode;
   }
@@ -680,7 +684,7 @@
         const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
         if(!current()||!inBrowser())return;
         if(['Needs more information','Clarification'].includes(result.mode)&&await tool('miss'))return;
-        if(result.mode?.startsWith('Related explanation')&&await tool('related'))return;
+        if(result.mode?.startsWith('Related explanation')&&!result.localEvidence&&await tool('related'))return;
         displayBrowserReply(answer,result);
         userTurn.private=Boolean(context);
         history.push({role:'assistant',content:result.text,private:Boolean(context)});

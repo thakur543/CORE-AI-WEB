@@ -2,3 +2,14 @@
 .session:not(:has(#details[open])) #screen{position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:.01;pointer-events:none}
 /* Match the neutral CORE Live identity, retaining a conspicuous screen marker. */
 :root{background:#111;color:#f3f3f3}a{color:#e5e5e5}.session{background:linear-gradient(145deg,#ffffff1c,#151515b8 62%,#ffffff0d);border:1px solid #ffffff55;box-shadow:inset 0 1px 1px #ffffff77,0 0 22px #ffffff12,0 18px 50px #0006;backdrop-filter:blur(24px) saturate(0%)}.live-brand-mark{border-color:#ffffff70;background:linear-gradient(145deg,#676767,#282828);box-shadow:inset 0 1px 0 #ffffff88,0 0 12px #ffffff20}.statusline,.statusline[data-working=true],p,small,.note,summary,.check,figcaption{color:#e0e0e0}.statusline:before,.statusline[data-working=true]:before{background:#eee;box-shadow:0 0 7px #ffffff66}button,input,#share,.stop{background:linear-gradient(145deg,#ffffff26,#ffffff0b);border-color:#ffffff52;color:#f3f3f3}#command,video{background:#151515}.badge{color:#ddd;background:#ffffff1c}#proposal,details{border-color:#ffffff36}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #fff}
+
+/* Loopback companion. Keep the session and permission text legible. */
+:root{background:radial-gradient(ellipse at 18% 16%,#253149,transparent 54%),radial-gradient(ellipse at 90% 76%,#222338,transparent 45%),#0c1019}
+.session{border-radius:28px;background:linear-gradient(134deg,#ffffff10,transparent 48%,#ffffff08),#080e181f;border-color:#fff5;backdrop-filter:blur(9px) saturate(140%);-webkit-backdrop-filter:blur(9px) saturate(140%);box-shadow:inset 0 1px 1px #ffffff91,inset 0 -1px 1px #fff3,0 0 18px #ffffff12,0 18px 48px #02071844}
+.session button:not(:disabled){transition:transform .18s,box-shadow .18s}
+.session button:not(:disabled):hover{box-shadow:0 0 12px #fff2}
+.session button:not(:disabled):active{transform:scale(.97)}
+@keyframes appear{from{opacity:.15;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){.session{animation:appear .3s ease-out}}
+@media(prefers-reduced-motion:reduce){.session button:not(:disabled){transition:none}}
+@media(prefers-contrast:more),(prefers-reduced-transparency:reduce),(forced-colors:active){.session{background:#101521;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}}

@@ -4,6 +4,22 @@
 
 [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/). Choose a guest tab or unlock a private account. Wait for **BROWSER · READY**. If the older release is cached, save any guest work before refreshing.
 
+## CORE Live glass panel
+
+Select the CORE Live icon beside your account. Opening the panel starts neither a microphone nor a screen share. The clear panel floats above the current CORE AI page. Drag the status area to move it or use the arrow keys there. Double-click or press Home to reset. The panel supports reduced motion, reduced transparency where available, and high contrast. The [Windows overlay source](docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md) is a separate desktop build.
+
+- **Task** opens the prompt. Enter sends and Shift+Enter inserts a line. Live keeps six recent exchanges in memory for short follow-ups. Closing, hiding the tab outside a file picker, or changing accounts ends the session. Only a deliberately saved voice language persists in the local profile.
+- **Screen** opens the screenshot controls. Choose a file, or share a screen and freeze one frame where supported. The optional English reader downloads three integrity-checked Tesseract assets from jsDelivr, about 7 MB in total. The download sends no screenshot. Drag to crop, read the text and select a numbered line to highlight it. Edit out private information, then click **Use in this task**. You can also paste text without the reader. OCR can misread numbers or code. Review before using it.
+- Ask about a recognized error, summarize a passage or total a row of whitespace-separated numbers. The reader finds text and line coordinates. It cannot interpret every picture or operate another app. **Remove reader** clears the device pack. The pack stores public assets only.
+- **More settings** includes local English, Hindi and Telugu voice choices. Availability depends on installed speech support. Exact commands such as “YouTube kholo” require an explicit tap to open the displayed website. The optional offline voice download is English only.
+- **Public reference** sends just the topic typed there, with the existing web permission and privacy filters. It returns direct answers and source links. Selected screen text, task history and profile data are excluded. Closing the panel clears local results. A public lookup can reach an external service and cannot be recalled once sent.
+
+The main assistant also handles two simultaneous linear equations, provides diagnostic checks for common runtime errors and can produce tested templates for rolling averages, closed interval merging and the first unique Unicode code point in Python and JavaScript. Check the generated program against your own requirements before using it.
+
+### Verification
+
+Run `node tests/coach.cjs` and `node tests/installable-apps-test.cjs` with Node and Python available. Browser checks use Python Playwright and Chromium in `tests/core-live-app-ui.py`, `tests/core-live-spoken-nav-ui.py` and `tests/live-workspace-ui.py`. The OCR test also requires Pillow, DejaVu Sans and `OCR_PACKS` set to a directory of unpacked npm packages, each with its package root directly inside a versioned folder. Use `tesseract.js-5.1.1`, `tesseract.js-core-5.1.1` and `tesseract.js-data-eng-1.0.0` for `@tesseract.js-data/eng`. Run `python tests/reader-ui.py`. Synthetic pixels and local fixtures exercise the real reader without using customer files.
+
 ## One shared CORE-LM
 
 The web release and local launcher use the same `core-lm.json` (5,496,779 bytes, SHA-256 prefix `2751db1ee3a0`). The worker checks the digest and loads **3,633,280 learned parameters**. The study layers increased from 64 to 128 features per row and now cover 431 subjects. The shared decoder, existing prompt table, intent weights and action weights match the action preview released before this training run. Available controls vary between the hosted site and local launcher.

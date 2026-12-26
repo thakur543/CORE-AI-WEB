@@ -44,21 +44,26 @@ def check_entry(page,mobile):
  assert abs((b['y']+b['height']/2)-(profile['y']+profile['height']/2))<8,(b,profile)
  assert b['x']>=profile['x']+profile['width']-2,(b,profile)
  assert button.evaluate('(e)=>getComputedStyle(e).borderRadius')=='50%'
+def settle(page):
+ page.evaluate("() => Promise.all(document.querySelector('#coreLiveDialog').getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))")
 def check_compact(page):
+ settle(page)
  dlg=page.locator('#coreLiveDialog');expect(dlg).to_be_visible()
  expect(page.locator('#coreLiveDetails')).to_be_hidden()
  assert not dlg.evaluate('(e)=>e.matches(":modal")')
- size=dlg.bounding_box();assert size['height']<=120 and size['width']<=241,size
+ size=dlg.bounding_box();assert size['height']<=120 and size['width']<=309,size
  check_glass_pill(page,False)
  assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint2'
  assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
 def check_glass_pill(page,mobile):
+ settle(page)
  pill=page.locator('.core-live-pill');size=pill.bounding_box()
- assert size['width']<=(261 if mobile else 241) and size['height']<=(62 if mobile else 53),size
+ assert size['width']<=309 and size['height']<=(62 if mobile else 53),size
  assert pill.locator('.core-live-float-mark img').is_visible()
- assert pill.evaluate('(e)=>getComputedStyle(e).backdropFilter.includes("blur(24px)") && getComputedStyle(e).backdropFilter.includes("saturate(0)")')
- assert pill.evaluate('(e)=>getComputedStyle(e).boxShadow.includes("15px")')
- for control in ('#coreLiveQuickVoice','#coreLiveTaskToggle','#coreLiveClose'):
+ assert pill.evaluate('(e)=>getComputedStyle(e).backdropFilter.includes("blur(8px)") && getComputedStyle(e).backdropFilter.includes("saturate(1.45)")')
+ assert pill.evaluate('(e)=>getComputedStyle(e).boxShadow.includes("18px")')
+ assert pill.evaluate('(e)=>getComputedStyle(e).backgroundColor.includes("0.19")')
+ for control in ('#coreLiveScreenMode','#coreLiveQuickVoice','#coreLiveTaskToggle','#coreLiveClose'):
   el=page.locator(control);expect(el).to_be_visible();box=el.bounding_box()
   assert box['width']>=(44 if mobile else 36) and box['height']>=(44 if mobile else 36),box
   assert box['x']>=size['x'] and box['x']+box['width']<=size['x']+size['width']+1,(control,box,size)
@@ -69,11 +74,12 @@ def check_phone(page):
  expect(page.locator('#coreLiveDetails')).to_be_hidden()
  assert page.locator('#coreLiveShare').is_disabled()
 def check_prompt(page):
+ settle(page)
  expect(page.locator('#coreLiveDetails')).to_be_visible()
  expect(page.locator('#coreLiveTask')).to_be_visible()
  assert not page.locator('#coreLiveAdvanced').evaluate('(e)=>e.open')
  panel=page.locator('#coreLiveDetails').bounding_box()
- assert panel['width']<=321 and panel['height']<=200,panel
+ assert panel['width']<=373 and panel['height']<=235,panel
  expect(page.locator('#coreLiveOfflineInstall')).to_be_hidden()
 def create_profile(page):
  page.get_by_role('button',name='Create a local account',exact=True).click()
@@ -126,6 +132,12 @@ try:
     page.locator('#coreLiveVoiceSetup').click()
     expect(page.locator('#coreLiveOfflineInstall')).to_be_visible()
    else:
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
+    assert page.evaluate('() => window.captureCalls')==0
+    page.locator('#coreLiveScreenMode').click()
+    page.locator('#coreLiveShare').click()
+    page.locator('#coreLiveScreenOptions summary').click()
+    page.locator('#coreLiveCollapse').click()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     assert page.evaluate('() => window.captureCalls')==1
     assert page.evaluate('() => window.voiceCalls')==0
@@ -158,7 +170,8 @@ try:
     page.locator('#coreLiveTaskToggle').click()
     page.locator('#coreLiveAdvanced > summary').click()
     page.locator('#coreLiveFreeze').click()
-    assert page.locator('#coreLiveFrame').is_visible()
+    assert page.locator('#liveCrop').is_visible()
+    assert page.locator('#coreLiveFrame').evaluate('(e)=>e.width===320')
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
     assert page.evaluate("() => window.syntheticStream.getTracks().every(t=>t.readyState==='ended')")
    with page.expect_file_chooser() as choice:
@@ -171,8 +184,9 @@ try:
    if mobile:
     page.evaluate("() => {window.fixtureHidden=false;document.dispatchEvent(new Event('visibilitychange'));}")
    
-   page.locator('#coreLiveImage').wait_for(state='visible')
-   assert 'not uploaded or analyzed' in page.locator('#coreLiveStatus').inner_text()
+   page.locator('#liveCrop').wait_for(state='visible')
+   assert page.locator('#liveCrop').evaluate('(e)=>e.width===1')
+   assert 'No upload' in page.locator('#coreLiveStatus').inner_text()
    if mobile:
     page.evaluate("() => {window.fixtureHidden=true;document.dispatchEvent(new Event('visibilitychange'));window.fixtureHidden=false;}")
    else:page.locator('#coreLiveClose').click()
@@ -219,6 +233,15 @@ try:
    else:check_compact(profilePage)
    profilePage.locator('#coreLiveTaskToggle').click()
    check_prompt(profilePage)
+   profilePage.locator('#coreLiveAdvanced > summary').click()
+   profilePage.locator('#coreLiveVoiceLang').select_option('te-IN')
+   profilePage.locator('#liveRememberLanguage').check()
+   profilePage.wait_for_function("()=>CoreProfile.liveLanguage()==='te-IN'")
+   profilePage.locator('#coreLiveClose').click()
+   if mobile:profilePage.locator('#navOpen').click()
+   profilePage.locator('#coreLiveApp').click()
+   expect(profilePage.locator('#coreLiveVoiceLang')).to_have_value('te-IN')
+   profilePage.locator('#coreLiveTaskToggle').click()
    profilePage.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    profilePage.locator('#coreLiveAsk').click()
    expect(profilePage.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)

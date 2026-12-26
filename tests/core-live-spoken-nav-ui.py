@@ -53,7 +53,17 @@ def setup(ctx):
 def compact(page):
  expect(page.locator('#coreLiveDialog')).to_be_visible()
  expect(page.locator('#coreLiveDetails')).to_be_hidden()
- b=page.locator('#coreLiveDialog').bounding_box();assert b['width']<=281 and b['height']<=200,b
+ b=page.locator('#coreLiveDialog').bounding_box();assert b['width']<=309 and b['height']<=200,b
+def share(page):
+ assert page.evaluate('()=>calls.screen===0 && calls.voice===0')
+ page.locator('#coreLiveScreenMode').click()
+ page.locator('#coreLiveShare').click()
+ page.locator('#coreLiveCollapse').click()
+def confirm_voice(page):
+ page.locator('#coreLiveQuickVoice').click()
+ expect(page.locator('#coreLiveNavigate')).to_be_enabled()
+ assert page.evaluate('()=>calls.popup===0')
+ page.locator('#coreLiveNavigate').click()
 def target(popup):
  popup.wait_for_url('https://www.google.com/',timeout=20000)
  expect(popup.locator('h1')).to_have_text('Controlled Google navigation fixture')
@@ -70,9 +80,10 @@ try:
    page=setup(ctx)
    if mode=='grant':
     page.locator('#coreLiveApp').click()
+    share(page)
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     assert page.evaluate('()=>calls.voice===0')
-    with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveQuickVoice').click()
+    with ctx.expect_page(timeout=20000) as info:confirm_voice(page)
     popup=info.value;target(popup)
     assert seen==['https://www.google.com/'],seen
     assert len(ctx.pages)==2
@@ -85,9 +96,10 @@ try:
    elif mode=='blocked':
     page.evaluate("() => {window.screenMode='deny';window.blockPopup=true;}")
     page.locator('#coreLiveApp').click();compact(page)
+    share(page)
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('Screen not shared')
     assert page.evaluate('() => window.calls.voice')==0
-    page.locator('#coreLiveQuickVoice').click()
+    confirm_voice(page)
     expect(page.locator('#coreLiveOpenFallback')).to_be_visible()
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
     assert page.evaluate('() => window.calls.popup')==1 and seen==[] and len(ctx.pages)==1
@@ -100,6 +112,7 @@ try:
    elif mode=='cancel-voice':
     page.evaluate("() => {window.voiceDelay=900;}")
     page.locator('#coreLiveApp').click()
+    share(page)
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     page.locator('#coreLiveQuickVoice').click()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Listening')
@@ -112,6 +125,7 @@ try:
    elif mode=='cancel-screen':
     page.evaluate("() => {window.screenMode='pending';}")
     page.locator('#coreLiveApp').click();compact(page)
+    share(page)
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Choose screen')
     page.locator('#coreLiveClose').click()
     page.evaluate('() => window.resolveScreen()')
@@ -121,7 +135,8 @@ try:
    else:
     page.evaluate("() => {Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined});window.finalTask='Open Notepad';}")
     page.locator('#coreLiveApp').click();compact(page)
-    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Screen unavailable')
+    expect(page.locator('#coreLiveShare')).to_be_disabled()
+    expect(page.locator('#coreLiveStatus')).to_contain_text('unavailable')
     assert page.evaluate('() => window.calls.voice')==0
     page.locator('#coreLiveQuickVoice').click()
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('public website address')
@@ -133,6 +148,7 @@ try:
    ctx.close()
   for spoken,expected_url in [
    ('Open YouTube','https://www.youtube.com/'),('Open GitHub','https://github.com/'),
+   ('यूट्यूब खोलो','https://www.youtube.com/'),('github kholo','https://github.com/'),('గూగుల్ తెరువు','https://www.google.com/'),
    ('Open Wikipedia','https://www.wikipedia.org/'),('Open example.com','https://example.com/'),
    ('Open https://example.com/Path?q=Mixed','https://example.com/Path?q=Mixed'),
    ('Open http://example.com/','http://example.com/'),
@@ -148,7 +164,7 @@ try:
    page.evaluate('(s)=>{window.finalTask=s;window.screenMode="deny"}',spoken)
    page.locator('#coreLiveApp').click();compact(page)
    if expected_url:
-    with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveQuickVoice').click()
+    with ctx.expect_page(timeout=20000) as info:confirm_voice(page)
     popup=info.value;popup.wait_for_url(expected_url,timeout=20000)
     expect(popup.locator('h1')).to_have_text('Fixture')
     assert seen==[expected_url],seen
@@ -165,7 +181,7 @@ try:
   ctx.route('https://www.youtube.com/**',lambda route:(seen.append(route.request.url),route.fulfill(status=200,content_type='text/html',body='<h1>Fixture</h1>')))
   page=setup(ctx)
   page.evaluate('()=>{window.finalTask="Open YouTube";window.screenMode="deny";window.blockPopup=true}')
-  page.locator('#coreLiveApp').click();page.locator('#coreLiveQuickVoice').click()
+  page.locator('#coreLiveApp').click();confirm_voice(page)
   expect(page.locator('#coreLiveOpenFallback')).to_have_attribute('href','https://www.youtube.com/')
   with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveOpenFallback').click()
   info.value.wait_for_url('https://www.youtube.com/')

@@ -27,8 +27,14 @@ class Overlay:
         self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.app_dialog=None;self.last_secure=0;self.capture_count=0
         self.status=tk.StringVar(value="Ready · screen access is off");self.timer=tk.StringVar(value="05:00");self.summary=tk.StringVar(value="Start Live to choose a display.")
         root.title("CORE Live");root.configure(bg=BG);root.resizable(False,False);root.attributes("-topmost",True)
-        # Compact glass-inspired native panel. Tk does not support real backdrop
-        # blur reliably; keep an opaque, readable finish and the OS window chrome.
+        # Tk supports whole-window transparency. Keep all consent windows
+        # separate and opaque, and raise contrast throughout active capture.
+        self._glass=True
+        self._opacity=1.0
+        self._fade=None
+        root.bind("<F8>",self.toggle_glass,add="+")
+        root.bind("<Enter>",lambda event:self._tint(True) if event.widget is root else None,add="+")
+        root.bind("<Leave>",lambda event:self._tint(False) if event.widget is root else None,add="+")
         root.geometry(f"318x145+{max(10,root.winfo_screenwidth()-342)}+24");root.protocol("WM_DELETE_WINDOW",self.close)
         shell=tk.Frame(root,bg=GLASS,highlightthickness=1,highlightbackground=GLASS_EDGE,highlightcolor=GLASS_EDGE);shell.pack(fill="both",expand=True,padx=3,pady=3)
         top=tk.Frame(shell,bg=GLASS);top.pack(fill="x",padx=8,pady=(4,1))
@@ -46,6 +52,31 @@ class Overlay:
         tk.Label(shell,textvariable=self.status,bg=GLASS,fg="#f4f4f4",font=("Segoe UI",9,"bold"),wraplength=286,justify="left",anchor="w").pack(fill="x",padx=8)
         tk.Label(shell,textvariable=self.summary,bg=GLASS,fg=SUB,font=("Segoe UI",9),wraplength=286,justify="left",anchor="nw").pack(fill="both",expand=True,padx=8,pady=(1,3))
         self.paint();root.after(80,self.tick)
+        root.after_idle(lambda:self._tint(False))
+
+    def toggle_glass(self,event=None):
+        self._glass=not self._glass
+        self._tint(False)
+        return "break"
+
+    def _tint(self,emphasis):
+        if self.closing:return
+        if self._fade is not None:
+            self.root.after_cancel(self._fade)
+            self._fade=None
+        goal=1.0 if not self._glass or self.session is not None or self.action_pending else (.96 if emphasis else .83)
+        def step():
+            self._fade=None
+            if self.closing:return
+            delta=goal-self._opacity
+            self._opacity=goal if goal==1.0 or abs(delta)<.006 else self._opacity+.32*delta
+            try:self.root.attributes("-alpha",self._opacity)
+            except tk.TclError:
+                self._glass=False
+                return
+            if self._opacity!=goal:self._fade=self.root.after(16,step)
+        step()
+
     @staticmethod
     def brand(c):
         # Exact selected Glint mark (no external files or image dependency).
@@ -55,6 +86,7 @@ class Overlay:
         c.create_image(16,16,image=c._glint_image,tags=("core-live-glint",))
     def paint(self):
         active=self.session is not None
+        if active and (self._opacity<1 or self._fade is not None):self._tint(True)
         self.start_button.configure(state="normal" if not active and not self.stopping and not self.closing else "disabled")
         self.stop_button.configure(state="normal" if active else "disabled")
         self.type_button.configure(state="normal" if active and not self.busy else "disabled")
@@ -283,7 +315,7 @@ class Overlay:
                 try:d.destroy()
                 except tk.TclError:pass
         self.status.set(reason);self.summary.set("No screen or microphone access. Choose No if native confirmation is still visible." if self.action_pending else "No screen or microphone access.");self.action_pending=False;self.timer.set("00:00")
-        self.stopping=True;self.paint()
+        self.stopping=True;self.paint();self._tint(False)
         def finish():
             with self.brain_lock:brain=self.brain
             if brain is not None:

@@ -220,6 +220,10 @@ const CoreEngine=(()=>{
         const time=salutation[1].toLowerCase();
         return {mode:'CORE AI · greeting',text:'Good '+time+'! '+(time==='night'?'Sleep well.':turns.length?'What would you like to pick up next?':'How can I help?')};
       }
+      if(!context){
+        const coached=globalThis.CoreCoach?.answer(q,turns);
+        if(coached)return coached;
+      }
       const local=tools?.respond(q,turns,context);
       if(local)return local;
       const raw=q;

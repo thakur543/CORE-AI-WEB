@@ -270,7 +270,18 @@ const CoreStudy=(()=>{
     if(/\b(?:in short|one sentence|1 sentence|shorter|simpler|summarize it)\b/.test(style))return answer(body.match(/^.*?[.?!](?=\s|$)/)?.[0]||body);
     if(follow&&/example/i.test(style))return answer(example,'CORE-LM · example');
     if(/\b(?:no example|without an example|without examples)\b/i.test(style))return answer(body);
-    return answer(body+'\n\n'+example+(ref?'\n\nSource · https://arxiv.org/abs/'+ref:''),direct?'CORE-LM · '+qa.course.domains[area]:'Related explanation · '+title);
+    const response=answer(body+'\n\n'+example+(ref?'\n\nSource · https://arxiv.org/abs/'+ref:''),direct?'CORE-LM · '+qa.course.domains[area]:'Related explanation · '+title);
+    // Keep strongly supported questions local. A sentence must cover every
+    // content cue, including at least three distinct cues. Partial matches
+    // may still use public lookup when the user has enabled it.
+    if(!direct){
+      const keys=cues(q);
+      response.localEvidence=keys.size>=3&&[body,example].some(part=>part.split(/[.!?\n]+/).some(sentence=>{
+        const found=cues(sentence);
+        return [...keys].every(key=>found.has(key));
+      }));
+    }
+    return response;
   }
   return Object.freeze({correct,respond,predict,resolve,related,distance,atlas});
 })();
