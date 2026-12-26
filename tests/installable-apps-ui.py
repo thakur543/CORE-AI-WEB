@@ -23,7 +23,7 @@ try:
             page.goto(url, wait_until='domcontentloaded')
             page.get_by_role('button', name='Use as guest', exact=True).click()
             health = page.evaluate('async () => await window.BrowserLM.start()')
-            assert health['chat_parameters'] == 2552832, health
+            assert health['chat_parameters'] == 3633280, health
             page.wait_for_function("() => !!navigator.serviceWorker.controller",timeout=60000)
             assert 'Offline app assets cached' in page.locator('#coreInstallStatus').text_content()
             session = ctx.new_cdp_session(page)
@@ -40,7 +40,7 @@ try:
             page.reload(wait_until='domcontentloaded')
             page.get_by_role('button', name='Use as guest', exact=True).click()
             health = page.evaluate('async () => await window.BrowserLM.start()')
-            assert health['chat_parameters'] == 2552832, health
+            assert health['chat_parameters'] == 3633280, health
             page.locator('#agentModeButton').click()
             page.locator('[data-mode=action]').click()
             page.locator('#promptInput').fill('Calculate 25 plus 37')

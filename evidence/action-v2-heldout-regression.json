@@ -1,6 +1,6 @@
 {
-  "candidate_sha256": "9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd",
-  "parameters": 2552832,
+  "candidate_sha256": "2751db1ee3a03d2cedd9aeb308b6285e3a7e675bd7e07d456904d376d18ed80c",
+  "parameters": 3633280,
   "heldout": 52,
   "correct": 52,
   "raw_correct": 51,

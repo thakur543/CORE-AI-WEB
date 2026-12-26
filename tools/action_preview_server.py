@@ -136,7 +136,10 @@ class PreviewHandler(BaseHTTPRequestHandler):
 
 def make_server(root, port=39328, allow=False, observer=None, available=None):
     root=Path(root).resolve()
-    metadata=json.loads((root/'evidence/action-training-v2.json').read_text('utf8'))
+    metadata=json.loads((root/'evidence/active-model.json').read_text('utf8'))
+    previous=json.loads((root/'evidence/action-training-v2.json').read_text('utf8'))
+    if metadata['base_sha256']!=previous['candidate_sha256']:
+        raise ValueError('The active checkpoint must descend from the verified action checkpoint')
     expected=metadata['candidate_sha256']
     raw=(root/'core-lm.json').read_bytes()
     if hashlib.sha256(raw).hexdigest()!=expected or ("const checkpoint='"+expected+"'") not in (root/'engine.js').read_text('utf8'):

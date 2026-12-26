@@ -46,8 +46,10 @@ const CoreDecoder=(()=>{
       this.course=pack.course;
       if(this.course){
         if(![8192,16384].includes(this.course.features)||!Array.isArray(this.course.topics))throw Error('Bad course shape');
-        dims.subword=D*this.course.features;
-        dims.study=D*this.course.topics.length;
+        const width=this.course.width??D;
+        if(![64,128].includes(width))throw Error('Bad study width');
+        dims.subword=width*this.course.features;
+        dims.study=width*this.course.topics.length;
       }
       this.intents=pack.intents?.labels;
       if(this.intents)dims.intent=D*this.intents.length;

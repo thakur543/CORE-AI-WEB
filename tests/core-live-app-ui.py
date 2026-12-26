@@ -177,7 +177,7 @@ try:
    assert page.locator('#coreLiveImage').get_attribute('src') is None
    assert page.locator('#coreLiveTask').input_value()==''
    health=page.evaluate('async () => await window.BrowserLM.start()')
-   assert health['chat_parameters']==2552832
+   assert health['chat_parameters']==3633280
    assert not errors,errors
    print('PASS', ('mobile' if mobile else 'desktop'), 'local-only preview/stop, actual local model answer 62, local TTS mock, task draft, original model',flush=True)
    ctx.close()

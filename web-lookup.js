@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const urls={
+    dictionary:'https://api.dictionaryapi.dev/api/v2/entries/en/',
     data:'https://www.wikidata.org/w/api.php',
     wiki:'https://en.wikipedia.org/w/api.php',
     web:'https://api.mwmbl.org/api/v2/search/',
@@ -40,7 +41,10 @@
   let nextWeb=0,nextNews=0,stackBackoff=0;
   function reset(){cache.clear();}
   async function get(source,params,signal,path=''){
-    if(!Object.hasOwn(urls,source)||path && (source!=='stack'||!/^search\/advanced$|^answers\/[1-9]\d*$/.test(path)))throw Error('Invalid provider');
+    if(!Object.hasOwn(urls,source))throw Error('Invalid provider');
+    if(source==='dictionary'){
+      if(!/^[a-z]{2,32}(?:-[a-z]{2,18})?$/.test(path)||Object.keys(params).length||!publicText(path))throw Error('Invalid word');
+    }else if(path&&(source!=='stack'||!/^search\/advanced$|^answers\/[1-9]\d*$/.test(path)))throw Error('Invalid provider');
     const u=new URL(urls[source]+path);
     for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
     const key=u.href, prev=cache.get(key),now=Date.now();
@@ -243,6 +247,73 @@
       notice:'Community answer formatted for reading here. Review and test the example in your own environment. Outside code has not been executed.',
       sources:[{title:plain(answer.owner?.display_name)||'Stack Overflow contributor',url:link},{title:license[0],url:'https://creativecommons.org/licenses/by-sa/'+license[1]+'/'}]};
   }
+  // A direct reference request uses only its public subject. A quoted word
+  // cannot select the endpoint or add query parameters.
+  function reference(raw){
+    if(!publicText(raw))return;
+    const q=space(raw).replace(/[.?!]+$/,'').replace(/^(?:(?:please|can you|can u|could you|pls|tell me|give me|show me) )+/i,'');
+    const wiki=q.match(/^(?:(?:search|check|use|look up|on|from) )?(?:english )?(?:wikipedia|wiki)(?:\s*:\s*|\s+(?:(?:for|on|about) )?)(.+)$/i)||
+      q.match(/^(?:(?:look up|find|search for|explain) )?(.+?) (?:on|from|using|in) wikipedia$/i);
+    if(wiki){
+      const subject=terms(wiki[1]);
+      if(subject.length>=2&&subject.length<=96&&publicText(subject)&&words(subject).length)return {kind:'wiki',subject};
+      return;
+    }
+    const pattern=/^(?:(?:what(?:'s| is) )?(?:the )?(?:(?:english )?(?:dictionary|dictionery|dictionry|dicitonary|desissinory)(?: definition| meaning)?(?: of| for)?|meaning of|definition of|define)(?::? +)(?:the word )?|what does (?:the word )?)(.+?)$/i;
+    let value;
+    const ask=q.match(/^what does (?:the word )?(.+) mean(?: in english)?$/i);
+    if(ask)value=ask[1];
+    else if(!/^what does /i.test(q))value=q.match(pattern)?.[1]||q.match(/^(.+?) (?:meaning|definition)(?: in english)?$/i)?.[1];
+    if(!value)return;
+    const subject=value.replace(/ in english$/i,'').replace(/^["“‘']|["”’']$/g,'').toLowerCase();
+    if(/^[a-z]{2,32}(?:-[a-z]{2,18})?$/.test(subject)&&publicText(subject))return {kind:'word',subject};
+  }
+  const cleanSense=s=>typeof s==='string'&&s.length>=2&&s.length<=540&&!window.CoreFacts?.blocked(s)&&!/[<>]|\b(?:www\.|https?:|javascript:)/i.test(s)?space(s):'';
+  async function definition(word,signal){
+    const rows=await get('dictionary',{},signal,word);
+    if(!Array.isArray(rows))return;
+    const parts=[],seen=new Set(),sources=[{title:'Free Dictionary API',url:urls.dictionary+word}];
+    for(const row of rows.slice(0,4)){
+      if(typeof row.word!=='string'||row.word.toLowerCase()!==word||!Array.isArray(row.meanings))continue;
+      const license=safeLink(row.license?.url||'');
+      if(!/^https:\/\/creativecommons\.org\/(?:licenses\/by(?:-sa)?|publicdomain\/zero)\/[0-9.]+\/?$/i.test(license))continue;
+      const title='Dictionary contributors · '+(cleanSense(row.license?.name)||'License');
+      if(!sources.some(s=>s.url===license))sources.push({title,url:license});
+      if(row.sourceUrls?.some?.(s=>s==='https://en.wiktionary.org/wiki/'+word)&&!sources.some(s=>s.title==='Wiktionary'))
+        sources.push({title:'Wiktionary',url:'https://en.wiktionary.org/wiki/'+word});
+      for(const m of row.meanings.slice(0,6)){
+        if(!Array.isArray(m?.definitions)||!/^([a-z]{2,18} ?){1,2}$/i.test(m.partOfSpeech||''))continue;
+        const part=cleanSense(m.partOfSpeech);
+        if(!part)continue;
+        for(const d of m.definitions.slice(0,4)){
+          const meaning=cleanSense(d?.definition),example=cleanSense(d?.example);
+          if(!meaning||seen.has(meaning)||parts.length>=4)continue;
+          seen.add(meaning);
+          parts.push({title:part,body:meaning+(example?'\nExample — '+example:'')});
+          break;
+        }
+      }
+    }
+    if(!parts.length)return;
+    const first=parts.shift();
+    return {mode:'English dictionary',text:word+' ('+first.title+') — '+first.body,parts,sources};
+  }
+  async function referenceAnswer(ref,signal){
+    const {kind,subject}=ref;
+    if(kind==='word'){
+      const result=await definition(subject,signal).catch(()=>null);
+      if(signal.aborted)throw Error('Cancelled');
+      if(result)return result;
+    }
+    const entries=await encyclopedia(subject,signal).catch(()=>[]);
+    if(signal.aborted)throw Error('Cancelled');
+    const match=entries.find(e=>e.score>=.85&&relevance(subject,e.title)>=.8&&
+      (kind==='wiki'||e.title.toLowerCase()===subject.toLowerCase()));
+    if(match)return {mode:'Web · Wikipedia',...outline(match,subject,false),
+      sources:[match,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
+      notice:(kind==='word'?'No dictionary entry was verified. Here is related encyclopedia text from ':'Selected text from ')+match.title+'.'};
+    return {mode:'No verified entry',text:kind==='word'?'I couldn’t verify a definition for “'+subject+'”. Check the spelling or use the word in a sentence.':'I couldn’t verify a Wikipedia article for “'+subject+'”. Try a fuller title or add its field.'};
+  }
   function fact(raw,prior){
     const facts=window.CoreFacts;
     if(!facts||facts.blocked(raw)||!publicText(raw))return;
@@ -251,6 +322,8 @@
   const answerFact=(f,signal,online)=>window.CoreFacts.answer(f,get,signal,online);
   async function search(raw,signal){
     if(!publicText(raw))return {mode:'Kept local',text:'Use a short public search without personal information.'};
+    const ref=reference(raw);
+    if(ref)return referenceAnswer(ref,signal);
     const relationship=fact(raw);
     if(relationship)return answerFact(relationship,signal,true);
     const identity=window.CoreFacts?.projectAnswer(raw);
@@ -301,5 +374,5 @@
     if(refs.length&&relevant&&!nameRequest)return {mode:'Web · related results',text:'I found pages about “'+query+'”, but could not verify the requested answer. '+(programming?'Which language, input and expected result should the code use?':'Which part of this topic should I focus on?'),sources:refs};
     return {mode:'Web · no verified result',text:'I couldn’t retrieve a verified answer about “'+query+'”. Can you add a detail such as the field, full name or location?'};
   }
-  window.CoreLookup=Object.freeze({search,fact,answerFact,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
+  window.CoreLookup=Object.freeze({search,reference,fact,answerFact,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
 })();

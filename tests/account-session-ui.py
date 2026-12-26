@@ -169,7 +169,7 @@ try:
                 print('PASS explicit account switch and shared-device unchecked keep-sign-in',flush=True)
                 page.get_by_role('button',name='Use as guest',exact=True).click()
                 health=page.evaluate('async()=>await window.BrowserLM.start()')
-                assert health['chat_parameters']==2552832,health
+                assert health['chat_parameters']==3633280,health
                 print('PASS unchanged actual normal CORE-LM parameter count',flush=True)
             finally:ctx.close()
         browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])

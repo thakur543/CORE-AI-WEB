@@ -44,13 +44,13 @@
       }
       if(/^(?:(?:what|which) (?:model|version|checkpoint) (?:are you (?:using|running)|is (?:active|running))|(?:how many )?parameters (?:are|do) you (?:using|have)|how many parameters (?:does core ai have|do you have))$/i.test(q)){
         forget();
-        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.2 runs on this device. One shared model with 2,270,272 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
+        return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.17.0 runs on this device. One shared model with 3,633,280 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to see the selected engine, checkpoint and training status.')};
       }
       if(/^(?:(?:do|can) (?:you|u) (?:use|know|speak|understand)|what|which) (?:all |different |other )?languages?\b|^how many languages\b/i.test(q)){
         forget();return {reply:note('CORE AI · language','Use Voice beside Send to select a language for dictation or spoken replies. Short local phrases work in several languages. On supported devices you can prepare optional browser translation packs. Vocabulary, translation and voice support vary by language.')};
       }
       if(/^(?:what|which) (?:model|language model)(?: do you use| is this| are you| do u use)$/.test(q)){
-        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.16.2 runs on this device. One shared model with 2,270,272 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to check the selected engine.')};
+        forget();return {reply:note('CORE AI · runtime',usingBrowserEngine()?'CORE-LM 0.17.0 runs on this device. One shared model with 3,633,280 parameters handles answers, programming and technical explanations. It also recognizes topics and selects local tools.':'Open Runtime settings to check the selected engine.')};
       }
       const follow=cityPrompt;
       cityPrompt=null;
@@ -75,6 +75,12 @@
       // Corrections must not turn a private prompt into a public search.
       const input=original||raw;
       const subject=prior?.domain==='fact'?prior:undefined;
+      const ref=lookup.reference(input);
+      if(ref){
+        if(enabled)return {kind:'search',query:input};
+        if(ref.kind==='wiki'||/dictionary|desissinory/i.test(input))return {reply:live.paused()};
+        return null;
+      }
       const f=lookup.fact(input,subject);
       if(f&&(f.role!=='capital'||explicit||f.follow)){
         return {kind:'fact',fact:f};

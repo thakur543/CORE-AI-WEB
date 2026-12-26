@@ -1,7 +1,7 @@
 // A supervised topic objective in the shipped answers pack. Explanations are reviewed text.
 'use strict';
 const CoreStudy=(()=>{
-  const tokens=s=>s.normalize('NFKC').toLowerCase().match(/[a-z0-9+#\u0900-\u097f\u00c0-\u00ff]+/gu)||[];
+  const tokens=s=>s.normalize('NFKC').toLowerCase().match(/[a-z0-9+#\u0900-\u0d7f\u0620-\u065f\u066e-\u06d3\u00c0-\u00ff]+/gu)||[];
   const plain=q=>tokens(q).join(' ');
   const basic='please what which where when why explain about describe define example examples simple words briefly compare difference between science history geography spelling answer meaning chemistry calculation calculate solve percentage percentages ratio average statistics algebra calculus probability equation derivative integral quadratics matrix triangle capital country language convert temperature minutes meters metres kilometers kilometers hours seconds dollars interest price discount calculate total products photos prices manually product store phone phones mobile smartphones shopping online selling generate website websites create design building build ecommerce business portfolio function code coding python javascript typescript program programming java rust shell script sort return numbers number array list strings string reverse factorial palindrome prime minimum maximum fibonacci database computer software engineering internet information technology intelligence artificial learning machine neural network chatbot programming algorithm recursion javascript function steps salesforce query explain grammar summarize summary translate document documents sentence sentences image picture photograph street city camera smartphone illustration drawing write formal email report meeting correct following errors remember schema training model transformer architecture instructions output details write generate find explain graph function variables bitcoin json data table customer order columns format probability simple sample interest basics work example write output server binary conversion indian language atomic symbol element computer science security safety difference details explain price products prices add editing remove python write include contact search galaxy scene space color colour background green blue silver yellow purple street landscape dark light change products cart payment catalog catalogue tools photo prices calculator division fractions fraction mathematics mathematician calculate square root natural learn code weather information capital answer example discount web developer stack overflow'.split(' ');
   const known=new Set(('them these those this then than they work more less tell able find new also someone took knows hand sale want made info need much help last real very show even name true false next make page word line face time long sign state means can must should usually have form group give after into first things order form cost tree same join long main gave from work user years again gold area card side want wrap math come most list like nine size once used core sort item some loss choices share where take want save based mind hope high point role ages check stay sent load cold world hear bank plan task model graph need field city version split during case read site line free date send code like main live close call care draw good text near range change current data test copy gmail calendar enter money fine entire product starts food book back phone large local order sale play video load what lead cost print array show scale human string quantity times travel error trip stock answer title click selected course sort coding site below').split(' '));
@@ -113,7 +113,7 @@ const CoreStudy=(()=>{
   }
   function predict(q,qa){
     if(!qa?.course)return;
-    const ws=tokens(q).slice(0,100),features=new Map(),h=new Float64Array(64);
+    const width=qa.course.width??64,ws=tokens(q).slice(0,100),features=new Map(),h=new Float64Array(width);
     function add(key,val){
       let k=2166136261;
       for(const c of key)k=Math.imul(k^c.codePointAt(0),16777619);
@@ -129,11 +129,11 @@ const CoreStudy=(()=>{
       mass+=.25;for(let i=0;i<64;i++)h[i]+=.5*qa.p.prompt[k*64+i];
     }
     for(const [k,v] of features){
-      mass+=v*v;for(let i=0;i<64;i++)h[i]+=v*qa.p.subword[k*64+i];
+      mass+=v*v;for(let i=0;i<width;i++)h[i]+=v*qa.p.subword[k*width+i];
     }
     if(!mass)return;
     const n=qa.course.topics.length,logits=new Float64Array(n);
-    for(let i=0;i<64;i++){
+    for(let i=0;i<width;i++){
       const x=Math.tanh(h[i]/Math.sqrt(mass));
       for(let j=0;j<n;j++)logits[j]+=x*qa.p.study[i*n+j];
     }
@@ -148,6 +148,28 @@ const CoreStudy=(()=>{
     if(!p)return;
     const words=tokens(q).filter(t=>!ignore.has(t));
     if(!words.length)return;
+    // Accept the whole lesson title with one misspelling if the model agrees.
+    // Preserve word order, real-word neighbours, numbers, quoted identifiers
+    // and restrictions. Generic teaching language is optional on both sides.
+    if(p.prob>.84&&q.length<180&&
+       !/[\x60'"@_/:0-9]|\b(?:named|called|brand|my|our|never|no|not|except|file|name|program|write|format|run|price|latest|today|who|where|when)\b/i.test(q)&&
+       !/\bwithout (?!jargon|technical terms)/i.test(q)){
+      const filler=/^(?:could|should|would|us|please|brief|newcomer|illustration|approach|jargon|without|school|beginning|discuss|explanation|explain|walk|guide|group|understanding|basics|clarify|paragraph|actually|means|intro|talk|beginner|describe|background|class|introduction|lesson|unpack|example|purpose|everyday|plain|basic|detail|simply|overview)$/;
+      const meaningful=w=>!ignore.has(w)&&!filler.test(w);
+      const entry=words.filter(meaningful);
+      if(entry.length&&entry.length<=8&&aliases[p.id].some(a=>{
+        const label=a.split(' ').filter(meaningful);
+        if(entry.length!==label.length)return false;
+        let changes=0;
+        for(let i=0;i<label.length;i++){
+          const x=entry[i],y=label[i];
+          if(x===y)continue;
+          if(++changes>1||x.length<3||y.length<4||known.has(x)||freq.has(x)||
+             !/^[a-z]+$/.test(x+y)||Math.abs(x.length-y.length)>1||distance(x,y)!==1)return false;
+        }
+        return changes===1;
+      }))return qa.course.topics[p.id];
+    }
     // Let the classifier propose a spelling even with a damaged first letter.
     // Require support for the entire label, including qualifiers.
     if(p.prob>.6&&!/[0-9]|[\x60'"@]|\b(?:named|called|brand|my|without|never|not|file|name|code|format)\b/i.test(q)){
@@ -167,7 +189,7 @@ const CoreStudy=(()=>{
       for(const name of names){
         const keys=name.split(' ');
         if(s.includes(' '+name+' ')||name.length>=5&&!name.endsWith('s')&&s.includes(' '+name+'s ')){
-          hits.push([id,name,keys.length]);break;
+          hits.push([id,name,keys.length]);
         }
       }
     }

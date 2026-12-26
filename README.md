@@ -1,4 +1,4 @@
-# CORE AI Web 0.16.2 · Action planner preview
+# CORE AI Web 0.17.0 · Action planner preview
 
 **Thakur Rajveer founded CORE AI.**
 
@@ -6,7 +6,11 @@
 
 ## One shared CORE-LM
 
-The hosted action-planner preview and its matching opt-in local preview package use `core-lm.json` (4,034,253 bytes). A browser worker verifies the file and loads **one CORE-LM checkpoint with 2,552,832 learned parameters**, including the prompt, intent, study and action objectives. Runtime settings shows digest prefix `9f8c495ef757`. All original 0.16.2 weights are preserved. The older private local launcher remains on its previously approved 0.16.2 checkpoint until it is separately synchronized. Installation and training are unnecessary for a hosted visit.
+The web release and local launcher use the same `core-lm.json` (5,496,779 bytes, SHA-256 prefix `2751db1ee3a0`). The worker checks the digest and loads **3,633,280 learned parameters**. The study layers increased from 64 to 128 features per row and now cover 431 subjects. The shared decoder, existing prompt table, intent weights and action weights match the action preview released before this training run. Available controls vary between the hosted site and local launcher.
+
+### Look up a word or topic
+
+Ask “What does resilient mean?” or “Dictionary: resilient” for an English definition. Try “Wikipedia: Andromeda Galaxy” for an attributed encyclopedia excerpt. With **Online sources** enabled, CORE AI sends the word to [Free Dictionary API](https://dictionaryapi.dev/) or the topic to [English Wikipedia](https://en.wikipedia.org/). If a definition is unavailable, it may try a matching Wikipedia title and label the result. An unsupported entry can remain unanswered. These are on-demand lookups. No chats, articles or dictionary entries are added to the training run.
 
 ### Try the action planner
 
@@ -16,7 +20,7 @@ Start a new chat, select **Action planner · preview** from the assistant mode m
 
 Ask “Who created CORE AI?” to see the project credit even offline. Try “Who founded Google?”, then “And its CEO?” or “What about Microsoft?” CORE AI shows the answer in chat and links to the supporting record. For public facts it looks for a matching subject and relationship. An unrelated award, biography or past appointment is insufficient evidence. When sources conflict, the app flags the uncertainty. A small set of leadership records last checked on 23 December 2026 provides a dated fallback.
 
-CORE-LM now covers 364 study subjects, up from 306. The expanded topic and spelling layers trained on 147,271 synthetic prompts. Try “Why do ships float?” or “What is optimistic concurrency control?” The comparison tool can follow several links and flag contradictions. Try “Kris is heavier than Joy and Joy is heavier than Amy. Is Amy lighter than Kris?”
+Training used 204,542 synthetic study prompts across 431 subjects. Practice questions include “What is causal inference?”, “What is an escalation rule?” and “Explain FlashAttention”. Classification is separate from composing a long answer. The app can still make mistakes.
 
 ### Things to try
 
@@ -29,10 +33,14 @@ This is an experimental small model. Its short completions are combined with che
 
 ### Choose where to keep your work
 
+**Keep me signed in on this device until I log out** is checked by default for supported account sign-ins. With a successfully remembered session, the browser can reopen your encrypted profile without a new passphrase prompt. There is no fixed idle timeout for that session. Turn it off on shared devices. Log out from the account menu before handing over the device. Clearing site data can remove the account and its local history. A private tab, denied storage, or unsupported browser may prevent persistence.
+
+A tab-only account locks after 15 minutes without qualifying activity and on page exit or reload. Its saved encrypted records remain on that device. A guest workspace is temporary. Folder access is separate and needs an explicit selection on supported browsers. Browser storage permission does not grant general file access.
+
 1. Choose **Use as guest** to keep chats, memory, custom agents, plugins and server definitions in this page’s memory. Closing or reloading the tab, switching to a private account, ending the session or a 15-minute idle lock clears that guest workspace. On a shared device, end your guest session before handing it to anyone. Any person using an already-open session can read the screen.
 2. Choose **Create a local account** for private storage. Select email or phone, use a unique passphrase of at least 12 characters and select **Allow device storage**. Local email addresses and international phone numbers are usernames. The passphrase protects the data and cannot be reset. This does not verify ownership of an address or phone.
 3. Return to the same site in the same browser profile on the same device. Choose **Sign in** with the same method and credentials. You must allow storage before CORE AI opens your records. Your browser may grant or decline persistent status silently. For another device, take an encrypted backup in **More → Knowledge & Memory**, then select **Restore backup** on the destination. The local launcher and GitHub Pages use different storage.
-4. Already have a named profile? Select **Use profile name** to unlock it. Restore older encrypted backups in **Knowledge & Memory → Restore profile**. Select **Log out** in the sidebar or **Runtime settings**. In guest mode choose **End guest** and confirm to discard the tab’s temporary work. Save edits before locking because project handles and unsaved editor text are cleared.
+4. Already have a named profile? Select **Use profile name** to unlock it. Restore older encrypted backups in **Knowledge & Memory → Restore profile**. Open the account menu and select **Log out**. In guest mode choose **End guest** and confirm to discard the tab’s temporary work. Save edits before locking because project handles and unsaved editor text are cleared.
 
 ### Study and calculation tools
 
@@ -152,7 +160,7 @@ The browser stores facts by label. It matches approved questions exactly and ran
 
 ### Privacy and backups
 
-Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Profile contents are encrypted in IndexedDB. Names are looked up by hash and can be guessed. The browser holds the key while unlocked. There is no passphrase reset. Lock after use. An idle profile locks after 15 minutes. Locking clears the visible chat and unsent drafts. Signing out closes project handles and clears unsaved editor text. Save first. Agents, plugins and MCP server definitions now use the same encrypted profile. Unowned records in the old shared workspace database remain untouched and hidden. Some browser preferences, such as voice locale, are site-wide. Use separate OS and browser accounts on shared machines. Prefer the local launcher for personal work. Other pages and scripts on the same origin are part of your trust boundary.
+Private profiles use a per-profile salt, PBKDF2-SHA256 with 600,000 iterations and AES-256-GCM. Profile contents are encrypted in IndexedDB. Names are looked up by hash and can be guessed. Remembered sessions store a non-exportable CryptoKey and encrypted session metadata in the browser. There is no passphrase reset. Lock after use. The 15-minute idle lock applies to temporary sessions only. Locking clears the visible chat and unsent drafts. Signing out closes project handles and clears unsaved editor text. Save first. Agents, plugins and MCP server definitions now use the same encrypted profile. Unowned records in the old shared workspace database remain untouched and hidden. Some browser preferences, such as voice locale, are site-wide. Use separate OS and browser accounts on shared machines. Prefer the local launcher for personal work. Other pages and scripts on the same origin are part of your trust boundary.
 
 Use **Back up** before clearing storage or changing devices. Browser data can be evicted. **Restore backup** needs the original identifier, passphrase, backup under 64 MiB and a browser with no profile of that name. The local and hosted addresses have separate data. Expired entries stop matching and are pruned on the next profile write. Erasing a fact does not erase older messages, files, backups or disk remnants. The earlier unencrypted 0.9.6 chat database, if present, remains on disk. The profile interface excludes it from search and import. Secret and personal-text filters are limited heuristics. Check exported content yourself.
 

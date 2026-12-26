@@ -15,7 +15,7 @@
   function offlineHelp() {
     if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
-    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.16.2 in Runtime settings to use the checked chat models.';
+    if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.17.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
   }
   function resetConnection() {
@@ -307,7 +307,7 @@
       if(integrated() && (h.contract!=='core-workspace/1'||h.engine!=='CORE-LM'||h.version!=='0.9.5'||
          !h.checkpoint||!h.run_id||!h.coding?.run||(!isLocalWorkspace && !h.web_enabled))) {
         status(null);
-        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.16.2 launcher.';
+        $('#coreLmStatusLine').textContent='Unexpected runtime. Use the matching CORE AI 0.17.0 launcher.';
         if(show) toast($('#coreLmStatusLine').textContent);
         return null;
       }

@@ -36,7 +36,7 @@ async function test(){
   assert(req.url.startsWith(scope));assert.equal(req.credentials,'omit');
   assert(fs.existsSync(path.join('.',new URL(req.url).pathname.slice('/preview/'.length))), 'missing '+req.url);
  }
- assert(urls.includes(scope+'core-lm.json?v=9f8c495ef757'));
+ assert(urls.includes(scope+'core-lm.json?v=2751db1ee3a0'));
  assert(urls.includes(scope+'assets/core-live-mark.svg'));
  handlers.activate({waitUntil:v=>p=v});await p;
  assert.equal(claimed,1);assert.deepEqual(deleted,['core-ai-install:'+scope+':old']);
@@ -47,11 +47,11 @@ async function test(){
  fetchFail=true;
  assert.equal(await request(scope,'GET','navigate'),'cached');
  assert.equal(fallback.at(-1),scope+'index.html');
- assert.equal(await request(scope+'app.js?v=0.16.3-observation-preview'),'cached');
+ assert.equal(await request(scope+'app.js?v=0.17.0'),'cached');
  for(const url of [scope+'?code=auth',scope+'action/capabilities',scope+'core-lm.json?other',scope+'private/file','https://example.com/secret']){
   assert.equal(await request(url,'GET','navigate'),undefined);
  }
- assert.equal(await request(scope+'app.js?v=0.16.3-observation-preview','POST'),undefined);
+ assert.equal(await request(scope+'app.js?v=0.17.0','POST'),undefined);
  console.log('PASS: manifest, install entry, all pinned shell files, offline fallback, cache scope and privacy exclusions.');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
