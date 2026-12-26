@@ -184,7 +184,7 @@
     if(signal.aborted)throw Error('Cancelled');
     const p=data?.query?.pages?.find(v=>v.pageid===article.pageid&&v.title===article.title);
     const body=p&&wikiText(p.extract);
-    if(!body||body.length<=article.body.length||window.CoreFacts?.blocked(body))return article;
+    if(!body||body.length<=article.body.length||window.CoreFacts?.blocked(space(body)))return article;
     return {...article,body};
   }
   const bookTitleKey=s=>space(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
