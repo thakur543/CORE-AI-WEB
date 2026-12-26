@@ -47,11 +47,11 @@ async function test(){
  fetchFail=true;
  assert.equal(await request(scope,'GET','navigate'),'cached');
  assert.equal(fallback.at(-1),scope+'index.html');
- assert.equal(await request(scope+'app.js?v=0.17.0'),'cached');
+ assert.equal(await request(scope+'app.js?v=0.17.0-lookup1'),'cached');
  for(const url of [scope+'?code=auth',scope+'action/capabilities',scope+'core-lm.json?other',scope+'private/file','https://example.com/secret']){
   assert.equal(await request(url,'GET','navigate'),undefined);
  }
- assert.equal(await request(scope+'app.js?v=0.17.0','POST'),undefined);
+ assert.equal(await request(scope+'app.js?v=0.17.0-lookup1','POST'),undefined);
  console.log('PASS: manifest, install entry, all pinned shell files, offline fallback, cache scope and privacy exclusions.');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

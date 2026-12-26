@@ -412,7 +412,7 @@
       return ticket;
     }).then(id=>{if(id&&id.generation===generation)touch();return id;});
   }
-  function finish(ticket,answer,local=false,drawing=null,site=null){
+  function finish(ticket,answer,local=false,drawing=null,site=null,lookup=null){
     if(!ticket||ticket.generation!==current())return;
     return change(d=>{
       const i=d.turns.findIndex(t=>t.id===ticket.id);
@@ -423,6 +423,7 @@
       d.turns[i].local=!!local;
       if(drawing)d.turns[i].drawing=drawing;
       if(site)d.turns[i].site=structuredClone(site);
+      if(lookup)d.turns[i].lookup=structuredClone(lookup);
     });
   }
   function updateSite(ticket,plan){

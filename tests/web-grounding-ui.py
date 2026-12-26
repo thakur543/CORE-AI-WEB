@@ -1,0 +1,129 @@
+"""Automatic unseen/source-history regression using real chat entry point.
+Only the provider payloads are fixtures; the deployed CORE-LM worker and app are real.
+Run CORE_WEB_LIVE=1 to additionally use public live providers (network required)."""
+import functools, json, os, threading
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright, expect
+
+root=Path(__file__).resolve().parents[1]
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+    def do_GET(self):
+        path=urlparse(self.path).path.lstrip('/') or 'index.html'
+        if path in overrides:
+            content=overrides[path].encode()
+            self.send_response(200)
+            self.send_header('Content-Type','text/html' if path.endswith('.html') else 'text/css' if path.endswith('.css') else 'application/javascript')
+            self.send_header('Content-Length',str(len(content)))
+            self.end_headers(); self.wfile.write(content)
+        else: super().do_GET()
+overrides=globals().get('OVERRIDES',{})
+server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=root))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(server.server_port)+'/'
+lead='<p>A zorvian prism is a hypothetical test object used in an optical fixture. The fixture is designed to split a simulated beam into two paths.</p>'
+expanded=lead+''.join('<p>In the detailed fixture, part '+str(i)+' shows a different optical path using a simulated light source and a marked screen.</p>' for i in range(1,15))
+def create_profile(page):
+    page.get_by_role('button',name='Create a local account',exact=True).click()
+    page.locator('#accountKey').fill('lookup-fixture@example.com')
+    page.locator('#accountPass').fill('synthetic profile passphrase')
+    page.locator('#accountRepeat').fill('synthetic profile passphrase')
+    page.get_by_role('button',name='Continue',exact=True).click()
+    page.get_by_role('button',name='Allow device storage',exact=True).click()
+    expect(page.locator('#accountDialog')).not_to_be_visible(timeout=30000)
+def ask(page,q,first=False):
+    page.locator('#promptInput' if first else '#followupInput').fill(q)
+    page.locator('#sendButton' if first else '#followupSend').click()
+    answer=page.locator('.message.assistant').last
+    expect(answer).not_to_have_text('Checking local memory…',timeout=30000)
+    expect(page.locator('#followupSend')).to_be_enabled(timeout=35000)
+    return answer
+def direct(answer,token):
+    expect(answer).to_contain_text(token)
+    refs=answer.locator('details.live-reference')
+    expect(refs).to_have_count(1)
+    assert not refs.evaluate('(e)=>e.open')
+    assert answer.locator('a:visible').count()==0
+    refs.locator('summary').click();expect(refs.locator('a').first).to_be_visible()
+    refs.locator('summary').click()
+try:
+    with sync_playwright() as p:
+        browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
+        calls=[]
+        ctx=browser.new_context(service_workers='block')
+        page=ctx.new_page()
+        def fixtures(route):
+            parsed=urlparse(route.request.url)
+            if parsed.hostname=='127.0.0.1': return route.continue_()
+            params=parse_qs(parsed.query)
+            if parsed.hostname in {'en.wikipedia.org','openlibrary.org','api.mwmbl.org','www.wikidata.org','api.stackexchange.com','api.gdeltproject.org'}: calls.append((parsed.hostname,params))
+            def result(data):
+                route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps(data))
+            if parsed.hostname=='en.wikipedia.org':
+                if 'pageids' in params: return result({'query':{'pages':[{'pageid':350,'title':'Zorvian prism','extract':expanded}]}})
+                if 'zorvian' in str(params).lower(): return result({'query':{'pages':[{'pageid':350,'title':'Zorvian prism','index':1,'extract':lead}]}})
+                return result({'query':{'pages':[]}})
+            if parsed.hostname=='openlibrary.org':
+                return result({'docs':[{'key':'/works/OL59800W','title':'The Left Hand of Darkness','author_name':['Ursula K. Le Guin'],'first_publish_year':1969}]})
+            if parsed.hostname=='api.mwmbl.org':return result([])
+            if parsed.hostname=='www.wikidata.org':return result({'search':[]})
+            return route.abort()
+        ctx.route('**/*',fixtures)
+        page.goto(url);create_profile(page)
+        answer=ask(page,'What is a Zorvian prism?',True)
+        direct(answer,'hypothetical test object')
+        assert any(h=='en.wikipedia.org' for h,_ in calls),calls
+        answer=ask(page,'Explain Zorvian prism in detail')
+        direct(answer,'simulated beam')
+        assert any('pageids' in params for h,params in calls if h=='en.wikipedia.org'),calls
+        expect(answer.locator('.answer-part').first).to_be_visible()
+        answer=ask(page,'Who wrote The Left Hand of Darkness?')
+        direct(answer,'Ursula K. Le Guin')
+        assert any(h=='openlibrary.org' for h,_ in calls)
+        turns=page.evaluate('window.CoreProfile.view().turns')
+        webturn=[t for t in turns if 'Left Hand of Darkness' in t['user']][-1]
+        assert 'https://' not in webturn['assistant'],webturn
+        assert webturn['lookup']['sources'][0]['url']=='https://openlibrary.org/works/OL59800W'
+        assert not webturn['local']
+        # Reload/reopen through the Recents UI, without re-querying any engine.
+        page.reload()
+        expect(page.locator('#accountDialog')).not_to_be_visible(timeout=30000)
+        page.wait_for_function('CoreProfile.view().profile && CoreProfile.view().turns.length>=3')
+        before=len(calls)
+        expect(page.locator('#recentHistory .recent-chat').first).to_be_visible(timeout=30000)
+        page.locator('#recentHistory .recent-chat').first.click()
+        restored=page.locator('.message.assistant').last
+        direct(restored,'Ursula K. Le Guin')
+        assert len(calls)==before,(before,calls)
+        before=len(calls)
+        answer=ask(page,'25 + 37')
+        expect(answer).to_contain_text('62')
+        assert len(calls)==before
+        # Private current query and raw code must never reach any provider.
+        before=len(calls)
+        ask(page,'What is my confidential account number?')
+        assert len(calls)==before
+        before=len(calls)
+        page.evaluate("localStorage.setItem('coreai.webAuto.v1','off')")
+        page.reload()
+        expect(page.locator('#accountDialog')).not_to_be_visible(timeout=30000)
+        page.wait_for_function('CoreProfile.view().profile')
+        ask(page,'Explain Zorvian prism in detail',True)
+        assert len(calls)==before
+        ctx.close()
+        if os.environ.get('CORE_WEB_LIVE')=='1':
+            ctx=browser.new_context(service_workers='block')
+            page=ctx.new_page();page.goto(url)
+            page.get_by_role('button',name='Use as guest',exact=True).click()
+            answer=ask(page,'Who wrote The Left Hand of Darkness?',True)
+            direct(answer,'Ursula K. Le Guin')
+            answer=ask(page,'Explain quasars in detail')
+            direct(answer,'black hole')
+            print('Live Open Library + Wikipedia direct responses passed.')
+            ctx.close()
+        browser.close()
+        print('Automatic unseen, linked-attribution collapse/persistence, detailed expansion, private/offline boundaries and local arithmetic passed.')
+finally:
+    server.shutdown()

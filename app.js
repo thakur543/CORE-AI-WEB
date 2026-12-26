@@ -388,6 +388,8 @@
   }
   function toolsForReply(el,question,text,ticket,valid,options={}){
     if(!question||window.LessonEngine.secret.test(question)||window.CoreConnections?.command(question))return;
+    const attribution=Array.isArray(options.lookup?.sources)?options.lookup.sources.slice(0,12).filter(x=>x&&typeof x.title==='string'&&window.CoreLookup?.safeLink(x.url)):[];
+    if(attribution?.length)text+='\n\nSources and attribution:\n'+attribution.map(x=>x.title.slice(0,160)+' '+window.CoreLookup.safeLink(x.url)).join('\n');
     window.CoreMemoryUI.actions(el,{question,text,ticket,valid,canLearn:!options.special,
       retry:()=>{
         if(busy)return toast('Wait for this reply to finish.');
@@ -433,7 +435,7 @@
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
     let language=null,privateView=!!sentAttachments.length,corrected=false;
-    let ticket,transcript='',localFollowup=false,drawing=null,sitePlan=null,learned='';
+    let ticket,transcript='',localFollowup=false,drawing=null,sitePlan=null,lookupMeta=null,learned='';
     const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
     answer.setAttribute('dir','auto');
     try {
@@ -626,7 +628,7 @@
         if(!current())return true;
         const handled=await window.CoreOnline?.handle(requestText,{
           phase,original:message,study:language?.intent?.study,corrected,blocked:Boolean((language?.lang&&!language?.translated)||sentAttachments.length||$('#includeProjectContext')?.checked||remoteMode),
-          el:answer,toast,current,record:text=>{transcript=text;}
+          el:answer,toast,current,record:(text,meta)=>{transcript=text;lookupMeta=meta;}
         });
         if(!current())return true;
         if(!handled)return false;
@@ -678,6 +680,7 @@
         const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
         if(!current()||!inBrowser())return;
         if(['Needs more information','Clarification'].includes(result.mode)&&await tool('miss'))return;
+        if(result.mode?.startsWith('Related explanation')&&await tool('related'))return;
         displayBrowserReply(answer,result);
         userTurn.private=Boolean(context);
         history.push({role:'assistant',content:result.text,private:Boolean(context)});
@@ -783,10 +786,10 @@
     }
     finally {
       if(current()&&transcript&&!privateView&&!window.LessonEngine.secret.test(message+' '+transcript)&&!sentAttachments.length&&!$('#includeProjectContext')?.checked){
-        userTurn.turn={user:message,assistant:transcript,drawing,site:sitePlan};
+        userTurn.turn={user:message,assistant:transcript,drawing,site:sitePlan,lookup:lookupMeta};
       }
       if(ticket&&current()){
-        try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing,sitePlan);}catch{saveError();}
+        try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing,sitePlan,lookupMeta);}catch{saveError();}
       }
       busy = false;
       choice.disabled=remoteMode;
@@ -804,7 +807,7 @@
             const hint=document.createElement('small');hint.className='site-hint';hint.textContent=learned;answer.append(hint);
           }
           toolsForReply(answer,message,transcript,ticket,current,{attachment:sentAttachments.length,site:sitePlan,
-            special:privateView||!!sitePlan||!!drawing||answer.classList.contains('live-answer')||answer.classList.contains('media-reply')});
+            lookup:lookupMeta,special:privateView||!!sitePlan||!!drawing||answer.classList.contains('live-answer')||answer.classList.contains('media-reply')});
           if(!answer.classList.contains('site-reply')&&!answer.classList.contains('live-answer')&&!answer.classList.contains('media-reply'))$('#messages').scrollTop=$('#messages').scrollHeight;
         }
       }
@@ -1258,8 +1261,8 @@
             if(valid())window.CoreImages.open(past,item.drawing,valid,false,true);
           };
           past.append(document.createElement('br'),restore);
-        }else window.CoreMemoryUI.attach(past,item.user,item.assistant,null);
-        toolsForReply(past,item.user,item.assistant,{id:item.id,generation:member},live,{site:plan,special:!!(plan||item.drawing)});
+        }else if(!window.CoreOnline?.renderSaved(past,item.assistant,item.lookup,toast,live))window.CoreMemoryUI.attach(past,item.user,item.assistant,null);
+        toolsForReply(past,item.user,item.assistant,{id:item.id,generation:member},live,{site:plan,lookup:item.lookup,special:!!(plan||item.drawing||item.lookup)});
       }
       if(match){
         match.classList.add('found-turn');match.scrollIntoView?.({block:'start'});
