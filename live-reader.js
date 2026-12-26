@@ -56,13 +56,18 @@
     }
   }
   const remove=()=>caches.delete(storeName);
-  async function recognize(canvas,signal){
+  async function open(signal){
     const cache=await caches.open(storeName);
     const [runtime,core,language]=await Promise.all(pack.map(async s=>checked(await cache.match(s.url),s)));
     signal.throwIfAborted();
     const src=URL.createObjectURL(new Blob([core,'\n;self.fetch=()=>Promise.reject(Error("Network disabled"));self.importScripts=()=>{throw Error("External loads disabled")};\n',runtime],{type:'text/javascript'}));
     let worker,timer;
-    const abort=()=>worker?.terminate();
+    let closed=false;
+    function close(){
+      closed=true; worker?.terminate();clearTimeout(timer);URL.revokeObjectURL(src);
+      signal.removeEventListener('abort',close);
+    }
+    signal.addEventListener('abort',close,{once:true});
     try{
       worker=new Worker(src);
       let serial=0;
@@ -88,12 +93,22 @@
       await call('loadLanguage',{langs:[{code:'eng',data:language}],options:{lstmOnly:true,cacheMethod:'none'}});
       await call('initialize',{langs:'eng',oem:1,config:{}});
       await call('setParameters',{params:{tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'}});
+      // A watch session serializes frames through this worker. Closing it also
+      // drops the in-memory language state and recognition buffers.
+      async function recognize(canvas){
+      if(closed)throw Error('Reader closed');
       const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!image)throw Error('No image');
       const data=await call('recognize',{image:new Uint8Array(await image.arrayBuffer()),options:{},output:{blocks:true,text:true}});
       return (data.blocks||[]).flatMap(b=>b.paragraphs||[]).flatMap(p=>p.lines||[])
         .filter(l=>l.bbox&&l.text?.trim()).slice(0,65).map(l=>({text:l.text.trim().slice(0,320),confidence:l.confidence,box:l.bbox}));
-    }finally{abort();clearTimeout(timer);URL.revokeObjectURL(src);}
+      }
+      return {recognize,close};
+    }catch(error){close();throw error;}
   }
-  window.CoreReader=Object.freeze({ready,install,remove,recognize,supported});
+  async function recognize(canvas,signal){
+    const worker=await open(signal);
+    try{return await worker.recognize(canvas);}finally{worker.close();}
+  }
+  window.CoreReader=Object.freeze({ready,install,remove,recognize,supported,open});
 })();

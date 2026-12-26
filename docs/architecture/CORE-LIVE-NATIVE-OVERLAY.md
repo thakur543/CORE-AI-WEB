@@ -55,7 +55,7 @@ and default accessible input desktop immediately before and after every
 single frame. No attempts to bypass protected content, UAC/lock screens or
 exclusive software. No continuous screenshot recording; frames and tasks
 exist only in RAM and the authenticated local Qwen child, never in chat files
-or external services. Existing CORE-LM and hosted UI are unchanged.
+or external services. The Windows adapter does not replace CORE-LM or connect to the hosted UI.
 
 ## Verification gate
 

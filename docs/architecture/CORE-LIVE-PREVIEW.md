@@ -25,8 +25,7 @@ to disable native actions.
 
 ## Current functionality
 - Share a chosen window/screen using the browser's explicit capture picker.
-  Live video stays in the tab; optional Qwen analyzes one still only after
-  a final spoken task or typed Send, only within the explicitly started session. No cloud upload or recording. Stop releases capture tracks; closing the tab stops them.
+  Video stays in the tab. By default Qwen receives a still after a final voice task or Send. Follow mode also analyzes changed frames during an explicit session. No cloud upload or recording. Stop releases capture tracks; closing the tab stops them.
 - Click **Start Live**: the browser asks which screen/window to share; declining permits voice/text-only use. Local speech starts only if the browser confirms on-device recognition. Final-only speech is routed once, without a Submit button; interim/repeated results never execute. After a task it listens again when safe, or tap Listen to retry if the browser ends recognition.
 - Review the proposal and click confirm. Native Windows confirmation defaults
   to No. Calculator and Notepad launch via fixed executables resolved from

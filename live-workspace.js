@@ -17,6 +17,7 @@
   function paint(){
     if(!source)return;
     ctx.drawImage(source,0,0,canvas.width,canvas.height);
+    window.CoreLiveSight?.draw(ctx);
     const a=highlight||area;
     if(!a)return;
     ctx.save();
@@ -36,7 +37,7 @@
     task.dispatchEvent(new Event('input'));
   }
   function clearImage(){
-    epoch++;reading?.abort();reading=null;anchor=area=source=null;
+    window.CoreLiveSight?.still(false);epoch++;reading?.abort();reading=null;anchor=area=source=null;
     canvas.width=canvas.height=0;box.hidden=true;el('liveStage').hidden=false;
     clearLines();state.textContent='';
     if(attached)attach('');
@@ -52,7 +53,7 @@
     const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
     const scale=Math.min(1,2048/Math.max(w,h));
     canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-    el('liveStage').hidden=true;box.hidden=false;paint();busy(false);
+    el('liveStage').hidden=true;box.hidden=false;window.CoreLiveSight?.still(true);paint();busy(false);
     state.textContent='Drag to crop or read the whole image. Review the result before using it.';
     void buttons();
     requestAnimationFrame(()=>{if(source)canvas.scrollIntoView({block:'nearest'});});
@@ -110,7 +111,8 @@
         clearLines();paint();state.textContent='Reading locally…';
         const {x,y,w,h}=area||{x:0,y:0,w:canvas.width,h:canvas.height};
         crop.width=w;crop.height=h;
-        const c=crop.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,w,h);c.drawImage(canvas,x,y,w,h,0,0,w,h);
+        const c=crop.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,w,h);const sx=(source.naturalWidth||source.width)/canvas.width,sy=(source.naturalHeight||source.height)/canvas.height;
+        c.drawImage(source,x*sx,y*sy,w*sx,h*sy,0,0,w,h);
         const result=await reader.recognize(crop,signal);
         signal.throwIfAborted();
         lines=result;
@@ -143,6 +145,10 @@
   async function answer(question){
     const prev=turns.at(-1);
     const q=question.toLowerCase().replace(/[.!?]+$/,'').trim();
+    if(/^(?:what (?:did i|have i) (?:asked|ask)(?: you)?(?: before)?|recap(?: this session)?|summari[sz]e this session|session history|पिछले सवाल|मेरा पिछला सवाल)$/.test(q)){
+      const recent=turns.filter(t=>!t.short).slice(-8);
+      return {text:recent.length?recent.map(({q},i)=>(i+1)+'. '+mask(q.slice(0,110))).join('\n'):'You have no earlier questions in this Live session.',recap:true};
+    }
     if(prev&&/^(repeat( that)?|say that again|फिर से|మళ్ళీ)$/.test(q))return prev.answer;
     const ref=q.match(/^(?:(?:what about|explain|show|fix) )?(?:the )?(?:line |error )?(\d{1,2}|first|second|third|next|previous)(?: one| line| error)?$/);
     if(ref&&lines.length){
@@ -182,10 +188,10 @@
     return answer;
   }
   function record(q,answer){
-    if(!answer?.text)return;
+    if(!answer?.text||answer.recap)return;
     const short=/^(?:repeat|say that|next|why|explain in more|more detail|what(?:'s| is) next|aur batao|और बताओ|వివరించు)/i.test(q);
     if(!/^(?:repeat|say that)/i.test(q))turns.push({q,answer,short});
-    if(turns.length>6)turns.shift();
+    if(turns.length>16)turns.shift();
     follow.hidden=false;
   }
   function cancelLookup(){
@@ -279,5 +285,9 @@
   window.visualViewport?.addEventListener('resize',positionPanel);
   panel.addEventListener('close',dock);
 
-  window.CoreLiveDesk=Object.freeze({clear,clearImage,showImage,answer,record,loadPreferences});
+  window.CoreLiveDesk=Object.freeze({clear,clearImage,showImage,answer,record,loadPreferences,paint,mask,
+    forget(){turns.length=0;attach('');},
+    recognized(){return lines.map(({text,confidence})=>({text:mask(text),confidence}));},
+    mark(i){if(lines[i])choose(i);},
+    async readStill(){if(!reading&&source&&!lines.length&&!read.hidden)await process('read');}});
 })();
