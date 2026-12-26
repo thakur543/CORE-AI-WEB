@@ -22,7 +22,13 @@ public final class MainActivity extends Activity {
     private TextView status,target;
     private EditText task;
     private Button begin, review, approve, reject, stop, speak, closeWindow, allowScreen, viewFrame;
-    private ImageView screenFrame;
+    private FrameMarks screenFrame;
+    private TextView hearing;
+    private Button undoMark;
+    private void hideFrame(){
+        screenFrame.clear();screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);
+        undoMark.setVisibility(View.GONE);
+    }
     private String screenRequestId;
     private Intent pendingProjection;
     private int lastFrameRevision;
@@ -40,9 +46,14 @@ public final class MainActivity extends Activity {
         TextView title=new TextView(this);title.setText("CORE Live — Android app launcher");title.setTextSize(23);
         TextView info=new TextView(this);info.setText("Start a visible 5-minute local session. Notification permission is required. Close this window or switch apps and the session stays available via its notification; Stop ends it. Launch review/approval always stays in this visible window. No network or general app automation. Optional Android screen permission captures one explicitly requested local frame; no model analysis.");
         begin=button("Start 5-minute session",()->startSession()); 
-        task=new EditText(this);task.setSingleLine(true);task.setHint("Open installed app name");task.setContentDescription("CORE Live launch task");task.setFilters(new InputFilter[]{new InputFilter.LengthFilter(180)});
+        task=new EditText(this);task.setSaveEnabled(false);task.setSingleLine(true);task.setHint("Open installed app name");task.setContentDescription("CORE Live launch task");task.setFilters(new InputFilter[]{new InputFilter.LengthFilter(180)});
         task.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int d){}public void onTextChanged(CharSequence s,int a,int b,int c){clearProposal();if(active)status.setText("Task changed. Review the app before approval.");}public void afterTextChanged(Editable e){}});
-        speak=button("Speak task locally",()->requestSpeech());
+        hearing=new TextView(this);hearing.setVisibility(View.GONE);hearing.setSaveEnabled(false);
+        speak=button("Speak task locally",()->{
+            SessionService svc=service();
+            if(svc!=null&&svc.listening()){svc.cancelTurn();clearProposal();syncService();}
+            else requestSpeech();
+        });
         review=button("Review installed app",()->reviewTask());
         choices=new LinearLayout(this);choices.setOrientation(LinearLayout.VERTICAL);
         target=new TextView(this);target.setTextIsSelectable(true);
@@ -52,9 +63,10 @@ public final class MainActivity extends Activity {
         closeWindow=button("Close window (keep session)",()->{clearProposal();finish();});
         allowScreen=button("Allow one screen frame",()->requestScreen());
         viewFrame=button("View last local frame",()->showFrame());
-        screenFrame=new ImageView(this);screenFrame.setAdjustViewBounds(true);screenFrame.setContentDescription("Local captured screen frame");screenFrame.setVisibility(View.GONE);
+        undoMark=button("Undo last mark",()->screenFrame.undo());undoMark.setVisibility(View.GONE);
+        screenFrame=new FrameMarks(this);screenFrame.setAdjustViewBounds(true);screenFrame.setContentDescription("Local captured screen frame");screenFrame.setVisibility(View.GONE);
         status=new TextView(this);
-        for(View v:new View[]{title,info,begin,task,speak,review,status,choices,target,approve,reject,allowScreen,viewFrame,screenFrame,stop,closeWindow})box.addView(v);
+        for(View v:new View[]{title,info,begin,task,speak,hearing,review,status,choices,target,approve,reject,allowScreen,viewFrame,undoMark,screenFrame,stop,closeWindow})box.addView(v);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         renderInactive(SessionService.lastEndReason);
     }
@@ -86,9 +98,15 @@ public final class MainActivity extends Activity {
             active=true;serviceId=svc.id();generation++;serviceRevision=-1;transcriptRevision=0;
             clearProposal();lastFrameRevision=svc.frameRevision();deadline=svc.until();task.setEnabled(true);review.setEnabled(true);stop.setEnabled(true);begin.setEnabled(false);closeWindow.setEnabled(true);
         }
-        speak.setEnabled(SessionService.localSpeech(this)&&!svc.listening());
+        if(svc.listening())clearProposal();
+        speak.setText(svc.listening()?"Stop listening":"Speak task locally");
+        speak.setEnabled(svc.listening()||SessionService.localSpeech(this));
+        review.setEnabled(!svc.listening());
+        String partial=svc.preview();
+        hearing.setText(partial==null?"":"Hearing · "+partial);
+        hearing.setVisibility(partial==null?View.GONE:View.VISIBLE);
         allowScreen.setEnabled(Build.VERSION.SDK_INT>=34&&!svc.screenArmed());viewFrame.setEnabled(svc.lastFrame()!=null);
-        if(lastFrameRevision!=svc.frameRevision()){lastFrameRevision=svc.frameRevision();screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);}
+        if(lastFrameRevision!=svc.frameRevision()){lastFrameRevision=svc.frameRevision();hideFrame();}
         int next=svc.transcriptRevision();
         if(next!=transcriptRevision){
             String text=svc.takeTranscript(transcriptRevision);transcriptRevision=next;
@@ -101,7 +119,8 @@ public final class MainActivity extends Activity {
     }
     private void renderInactive(String message){
         active=false;serviceId=null;generation++;clearProposal();
-        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);closeWindow.setEnabled(false);allowScreen.setEnabled(false);viewFrame.setEnabled(false);screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);pendingProjection=null;screenRequestId=null;begin.setEnabled(true);status.setText(message);}
+        hearing.setText("");hearing.setVisibility(View.GONE);speak.setText("Speak task locally");
+        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);closeWindow.setEnabled(false);allowScreen.setEnabled(false);viewFrame.setEnabled(false);hideFrame();pendingProjection=null;screenRequestId=null;begin.setEnabled(true);status.setText(message);}
     }
     private void endSession(String message){
         SessionService svc=SessionService.instance;if(svc!=null)svc.end(message);
@@ -177,8 +196,8 @@ public final class MainActivity extends Activity {
         if(!sessionValid())return;
         SessionService svc=service();Bitmap frame=svc==null?null:svc.lastFrame();
         if(frame==null)return;
-        screenFrame.setImageBitmap(frame);screenFrame.setVisibility(View.VISIBLE);
-        status.setText("Local captured still frame. No model analysis or action.");
+        screenFrame.clear();undoMark.setVisibility(View.VISIBLE);screenFrame.setImageBitmap(frame);screenFrame.setVisibility(View.VISIBLE);
+        status.setText("Tap to circle a point. Drag to draw on this still. Marks clear when you leave.");
     }
     private void requestSpeech(){
         if(!sessionValid())return;
@@ -212,7 +231,7 @@ public final class MainActivity extends Activity {
         syncService();handler.removeCallbacks(poll);handler.post(poll);
     }
     @Override protected void onPause(){
-        resumed=false;generation++;screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);if(pending!=null)status.setText("Proposal cleared when window left foreground. Review again.");clearProposal();handler.removeCallbacks(poll);super.onPause();
+        hearing.setText("");hearing.setVisibility(View.GONE);resumed=false;generation++;hideFrame();if(pending!=null)status.setText("Proposal cleared when window left foreground. Review again.");clearProposal();handler.removeCallbacks(poll);super.onPause();
     }
     @Override protected void onStop(){super.onStop();handler.removeCallbacks(poll);}
     @Override protected void onDestroy(){handler.removeCallbacksAndMessages(null);super.onDestroy();}

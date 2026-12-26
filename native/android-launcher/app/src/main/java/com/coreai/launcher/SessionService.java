@@ -27,6 +27,13 @@ public final class SessionService extends Service {
     private String token,transcript,message;
     private int revision,transcriptRevision;
     private SpeechRecognizer recognizer;
+    // Never use notification text, a launch proposal or saved state for partial speech.
+    private String previewText;
+    String preview(){return speaking?previewText:null;}
+    void cancelTurn(){
+        if(!active||!speaking)return;
+        stopSpeech();publish("Listening stopped. No new task.");
+    }
     private OneFrameProjection projection;
     private Bitmap latestFrame;
     private boolean capturePending;
@@ -151,7 +158,12 @@ public final class SessionService extends Service {
                 private boolean current(){return active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline);}
                 public void onReadyForSpeech(Bundle b){if(current())publish("Listening on-device. Speak one app name task.");}
                 public void onBeginningOfSpeech(){}public void onRmsChanged(float f){}public void onBufferReceived(byte[] b){}
-                public void onEndOfSpeech(){}public void onPartialResults(Bundle b){}public void onEvent(int t,Bundle b){}
+                public void onEndOfSpeech(){}public void onPartialResults(Bundle b){
+                    if(!current()||b==null)return;
+                    ArrayList<String> values=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    String first=values==null||values.isEmpty()?null:values.get(0);
+                    previewText=speechTurn.preview(epoch,first,SystemClock.elapsedRealtime(),deadline);
+                }public void onEvent(int t,Bundle b){}
                 public void onError(int e){if(current()){
                     stopSpeech();
                     if(valid())publish("Local recognition unavailable or failed. Type your task.");
@@ -162,13 +174,15 @@ public final class SessionService extends Service {
                     stopSpeech();
                     if(!valid())return;
                     if(text==null){publish("No final local task. Type your task.");return;}
+                    if(CommandParser.stop(text)){end("Voice stopped the session. No app opened.");return;}
                     transcript=text;transcriptRevision++;publish("Transcript ready. Review the exact installed app; no action taken.");
                 }}
             });
             Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
-                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false);
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,java.util.Locale.getDefault().toLanguageTag())
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
             recognizer.startListening(i);publish("Starting on-device microphone…");
             handler.postDelayed(()->{if(active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline)){stopSpeech();publish("Listening timed out. Type your task.");}},SPEECH_MS);
         }catch(RuntimeException e){stopSpeech();publish("On-device speech unavailable. Type your task.");}
@@ -217,7 +231,7 @@ public final class SessionService extends Service {
         if(p!=null)p.stop();
     }
     private void stopSpeech(){
-        speaking=false;speechTurn.cancel();
+        speaking=false;previewText=null;speechTurn.cancel();
         if(recognizer!=null){try{recognizer.cancel();recognizer.destroy();}catch(RuntimeException ignored){}recognizer=null;}
     }
     void end(String reason){

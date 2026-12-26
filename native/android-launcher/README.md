@@ -12,6 +12,12 @@ This is **not** a verified resolution of the real-device Play Protect block, not
 - Android 14+ screen capture only via an explicit fresh OS MediaProjection consent and a separate notification Capture one frame action. Choose the OS share target, close shade after requesting. One local still bitmap in RAM, then release virtual display/projection. View on request. Stop/timeout/lock/revocation clears it. No streaming, storage, upload, Qwen or model vision, and no post-capture action.
 - No INTERNET, QUERY_ALL_PACKAGES, WRITE_SECURE_SETTINGS, SMS, notification-listener or accessibility service. Only microphone, notification and foreground service types required by the stated features are declared. No general app control, arbitrary taps/typing, overlays, shell, deep links or hidden background control.
 
+## Local interaction updates
+
+The launcher accepts the exact installed app name with a supported opening verb in English, Hindi or Hinglish, Telugu, Tamil, Bengali, Marathi, Gujarati, Kannada, Malayalam, Spanish, Portuguese, French, German, Italian or Arabic. Try “Camera खोलो” if the installed label is Camera. It never guesses the app or translates the label. Voice recognition depends on the installed on-device locale. A tentative transcript can appear in the visible activity. It cannot approve or launch an app. Tap **Stop listening** to interrupt or say “Stop” during a turn to end the session.
+
+On a consented still, tap to circle a point or drag to mark it. Undo removes one mark. Marks live only in the visible frame view. Hiding the activity, changing frames or stopping clears them. No additional permissions, external overlay, remote service, saved screenshots or general app control are added. This source remains a security-review candidate.
+
 ## Build and audit
 
 Use Android SDK 35, JDK 17 and Gradle 8.9 in development CI. CI builds the launcher and separate fixture test targets, tests the actual Android 14 emulator permission/lifecycle, app launch/refusal and screen capture paths, inspects the built launcher's manifest, permissions, DEX strings and runtime component declarations, and verifies debug APK signing and checksum. Fixture test APKs are not part of the app candidate. All evidence is candidate audit only. No production APK, physical-device acceptance or general app action claim. The main CORE AI PWA is independent and unchanged.
