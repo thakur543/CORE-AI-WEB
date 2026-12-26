@@ -38,7 +38,7 @@ def check_entry(page,mobile):
  assert button.get_attribute('aria-controls')=='coreLiveDialog'
  expect(button).to_be_visible()
  assert button.locator('img').evaluate('(img)=>img.complete && img.naturalWidth>0')
- assert button.locator('img').get_attribute('src')=='./assets/core-ai-mark.svg'
+ assert button.locator('img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint1'
  b=button.bounding_box();profile=page.locator('#navProfile').bounding_box()
  assert abs(b['width']-b['height'])<1 and b['width'] >= (44 if mobile else 36),b
  assert abs((b['y']+b['height']/2)-(profile['y']+profile['height']/2))<8,(b,profile)
@@ -50,7 +50,7 @@ def check_compact(page):
  assert not dlg.evaluate('(e)=>e.matches(":modal")')
  size=dlg.bounding_box();assert size['height']<=120 and size['width']<=241,size
  check_glass_pill(page,False)
- assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-ai-mark.svg'
+ assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint1'
  assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
 def check_glass_pill(page,mobile):
  pill=page.locator('.core-live-pill');size=pill.bounding_box()

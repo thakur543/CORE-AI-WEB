@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as d:
     (p/"core-lm.json").write_bytes(raw);(p/"engine.js").write_text("const checkpoint='"+digest+"'")
     (p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":digest}))
     (p/"index.html").write_text('<nav aria-label="Main"></nav><div class="nav-user"><button id="coreLiveApp">Open CORE Live</button></div>')
-    (p/"assets").mkdir();shutil.copy2(ROOT/"assets/core-ai-mark.svg",p/"assets/core-ai-mark.svg")
+    (p/"assets").mkdir();shutil.copy2(ROOT/"assets/core-live-mark.svg",p/"assets/core-live-mark.svg")
     for name in ("live-control.html","live-control.css","live-control.js"):shutil.copy2(ROOT/name,p/name)
     calls=[]; tasks=[]; consent_entered=threading.Event(); release=threading.Event()
     def confirm(cmd):
@@ -41,6 +41,7 @@ Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},getVoices(){re
             page.goto(s.origin)
             expect(page.locator("#coreLiveApp")).to_have_count(1)
             page.goto(s.origin+"/live-control.html")
+            assert page.locator(".live-brand-mark img").get_attribute("src")=="./assets/core-live-mark.svg?v=glint1"
             assert page.locator(".live-brand-mark img").evaluate("(img)=>img.complete && img.naturalWidth>0")
             expect(page.locator("#deviceState")).to_contain_text("Windows local controls available")
             assert page.evaluate("()=>window.captures===0&&window.recognizers===0")

@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.17.0-r3';
+const CACHE = CACHE_PREFIX + '0.17.0-r4';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -9,7 +9,7 @@ const SHELL = [
   "./core-offline-voice.js?v=1",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
-  "./assets/core-live-mark.svg",
+  "./assets/core-live-mark.svg?v=glint1",
   "./assets/app-icon.svg",
   "./app-install.js?v=1",
   "./app-install.css?v=1",

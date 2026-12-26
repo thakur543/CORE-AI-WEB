@@ -70,6 +70,12 @@ def main():
     app=Overlay(win,cap,voice,lambda:brain,clock=lambda:clock[0])
     try:
         root.update();assert win.winfo_width()<=318 and win.winfo_height()<=145
+        def descendants(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from descendants(child)
+        brand=[c for c in descendants(win) if isinstance(c,tk.Canvas) and c.find_withtag("core-live-glint")]
+        assert len(brand)==1 and brand[0]._glint_image.width()==26 and brand[0]._glint_image.height()==26
         for button in (app.start_button,app.stop_button,app.type_button,app.detail_button):
             assert button.winfo_ismapped() and button.winfo_width()>20 and button.winfo_height()>20
             assert button.winfo_rootx()+button.winfo_width()<=win.winfo_rootx()+win.winfo_width()

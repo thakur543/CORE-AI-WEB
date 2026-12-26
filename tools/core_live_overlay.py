@@ -13,6 +13,8 @@ import native_live_browser as web
 SESSION_SECONDS=300
 BG="#101624";FG="#f2f5ff";SUB="#cbd4e8";ACC="#6c79b4"
 GLASS="#26334d";GLASS_EDGE="#9bb0dd";GLASS_BUTTON="#394968"
+# The approved Glint vector rendered at 26px with transparent pixels.
+GLINT_PNG="iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAACf0lEQVR42u3Wz4tNcRjH8fe995x7LiP5mZq1Mf4DTajxq0EWlFvMhoYokvUsZa2EWCnMgkwsFINMDcVkZUFzryk1Cws1pfy693yf5/meYzHn3ouYMWGifDfnnHrq9X3O99NzTi5NU+Zi5Zmj9fdC1Spd1SpdfxQae0k5zfEkzfFk7CW7/xiUg1XNh/SL+59YwWyKTThfiFiZT0ldifOz2uTvjPf9+7SFyupPKZUdO6j9NDQxQendJHvFsd7VScTxOL+Age5u7NvaR8McMMcZdcxX4YN6Du3q5dqMUKVCh6tx29XpkBgkBjd1faoRm8tlPjZqHw6zwTseqJBXARPQohdf1M49O0sTPwzD61HmxV8groUgka1xkTvVqB0aIkocF0zIWwMJPRYkRSnkeqZN3WSBfVKjQ+rg6iD1rKPIcJHHFW3f4CBFgCilX5VOFVABCz0WJmjo8aFPp02dOLY2O4jBCUhkSOSRyNDQxsfK2PAdtnilXwVMwYIEDZMm5kM/Mi3kYlY0z0TSKaDokcguuUCvrEpKrzrvctqUIyYUTEALGRB4NEjQ0J4d3rRwfCZoUuog2kAMF/nrB3va+kZH6JSYURHaVUEVLEM0bHXkC8mZGSeDxtwUm0Kyc6nmF9QPAqmLOStCeyNdlku+AjLw+fLJRQMzQtvLXHZFf9JFVnElP5DMz23sW7vsAyfIm7LONEtXhljQemUWJrFGur9cxv/KZMgN3aCmQklJs937ZjcaetPA9x5ft2TwVz8TqQm3LG0h1kLe+MC2fQ+Z9VDNJvhRC/1iC5ItFiRI4F/4wF/18/y5Y2uWvv/tQ/XivfdLAA70LHw759P7/8/Jvw19BizWsPohVEORAAAAAElFTkSuQmCC"
 
 def default_brain():return VisionBrain(default_dir())
 
@@ -46,18 +48,11 @@ class Overlay:
         self.paint();root.after(80,self.tick)
     @staticmethod
     def brand(c):
-        # Geometry of the existing CORE AI aperture SVG, rendered natively.
+        # Exact selected Glint mark (no external files or image dependency).
         c.create_oval(1,1,31,31,fill="#59658c",outline="#a5c6f3",width=1)
         c.create_oval(3,3,29,29,fill="#333f5d",outline="#746fb6",width=1)
-        s=.24;o=2
-        xy=lambda *a:[n*s+o for n in a]
-        c.create_line(*xy(86,20,57,20,25,38,25,82,57,100,86,100),fill="#a28bff",width=4,joinstyle="bevel")
-        c.create_polygon(*xy(55,37,72,50,55,63,38,50),fill="#a28bff",outline="#e4dcff")
-        c.create_polygon(*xy(55,43,64,50,55,57,46,50),fill="#333f5d",outline="#333f5d")
-        c.create_line(*xy(72,50,91,50),fill="#9276f5",width=2)
-        c.create_rectangle(*xy(89,44,100,55),fill="#9276f5",outline="#d9d0ff")
-        c.create_line(*xy(55,63,55,77),fill="#58dce9",width=2)
-        c.create_rectangle(*xy(49.5,75,60.5,86),fill="#56dce8",outline="#d3fbff")
+        c._glint_image=tk.PhotoImage(master=c,data=GLINT_PNG,format="png")
+        c.create_image(16,16,image=c._glint_image,tags=("core-live-glint",))
     def paint(self):
         active=self.session is not None
         self.start_button.configure(state="normal" if not active and not self.stopping and not self.closing else "disabled")
