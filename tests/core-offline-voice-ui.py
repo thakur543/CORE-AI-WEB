@@ -76,12 +76,12 @@ try:
   assert requests==[('GET',runtime),('GET',model)]
   print('PASS actual Vosk offline speech final:',page.locator('#coreLiveTask').input_value(),'; mic and ASR worker stopped; no automatic navigation or network',flush=True)
   page.locator('#coreLiveTaskToggle').click()
-  page.locator('#coreLiveAdvanced summary').click()
+  page.locator('#coreLiveAdvanced > summary').click()
   # Real active audio must stop on normal page background, profile reset, and timeout.
   def reopen():
    if page.locator('#accountDialog').is_visible():page.get_by_role('button',name='Use as guest',exact=True).click()
    page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
-   page.locator('#coreLiveTaskToggle').click();page.locator('#coreLiveAdvanced summary').click()
+   page.locator('#coreLiveTaskToggle').click();page.locator('#coreLiveAdvanced > summary').click()
    expect(page.locator('#coreLiveOfflineStart')).to_be_visible(timeout=10000)
   def check_released():
    assert page.evaluate("()=>micStreams.every(s=>s.getTracks().every(t=>t.readyState==='ended')) && voiceWorkers.at(-1).fixtureStopped")
@@ -137,7 +137,7 @@ try:
   if not page.locator('#coreLiveDialog').is_visible():
    page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
   if not page.locator('#coreLiveDetails').is_visible():page.locator('#coreLiveTaskToggle').click()
-  if not page.locator('#coreLiveAdvanced').evaluate('(e)=>e.open'):page.locator('#coreLiveAdvanced summary').click()
+  if not page.locator('#coreLiveAdvanced').evaluate('(e)=>e.open'):page.locator('#coreLiveAdvanced > summary').click()
   expect(page.locator('#coreLiveOfflineRemove')).to_be_visible()
   page.locator('#coreLiveOfflineRemove').click()
   expect(page.locator('#coreLiveOfflineInstall')).to_be_visible()
