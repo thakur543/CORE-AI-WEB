@@ -110,3 +110,80 @@
 @media(max-width:360px){#coreLiveDialog[data-mobile="true"] .core-live-primary-actions button{font-size:.8rem}}
 
 .core-live-offline-voice{margin:6px 0;padding:8px;border:1px solid #8295bf5c;border-radius:10px;background:#17233ad9}.core-live-offline-voice p{margin:0 0 6px;font-size:.82rem;color:#d7e4f7}.core-live-offline-voice button{min-height:44px;white-space:normal}
+
+/* Liquid Glass v2. All session surfaces share the same translucent edge and
+ * specular highlight. One small pill holds the mark, mic, status, Task and Stop.
+ * Real backdrop blur when supported; high-contrast opaque fallback when not. */
+#coreLiveDialog{
+ --live-width:240px;--live-ink:#f4f6ff;--live-soft:#c8d1e6;
+ --live-edge:#d9e6ff70;--live-glint:#f8fbff84;--live-halo:#a198ff46;
+ --live-glass:linear-gradient(165deg,#ffffff25 0%,#afc8ff10 30%,transparent 52%),linear-gradient(125deg,#50637fc7 0%,#141d32bd 45%,#45375caa 100%);
+ --live-shadows:inset 0 1px 1px var(--live-glint),inset 0 -1px 1px #c6a9ff36,0 0 0 1px #7d9ac126,0 0 15px var(--live-halo),0 10px 30px #080b1f80;
+ width:min(var(--live-width),calc(100vw - 16px));color:var(--live-ink);gap:6px;
+}
+#coreLiveDialog[data-expanded="true"]{width:min(420px,calc(100vw - 16px))}
+.core-live-session{width:min(var(--live-width),100%);gap:5px}
+.core-live-pill,.core-live-details,.core-live-action-notice{
+ background:var(--live-glass);border:1px solid var(--live-edge);box-shadow:var(--live-shadows);
+ -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);
+}
+.core-live-pill{
+ box-sizing:border-box;display:grid;grid-template-columns:26px 36px minmax(0,1fr) auto auto;
+ align-items:center;gap:3px;min-height:45px;padding:4px 5px;border-radius:999px;isolation:isolate;
+}
+.core-live-pill::before{content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 21% -20%,#f6fbff48,transparent 58%);}
+.core-live-float-mark{
+ width:26px;height:26px;box-sizing:border-box;border:1px solid #e5eaff85;border-radius:50%;
+ background:radial-gradient(ellipse at 24% 9%,#ffffff66,transparent 59%),linear-gradient(155deg,#768fb4ab,#302a585c);
+ box-shadow:inset 0 1px 1px #ffffff80,0 0 8px #b29bff6b;backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+.core-live-float-mark img{width:23px;height:23px;filter:drop-shadow(0 0 3px #b9adff8a)}
+.core-live-pill button{
+ min-width:36px;min-height:36px;padding:4px 7px;border-radius:999px;
+ background:linear-gradient(155deg,#ebf3ff2c,#7489aa12 52%,#20304943);border-color:#dce7ff48;
+ box-shadow:inset 0 1px 1px #ffffff3b,0 2px 5px #060c1b36;color:#f4f6ff;font-size:11.5px;
+ transition:background .16s,border-color .16s,box-shadow .16s;
+}
+#coreLiveQuickVoice{width:36px;min-width:36px;padding:5px}
+#coreLiveQuickVoice svg{width:17px;height:17px}
+.core-live-pill button:is(:hover,:focus-visible){background:linear-gradient(145deg,#bfcfff49,#4c65a35e);border-color:#eef4ffc4;box-shadow:inset 0 1px 1px #ffffff70,0 0 9px #cad6ff5e}
+#coreLiveClose{background:linear-gradient(140deg,#ed9fbc46,#602e4f91);border-color:#ffd0e87d;color:#fff0f4}
+#coreLiveClose:is(:hover,:focus-visible){background:linear-gradient(140deg,#ffb0ce70,#882d55af);border-color:#ffe6f1}
+.core-live-pill-status{padding:0 2px;gap:1px;line-height:1.1;overflow:hidden}
+.core-live-pill-status strong{font-size:9px;color:var(--live-soft);letter-spacing:.2px;line-height:1.1}
+#coreLiveSessionStatus{font-size:11.5px;line-height:1.15;white-space:normal;overflow-wrap:normal;overflow:visible;text-overflow:clip;color:var(--live-ink)}
+/* Keep the complete hint accessible without using another row of the pill. */
+#coreLiveSessionHint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#coreLiveDialog:is([data-session-state="listening"],[data-session-state="sharing"]){--live-halo:#72f5d262;--live-edge:#a8ffed9b}
+#coreLiveDialog[data-session-state="listening"] #coreLiveQuickVoice{border-color:#a9ffeb;box-shadow:inset 0 1px 1px #e8fff6a0,0 0 10px #62f1cf98;color:#ddfff7}
+#coreLiveDialog:is([data-session-state="listening"],[data-session-state="sharing"]) #coreLiveSessionStatus{color:#c4ffea}
+#coreLiveDialog[data-session-state="working"]{--live-halo:#b796ff88;--live-edge:#d6baffb0}
+#coreLiveDialog[data-session-state="working"] #coreLiveSessionStatus{color:#e2ccff}
+.core-live-details{border-radius:22px;padding:12px;color:var(--live-ink)}
+.core-live-detail-head{padding:0 2px 8px}
+#coreLiveDialog .core-live-task-section,.core-live-offline-voice,.core-live-stage,#coreLiveTask,.core-live-reply,#coreLiveWindowsLaunch{
+ background:linear-gradient(150deg,#a6b9e51b,#101727b8 53%,#29233b79);border:1px solid #c0d1ff42;
+ border-radius:13px;box-shadow:inset 0 1px 0 #f0f6ff22;color:var(--live-ink);
+}
+#coreLiveDialog .core-live-controls button,.core-live-button,#coreLiveVoiceLang,#coreLiveCollapse,.core-live-action-buttons button,.core-live-action-buttons a{
+ background:linear-gradient(145deg,#d1e2ff33,#35496580);border:1px solid #d4e2ff64;border-radius:12px;box-shadow:inset 0 1px 0 #ffffff38;color:var(--live-ink);
+}
+#coreLiveDialog #coreLiveAsk{background:linear-gradient(145deg,#b4aaff5c,#5b4faeb0);border-color:#e3d7ff98}
+#coreLiveDialog #coreLiveStop{background:linear-gradient(145deg,#f2a1c139,#6d345e9c);border-color:#ffc4de77}
+#coreLiveDialog #coreLiveVoiceLang option{background:#1d243a;color:#fff}
+.core-live-action-notice{border-radius:16px;padding:6px 9px;font-size:11px;color:#f0f4ff}
+#navDrawer #coreLiveApp.core-live-profile-button{background:radial-gradient(ellipse at 22% 0%,#e6f5ff65,transparent 63%),linear-gradient(145deg,#657e9cb7,#30294ccf);border-color:#dbe8ff8a;box-shadow:inset 0 1px 1px #ffffff8a,0 0 10px #a595ff64}
+#navDrawer #coreLiveApp .core-live-indicator{box-shadow:0 0 7px #85f6df;background:#9bf8df}
+@media(max-width:760px){
+ #coreLiveDialog{--live-width:260px;bottom:max(10px,env(safe-area-inset-bottom))}
+ .core-live-pill{grid-template-columns:26px 44px minmax(0,1fr) 44px 44px;min-height:54px;gap:3px;padding:4px 5px}
+ .core-live-pill button,#coreLiveQuickVoice{min-height:44px;min-width:44px;width:44px;padding:4px;font-size:11.5px}
+ #coreLiveDialog[data-mobile="true"][data-expanded="true"] .core-live-float-mark{display:grid}
+ #coreLiveDialog[data-mobile="true"][data-expanded="true"]{width:min(420px,calc(100vw - 16px));}
+ #coreLiveDialog[data-mobile="true"] .core-live-details{max-height:min(69dvh,620px);padding:10px;}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .core-live-pill,.core-live-details,.core-live-action-notice{background:linear-gradient(135deg,#42556f,#232c42 65%,#423758)}
+}
+@media(prefers-reduced-motion:reduce){#coreLiveDialog *,#navDrawer #coreLiveApp{transition:none!important;animation:none!important}}
+@media(forced-colors:active){.core-live-pill,.core-live-details,.core-live-action-notice,.core-live-float-mark{border:1px solid ButtonText;background:Canvas;box-shadow:none}.core-live-pill button{border:1px solid ButtonText}#coreLiveSessionStatus{color:CanvasText}}

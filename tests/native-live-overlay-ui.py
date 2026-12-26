@@ -69,7 +69,12 @@ def main():
     root,monitor=fixture(base);win=tk.Toplevel(root);voice=Voice();brain=Brain();cap=CountCapture(base);clock=[1000.0]
     app=Overlay(win,cap,voice,lambda:brain,clock=lambda:clock[0])
     try:
-        root.update();u=ctypes.WinDLL("user32")
+        root.update();assert win.winfo_width()<=318 and win.winfo_height()<=145
+        for button in (app.start_button,app.stop_button,app.type_button,app.detail_button):
+            assert button.winfo_ismapped() and button.winfo_width()>20 and button.winfo_height()>20
+            assert button.winfo_rootx()+button.winfo_width()<=win.winfo_rootx()+win.winfo_width()
+            assert button.winfo_rooty()+button.winfo_height()<=win.winfo_rooty()+win.winfo_height()
+        u=ctypes.WinDLL("user32")
         u.GetAncestor.argtypes=[ctypes.c_void_p,ctypes.c_uint];u.GetAncestor.restype=ctypes.c_void_p
         hwnd=u.GetAncestor(win.winfo_id(),2)
         get=getattr(u,"GetWindowLongPtrW",u.GetWindowLongW);get.argtypes=[ctypes.c_void_p,ctypes.c_int];get.restype=ctypes.c_ssize_t

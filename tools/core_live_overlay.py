@@ -11,7 +11,8 @@ import native_notepad_adapter as note
 import native_live_browser as web
 
 SESSION_SECONDS=300
-BG="#10131f";FG="#e6e9fa";SUB="#aeb8cf";ACC="#8c76ef"
+BG="#101624";FG="#f2f5ff";SUB="#cbd4e8";ACC="#6c79b4"
+GLASS="#26334d";GLASS_EDGE="#9bb0dd";GLASS_BUTTON="#394968"
 
 def default_brain():return VisionBrain(default_dir())
 
@@ -24,28 +25,35 @@ class Overlay:
         self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.app_dialog=None;self.last_secure=0;self.capture_count=0
         self.status=tk.StringVar(value="Ready · screen access is off");self.timer=tk.StringVar(value="05:00");self.summary=tk.StringVar(value="Start Live to choose a display.")
         root.title("CORE Live");root.configure(bg=BG);root.resizable(False,False);root.attributes("-topmost",True)
-        root.geometry(f"350x180+{max(10,root.winfo_screenwidth()-374)}+24");root.protocol("WM_DELETE_WINDOW",self.close)
-        top=tk.Frame(root,bg=BG);top.pack(fill="x",padx=12,pady=(8,2))
-        logo=tk.Canvas(top,width=46,height=46,bg=BG,highlightthickness=0);logo.pack(side="left",padx=(0,7));self.brand(logo)
-        title=tk.Label(top,text="CORE Live",font=("Segoe UI",15,"bold"),bg=BG,fg=FG);title.pack(side="left")
-        tk.Label(top,textvariable=self.timer,font=("Segoe UI",11,"bold"),bg=BG,fg="#aaf5d3").pack(side="right")
-        tk.Label(root,textvariable=self.status,bg=BG,fg="#aaf5d3",font=("Segoe UI",10,"bold"),wraplength=325,justify="left").pack(anchor="w",padx=12)
-        tk.Label(root,textvariable=self.summary,bg=BG,fg=SUB,font=("Segoe UI",9),wraplength=325,justify="left",height=2).pack(anchor="w",padx=12,pady=(2,2))
-        row=tk.Frame(root,bg=BG);row.pack(fill="x",padx=12)
-        def button(text,cmd,color="#293146"):return tk.Button(row,text=text,command=cmd,bg=color,fg=FG,activebackground=ACC,activeforeground=FG,relief="flat",padx=8,pady=5,font=("Segoe UI",9,"bold"))
-        self.start_button=button("Start Live",self.start,"#5147a5");self.start_button.pack(side="left",padx=(0,4))
-        self.stop_button=button("Stop",self.stop,"#7b3241");self.stop_button.pack(side="left",padx=(0,4))
-        self.type_button=button("Type",self.type_task);self.type_button.pack(side="left",padx=(0,4))
+        # Compact glass-inspired native panel. Tk does not support real backdrop
+        # blur reliably; keep an opaque, readable finish and the OS window chrome.
+        root.geometry(f"318x145+{max(10,root.winfo_screenwidth()-342)}+24");root.protocol("WM_DELETE_WINDOW",self.close)
+        shell=tk.Frame(root,bg=GLASS,highlightthickness=1,highlightbackground=GLASS_EDGE,highlightcolor=GLASS_EDGE);shell.pack(fill="both",expand=True,padx=3,pady=3)
+        top=tk.Frame(shell,bg=GLASS);top.pack(fill="x",padx=8,pady=(4,1))
+        logo=tk.Canvas(top,width=32,height=32,bg=GLASS,highlightthickness=0);logo.pack(side="left",padx=(0,5));self.brand(logo)
+        tk.Label(top,text="CORE Live",font=("Segoe UI",12,"bold"),bg=GLASS,fg=FG).pack(side="left")
+        tk.Label(top,textvariable=self.timer,font=("Segoe UI",10,"bold"),bg=GLASS,fg="#b3ffe7").pack(side="right")
+        # Keep the action row above the variable status/summary, so Stop is
+        # always visible even if a device uses a larger text scale.
+        row=tk.Frame(shell,bg=GLASS);row.pack(fill="x",padx=8,pady=(0,3))
+        def button(text,cmd,color=GLASS_BUTTON):return tk.Button(row,text=text,command=cmd,bg=color,fg=FG,activebackground=ACC,activeforeground=FG,relief="flat",highlightthickness=1,highlightbackground=GLASS_EDGE,padx=7,pady=3,font=("Segoe UI",9,"bold"),disabledforeground="#bec8db")
+        self.start_button=button("Start Live",self.start,"#595e9a");self.start_button.pack(side="left",padx=(0,3))
+        self.stop_button=button("Stop",self.stop,"#83516b");self.stop_button.pack(side="left",padx=(0,3))
+        self.type_button=button("Type",self.type_task);self.type_button.pack(side="left",padx=(0,3))
         self.detail_button=button("Details",self.show_details);self.detail_button.pack(side="left")
+        tk.Label(shell,textvariable=self.status,bg=GLASS,fg="#b3ffe7",font=("Segoe UI",9,"bold"),wraplength=286,justify="left",anchor="w").pack(fill="x",padx=8)
+        tk.Label(shell,textvariable=self.summary,bg=GLASS,fg=SUB,font=("Segoe UI",9),wraplength=286,justify="left",anchor="nw").pack(fill="both",expand=True,padx=8,pady=(1,3))
         self.paint();root.after(80,self.tick)
     @staticmethod
     def brand(c):
         # Geometry of the existing CORE AI aperture SVG, rendered natively.
-        s=.34;o=3
+        c.create_oval(1,1,31,31,fill="#59658c",outline="#a5c6f3",width=1)
+        c.create_oval(3,3,29,29,fill="#333f5d",outline="#746fb6",width=1)
+        s=.24;o=2
         xy=lambda *a:[n*s+o for n in a]
         c.create_line(*xy(86,20,57,20,25,38,25,82,57,100,86,100),fill="#a28bff",width=4,joinstyle="bevel")
         c.create_polygon(*xy(55,37,72,50,55,63,38,50),fill="#a28bff",outline="#e4dcff")
-        c.create_polygon(*xy(55,43,64,50,55,57,46,50),fill=BG,outline=BG)
+        c.create_polygon(*xy(55,43,64,50,55,57,46,50),fill="#333f5d",outline="#333f5d")
         c.create_line(*xy(72,50,91,50),fill="#9276f5",width=2)
         c.create_rectangle(*xy(89,44,100,55),fill="#9276f5",outline="#d9d0ff")
         c.create_line(*xy(55,63,55,77),fill="#58dce9",width=2)
