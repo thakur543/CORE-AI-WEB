@@ -35,7 +35,7 @@ class VisionTests(unittest.TestCase):
             f.write_bytes(b"tamper")
             with self.assertRaises(ValueError):v.verify_runtime(p)
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory();p=Path(self.tmp.name);(p/"evidence").mkdir();raw=b"model-fixture";self.digest=hashlib.sha256(raw).hexdigest();(p/"core-lm.json").write_bytes(raw);(p/"engine.js").write_text("const checkpoint='"+self.digest+"'");(p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":self.digest}))
+        self.tmp=tempfile.TemporaryDirectory();p=Path(self.tmp.name);(p/"evidence").mkdir();raw=b"model-fixture";self.digest=hashlib.sha256(raw).hexdigest();(p/"core-lm.json").write_bytes(raw);(p/"engine.js").write_text("const checkpoint='"+self.digest+"'");prior=hashlib.sha256(b"earlier action model fixture").hexdigest();(p/"evidence/action-training-v2.json").write_text(json.dumps({"candidate_sha256":prior}));(p/"evidence/active-model.json").write_text(json.dumps({"base_sha256":prior,"candidate_sha256":self.digest}))
         self.calls=[];self.native=[];self.entered=threading.Event();self.release=threading.Event()
         outer=self
         class Model:

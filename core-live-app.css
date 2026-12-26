@@ -237,3 +237,7 @@
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.core-live-pill,.core-live-details,.core-live-action-notice{background:linear-gradient(140deg,#383838,#222 60%,#383838)}}
 @media(forced-colors:active){.core-live-pill,.core-live-details,.core-live-action-notice,.core-live-float-mark{border:1px solid ButtonText;background:Canvas;box-shadow:none}.core-live-pill button{border:1px solid ButtonText}#coreLiveSessionStatus{color:CanvasText}}
 .core-live-action-buttons a:is(:hover,:focus-visible),#navDrawer #coreLiveApp:is(:hover,:focus-visible){background:linear-gradient(145deg,#ffffff38,#333333af);color:#fff;border-color:#ffffffb0;box-shadow:0 0 9px #ffffff33}
+/* The pill already names CORE Live; don't repeat a title row in the tiny prompt. */
+#coreLiveDialog[data-advanced="false"] .core-live-detail-head{display:none}
+#coreLiveDialog[data-advanced="false"] #coreLiveTask{height:48px;min-height:48px;max-height:110px;line-height:1.25}
+@media(max-width:760px){#coreLiveDialog[data-mobile="true"][data-advanced="false"] #coreLiveTask{height:54px;min-height:54px;max-height:110px;line-height:1.25}}
