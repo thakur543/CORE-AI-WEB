@@ -81,6 +81,7 @@
         if(ref.kind==='wiki'||/dictionary|desissinory/i.test(input))return {reply:live.paused()};
         return null;
       }
+      if(enabled&&lookup.bookRequest(input))return {kind:'search',query:input};
       const f=lookup.fact(input,subject);
       if(f&&(f.role!=='capital'||explicit||f.follow)){
         return {kind:'fact',fact:f};
@@ -98,10 +99,10 @@
         if(snippet){example=snippet.example;return {reply:snippet};}
       }
     }
-    if(phase==='miss'&&original&&corrected&&lookup.publicText(original)&&/^(?:what|where|why|which|who|when|how|explain|tell me about)\b/i.test(original)&&enabled){
+    if(['miss','related'].includes(phase)&&original&&corrected&&lookup.publicText(original)&&/^(?:what|where|why|which|who|when|how|explain|tell me about)\b/i.test(original)&&enabled){
       return {kind:'search',query:original};
     }
-    if(corrected||study&&!explicit&&phase!=='miss')return null;
+    if(corrected||study&&!explicit&&phase==='first')return null;
     if(phase==='miss'&&lookup.fact(raw))return {kind:'fact',fact:lookup.fact(raw)};
     if(!lookup.publicText(raw)){
       return explicit?{reply:note('Kept local','I didn’t send this request to a search provider. Ask about a public topic without personal details, code, credentials or links.')} : null;
@@ -111,8 +112,10 @@
     const technical=lookup.technical(q);
     const question=/^(?:(?:hi+|hey|bro|please|can (?:you|u)|could you|pls|plz)[ ,]+)*(?:who|why|when|which|how|what|where|whose|whats|is|does|do|did|can|are|will|tell me about|give me information|give me (?:some )?(?:ideas|tips|advice) (?:for|on|to|about)|suggest (?:ways|ideas|tips) (?:to|for)|facts about|explain|define|describe|compare|list|meaning of|information about)\b/i.test(q);
     const fresh=lookup.fresh(q)&&!/^now\b/i.test(q);
-    const detailed=/\b(?:in detail|detailed|in depth|in-depth|thoroughly|full explanation|complete explanation)\b/i.test(q);
-    const wanted=explicit || fresh || (enabled&&detailed&&question) || (phase==='miss'&&(technical||question||/^[\p{L}\p{M} -]{2,50}\?$/u.test(raw)));
+    const detailed=/\b(?:in detail|detailed|in depth|in-depth|thoroughly|full explanation|complete explanation|long (?:answer|study|explanation)|study notes)\b/i.test(q);
+    const bare=/^[\p{L}\p{M}][\p{L}\p{M}\p{N} .,'’()-]{1,78}\??$/u.test(raw)&&q.split(/\s+/).length<=7&&
+      !/^(?:make|create|write|build|generate|open|close|run|start|stop|send|delete|edit|change|update|save|set|move|rename|download|upload|install|uninstall|help|please|ok|yes|no|maybe|test|calculate|convert|solve|remember|forget)\b/i.test(q);
+    const wanted=explicit || fresh || (enabled&&detailed&&question) || (['miss','related'].includes(phase)&&(technical||question||bare));
     if(!wanted)return null;
     if(!enabled)return explicit||fresh?{reply:live.paused()}:null;
     return {kind:'search'};
@@ -178,6 +181,8 @@
     if(result.location)showLocation(el,current);
     if(result.notice)el.append(node('div','live-note',result.notice));
     if(result.sources?.length){
+      const details=node('details','live-reference','');
+      details.append(node('summary','','Sources and attribution'));
       const links=node('div','live-sources','');
       for(const source of result.sources){
         const url=lookup.safeLink(source.url);
@@ -187,7 +192,8 @@
         a.href=url;a.target='_blank';a.rel='noopener noreferrer nofollow';a.referrerPolicy='no-referrer';
         links.append(a);
       }
-      links.setAttribute('aria-label','References');el.append(links);
+      links.setAttribute('aria-label','References');
+      if(links.childElementCount){details.append(links);el.append(details);}
     }
     el.append(node('div','live-label',result.mode));
   }
@@ -212,19 +218,27 @@
     if(!current())return true;
     if(job.kind==='fact'&&!controller.signal.aborted&&result.sources?.length&&result.mode!=='Sources disagree')
       context={domain:'fact',name:job.fact.name,role:job.fact.role};
-    if(job.kind==='search'&&opts.phase==='first'&&!lookup.explicit(raw)&&!lookup.fresh(raw)&&!controller.signal.aborted&&
-       ['Web · related results','Web · no verified result'].includes(result.mode))return false;
+    const incomplete=['Web · related results','Web · no verified result','Web · freshness unverified','Lookup unavailable'];
+    if(job.kind==='search'&&(opts.phase==='related'||opts.phase==='first'&&!lookup.explicit(raw)&&!lookup.fresh(raw))&&!controller.signal.aborted&&incomplete.includes(result.mode))return false;
     if(!controller.signal.aborted&&result.mode==='Web · Wikipedia'&&result.sources?.[0]){
       context={domain:'research',topic:result.sources[0].title,remaining:result.remaining||[],sources:result.sources.map(({title,url})=>({title,url}))};
     }
     if(result.askCity&&!controller.signal.aborted&&['weather','time','coordinates'].includes(job.kind))
       cityPrompt={kind:job.kind,shift:job.shift,tomorrow:job.tomorrow,when:Date.now()};
     if(controller.signal.aborted)result=note('Stopped','Web lookup stopped.');
-    // Store text and source links only. A location button can never write coordinates to the transcript.
-    if(!result.location)opts.record?.([result.text,result.code,...(result.parts||[]).flatMap(p=>[p.title,p.body,p.code]),
-      ...(result.sources||[]).map(x=>[x.title,x.url].filter(Boolean).join(' '))].filter(Boolean).join('\n\n'));
+    // Keep source URLs out of the chat body, but retain bounded attribution in
+    // the same encrypted local history record. A location button never saves coordinates.
+    if(!result.location)opts.record?.([result.text,result.code,...(result.parts||[]).flatMap(p=>[p.title,p.body,p.code])].filter(Boolean).join('\n\n'),
+      {mode:result.mode,notice:result.notice||'',sources:(result.sources||[]).slice(0,12).map(x=>({title:String(x.title||'').slice(0,160),url:lookup.safeLink(x.url)})).filter(x=>x.url)});
     render(el,result,toast,current);
     return true;
   }
-  window.CoreOnline=Object.freeze({handle,reset,forget});
+  function renderSaved(el,text,meta,toast,current){
+    if(!meta||typeof meta.mode!=='string'||!Array.isArray(meta.sources))return false;
+    const sources=meta.sources.slice(0,12).filter(x=>x&&typeof x.title==='string'&&lookup.safeLink(x.url))
+      .map(x=>({title:x.title.slice(0,160),url:lookup.safeLink(x.url)}));
+    render(el,{text:String(text),mode:meta.mode.slice(0,100),notice:typeof meta.notice==='string'?meta.notice.slice(0,500):'',sources},toast,current);
+    return true;
+  }
+  window.CoreOnline=Object.freeze({handle,reset,forget,renderSaved});
 })();

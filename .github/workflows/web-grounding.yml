@@ -1,0 +1,36 @@
+name: Validate automatic public web grounding
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web-lookup.js'
+      - 'live-ui.js'
+      - 'live-ui.css'
+      - 'app.js'
+      - 'profile.js'
+      - 'index.html'
+      - 'core-app-sw.js'
+      - 'tests/web-grounding*'
+      - '.github/workflows/web-grounding.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-grounding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check web-lookup.js && node --check live-ui.js && node --check profile.js && node --check app.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install chromium --with-deps
+      - run: python tests/web-grounding-ui.py
+        env:
+          CORE_WEB_LIVE: '1'

@@ -6,6 +6,7 @@
     data:'https://www.wikidata.org/w/api.php',
     wiki:'https://en.wikipedia.org/w/api.php',
     web:'https://api.mwmbl.org/api/v2/search/',
+    books:'https://openlibrary.org/search.json',
     places:'https://geocoding-api.open-meteo.com/v1/search',
     forecast:'https://api.open-meteo.com/v1/forecast',
     news:'https://api.gdeltproject.org/api/v2/doc/doc',
@@ -38,7 +39,7 @@
     return true;
   }
   const cache=new Map();
-  let nextWeb=0,nextNews=0,stackBackoff=0;
+  let nextWeb=0,nextNews=0,nextBook=0,stackBackoff=0;
   function reset(){cache.clear();}
   async function get(source,params,signal,path=''){
     if(!Object.hasOwn(urls,source))throw Error('Invalid provider');
@@ -53,6 +54,10 @@
     if(source==='web'){
       if(now<nextWeb)throw Error('Please wait a second between web searches.');
       nextWeb=now+1050;
+    }
+    if(source==='books'){
+      if(now<nextBook)throw Error('Book lookup is cooling down.');
+      nextBook=now+1100;
     }
     if(source==='news'){
       if(now<nextNews)throw Error('News search is cooling down.');
@@ -98,7 +103,7 @@
       .replace(/[?.!,]+$/,'').replace(/\s+(?:in simple (?:words|terms)|please|bro)$/i,'').trim();
     return clean.replace(/[^\p{L}\p{N}\p{M}\s.+#'’()%-]/gu,' ').replace(/\s+/g,' ').trim().slice(0,156);
   }
-  const ignore=new Set('for on the and to a do how its which when why was where who from an it about at in or of what is are as can help could would will give with tell my their latest today now show write create build implement generate example program code function'.split(' '));
+  const ignore=new Set('for on the and to a do does did doing how its which when why was where who from an it about at in or of what is are as can help could would will give with tell my their latest today now show write create build implement generate example program code function'.split(' '));
   const words=s=>[...new Set((space(s).toLowerCase().match(/[\p{L}\p{N}+#]+/gu)||[]).filter(w=>!ignore.has(w)))];
   function relevance(query,text){
     const keys=words(query);
@@ -127,7 +132,7 @@
     for(const item of order){
       if(chosen.has(item.index)||item.line.length<32||relevance(item.line,text)>.87)continue;
       select.push(item);
-      if(select.length===(detailed?8:4))break;
+      if(select.length===(detailed?12:4))break;
     }
     const rest=select.sort((a,b)=>a.index-b.index).map(item=>item.line);
     const parts=[];
@@ -153,6 +158,7 @@
         if(!num||/^\[\d+\]$/.test(num))return '';
         return (type.toLowerCase()==='sup'?'^':'_')+(/^[+−-]?\d+$/.test(num)?num:'('+num+')');
       })
+      .replace(/<(?:h[1-6])\b[^>]*>\s*(?:<[^>]*>)*\s*(?:References|External links|Further reading|See also)\s*(?:<\/[^>]*>)*\s*<\/h[1-6]>[\s\S]*$/i,'')
       .replace(/<\/?(?:p|li|br|h[1-6]|div)\b[^>]*>/gi,'\n')
       .replace(/<\/?[a-z][^>]*>/gi,'')
       .replace(/&times;/gi,'×').replace(/&minus;/gi,'−').replace(/&ndash;/gi,'–').replace(/&mdash;/gi,'—');
@@ -165,9 +171,45 @@
     const pages=(data.query?.pages||[]).map(p=>({...p,extract:wikiText(p.extract)})).filter(p=>typeof p.title==='string'&&!window.CoreFacts?.blocked(p.title+' '+space(p.extract))&&!p.pageprops?.hasOwnProperty?.('disambiguation'));
     return pages.map(p=>{
       const text=space(p.extract),score=relevance(query,p.title+' '+text)+.35*relevance(query,p.title);
-      return {title:p.title,url:wikiURL(p.title),body:String(p.extract||'').slice(0,11000),snippet:sentence(text,query),score,index:p.index||10,coords:p.coordinates?.[0]};
+      return {title:p.title,pageid:p.pageid,url:wikiURL(p.title),body:String(p.extract||'').slice(0,11000),snippet:sentence(text,query),score,index:p.index||10,coords:p.coordinates?.[0]};
     }).filter(x=>x.score>=.47 && (coordinates?x.coords:x.snippet?.length>35 && !/\bmay (?:also )?refer to\b/i.test(x.snippet)))
       .sort((a,b)=>b.score-a.score||a.index-b.index);
+  }
+  // For a detailed answer, expand only the already matched page. The lead
+  // remains the fallback if the source times out or fails validation.
+  async function expandArticle(article,signal){
+    if(!Number.isSafeInteger(article.pageid)||article.pageid<1)return article;
+    const data=await get('wiki',{origin:'*',action:'query',format:'json',formatversion:2,
+      pageids:article.pageid,prop:'extracts',exlimit:1},signal).catch(()=>null);
+    if(signal.aborted)throw Error('Cancelled');
+    const p=data?.query?.pages?.find(v=>v.pageid===article.pageid&&v.title===article.title);
+    const body=p&&wikiText(p.extract);
+    if(!body||body.length<=article.body.length||window.CoreFacts?.blocked(body))return article;
+    return {...article,body};
+  }
+  const bookTitleKey=s=>space(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  function bookRequest(raw){
+    if(!publicText(raw))return;
+    const q=space(raw).replace(/[?!]+$/,'').replace(/^(?:please |can you |could you )+/i,'');
+    const author=q.match(/^(?:who wrote|who is (?:the )?author of|author of|who authored) (?:the (?:book|novel) )?(.+)$/i);
+    const date=q.match(/^(?:when was (?:the )?(?:book|novel) (.+?) (?:first )?published|(?:first )?publication date of (?:the (?:book|novel) )?(.+))$/i);
+    const title=(author?.[1]||date?.[1]||date?.[2]||'').replace(/^["“']|["”']$/g,'').trim();
+    if(!title||title.length>100||bookTitleKey(title).length<3||!publicText(title)||/\b(?:song|movie|film|article|lyrics|code|speech|email|message)\b/i.test(title))return;
+    return {title,kind:author?'author':'year'};
+  }
+  async function bookAnswer(job,signal){
+    const data=await get('books',{title:job.title,fields:'key,title,author_name,first_publish_year',limit:10},signal);
+    const matches=(Array.isArray(data.docs)?data.docs:[]).filter(v=>
+      /^\/works\/OL[1-9]\d*W$/.test(v.key||'')&&typeof v.title==='string'&&bookTitleKey(v.title)===bookTitleKey(job.title)&&
+      !window.CoreFacts?.blocked(v.title)&&Array.isArray(v.author_name)&&v.author_name.length>=1&&v.author_name.length<=6&&
+      v.author_name.every(a=>typeof a==='string'&&a.length<=120&&/^[\p{L}\p{M}\p{N} .,'’()-]+$/u.test(a)&&!window.CoreFacts?.blocked(a))&&
+      (job.kind!=='year'||Number.isSafeInteger(v.first_publish_year)&&v.first_publish_year>0&&v.first_publish_year<=new Date().getFullYear()));
+    if(!matches.length)return null;
+    const signature=v=>v.author_name.map(bookTitleKey).sort().join('|')+(job.kind==='year'?' '+v.first_publish_year:'');
+    if(new Set(matches.map(signature)).size!==1)return {mode:'Clarification',text:'There is more than one book with that title. Which author or edition do you mean?'};
+    const match=matches[0],name=match.title,authors=match.author_name.join(', ');
+    return {mode:'Book facts · Open Library',text:job.kind==='author'?name+' was written by '+authors+'.':name+' by '+authors+' was first published in '+match.first_publish_year+'.',
+      sources:[{title:'Open Library · '+name,url:'https://openlibrary.org'+match.key}],notice:'Bibliographic record from the Open Library catalogue.'};
   }
   async function comparison(query,signal){
     const m=query.match(/^(?:the )?(?:(?:what (?:is|are) (?:the )?)?differences? between |compare )(.{2,44}?) (?:and|with|vs\.?) (.{2,44})$/i)||query.match(/^(.{2,44}?) (?:vs\.?|versus) (.{2,44})$/i);
@@ -341,6 +383,12 @@
     if(!publicText(raw))return {mode:'Kept local',text:'Use a short public search without personal information.'};
     const ref=reference(raw);
     if(ref)return referenceAnswer(ref,signal);
+    const book=bookRequest(raw);
+    if(book){
+      const result=await bookAnswer(book,signal).catch(()=>null);
+      if(signal.aborted)throw Error('Cancelled');
+      if(result)return result;
+    }
     const relationship=fact(raw);
     if(relationship)return answerFact(relationship,signal,true);
     const identity=window.CoreFacts?.projectAnswer(raw);
@@ -369,14 +417,16 @@
     if(answer)return answer;
     const article=pages[0],links=sites.filter(x=>x.url!==article?.url);
     const refs=article?[article]:links;
-    if(recent&&links.length)return {mode:'Web · freshness unverified',text:'I found related pages, but couldn’t verify a current answer. Check the dates on these sources.',sources:links};
+    if(recent&&links.length)return {mode:'Web · freshness unverified',text:'I found related pages, but couldn’t verify a current answer. Check the dates on these sources.',sources:[...links,{title:'Mwmbl search · CC BY-NC-SA 4.0',url:'https://creativecommons.org/licenses/by-nc-sa/4.0/'}]};
     // A title hit on one word is too weak for a named subject. Check
     // the requested name in the title itself before presenting a full lead.
     const nameRequest=/^(?:(?:please|bro) )?(?:who (?:is|was|were|are)|tell me about|what is|where is)\b/i.test(raw);
     const relevant=!nameRequest||!article||relevance(query,article.title)>=.76;
     if(article && relevant && article.score>=.63 && (!programming||links.length===0||article.score>=.95)){
-      return {mode:'Web · Wikipedia',...outline(article,query,/\b(?:detail(?:ed)?|depth|comprehensive|complete|full)\b/i.test(raw)),sources:[...refs,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
-        notice:'Selected text from '+article.title+'.'+(programming?' This is background material. I couldn’t verify a working implementation.':'')};
+      const detailed=/\b(?:detail(?:ed)?|depth|comprehensive|complete|full|long (?:answer|study|explanation)|study notes)\b/i.test(raw);
+      const expanded=detailed?await expandArticle(article,signal):article;
+      return {mode:'Web · Wikipedia',...outline(expanded,query,detailed),sources:[...refs,{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}],
+        notice:'Selected and regrouped text from '+article.title+'.'+(programming?' This is background material. I couldn’t verify a working implementation.':'')};
     }
     const best=links.find(item=>(!nameRequest||relevance(query,item.title)>=.76)&&item.snippet.length>35&&relevance(query,item.snippet)>=.55);
     if(best){
@@ -385,11 +435,11 @@
         if(other===best||other.snippet.length<55||relevance(query,other.snippet)<.6||relevance(other.snippet,best.snippet)>.78||new URL(other.url).hostname===new URL(best.url).hostname)continue;
         parts.push({title:other.title,body:other.snippet});chosen.push(other);
       }
-      return {mode:'Public sources · excerpts',text:best.snippet,sources:chosen,parts,
+      return {mode:'Public sources · excerpts',text:best.snippet,sources:[...chosen,{title:'Mwmbl search · CC BY-NC-SA 4.0',url:'https://creativecommons.org/licenses/by-nc-sa/4.0/'}],parts,
         notice:'These are excerpts from search results. I couldn’t confirm the full source text.'+(programming?' No external code was run.':'')};
     }
-    if(refs.length&&relevant&&!nameRequest)return {mode:'Web · related results',text:'I found pages about “'+query+'”, but could not verify the requested answer. '+(programming?'Which language, input and expected result should the code use?':'Which part of this topic should I focus on?'),sources:refs};
+    if(refs.length&&relevant&&!nameRequest)return {mode:'Web · related results',text:'I found pages about “'+query+'”, but could not verify the requested answer. '+(programming?'Which language, input and expected result should the code use?':'Which part of this topic should I focus on?'),sources:[...refs,article?{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}:{title:'Mwmbl search · CC BY-NC-SA 4.0',url:'https://creativecommons.org/licenses/by-nc-sa/4.0/'}]};
     return {mode:'Web · no verified result',text:'I couldn’t retrieve a verified answer about “'+query+'”. Can you add a detail such as the field, full name or location?'};
   }
-  window.CoreLookup=Object.freeze({search,reference,fact,answerFact,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
+  window.CoreLookup=Object.freeze({search,reference,fact,answerFact,bookRequest,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
 })();

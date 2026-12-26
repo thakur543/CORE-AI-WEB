@@ -32,3 +32,7 @@
 .media-editor input::file-selector-button{background:#252e4b;color:#eaefff;padding:7px 9px;border:0;border-radius:6px;margin-right:10px;cursor:pointer}
 .media-editor [hidden]{display:none!important}
 @media(max-width:720px){.live-answer{font-size:14px}.answer-actions span{width:100%}.live-answer pre.answer-code{padding:11px;font-size:12px}.media-editor{padding:12px}.privacy-choice{flex-wrap:wrap}.web-notice{font-size:10px}}
+
+.live-reference{margin-top:10px;font-size:.85em;}
+.live-reference summary{cursor:pointer;color:var(--muted,#777);width:max-content;max-width:100%;}
+.live-reference summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
