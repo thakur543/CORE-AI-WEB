@@ -1,7 +1,7 @@
 """Real app-entry smoke with synthetic capture and local-only speech mocks."""
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
-import functools,threading,base64
+import functools,threading,base64,os
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
 class Quiet(SimpleHTTPRequestHandler):
@@ -48,10 +48,23 @@ def check_compact(page):
  dlg=page.locator('#coreLiveDialog');expect(dlg).to_be_visible()
  expect(page.locator('#coreLiveDetails')).to_be_hidden()
  assert not dlg.evaluate('(e)=>e.matches(":modal")')
- size=dlg.bounding_box();assert size['height']<=180 and size['width']<=281,size
+ size=dlg.bounding_box();assert size['height']<=120 and size['width']<=241,size
+ check_glass_pill(page,False)
  assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-ai-mark.svg'
  assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
+def check_glass_pill(page,mobile):
+ pill=page.locator('.core-live-pill');size=pill.bounding_box()
+ assert size['width']<=(261 if mobile else 241) and size['height']<=(62 if mobile else 53),size
+ assert pill.locator('.core-live-float-mark img').is_visible()
+ assert pill.evaluate('(e)=>getComputedStyle(e).backdropFilter.includes("blur(24px)")')
+ assert pill.evaluate('(e)=>getComputedStyle(e).boxShadow.includes("15px")')
+ for control in ('#coreLiveQuickVoice','#coreLiveTaskToggle','#coreLiveClose'):
+  el=page.locator(control);expect(el).to_be_visible();box=el.bounding_box()
+  assert box['width']>=(44 if mobile else 36) and box['height']>=(44 if mobile else 36),box
+  assert box['x']>=size['x'] and box['x']+box['width']<=size['x']+size['width']+1,(control,box,size)
+ status=page.locator('#coreLiveSessionStatus');assert status.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1'),status.inner_text()
 def check_phone(page):
+ check_glass_pill(page,True)
  expect(page.locator('#coreLiveDialog')).to_be_visible()
  expect(page.locator('#coreLiveDetails')).to_be_visible()
  expect(page.locator('#coreLiveMobileHelp')).to_be_visible()
@@ -69,7 +82,7 @@ def create_profile(page):
  expect(page.locator('#navName')).not_to_have_text('Guest',timeout=30000)
 try:
  with sync_playwright() as p:
-  browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+  browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
   for mobile in (False,True):
    ctx=browser.new_context(**(p.devices['Pixel 7'] if mobile else {'user_agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'}))
    page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
