@@ -1,5 +1,12 @@
 # CORE Live: Skydive-inspired desktop preview
 
+## Follow a changing window on Windows
+
+After the optional local vision setup, start the loopback companion and choose a window with **Start Live**. Enter a question such as “Where is the active tab?” and choose **Follow screen changes**. Microphone input pauses while following. Live checks for a visual change about every 2.5 seconds between replies and keeps only one inference in flight. Processing happens on this PC. Response time depends on hardware. An unchanged screen does not require another inference. Small changes can be missed.
+
+The first frame and subsequent changed frames are sent only to the selected loopback companion. Follow mode discards stale guidance if it detects a change during inference. It never prepares or runs a suggested action. Use **Interrupt reply**, edit the question or press **End follow** to stop following while keeping the session open. Use **Stop** or **Escape** to end sharing and clear the session. A hidden page, an ended capture track or the five-minute follow limit ends the session. Keep other private windows out of the share.
+
+
 **Start without GitHub each day:** after one-time source/model setup, [register the CORE Live desktop and Start menu shortcuts](CORE-LIVE-LAUNCHER.md).
 This is a **development preview** that extends the existing CORE AI workspace,
 not a new intelligence model. Skydive is described in OpenAI's announcement:

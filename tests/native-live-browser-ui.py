@@ -9,7 +9,7 @@ from native_live_capture import NativeCapture
 from core_live_overlay import Overlay
 from native_live_browser import Browser,parse,url_candidate,public_url,consent
 spec=importlib.util.spec_from_file_location("fixture",ROOT/"tests/native-live-overlay-ui.py");mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
-BODY="""<!doctype html><title>CORE browser fixture</title><button type=button onclick="document.getElementById('result').textContent='Expanded';this.setAttribute('aria-expanded','true')" aria-expanded=false>Explore Colors</button><div id=result>Waiting</div><label for=notes>Scratch Notes</label><textarea id=notes autocomplete=off></textarea><button type=button>Delete account</button><button hidden type=button>Hidden</button><button id=stale type=button>Stale target</button>"""
+BODY="""<!doctype html><title>CORE browser fixture</title><button type=button onclick="document.getElementById('result').textContent='Expanded';this.setAttribute('aria-expanded','true')" aria-expanded=false>Explore Colors</button><div id=result>Waiting</div><label for=notes>Scratch Notes</label><textarea id=notes autocomplete=off></textarea><button type=button>Delete account</button><button hidden type=button>Hidden</button><button id=stale type=button>Stale target</button><div style="height:4000px"></div>"""
 class FixtureBrowser(Browser):
     def __init__(self):
         self.data=[];super().__init__(approve=self.review,validator=lambda url:url.startswith("https://example.com/"),dependency=lambda a,c:True)
@@ -46,6 +46,17 @@ try:
     root.update();app.start_button.invoke()
     task("Open https://example.com/","Opened example.com",True)
     b=holder[0];assert b.data[-1][1:]==(1,"https://example.com/","Waiting","")
+    task("Highlight Explore Colors","Highlighted the visible control",True)
+    assert b.data[-1][3]=="Waiting"
+    voice.emit("Scroll down then scroll to top")
+    mod.spin(root,lambda:app.step_window is not None)
+    assert app.chain_index==0 and b.data[-1][0]=="highlight"
+    mod.click_dialog(app.step_window,"Run this step");confirm()
+    mod.spin(root,lambda:app.step_window is not None and app.chain_index==1)
+    assert b.data[-1][0]=="scroll"
+    mod.click_dialog(app.step_window,"Run this step");confirm()
+    mod.spin(root,lambda:app.summary.get()=="Verified all 2 steps.")
+    print("PASS real highlight, two-step reviewed plan and checked Chrome scroll positions",flush=True)
     task("Click Explore Colors","Declined",True,False)
     assert b.data[-1][3]=="Waiting"
     task("Click Explore Colors","visible page change observed",True)

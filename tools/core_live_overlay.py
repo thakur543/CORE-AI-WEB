@@ -18,10 +18,42 @@ GLINT_PNG="iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAACQklEQVR42u2WPWhTURTHz
 
 def default_brain():return VisionBrain(default_dir())
 
+def steps_for(text):
+    """A task chain can only name actions the existing adapters already accept."""
+    parts=[p.strip() for p in re.split(r"\s+(?:and\s+)?(?:then|phir|फिर|తర్వాత)\s+|\s*(?:->|→)\s*",text,flags=re.I)]
+    if len(parts)<2:return None
+    if len(parts)>6 or len(text)>500:return []
+    for step in parts:
+        command=web.parse(step)
+        if not step or len(step)>200:return []
+        if command:
+            if command[0]=="invalid":return []
+            if command[0] in ("click","type","highlight") and (not command[1] or web.DENY.search(step)):return []
+        elif not note.parse(step) and not requested_name(step):return []
+    return parts
+
+def observed(text,reply,selected):
+    """An OS launch request or a dispatched click alone does not establish success."""
+    command=web.parse(text)
+    if command:
+        kind=command[0]
+        if kind=="open":return reply.startswith("Opened ") and reply.endswith(" in dedicated browser.")
+        if kind=="click":return reply in ("Click dispatched; browser navigation observed.","Click dispatched; visible page change observed.")
+        return reply=={"type":"Literal text inserted and verified.","new":"New dedicated browser tab opened.",
+                       "next":"Selected next tab in dedicated browser.","previous":"Selected previous tab in dedicated browser.",
+                       "close":"Selected tab closed and verified.","scroll":"Browser scroll verified.",
+                       "highlight":"Highlighted the visible control. No click."}.get(kind)
+    if note.parse(text):return reply in ("Literal text inserted and verified; note session ended.",
+                                       "Notepad Find Cancel button invoked; dialog closed and session ended.")
+    return bool(selected and norm(requested_name(text) or "")=="notepad" and reply.endswith(" launch requested successfully."))
+
 class Overlay:
     def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None,browser_factory=web.Browser):
         self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent;self.app_catalog=app_catalog or Catalog()
         self.browser_factory=browser_factory;self.browser_session=None
+        self.chain=[];self.chain_index=0;self.step_window=None;self.marker=None
+        root.bind("<Escape>",lambda e:self.stop(),add="+")
+        root.bind("<Control-Shift-space>",lambda e:self.type_task(),add="+")
         self.events=queue.SimpleQueue();self.brain=None;self.brain_lock=threading.Lock()
         self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False;self.action_pending=False;self.selected_note=None;self.note_session=None
         self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.app_dialog=None;self.last_secure=0;self.capture_count=0
@@ -89,7 +121,7 @@ class Overlay:
         if active and (self._opacity<1 or self._fade is not None):self._tint(True)
         self.start_button.configure(state="normal" if not active and not self.stopping and not self.closing else "disabled")
         self.stop_button.configure(state="normal" if active else "disabled")
-        self.type_button.configure(state="normal" if active and not self.busy else "disabled")
+        self.type_button.configure(state="normal" if active and not self.busy and not self.step_window else "disabled")
         self.detail_button.configure(state="normal" if active and self.answer else "disabled")
         if active:
             remaining=max(0,int(self.session["deadline"]-self.clock()+.999))
@@ -148,11 +180,73 @@ class Overlay:
         def final(text):self.events.put(("final",sid,vg,text))
         def state(text):self.events.put(("voice",sid,vg,text))
         self.voice.listen(final,state)
-    def task(self,text,sid=None,vg=None):
+    def clear_marker(self):
+        marker=self.marker;self.marker=None
+        if marker:
+            try:marker.destroy()
+            except tk.TclError:pass
+    def point_on_display(self):
+        # User requests a short-lived visual hint only, never a cursor event.
+        if not self.session or not self.answer or self.answer["action"]!="guide" or not self.visible():return
+        if not self.capture.secure_ok() or self.session["monitor"] not in self.capture.monitors():return
+        self.clear_marker();m=self.session["monitor"]
+        x=round(m.left+(m.right-m.left-1)*self.answer["x"]/1000)
+        y=round(m.top+(m.bottom-m.top-1)*self.answer["y"]/1000)
+        hint=tk.Toplevel(self.root);hint.withdraw();self.marker=hint
+        try:
+            hint.overrideredirect(True);hint.attributes("-topmost",True)
+            hint.attributes("-transparentcolor","#ff00ff")
+            canvas=tk.Canvas(hint,width=60,height=60,highlightthickness=0,bg="#ff00ff")
+            canvas.pack()
+            for color,width in (("#091735",8),("#66ffdd",4)):
+                canvas.create_oval(9,9,51,51,outline=color,width=width)
+            hint.geometry(f"60x60+{x-30}+{y-30}");hint.deiconify()
+            self.root.after(3000,lambda:self.clear_marker() if hint is self.marker else None)
+        except tk.TclError:self.clear_marker()
+    def review_step(self,last="",retry=False):
+        if not self.session or self.chain_index>=len(self.chain):return
+        self.voice.stop();self.voice_generation+=1
+        current=self.session
+        d=tk.Toplevel(self.root);self.step_window=d;d.transient(self.root);d.title("CORE Live · review plan")
+        d.configure(bg=BG);d.attributes("-topmost",True)
+        tk.Label(d,text=f"Step {self.chain_index+1} of {len(self.chain)}",bg=BG,fg=FG,font=("Segoe UI",12,"bold")).pack(anchor="w",padx=16,pady=8)
+        if last:tk.Label(d,text=last,bg=BG,fg=SUB,wraplength=395,justify="left").pack(anchor="w",padx=16,pady=6)
+        field=tk.Entry(d,width=52);field.insert(0,self.chain[self.chain_index]);field.pack(padx=16,pady=6,fill="x")
+        rest=self.chain[self.chain_index+1:]
+        status=tk.StringVar(value=("Next · "+" → ".join(rest)) if rest else "Last step. Review the target before you continue.")
+        tk.Label(d,textvariable=status,bg=BG,fg=SUB,wraplength=395,justify="left").pack(anchor="w",padx=16)
+        row=tk.Frame(d,bg=BG);row.pack(pady=12,padx=16,fill="x")
+        def decide(accept):
+            if current is not self.session or d is not self.step_window:return
+            text=field.get().strip()
+            if accept and (not text or len(text)>200 or not steps_for("open browser then "+text) or steps_for(text) is not None):
+                status.set("Enter one supported task. No step executed.");return
+            self.step_window=None;d.destroy()
+            if not accept:
+                self.chain=[];self.status.set("Remaining steps cancelled");self.summary.set("Previously completed actions are unchanged.");self.paint();self.listen();return
+            self.chain[self.chain_index]=text
+            self.task(text,current["id"],self.voice_generation,reviewed=True)
+        # No implicit execution on focus or timeout. A failed action needs explicit retry.
+        tk.Button(row,text="Retry step" if retry else "Run this step",command=lambda:decide(True)).pack(side="left")
+        tk.Button(row,text="Cancel remaining",command=lambda:decide(False)).pack(side="right")
+        d.protocol("WM_DELETE_WINDOW",lambda:decide(False));d.bind("<Escape>",lambda e:self.stop())
+        self.status.set("Review before continuing");self.summary.set(f"Step {self.chain_index+1} of {len(self.chain)} · microphone paused");self.paint()
+    def task(self,text,sid=None,vg=None,reviewed=False):
         s=self.session
         if not s or self.busy or not self.visible() or self.clock()>=s["deadline"] or (sid is not None and sid!=s["id"]) or (vg is not None and vg!=self.voice_generation):return
         text=str(text).strip()
-        if not text or len(text)>500:return
+        if not text or len(text)>500 or self.step_window:return
+        if norm(text).rstrip(".!?") in {"stop","stop live","रुको","ఆపు"}:
+            self.stop();return
+        self.clear_marker()
+        if self.detail:
+            self.detail.destroy();self.detail=None
+        if not reviewed:
+            parts=steps_for(text)
+            if parts is not None:
+                if not parts:
+                    self.summary.set("Unsupported plan. Use 2–6 short browser, app or Notepad steps.");self.listen();return
+                self.chain=parts;self.chain_index=0;self.review_step();return
         self.voice_generation+=1;self.voice.stop();self.busy=True;self.frame=None;self.answer=None
         browser_command=web.parse(text)
         if browser_command:
@@ -274,15 +368,16 @@ class Overlay:
                 if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
         self.worker=threading.Thread(target=action,daemon=True);self.worker.start()
     def type_task(self):
-        if not self.session or self.busy or self.type_dialog:return
+        if not self.session or self.busy or self.type_dialog or self.step_window:return
         self.voice.stop();self.voice_generation+=1
         d=tk.Toplevel(self.root);self.type_dialog=d;d.title("Type local task");d.transient(self.root);d.attributes("-topmost",True);d.configure(bg=BG)
-        tk.Label(d,text="Open a public website, click a visible label, type into a field, or ask Qwen.",bg=BG,fg=FG).pack(padx=12,pady=8)
+        tk.Label(d,text="Try “Open Notepad then write Hello” or “Open Wikipedia then scroll down”.",bg=BG,fg=FG).pack(padx=12,pady=8)
         field=tk.Entry(d,width=42);field.pack(padx=12,pady=8);field.focus_set()
         def done(send=False):
             text=field.get()[:500];self.type_dialog=None;d.destroy()
             if send and text.strip():self.task(text)
             else:self.listen()
+        d.bind("<Escape>",lambda e:self.stop())
         field.bind("<Return>",lambda e:done(True));d.protocol("WM_DELETE_WINDOW",done)
         tk.Button(d,text="Run task",command=lambda:done(True)).pack(pady=8)
     def show_details(self):
@@ -298,6 +393,8 @@ class Overlay:
         if self.answer["action"]=="guide":
             x=self.answer["x"]*w/1000;y=self.answer["y"]*h/1000
             canvas.create_oval(x-9,y-9,x+9,y+9,fill="#e63b48",outline="#ffffff",width=2)
+            tk.Button(d,text="Show ring on selected display for 3 seconds · last frame only",command=self.point_on_display).pack(pady=4)
+        d.bind("<Escape>",lambda e:self.stop())
         tk.Label(d,text="Still image · suggested location only, no action executed",bg=BG,fg=SUB).pack(pady=5)
         def close():self.detail=None;d.destroy()
         d.protocol("WM_DELETE_WINDOW",close)
@@ -309,7 +406,8 @@ class Overlay:
         if self.note_session:self.note_session.cancel.set()
         self.selected_note=None
         self.voice.stop();self.busy=False;self.frame=None;self.answer=None
-        for attr in ("detail","type_dialog","app_dialog"):
+        self.chain=[];self.chain_index=0;self.clear_marker()
+        for attr in ("detail","type_dialog","app_dialog","step_window"):
             d=getattr(self,attr);setattr(self,attr,None)
             if d:
                 try:d.destroy()
@@ -369,6 +467,20 @@ class Overlay:
             elif kind=="launched_note":self.selected_note=data
             elif kind=="action":
                 self.action_pending=False;self.busy=False;self.status.set(data);self.summary.set(data);self.paint()
+                if self.chain:
+                    verified=observed(self.chain[self.chain_index],data,self.selected_note)
+                    if verified:self.chain_index+=1
+                    if self.chain_index<len(self.chain):
+                        if verified:self.review_step("Verified · "+data)
+                        elif data.endswith(" launch requested successfully."):
+                            self.chain=[];data+=" Launch unverified, remaining steps cancelled."
+                        elif "dispatched" in data:
+                            self.chain=[];data+=" Check the result manually. Remaining steps cancelled."
+                        else:self.review_step("Step unverified · "+data+" Check for changes before retrying.",True)
+                        if self.chain:continue
+                    else:
+                        data=f"Verified all {len(self.chain)} steps.";self.chain=[]
+                    self.status.set(data);self.summary.set(data)
                 self.voice_generation+=1;tag=self.voice_generation
                 self.voice.speak(data,lambda:self.events.put(("spoken",sid,tag,None)))
             elif kind=="spoken" and vg==self.voice_generation:self.listen()
