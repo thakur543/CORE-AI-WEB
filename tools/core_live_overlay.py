@@ -11,10 +11,10 @@ import native_notepad_adapter as note
 import native_live_browser as web
 
 SESSION_SECONDS=300
-BG="#101624";FG="#f2f5ff";SUB="#cbd4e8";ACC="#6c79b4"
-GLASS="#26334d";GLASS_EDGE="#9bb0dd";GLASS_BUTTON="#394968"
+BG="#151515";FG="#f5f5f5";SUB="#d3d3d3";ACC="#696969"
+GLASS="#303030";GLASS_EDGE="#a8a8a8";GLASS_BUTTON="#494949"
 # The approved Glint vector rendered at 26px with transparent pixels.
-GLINT_PNG="iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAACf0lEQVR42u3Wz4tNcRjH8fe995x7LiP5mZq1Mf4DTajxq0EWlFvMhoYokvUsZa2EWCnMgkwsFINMDcVkZUFzryk1Cws1pfy693yf5/meYzHn3ouYMWGifDfnnHrq9X3O99NzTi5NU+Zi5Zmj9fdC1Spd1SpdfxQae0k5zfEkzfFk7CW7/xiUg1XNh/SL+59YwWyKTThfiFiZT0ldifOz2uTvjPf9+7SFyupPKZUdO6j9NDQxQendJHvFsd7VScTxOL+Age5u7NvaR8McMMcZdcxX4YN6Du3q5dqMUKVCh6tx29XpkBgkBjd1faoRm8tlPjZqHw6zwTseqJBXARPQohdf1M49O0sTPwzD61HmxV8groUgka1xkTvVqB0aIkocF0zIWwMJPRYkRSnkeqZN3WSBfVKjQ+rg6iD1rKPIcJHHFW3f4CBFgCilX5VOFVABCz0WJmjo8aFPp02dOLY2O4jBCUhkSOSRyNDQxsfK2PAdtnilXwVMwYIEDZMm5kM/Mi3kYlY0z0TSKaDokcguuUCvrEpKrzrvctqUIyYUTEALGRB4NEjQ0J4d3rRwfCZoUuog2kAMF/nrB3va+kZH6JSYURHaVUEVLEM0bHXkC8mZGSeDxtwUm0Kyc6nmF9QPAqmLOStCeyNdlku+AjLw+fLJRQMzQtvLXHZFf9JFVnElP5DMz23sW7vsAyfIm7LONEtXhljQemUWJrFGur9cxv/KZMgN3aCmQklJs937ZjcaetPA9x5ft2TwVz8TqQm3LG0h1kLe+MC2fQ+Z9VDNJvhRC/1iC5ItFiRI4F/4wF/18/y5Y2uWvv/tQ/XivfdLAA70LHw759P7/8/Jvw19BizWsPohVEORAAAAAElFTkSuQmCC"
+GLINT_PNG="iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAACQklEQVR42u2WPWhTURTHz0tCEpOlSJc6WxPapbhoSKRRlMTdDLpUVBx0dSmOzi4V6qrtIgYcBCc7uNjg5KCkYip9TTuY94hDm1fePR/3ujTl8Xymrf1AwQOHe4dz+N37P4dzr2WMgeOwGByT/b0gx3EKjuMUjhTkum4NABYBYNF13WtHBtJan4na78US+wlOp9OzSqnTxhiTSqVm95NrHWZ7dzqdbK/Xy2cymaWRkZGtPYNs205ns9nrInKBiDQRvW+32/PlcpnDsaurq7e11jMikhGRTWa+Oz4+/mJX0MbGxqhS6g0RjTIzBPwDAFweGxvrBSAXtdYLIhITERARICI0xuQmJibs3zbD+vr6Cd/3oyCAiOc8z3vcj11eXk5prZ+GIMDMSUSsDOy6ZDI5xcxREEBEUEpN1ev1JABAIpGYFpFcHxKKNwO7jpmrwQQiAiLaASHi12azySsrK1e01tNa618gzAxKqXcDa7S2ttYgovPbEgAi9mHPfN+fGxoa+jY8PPyAme+JSDwg187BmPnj5OTk2YE3IiI3CNkGvSyVSrds284BQIOZT0XJ1c8TkZldJwMivgpBvliWdQcAjGVZT0QkEhLwT91ud35XUD6ff46IjxBxCRHnPc+7VCwWNwEgJiKlMCQoGzP7zHyzVqvJQSaD1Wq1tpg5HaxLYGUiulGtVusHfSYMM78OF3/bvzPz1SjIH71H8Xj8PjO/Dcj2mYgeKqVylUpl4dCHaqPROAkAUCgUfhz79P7/Ofm3QT8BiqhQLDMxyHsAAAAASUVORK5CYII="
 
 def default_brain():return VisionBrain(default_dir())
 
@@ -34,23 +34,23 @@ class Overlay:
         top=tk.Frame(shell,bg=GLASS);top.pack(fill="x",padx=8,pady=(4,1))
         logo=tk.Canvas(top,width=32,height=32,bg=GLASS,highlightthickness=0);logo.pack(side="left",padx=(0,5));self.brand(logo)
         tk.Label(top,text="CORE Live",font=("Segoe UI",12,"bold"),bg=GLASS,fg=FG).pack(side="left")
-        tk.Label(top,textvariable=self.timer,font=("Segoe UI",10,"bold"),bg=GLASS,fg="#b3ffe7").pack(side="right")
+        tk.Label(top,textvariable=self.timer,font=("Segoe UI",10,"bold"),bg=GLASS,fg="#f4f4f4").pack(side="right")
         # Keep the action row above the variable status/summary, so Stop is
         # always visible even if a device uses a larger text scale.
         row=tk.Frame(shell,bg=GLASS);row.pack(fill="x",padx=8,pady=(0,3))
-        def button(text,cmd,color=GLASS_BUTTON):return tk.Button(row,text=text,command=cmd,bg=color,fg=FG,activebackground=ACC,activeforeground=FG,relief="flat",highlightthickness=1,highlightbackground=GLASS_EDGE,padx=7,pady=3,font=("Segoe UI",9,"bold"),disabledforeground="#bec8db")
-        self.start_button=button("Start Live",self.start,"#595e9a");self.start_button.pack(side="left",padx=(0,3))
-        self.stop_button=button("Stop",self.stop,"#83516b");self.stop_button.pack(side="left",padx=(0,3))
+        def button(text,cmd,color=GLASS_BUTTON):return tk.Button(row,text=text,command=cmd,bg=color,fg=FG,activebackground=ACC,activeforeground=FG,relief="flat",highlightthickness=1,highlightbackground=GLASS_EDGE,padx=7,pady=3,font=("Segoe UI",9,"bold"),disabledforeground="#c4c4c4")
+        self.start_button=button("Start Live",self.start,"#626262");self.start_button.pack(side="left",padx=(0,3))
+        self.stop_button=button("Stop",self.stop,"#4e4e4e");self.stop_button.pack(side="left",padx=(0,3))
         self.type_button=button("Type",self.type_task);self.type_button.pack(side="left",padx=(0,3))
         self.detail_button=button("Details",self.show_details);self.detail_button.pack(side="left")
-        tk.Label(shell,textvariable=self.status,bg=GLASS,fg="#b3ffe7",font=("Segoe UI",9,"bold"),wraplength=286,justify="left",anchor="w").pack(fill="x",padx=8)
+        tk.Label(shell,textvariable=self.status,bg=GLASS,fg="#f4f4f4",font=("Segoe UI",9,"bold"),wraplength=286,justify="left",anchor="w").pack(fill="x",padx=8)
         tk.Label(shell,textvariable=self.summary,bg=GLASS,fg=SUB,font=("Segoe UI",9),wraplength=286,justify="left",anchor="nw").pack(fill="both",expand=True,padx=8,pady=(1,3))
         self.paint();root.after(80,self.tick)
     @staticmethod
     def brand(c):
         # Exact selected Glint mark (no external files or image dependency).
-        c.create_oval(1,1,31,31,fill="#59658c",outline="#a5c6f3",width=1)
-        c.create_oval(3,3,29,29,fill="#333f5d",outline="#746fb6",width=1)
+        c.create_oval(1,1,31,31,fill="#626262",outline="#c9c9c9",width=1)
+        c.create_oval(3,3,29,29,fill="#3d3d3d",outline="#838383",width=1)
         c._glint_image=tk.PhotoImage(master=c,data=GLINT_PNG,format="png")
         c.create_image(16,16,image=c._glint_image,tags=("core-live-glint",))
     def paint(self):
@@ -70,11 +70,11 @@ class Overlay:
         tk.Label(dialog,text="Choose one full display. CORE Live sees one frame only when you finish speaking or type a task. The mic session lasts up to 5 minutes. Everything stays on this computer. Stop at any time; do not share private or password screens.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
         for i,m in enumerate(monitors):
             text=f"{m.device} · {m.right-m.left} × {m.bottom-m.top}"+(" · primary" if m.primary else "")
-            tk.Radiobutton(dialog,text=text,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#293146",activebackground=BG,activeforeground=FG).pack(anchor="w",padx=18,pady=3)
+            tk.Radiobutton(dialog,text=text,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#363636",activebackground=BG,activeforeground=FG).pack(anchor="w",padx=18,pady=3)
         row=tk.Frame(dialog,bg=BG);row.pack(fill="x",padx=18,pady=14)
         def allow():result.append(monitors[choice.get()]);dialog.destroy()
-        tk.Button(row,text="Allow selected screen + mic",command=allow,bg="#5147a5",fg=FG,relief="flat",padx=10,pady=6).pack(side="left")
-        tk.Button(row,text="Cancel",command=dialog.destroy,bg="#293146",fg=FG,relief="flat",padx=10,pady=6).pack(side="right")
+        tk.Button(row,text="Allow selected screen + mic",command=allow,bg="#5a5a5a",fg=FG,relief="flat",padx=10,pady=6).pack(side="left")
+        tk.Button(row,text="Cancel",command=dialog.destroy,bg="#363636",fg=FG,relief="flat",padx=10,pady=6).pack(side="right")
         dialog.protocol("WM_DELETE_WINDOW",dialog.destroy);dialog.grab_set();dialog.wait_window()
         return result[0] if result else None
     def visible(self):
@@ -185,7 +185,7 @@ class Overlay:
         tk.Label(d,text="Multiple registered apps have this name. Choose the exact identity.",bg=BG,fg=FG,wraplength=580).pack(padx=12,pady=8)
         choice=tk.IntVar(value=-1)
         for i,app in enumerate(apps):
-            tk.Radiobutton(d,text=app.label+"\n"+app.identity,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#293146",wraplength=580,justify="left").pack(anchor="w",padx=12,pady=4)
+            tk.Radiobutton(d,text=app.label+"\n"+app.identity,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#363636",wraplength=580,justify="left").pack(anchor="w",padx=12,pady=4)
         def done(select=False):
             i=choice.get()
             if select and not 0<=i<len(apps):return

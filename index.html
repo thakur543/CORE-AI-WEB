@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-title" content="CORE AI">
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
-<link rel="stylesheet" href="./core-live-app.css?v=10">
+<link rel="stylesheet" href="./core-live-app.css?v=11">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -61,7 +61,7 @@
         <span id="navAvatar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0"/></svg></span>
         <span class="nav-person"><strong id="navName">Guest</strong><small id="learnStatus">This tab only</small></span>
       </button>
-      <button id="coreLiveApp" type="button" class="core-live-profile-button" title="Open CORE Live" aria-label="Open CORE Live" aria-haspopup="dialog" aria-controls="coreLiveDialog"><img src="./assets/core-live-mark.svg?v=glint1" alt="" aria-hidden="true" width="24" height="24"><span class="core-live-indicator" aria-hidden="true"></span></button>
+      <button id="coreLiveApp" type="button" class="core-live-profile-button" title="Open CORE Live" aria-label="Open CORE Live" aria-haspopup="dialog" aria-controls="coreLiveDialog"><img src="./assets/core-live-mark.svg?v=glint2" alt="" aria-hidden="true" width="24" height="24"><span class="core-live-indicator" aria-hidden="true"></span></button>
       <div id="profileMenu" role="menu" aria-label="Account options" hidden>
         <p id="profileMenuName" role="none">Guest</p>
         <button id="navUnlock" type="button" role="menuitem">Sign in</button>
@@ -336,14 +336,18 @@
 <script src="./app-install.js?v=1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
   <div id="coreLiveDetails" class="core-live-details" hidden>
-  <div class="core-live-detail-head"><div><strong>CORE Live task</strong><small>Local browser preview · explicit text answer</small></div><button type="button" id="coreLiveCollapse" aria-label="Collapse CORE Live task panel" title="Collapse task panel">⌄</button></div>
+  <div class="core-live-detail-head"><div><strong>CORE Live</strong></div><button type="button" id="coreLiveCollapse" aria-label="Collapse CORE Live task panel" title="Collapse task panel">⌄</button></div>
   <section class="core-live-task-section" aria-labelledby="coreLiveTaskHeading">
-    <h3 id="coreLiveTaskHeading">Tell CORE Live your task</h3>
-    <p id="coreLiveMobileHelp" class="core-live-mobile-help" hidden>Phone preview: type a question or an exact website command, or choose a screenshot. This installed web app cannot share or control another phone app, and does not analyze screenshots.</p>
-    <label for="coreLiveTask">Type or review your latest final spoken task.</label>
-    <textarea id="coreLiveTask" maxlength="800" rows="2" placeholder="Try: Calculate 25 plus 37"></textarea>
-    <div class="core-live-controls core-live-primary-actions"><button type="button" id="coreLiveAsk">Ask CORE-LM (text only)</button><button type="button" id="coreLiveNavigate" disabled>Open website</button><button type="button" id="coreLiveQuickScreenshot" hidden>Choose screenshot</button><button type="button" id="coreLiveExample">Try example</button></div>
-    <p id="coreLiveNavigationHint" class="core-live-muted" role="status">For a website, type Open YouTube or an exact public address, then press Open website.</p>
+    <h3 id="coreLiveTaskHeading" class="core-live-visually-hidden">Tell CORE Live your task</h3>
+    <label for="coreLiveTask" class="core-live-visually-hidden">Type or review your latest spoken task.</label>
+    <textarea id="coreLiveTask" maxlength="800" rows="2" placeholder="Ask or type a task…"></textarea>
+    <div class="core-live-controls core-live-primary-actions"><button type="button" id="coreLiveAsk" aria-label="Ask CORE-LM (text only)">Send</button><button type="button" id="coreLiveNavigate" disabled>Open website</button></div>
+    <p id="coreLiveNavigationHint" class="core-live-visually-hidden" role="status"></p>
+    <div id="coreLiveReply" role="status" aria-live="polite" class="core-live-reply" hidden></div>
+  </section>
+  <details id="coreLiveAdvanced" class="core-live-option"><summary>More settings</summary>
+    <p id="coreLiveMobileHelp" class="core-live-mobile-help" hidden>Phone preview: type a question or an exact website command, or choose a screenshot. This web app cannot share or control other phone apps.</p>
+    <div class="core-live-controls"><button type="button" id="coreLiveQuickScreenshot" hidden>Choose screenshot</button><button type="button" id="coreLiveExample">Try example</button></div>
     <div class="core-live-controls core-live-voice-controls"><label for="coreLiveVoiceLang">Voice language</label><select id="coreLiveVoiceLang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">Hindi</option></select><button type="button" id="coreLiveVoice">🎙 Speak task locally</button><button type="button" id="coreLiveVoicePack" hidden>Download browser voice pack</button></div>
     <div id="coreLiveOfflineVoicePanel" class="core-live-offline-voice" hidden>
       <p id="coreLiveOfflineStatus" role="status">Optional offline English speech recognition. Downloads a 47 MB voice pack once, not your audio.</p>
@@ -351,10 +355,8 @@
     </div>
     <p id="coreLiveVoiceStatus" role="status">Voice requires browser on-device recognition and an installed language pack. Only supported exact browser commands run directly; text Q&amp;A is always explicit.</p>
     <label class="core-live-muted"><input type="checkbox" id="coreLiveAutoSpeak"> Read answers aloud automatically (local voice only)</label>
-    <div id="coreLiveReply" role="status" aria-live="polite" class="core-live-reply">The local text answer will appear here.</div>
     <div class="core-live-controls"><button type="button" id="coreLiveSpeak" disabled>🔊 Read answer aloud</button><button type="button" id="coreLiveDraft">Use text in main assistant</button><button type="button" id="coreLiveCopy">Copy task text</button><button type="button" id="coreLiveStop">Clear task &amp; media</button></div>
     <p class="core-live-muted">Ask CORE-LM uses the same on-device model as Assistant. Only the task text goes to the model. Screen previews stay in memory. This page cannot control other apps. No remote speech fallback. If voice is unsupported, type or use your device keyboard microphone (your device may send speech to its own provider). For Qwen screenshot interpretation, see the separate Windows companion below.</p>
-  </section>
   <details id="coreLiveScreenOptions" class="core-live-option"><summary id="coreLiveScreenHeading">Screen &amp; screenshot</summary>
     <p>Starting CORE Live asks for screen-sharing permission where supported. You choose what to share, or decline. Private pixels stay in this tab. CORE-LM does not analyze the image here.</p>
     <div class="core-live-controls"><button type="button" id="coreLiveShare">Share screen</button><label for="coreLiveFile" class="core-live-button">Choose screenshot</label><input id="coreLiveFile" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" id="coreLiveFreeze" disabled>Freeze one frame</button></div>
@@ -369,19 +371,20 @@
   <a class="core-live-windows-only" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-WINDOW-ACTIONS.md" target="_blank" rel="noopener noreferrer">Set up bounded Windows click and text actions (developer preview)</a>
   <a class="core-live-windows-only" href="http://127.0.0.1:39329/live-control.html" target="_blank" rel="noopener noreferrer">Open Windows companion (only if you already started it)</a>
   <p class="core-live-muted core-live-windows-only">The local companion opens separately on loopback. This public app does not connect to it, transfer screenshots or launch code. Do not bypass browser/OS security warnings.</p></details>
+  </details>
   </div>
   <div class="core-live-session">
     <div class="core-live-pill">
-      <span class="core-live-float-mark" aria-hidden="true"><img src="./assets/core-live-mark.svg?v=glint1" alt="" width="24" height="24"></span>
+      <span class="core-live-float-mark" aria-hidden="true"><img src="./assets/core-live-mark.svg?v=glint2" alt="" width="24" height="24"></span>
       <button type="button" id="coreLiveQuickVoice" aria-label="Speak task locally" title="Speak task locally"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"/></svg><span>Speak</span></button>
       <div class="core-live-pill-status"><strong id="coreLiveTitle">CORE Live</strong><span id="coreLiveSessionStatus" role="status" aria-live="polite">Ready</span><small id="coreLiveSessionHint">Local preview</small></div>
-      <button type="button" id="coreLiveTaskToggle" aria-expanded="false" aria-controls="coreLiveDetails" title="Open task and settings">Task</button>
+      <button type="button" id="coreLiveTaskToggle" aria-expanded="false" aria-controls="coreLiveDetails" title="Type a task">Task</button>
       <button type="button" id="coreLiveClose" aria-label="Stop and close CORE Live" title="Stop and close CORE Live">Stop</button>
     </div>
-    <div id="coreLiveActionNotice" class="core-live-action-notice" hidden><span id="coreLiveActionMessage" role="status" aria-live="polite"></span><div class="core-live-action-buttons"><a id="coreLiveOpenFallback" target="_blank" rel="noopener noreferrer" hidden>Open website</a><button type="button" id="coreLiveRetryScreen" hidden>Retry screen</button><button type="button" id="coreLiveQuickPack" hidden>Get voice pack</button><a id="coreLiveCompanionFallback" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer" hidden>Native setup</a></div></div>
+    <div id="coreLiveActionNotice" class="core-live-action-notice" hidden><span id="coreLiveActionMessage" role="status" aria-live="polite"></span><div class="core-live-action-buttons"><a id="coreLiveOpenFallback" target="_blank" rel="noopener noreferrer" hidden>Open website</a><button type="button" id="coreLiveRetryScreen" hidden>Retry screen</button><button type="button" id="coreLiveQuickPack" hidden>Get voice pack</button><button type="button" id="coreLiveVoiceSetup" hidden>Voice setup</button><a id="coreLiveCompanionFallback" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer" hidden>Native setup</a></div></div>
   </div>
 </dialog>
 <script src="./core-offline-voice.js?v=1"></script>
-<script src="./core-live-app.js?v=8"></script>
+<script src="./core-live-app.js?v=9"></script>
 </body>
 </html>

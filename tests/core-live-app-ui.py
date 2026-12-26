@@ -38,7 +38,7 @@ def check_entry(page,mobile):
  assert button.get_attribute('aria-controls')=='coreLiveDialog'
  expect(button).to_be_visible()
  assert button.locator('img').evaluate('(img)=>img.complete && img.naturalWidth>0')
- assert button.locator('img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint1'
+ assert button.locator('img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint2'
  b=button.bounding_box();profile=page.locator('#navProfile').bounding_box()
  assert abs(b['width']-b['height'])<1 and b['width'] >= (44 if mobile else 36),b
  assert abs((b['y']+b['height']/2)-(profile['y']+profile['height']/2))<8,(b,profile)
@@ -50,13 +50,13 @@ def check_compact(page):
  assert not dlg.evaluate('(e)=>e.matches(":modal")')
  size=dlg.bounding_box();assert size['height']<=120 and size['width']<=241,size
  check_glass_pill(page,False)
- assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint1'
+ assert page.locator('.core-live-float-mark img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint2'
  assert page.locator('.core-live-float-mark img').evaluate('(img)=>img.complete && img.naturalWidth>0')
 def check_glass_pill(page,mobile):
  pill=page.locator('.core-live-pill');size=pill.bounding_box()
  assert size['width']<=(261 if mobile else 241) and size['height']<=(62 if mobile else 53),size
  assert pill.locator('.core-live-float-mark img').is_visible()
- assert pill.evaluate('(e)=>getComputedStyle(e).backdropFilter.includes("blur(24px)")')
+ assert pill.evaluate('(e)=>getComputedStyle(e).backdropFilter.includes("blur(24px)") && getComputedStyle(e).backdropFilter.includes("saturate(0)")')
  assert pill.evaluate('(e)=>getComputedStyle(e).boxShadow.includes("15px")')
  for control in ('#coreLiveQuickVoice','#coreLiveTaskToggle','#coreLiveClose'):
   el=page.locator(control);expect(el).to_be_visible();box=el.bounding_box()
@@ -66,11 +66,15 @@ def check_glass_pill(page,mobile):
 def check_phone(page):
  check_glass_pill(page,True)
  expect(page.locator('#coreLiveDialog')).to_be_visible()
- expect(page.locator('#coreLiveDetails')).to_be_visible()
- expect(page.locator('#coreLiveMobileHelp')).to_be_visible()
- expect(page.locator('#coreLiveTask')).to_be_visible()
- expect(page.locator('#coreLiveQuickScreenshot')).to_be_visible()
+ expect(page.locator('#coreLiveDetails')).to_be_hidden()
  assert page.locator('#coreLiveShare').is_disabled()
+def check_prompt(page):
+ expect(page.locator('#coreLiveDetails')).to_be_visible()
+ expect(page.locator('#coreLiveTask')).to_be_visible()
+ assert not page.locator('#coreLiveAdvanced').evaluate('(e)=>e.open')
+ panel=page.locator('#coreLiveDetails').bounding_box()
+ assert panel['width']<=321 and panel['height']<=200,panel
+ expect(page.locator('#coreLiveOfflineInstall')).to_be_hidden()
 def create_profile(page):
  page.get_by_role('button',name='Create a local account',exact=True).click()
  page.locator('#accountKey').fill('live-icon-fixture@example.com')
@@ -115,20 +119,25 @@ try:
    page.screenshot(path=out/('core-live-compact-mobile.png' if mobile else 'core-live-compact-desktop.png'))
    assert page.url.startswith(url), 'No automatic navigation'
    if mobile:
-    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Phone preview ready')
+    expect(page.locator('#coreLiveActionNotice')).to_be_hidden()
     page.locator('#coreLiveQuickVoice').click()
-    expect(page.locator('#coreLiveDetails')).to_be_visible()
-    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Enable the offline English mic')
+    check_prompt(page)
+    expect(page.locator('#coreLiveActionMessage')).to_contain_text('Voice needs optional setup')
+    page.locator('#coreLiveVoiceSetup').click()
     expect(page.locator('#coreLiveOfflineInstall')).to_be_visible()
    else:
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
+    assert page.evaluate('() => window.captureCalls')==1
+    assert page.evaluate('() => window.voiceCalls')==0
+    page.locator('#coreLiveQuickVoice').click()
     expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
-    assert page.evaluate('() => window.captureCalls')==1
     assert page.evaluate('() => window.voiceCalls')==1
-   if not mobile:
     check_compact(page)
     page.locator('#coreLiveTaskToggle').click()
+    check_prompt(page)
+    page.locator('#coreLiveAdvanced summary').click()
    expect(page.locator('#coreLiveDetails')).to_be_visible()
    page.locator('#coreLiveSetupOptions summary').click()
    if mobile:expect(page.locator('#coreLivePhoneSetup')).to_be_visible()
@@ -147,6 +156,7 @@ try:
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     page.locator('#coreLiveTaskToggle').click()
+    page.locator('#coreLiveAdvanced summary').click()
     page.locator('#coreLiveFreeze').click()
     assert page.locator('#coreLiveFrame').is_visible()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
@@ -174,11 +184,13 @@ try:
    if mobile:check_phone(page)
    else:
     check_compact(page)
-    expect(page.locator('#coreLiveTask')).to_have_value('calculate 25 plus 37')
-    page.locator('#coreLiveTaskToggle').click()
+    expect(page.locator('#coreLiveTask')).to_have_value('')
+   page.locator('#coreLiveTaskToggle').click()
+   check_prompt(page)
    page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    page.locator('#coreLiveAsk').click()
    expect(page.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)
+   page.locator('#coreLiveAdvanced summary').click()
    page.locator('#coreLiveSpeak').click()
    assert page.evaluate("window.spoken.length===1 && window.spoken[0].includes('62')")
    page.locator('#coreLiveAutoSpeak').check()
@@ -204,9 +216,9 @@ try:
    check_entry(profilePage,mobile)
    profilePage.locator('#coreLiveApp').click()
    if mobile:check_phone(profilePage)
-   else:
-    check_compact(profilePage)
-    profilePage.locator('#coreLiveTaskToggle').click()
+   else:check_compact(profilePage)
+   profilePage.locator('#coreLiveTaskToggle').click()
+   check_prompt(profilePage)
    profilePage.locator('#coreLiveTask').fill('Calculate 25 plus 37')
    profilePage.locator('#coreLiveAsk').click()
    expect(profilePage.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)

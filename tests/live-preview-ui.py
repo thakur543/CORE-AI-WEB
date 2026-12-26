@@ -41,7 +41,7 @@ Object.defineProperty(window,'speechSynthesis',{value:{cancel(){},getVoices(){re
             page.goto(s.origin)
             expect(page.locator("#coreLiveApp")).to_have_count(1)
             page.goto(s.origin+"/live-control.html")
-            assert page.locator(".live-brand-mark img").get_attribute("src")=="./assets/core-live-mark.svg?v=glint1"
+            assert page.locator(".live-brand-mark img").get_attribute("src")=="./assets/core-live-mark.svg?v=glint2"
             assert page.locator(".live-brand-mark img").evaluate("(img)=>img.complete && img.naturalWidth>0")
             expect(page.locator("#deviceState")).to_contain_text("Windows local controls available")
             assert page.evaluate("()=>window.captures===0&&window.recognizers===0")

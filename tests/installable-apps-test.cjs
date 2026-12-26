@@ -37,7 +37,7 @@ async function test(){
   assert(fs.existsSync(path.join('.',new URL(req.url).pathname.slice('/preview/'.length))), 'missing '+req.url);
  }
  assert(urls.includes(scope+'core-lm.json?v=2751db1ee3a0'));
- assert(urls.includes(scope+'assets/core-live-mark.svg?v=glint1'));
+ assert(urls.includes(scope+'assets/core-live-mark.svg?v=glint2'));
  handlers.activate({waitUntil:v=>p=v});await p;
  assert.equal(claimed,1);assert.deepEqual(deleted,['core-ai-install:'+scope+':old']);
  async function request(url,method='GET',mode='cors'){

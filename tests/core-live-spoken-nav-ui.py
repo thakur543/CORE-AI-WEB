@@ -69,7 +69,10 @@ try:
    ctx.route('https://www.google.com/**',intercept)
    page=setup(ctx)
    if mode=='grant':
-    with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveApp').click()
+    page.locator('#coreLiveApp').click()
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
+    assert page.evaluate('()=>calls.voice===0')
+    with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveQuickVoice').click()
     popup=info.value;target(popup)
     assert seen==['https://www.google.com/'],seen
     assert len(ctx.pages)==2
@@ -97,6 +100,8 @@ try:
    elif mode=='cancel-voice':
     page.evaluate("() => {window.voiceDelay=900;}")
     page.locator('#coreLiveApp').click()
+    expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
+    page.locator('#coreLiveQuickVoice').click()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Listening')
     compact(page);page.locator('#coreLiveClose').click()
     expect(page.locator('#coreLiveDialog')).to_be_hidden()
@@ -172,8 +177,10 @@ try:
    ctx.route('https://www.youtube.com/**',lambda route:(seen.append(route.request.url),route.fulfill(status=200,content_type='text/html',body='<h1>Phone fixture</h1>')))
    page=setup(ctx);page.evaluate('()=>{window.finalTask="Open YouTube"}')
    page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
-   expect(page.locator('#coreLiveDetails')).to_be_visible()
+   expect(page.locator('#coreLiveDetails')).to_be_hidden()
    assert page.evaluate('()=>calls.screen===0 && calls.voice===0 && calls.popup===0')
+   if mode!='voice':page.locator('#coreLiveTaskToggle').click()
+   assert not page.locator('#coreLiveAdvanced').evaluate('(e)=>e.open')
    if mode=='reject':
     for invalid in ('Open Notepad','Open localhost','Open https://192.168.1.4/'):
      page.locator('#coreLiveTask').fill(invalid)
