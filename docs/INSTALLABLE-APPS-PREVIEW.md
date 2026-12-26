@@ -1,6 +1,6 @@
 # CORE AI installable web app
 
-The same CORE AI website can be installed straight from a supported browser, with the approved 2,552,832-parameter CORE-LM. No installer file, external model, new cloud profile, app-store account or purchase is required.
+The same CORE AI website can be installed straight from a supported browser, with the same [on-device CORE-LM](../evidence/active-model.json). No installer file, external model, new cloud profile, app-store account or purchase is required.
 
 Open https://thakur543.github.io/CORE-AI-WEB/ and choose **Install CORE AI** in the sidebar. If your browser doesn't offer an install prompt:
 

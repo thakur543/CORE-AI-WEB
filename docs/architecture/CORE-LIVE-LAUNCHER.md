@@ -24,8 +24,7 @@ the Windows-only CORE Live desktop shortcut once to launch it directly.
    while the local session is already running. Browsers cannot start the process
    by themselves. No custom protocol handler is installed.
 
-The Qwen model stays local and only starts for explicit analyses. The existing
-2.55M public CORE-LM is unchanged. The launcher does not accept task text,
+The Qwen model stays local and only starts for explicit analyses. The launcher leaves the browser’s CORE-LM unchanged. The launcher does not accept task text,
 screenshots or any remote commands. The companion remains separate and
 Windows action permission is still confirmed for each supported action.
 

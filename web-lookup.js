@@ -142,11 +142,27 @@
     const best=lines.slice().sort((a,b)=>score(b)-score(a))[0];
     return trim(score(best)>score(lines[0])+.26 && best.length>36?best:lines.slice(0,2).join(' '),460);
   }
+  // A plain-text extract can turn 10<sup>42</sup> into 1042.
+  // Preserve numeric notation as text. No fetched nodes enter the document.
+  function wikiText(value){
+    const s=String(value||'').slice(0,48000)
+      .replace(/<!--[\s\S]*?-->/g,'')
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,' ')
+      .replace(/<(sup|sub)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi,(_,type,html)=>{
+        const num=plain(html.replace(/&minus;/gi,'−')).replace(/\s+/g,'');
+        if(!num||/^\[\d+\]$/.test(num))return '';
+        return (type.toLowerCase()==='sup'?'^':'_')+(/^[+−-]?\d+$/.test(num)?num:'('+num+')');
+      })
+      .replace(/<\/?(?:p|li|br|h[1-6]|div)\b[^>]*>/gi,'\n')
+      .replace(/<\/?[a-z][^>]*>/gi,'')
+      .replace(/&times;/gi,'×').replace(/&minus;/gi,'−').replace(/&ndash;/gi,'–').replace(/&mdash;/gi,'—');
+    return s.split(/\n+/).map(line=>space(entities(line))).filter(Boolean).join('\n');
+  }
   const wikiURL=title=>'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_'));
   async function encyclopedia(query,signal,coordinates=false){
     const data=await get('wiki',{origin:'*',action:'query',format:'json',formatversion:2,generator:'search',gsrsearch:query,gsrnamespace:0,gsrlimit:4,
-      ...(coordinates?{prop:'coordinates'}:{prop:'extracts|pageprops',exlimit:4,exintro:1,explaintext:1,ppprop:'disambiguation'})},signal);
-    const pages=(data.query?.pages||[]).filter(p=>typeof p.title==='string'&&!window.CoreFacts?.blocked(p.title+' '+space(p.extract))&&!p.pageprops?.hasOwnProperty?.('disambiguation'));
+      ...(coordinates?{prop:'coordinates'}:{prop:'extracts|pageprops',exlimit:4,exintro:1,ppprop:'disambiguation'})},signal);
+    const pages=(data.query?.pages||[]).map(p=>({...p,extract:wikiText(p.extract)})).filter(p=>typeof p.title==='string'&&!window.CoreFacts?.blocked(p.title+' '+space(p.extract))&&!p.pageprops?.hasOwnProperty?.('disambiguation'));
     return pages.map(p=>{
       const text=space(p.extract),score=relevance(query,p.title+' '+text)+.35*relevance(query,p.title);
       return {title:p.title,url:wikiURL(p.title),body:String(p.extract||'').slice(0,11000),snippet:sentence(text,query),score,index:p.index||10,coords:p.coordinates?.[0]};
@@ -285,12 +301,13 @@
         if(!Array.isArray(m?.definitions)||!/^([a-z]{2,18} ?){1,2}$/i.test(m.partOfSpeech||''))continue;
         const part=cleanSense(m.partOfSpeech);
         if(!part)continue;
+        let perSense=0;
         for(const d of m.definitions.slice(0,4)){
           const meaning=cleanSense(d?.definition),example=cleanSense(d?.example);
           if(!meaning||seen.has(meaning)||parts.length>=4)continue;
           seen.add(meaning);
           parts.push({title:part,body:meaning+(example?'\nExample — '+example:'')});
-          break;
+          if(++perSense===2)break;
         }
       }
     }

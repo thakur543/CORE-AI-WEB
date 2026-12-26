@@ -296,7 +296,7 @@
 <script src="./site-build.js?v=0.17.0"></script>
 <script src="./site-ui.js?v=0.17.0"></script>
 <script src="./facts.js?v=0.17.0"></script>
-<script src="./web-lookup.js?v=0.17.0"></script>
+<script src="./web-lookup.js?v=0.17.0-r2"></script>
 <script src="./live-tools.js?v=0.17.0"></script>
 <script src="./code-extras.js?v=0.17.0"></script>
 <script src="./salesforce.js?v=0.17.0"></script>
@@ -353,7 +353,7 @@
     <label class="core-live-muted"><input type="checkbox" id="coreLiveAutoSpeak"> Read answers aloud automatically (local voice only)</label>
     <div id="coreLiveReply" role="status" aria-live="polite" class="core-live-reply">The local text answer will appear here.</div>
     <div class="core-live-controls"><button type="button" id="coreLiveSpeak" disabled>🔊 Read answer aloud</button><button type="button" id="coreLiveDraft">Use text in main assistant</button><button type="button" id="coreLiveCopy">Copy task text</button><button type="button" id="coreLiveStop">Clear task &amp; media</button></div>
-    <p class="core-live-muted">Ask CORE-LM uses the existing 2.55M model and local tools in the browser; it does not send your task to a cloud model, save this preview, read screen pixels, or operate other apps. No remote speech fallback. If voice is unsupported, type or use your device keyboard microphone (your device may send speech to its own provider). For Qwen screenshot interpretation, see the separate Windows companion below.</p>
+    <p class="core-live-muted">Ask CORE-LM uses the same on-device model as Assistant. Only the task text goes to the model. Screen previews stay in memory. This page cannot control other apps. No remote speech fallback. If voice is unsupported, type or use your device keyboard microphone (your device may send speech to its own provider). For Qwen screenshot interpretation, see the separate Windows companion below.</p>
   </section>
   <details id="coreLiveScreenOptions" class="core-live-option"><summary id="coreLiveScreenHeading">Screen &amp; screenshot</summary>
     <p>Starting CORE Live asks for screen-sharing permission where supported. You choose what to share, or decline. Private pixels stay in this tab. CORE-LM does not analyze the image here.</p>

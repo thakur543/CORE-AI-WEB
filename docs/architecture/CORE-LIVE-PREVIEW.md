@@ -12,7 +12,7 @@ Python 3.11+ (not WSL). The launcher opens http://127.0.0.1:39329/ in your defau
 the circular Open CORE Live icon beside your profile name, then Open Windows companion inside the dialog. Direct page:
 http://127.0.0.1:39329/live-control.html . Ctrl+C stops the server.
 Without optional Qwen, no model download or third-party LLM is needed: the main
-workspace still loads its original, integrity-pinned 2,552,832-parameter
+workspace still loads its integrity-pinned
 CORE-LM. Use `python tools/live_preview_server.py` without the allow flag
 to disable native actions.
 

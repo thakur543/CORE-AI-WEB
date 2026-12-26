@@ -2,7 +2,7 @@
 
 **Start without GitHub each day:** after one-time source/model setup, [register the CORE Live desktop and Start menu shortcuts](CORE-LIVE-LAUNCHER.md).
 
-Opt-in developer preview: Windows only; public CORE AI and the 2.55M CORE-LM are unchanged.
+This opt-in Windows developer preview leaves public CORE AI and its browser model unchanged.
 This milestone intentionally does **not** offer arbitrary clicks, typing or unattended agents.
 
 ## Start (source checkout)
