@@ -1,0 +1,28 @@
+name: CORE Live native browser actions
+on:
+  pull_request:
+    paths:
+      - 'tools/browser_actions.py'
+      - 'tests/browser-actions-*.py'
+      - '.github/workflows/native-browser-actions.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tests/browser-actions-test.py
+  native-chrome:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pywinauto==0.6.9
+      - run: python tests/browser-actions-native-ui.py
