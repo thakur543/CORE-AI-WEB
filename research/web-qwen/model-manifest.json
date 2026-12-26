@@ -1,0 +1,84 @@
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "conversion": "onnx-community/Qwen3.5-4B-ONNX-OPT",
+  "revision": "bb072268d0912bdc5cf4f41c8c6f53a03fd68624",
+  "transformers_js": "4.2.0",
+  "dtype": {
+    "embed_tokens": "q4",
+    "vision_encoder": "fp16",
+    "decoder_model_merged": "q4"
+  },
+  "files": [
+    {
+      "path": "chat_template.jinja",
+      "bytes": 7756,
+      "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+    },
+    {
+      "path": "config.json",
+      "bytes": 3198,
+      "sha256": "c6f9834460177e3821e035900320fa24bd11ad1c9f14bfe2e78e4398e38c4937"
+    },
+    {
+      "path": "generation_config.json",
+      "bytes": 248,
+      "sha256": "dc0cbe66543f310896469b7b1448af792f403293a1080baaf04d586c57b23e48"
+    },
+    {
+      "path": "onnx/decoder_model_merged_q4.onnx",
+      "bytes": 771821,
+      "sha256": "97a9351ca56a3e736f2bd9eac33de321224e7b0f97fcf30c7540a8b93371f699"
+    },
+    {
+      "path": "onnx/decoder_model_merged_q4.onnx_data",
+      "bytes": 2097044992,
+      "sha256": "20fbde97e852348e0624f6b531719389330579125fcc1e8ec060ce95be3d3f80"
+    },
+    {
+      "path": "onnx/decoder_model_merged_q4.onnx_data_1",
+      "bytes": 600476160,
+      "sha256": "2000ad9f365376b2d4d8cf1af47ca11989519d2f42a3f738b09e766d483ae623"
+    },
+    {
+      "path": "onnx/embed_tokens_q4.onnx",
+      "bytes": 857,
+      "sha256": "b72feb6947db92d643f70abc6a4d3e5398a9535470a97685e3b1ab3b05047146"
+    },
+    {
+      "path": "onnx/embed_tokens_q4.onnx_data",
+      "bytes": 407244800,
+      "sha256": "aeb939a0c9a5d54c9f3ce77db340132780692c02e602b80a0cefb6ec8a9728be"
+    },
+    {
+      "path": "onnx/vision_encoder_fp16.onnx",
+      "bytes": 345836,
+      "sha256": "fb2e2684c8c5914299a100fba847831a11911d8c0458079c27f5ab26142a2f55"
+    },
+    {
+      "path": "onnx/vision_encoder_fp16.onnx_data",
+      "bytes": 671943680,
+      "sha256": "0c56bd87049a33450418c3e38c733bc1aff46761f8afe3ba666b7f454d365a85"
+    },
+    {
+      "path": "preprocessor_config.json",
+      "bytes": 336,
+      "sha256": "6a970fd06f30e6943b3e2c14d5d3b42d49b06cf99b99103d56689bef462d90f8"
+    },
+    {
+      "path": "processor_config.json",
+      "bytes": 1300,
+      "sha256": "14932921ca485d458a04dafd8069fbb0a4505622a48208d19ed247115801385b"
+    },
+    {
+      "path": "tokenizer.json",
+      "bytes": 19226111,
+      "sha256": "89da80cc6689bef4d90cc1028249436975ffb0814618f1d93c65310e05801a9b"
+    },
+    {
+      "path": "tokenizer_config.json",
+      "bytes": 10070,
+      "sha256": "2653056d02b8cf4452fa17e0048ec1d1504a2650d719ea0f928e0d216921f993"
+    }
+  ],
+  "total_bytes": 3797077165
+}
