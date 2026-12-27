@@ -433,3 +433,18 @@
 
 #coreLiveDialog #liveAnswer{display:block;color:#fff;background:#102036f2;max-height:min(23dvh,180px);font:500 14px/1.45 system-ui;white-space:pre-line;overflow:auto;overflow-wrap:anywhere}
 #coreLiveDialog #liveAnswer[hidden],#coreLiveDialog[data-expanded=true] #liveAnswer,#coreLiveDialog #liveLaunch [hidden]{display:none}
+
+.top-actions #startLiveNow{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:6px;padding:8px 13px;border-radius:24px;background:#173833;color:#d6fff4;border:1px solid #529b89;cursor:pointer;font:600 13px/1.25 system-ui;white-space:nowrap}
+.top-actions #startLiveNow:hover{background:#20544a}
+.top-actions #startLiveNow:focus-visible{outline:2px solid #69ddbc;outline-offset:2px}
+body:has(#coreLiveDialog[open]) #startLiveNow{display:none}
+@media(max-width:760px){
+ .top-actions #startLiveNow{font-size:12px;min-height:42px;padding-inline:10px}
+ .top-actions .runtime-indicator{min-width:0}
+}
+@media(max-width:360px){.topbar .top-actions{gap:5px}.topbar .top-actions #startLiveNow{padding-inline:8px}.topbar .top-actions #startLiveNow img{display:none}}
+@media(min-width:761px) and (max-width:950px){
+ .topbar .breadcrumb span,.topbar .breadcrumb b{display:none}
+ .topbar .top-actions{gap:6px}
+ .topbar .top-actions .help-button{display:none}
+}

@@ -1,6 +1,6 @@
 # CORE Live guide
 
-Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser tab. Enter as a guest or unlock a local account. Select CORE Live beside the account name. The floating glass panel starts with screen capture and microphone off.
+Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser tab. Enter as a guest or unlock a local account. Choose **Start Live** in the top bar for spoken commands. To open the controller with the microphone and screen off, select CORE Live beside the account name instead.
 
 [Guided examples and full capability checklist](CORE-LIVE-CAPABILITIES.md)
 
@@ -12,7 +12,7 @@ Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser ta
 4. On supported desktop browsers, open **Float** before switching tabs. The microphone and shared view remain active only while the controller is visible, for up to five minutes. Go to CORE to run workspace commands. Closing the floating window stops the session.
 5. **Mute** interrupts listening or a spoken reply. **Stop** clears Live. A site or generated example already created in Core Code stays in the workspace.
 
-Use **Task** only if you want to type or edit a plan. Enable **Always confirm** under personal rules to review each command. Drafts and interactive tours require confirmation. Live never sends or publishes your work.
+Use **Task** only if you want to type or edit a plan. Enable **Confirm each step** under personal rules to review each command. Drafts and interactive tours require confirmation. Live never sends or publishes your work.
 
 ## Manual plans and drawing
 

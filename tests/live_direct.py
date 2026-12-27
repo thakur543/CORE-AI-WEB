@@ -37,17 +37,16 @@ def exercise(browser,p,url):
         page.set_default_timeout(14000)
         page.goto(url);page.get_by_role('button',name='Use as guest',exact=True).click()
         page.evaluate(SPEECH)
-        if mobile:page.locator('#navOpen').click()
         el=lambda name:page.locator('#'+name)
         click=lambda name:el(name).click()
-        click('coreLiveApp')
+        expect(el('startLiveNow')).to_be_visible()
         def say(words):
             page.wait_for_function("()=>coreLiveDialog.dataset.sessionState==='listening'&&!mic.stopped")
             page.evaluate('q=>say(q)',words)
         def compact():
             assert page.evaluate("!editorsOpened&&coreLiveDetails.hidden&&document.activeElement!==coreLiveTask")
             assert not errors,errors
-        click('liveStart')
+        click('startLiveNow')
         page.wait_for_function('started===1')
         page.evaluate("say('Open YouTube',false)")
         compact()
@@ -56,7 +55,7 @@ def exercise(browser,p,url):
         expect(el('page-projects')).to_be_visible()
         expect(el('liveAnswer')).to_contain_text('opened')
         compact()
-        say('calculate 25 plus 37')
+        say('calculate twenty five plus thirty seven')
         expect(el('liveAnswer')).to_have_text('62')
         assert page.evaluate("replies.includes('62')")
         say('Build a mobile shop')
@@ -98,7 +97,7 @@ def exercise(browser,p,url):
         if not mobile and el('liveFloat').is_visible():
             click('liveFloat')
             page.wait_for_function("CoreLiveSession.floating()")
-            assert page.evaluate("documentPictureInPicture.window.document.querySelector('form').hidden")
+            assert page.evaluate("!documentPictureInPicture.window.document.querySelector('input').getClientRects().length")
             page.evaluate("""()=>{
                Object.defineProperty(document,'hidden',{configurable:true,value:true});
                document.dispatchEvent(new Event('visibilitychange'));

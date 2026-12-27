@@ -18,7 +18,7 @@
   const sheet=`
     :root{font:14px/1.42 system-ui,sans-serif;color:#f3f8ff;background:radial-gradient(ellipse at 15% 0,#2e4052,#10151f 68%);color-scheme:dark}
     *{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100dvh;padding:12px;gap:10px}
-    header,footer,form,nav{display:flex;align-items:center;gap:8px}
+    [hidden]{display:none!important}header,footer,form,nav{display:flex;align-items:center;gap:8px}
     strong{letter-spacing:.015em} header span{color:#aaf6da;font-size:12px;flex:1}
     main{min-height:0;flex:1;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}
     p{margin:0 0 8px;white-space:pre-line}small,aside{font-size:12px;color:#c1d3e5;overflow-wrap:anywhere}
