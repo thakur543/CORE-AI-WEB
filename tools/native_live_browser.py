@@ -3,6 +3,30 @@ from __future__ import annotations
 import ctypes, importlib, importlib.metadata, site, ipaddress, os, queue, re, socket, subprocess, sys, threading, time
 from urllib.parse import urlsplit
 PIN="1.51.0"
+CORE_PAGE="https://thakur543.github.io/CORE-AI-WEB/"
+# The computer assistant only hands off fixed examples. No transcript, file,
+# arbitrary URL, account or page-derived text is passed to this workspace.
+EXAMPLES={
+    "shop":"Create an e-commerce website for my mobile shop with a cart and search",
+    "apex":"Teach me how to create an Apex class in Salesforce",
+    "photo":"Remove the background from my photo, improve the lighting and export in 4K",
+    "video":"Edit my video in 4K and mute the audio",
+    "revision":"Change the background to dark blue and make the logo smaller",
+}
+def example(raw):
+    q=" ".join(raw.casefold().strip().rstrip(".!?।").split())
+    q=re.sub(r"^(?:hey )?core[, ]+","",q)
+    q=re.sub(r"^(?:please |can you |wait,? )","",q)
+    for key,text in EXAMPLES.items():
+        if q==text.casefold():return key
+    for key,pattern in [
+        ("shop",r"(?:build|create|make) (?:an? )?(?:(?:e-?commerce |mobile )?(?:website|store|shop))(?: for my mobile shop)?"),
+        ("apex",r"(?:teach me how to create an apex class|learn apex|create an apex class)"),
+        ("photo",r"(?:edit a photo|remove this background,? improve the lighting and export (?:it )?in 4k)"),
+        ("video",r"edit (?:a|my) video in 4k and mute (?:the )?audio"),
+    ]:
+        if re.fullmatch(pattern,q) and (key!="shop" or "shop" in q or "store" in q or "commerce" in q):return key
+    return None
 SITES={"google":"https://www.google.com/","youtube":"https://www.youtube.com/","github":"https://github.com/","wikipedia":"https://www.wikipedia.org/"}
 DENY=re.compile(r"(?i)password|passcode|secret|credential|token|login|sign[ -]?(in|up)|payment|credit|bank|checkout|purchase|buy|order|send|submit|publish|delete|remove|erase|reset|security|permission|download|upload|install|transfer|authorize|otp|verification|wallet|account|email|phone|address|card|captcha|subscribe")
 class Rejected(ValueError):pass
@@ -31,6 +55,8 @@ def public_url(url):
     except (OSError,ValueError):return False
 def parse(text):
     raw=str(text).strip();low=raw.casefold()
+    key=example(raw)
+    if key:return ("core",key,None)
     if low in ("open browser","start browser","open new tab","new tab"):return ("new",None,None)
     if low in ("next tab","previous tab","close tab"):return (low.split()[0],None,None)
     if low.startswith("open "):
@@ -143,12 +169,73 @@ class Browser:
         if self.page.evaluate("document.visibilityState")!='visible':raise Rejected("Select the dedicated tab with next/previous tab first")
         if not self.validator(self.page.url) or DENY.search(urlsplit(self.page.url).path):raise Rejected("Restricted or sensitive page; manual only")
         return self.page
+    def prepare_core(self,key,c):
+        if key not in EXAMPLES:raise Rejected("Unsupported CORE plan")
+        # One temporary guest page in the dedicated browser. Reuse it for
+        # follow-ups only if it is still the same, selected, unedited document.
+        page=getattr(self,"core_page",None)
+        reuse=page is not None and not page.is_closed()
+        if key=="revision" and not reuse:raise Rejected("Build the shop in this CORE Live session first.")
+        if reuse and (self.page is not page or page.url!=CORE_PAGE):
+            raise Rejected("Select the original guest tab first.")
+        before=list(self.context.pages)
+        if not self.approve("Prepare this example for review in the official CORE AI guest workspace?\n"+
+              CORE_PAGE+"\n"+EXAMPLES[key]+"\nThe temporary tab closes when Live stops. Use the regular web app for downloads."):
+            raise Rejected("Declined")
+        self.checked(c)
+        if before!=list(self.context.pages):raise Rejected("Tab list changed during review")
+        if not reuse:
+            if not self.validator(CORE_PAGE):raise Rejected("Workspace unavailable")
+            page=self.context.new_page();self.page=page
+            page.goto(CORE_PAGE,wait_until="domcontentloaded",timeout=20000)
+            self.checked(c)
+            if page.url!=CORE_PAGE:raise Rejected("Unexpected workspace location")
+            guest=page.locator('#accountDialog[open] button[data-account=guest]')
+            guest.wait_for(state='visible',timeout=6000)
+            self.checked(c)
+            if page.url!=CORE_PAGE or guest.inner_text()!="Use as guest":raise Rejected("Guest workspace unavailable")
+            guest.click()
+            self.checked(c)
+            if page.url!=CORE_PAGE:raise Rejected("Workspace changed")
+            page.locator("#coreLiveApp").click()
+            self.core_page=page
+            self.core_doc=page.locator("#coreLiveDialog").element_handle()
+            self.core_last=""
+        self.checked(c)
+        if self.page is not page or page.url!=CORE_PAGE or self.safe_page() is not page:
+            raise Rejected("Workspace changed")
+        # Fill a known template and prepare its review. Never press Start plan.
+        ok=self.core_doc.evaluate("""(dialog,parts)=>{
+          const [previous,next,revision]=parts,field=document.getElementById('coreLiveTask');
+          if(location.href!==parts[3]||!dialog.isConnected||!dialog.open||
+             document.getElementById('accountDialog').open||window.CoreProfile?.view()?.profile||
+             !window.CoreLiveGuide||!window.CoreLiveWorkflows||
+             !['', 'done'].includes(dialog.dataset.planning||'')||
+             (revision && dialog.dataset.planning!=='done')||
+             field.value!==previous||field.disabled||field.readOnly||
+             dialog.dataset.sessionState!=='ready')return false;
+          const action=window.CoreLiveWorkflows.classify(next);
+          if(!action||!['site','revision','apex','media'].includes(action.kind))return false;
+          if(document.getElementById('coreLiveDetails').hidden)
+            document.getElementById('coreLiveTaskToggle').click();
+          field.value=next;
+          field.dispatchEvent(new Event('input',{bubbles:true}));
+          window.CoreLiveGuide.review(next);
+          return field.value===next && dialog.dataset.planning==='review' &&
+            !document.getElementById('liveProceed').hidden &&
+            document.querySelectorAll('#liveSteps li').length===2;
+        }""",[self.core_last,EXAMPLES[key],key=="revision",CORE_PAGE])
+        self.checked(c)
+        if not ok or page.url!=CORE_PAGE:raise Rejected("Check the existing guest task. No plan started.")
+        self.core_last=EXAMPLES[key]
+        return "CORE plan ready for review. Choose Start plan in the guest tab."
     def action(self,cmd,c):
         kind,label,literal=cmd;self.current_cancel=c
-        if self.context is None and kind not in ('open','new','invalid'):raise Rejected('Say Open browser or a public website first')
+        if self.context is None and kind not in ('open','new','invalid','core'):raise Rejected('Say Open browser or a public website first')
         if kind=="invalid":raise Rejected("Use an exact public website address")
         if kind=="open" and not self.validator(label):raise Rejected("Public website DNS/address required")
         fresh=self.context is None;self.start(c);self.checked(c)
+        if kind=="core":return self.prepare_core(label,c)
         pages=list(self.context.pages)
         if kind=="open":
             self.checked(c);p=self.page if fresh else self.context.new_page();self.page=p

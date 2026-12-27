@@ -150,6 +150,27 @@ def main():
         assert mod_entry.get()=="Open Notepad"
         app.stop();spin(root,lambda:not app.stopping)
         print("PASS Follow voice correction returned for review without dispatching an app command",flush=True)
+        root.after(200,lambda:click_dialog(win,"Screen + typing only"));app.start_button.invoke()
+        before=cap.calls
+        app.type_task();click_dialog(app.type_dialog,"Mark screen · take one still")
+        spin(root,lambda:app.detail and app.detail.winfo_viewable())
+        panel=app.detail;editor=panel._marks
+        assert cap.calls==before+1 and app.muted
+        for name in ("Arrow","Box","Pen","Circle","Note"):
+            editor.tool.set(name)
+            if name=="Note":editor.note.insert(0,"Open here")
+            editor.canvas.event_generate("<ButtonPress-1>",x=35,y=45)
+            editor.canvas.event_generate("<B1-Motion>",x=120,y=100)
+            editor.canvas.event_generate("<ButtonRelease-1>",x=160,y=150)
+            root.update()
+        assert len(editor.history)==5 and len(editor.canvas.find_withtag("user"))==6
+        editor.undo();assert len(editor.history)==4
+        click_dialog(panel,"Show on display · 5 s");root.update()
+        assert app.marker and app.marker.winfo_viewable() and not app.detail
+        assert cap.calls==before+1 and not app.action_pending
+        app.stop();spin(root,lambda:not app.stopping)
+        assert not app.marker and not app.frame
+        print("PASS still markup, four shapes, note, undo, projected marks, no new capture, Stop clears",flush=True)
     finally:
         if app.session:app.stop()
         root.destroy()

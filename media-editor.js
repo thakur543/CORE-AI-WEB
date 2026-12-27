@@ -94,7 +94,7 @@
   function open(el,plan,current,selectedFile){
     const make=(tag,text='')=>{const item=document.createElement(tag);item.textContent=text;return item;};
     const video=plan.video;
-    let sampleStop=null;
+    let sampleStop=null,sampleClip=false;
     let disposed=false,src='',url='',ready=false,rec=null,stream=null,audio=null,processing=false,generation=0;
     const view=make('div');view.className='media-editor';
     const input=make('input');input.type='file';input.accept=video?'video/mp4,video/webm,video/quicktime,video/ogg':'image/png,image/jpeg,image/webp';
@@ -178,7 +178,7 @@
       finish();
     }
     function clear(){
-      sampleStop?.();sampleStop=null;sample.disabled=false;ready=false;abort();revoke();
+      sampleStop?.();sampleStop=null;sampleClip=false;sample.disabled=false;ready=false;abort();revoke();
       if(src)URL.revokeObjectURL(src);
       src='';source.removeAttribute('src');source.load?.();input.value='';canvas.hidden=true;canvas.width=canvas.height=1;
       status.textContent='File cleared. Choose another file to start again.';
@@ -207,7 +207,14 @@
       };
     }
     if(video)source.onseeked=preview;
-    source[video?'onloadeddata':'onload']=()=>{if(valid()&&src){ready=true;preview();}};
+    source[video?'onloadeddata':'onload']=()=>{
+      if(!valid()||!src)return;
+      // The OS may deliver a shorter sample on busy devices. Never change the
+      // end selected for an imported file.
+      if(sampleClip&&Number.isFinite(source.duration)&&source.duration>0&&Number(controls.end.value)>source.duration)
+        controls.end.value=String(Math.floor(source.duration*100)/100);
+      ready=true;preview();
+    };
     source.onerror=()=>{if(src&&valid()){ready=false;abort();status.textContent='The browser could not decode this file. Choose a different format.';}};
     function load(file){
       if(!file)return;
@@ -237,7 +244,7 @@
       function use(blob){
         if(!valid()||generation!==id)return;
         if(!blob?.size){status.textContent='The sample could not be created.';return;}
-        load(blob);
+        load(blob);sampleClip=video;
       }
       if(!video){card.toBlob(use,'image/png');return;}
       if(!window.MediaRecorder||!card.captureStream||!MediaRecorder.isTypeSupported('video/webm')){

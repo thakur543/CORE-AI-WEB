@@ -12,6 +12,10 @@ assert steps_for('Open browser then click Delete account')==[]
 assert steps_for('Open browser then run a script')==[]
 assert steps_for('Open browser then '+('open Notepad then '*6)+'open Projects')==[]
 assert steps_for('Single question') is None
+assert steps_for('browser kholo phir neeche jao')==['open browser','scroll down']
+assert steps_for('ब्राउज़र खोलो फिर ऊपर जाओ')==['open browser','scroll up']
+assert steps_for('బ్రౌజర్ తెరువు తర్వాత పైకి వెళ్ళు')==['open browser','scroll up']
+assert steps_for('open Notepad then write browser kholo')==['open Notepad','write browser kholo']
 assert not observed('Open Notepad','Notepad launch requested successfully.',None)
 assert not observed('Click Example','Click dispatched; outcome not verified. Check browser.',None)
 assert observed('Open Notepad','Notepad launch requested successfully.',object())
@@ -78,3 +82,44 @@ with sync_playwright() as pw:
     assert pg.locator("select").input_value()=="Blue"
     b.close()
 print("PASS pointer, selection, own-write correction, manual edit and changed option protections")
+
+# Exercise the actual web app bundle with local files at the expected public
+# origin. Unrecognized tasks and unrelated pages cannot replace a guest draft.
+from native_live_browser import CORE_PAGE,EXAMPLES
+from urllib.parse import urlsplit
+base=Path(__file__).resolve().parents[1]
+with sync_playwright() as pw:
+    b=pw.chromium.launch(headless=True,**args)
+    ctx=b.new_context(service_workers="block");pg=ctx.new_page()
+    calls=[]
+    def asset(route):
+        url=route.request.url
+        if not url.startswith(CORE_PAGE) or route.request.method!="GET":
+            calls.append(url);return route.abort()
+        relative=urlsplit(url).path.removeprefix('/CORE-AI-WEB/') or 'index.html'
+        path=(base/relative).resolve()
+        if not path.is_relative_to(base) or not path.is_file():return route.abort()
+        return route.fulfill(path=path)
+    ctx.route("**/*",asset)
+    live=Fixture();flag=threading.Event()
+    live.validator=lambda url:url==CORE_PAGE
+    live.approve=lambda prompt:False
+    reject('Build a shop','Declined')
+    assert len(ctx.pages)==1 and not steps_for("build a shop then click Start plan")
+    assert parse("Create a shop and publish it") is None
+    live.approve=lambda prompt:True
+    assert 'ready for review' in do('CORE, create an e-commerce website for my mobile shop.')
+    page=live.page
+    assert page.url==CORE_PAGE and not page.locator('#taskList').inner_text()
+    reject("Learn Apex","existing guest task")
+    page.locator('#liveProceed').click()
+    page.wait_for_function("coreLiveDialog.dataset.planning==='done'",timeout=30000)
+    assert 'ready for review' in do('Wait, change the background to dark blue and make the logo smaller.')
+    assert page.locator("#coreLiveTask").input_value()==EXAMPLES['revision']
+    assert page.locator("#taskList button").count()==1
+    page.locator("#coreLiveTask").fill("My manual edit")
+    reject("Learn Apex","existing guest task")
+    assert page.locator("#coreLiveTask").input_value()=="My manual edit"
+    assert not calls,calls
+    b.close()
+print("PASS Windows guest handoff, decline, real web plan, approved shop, revision review, manual takeover")
