@@ -22,6 +22,7 @@ public final class MainActivity extends Activity {
     private TextView status,target;
     private EditText task;
     private Button begin, review, approve, reject, stop, speak, closeWindow, allowScreen, viewFrame;
+    private ScrollView scroll;
     private FrameMarks screenFrame;
     private TextView hearing;
     private Button undoMark,clearMarks;
@@ -84,7 +85,7 @@ public final class MainActivity extends Activity {
         clearMarks=button("Clear all marks",()->screenFrame.clear());
         status=new TextView(this);
         for(View v:new View[]{title,info,begin,task,language,speak,hearing,review,status,choices,target,approve,reject,allowScreen,viewFrame,markTool,undoMark,clearMarks,screenFrame,stop,closeWindow})box.addView(v);
-        ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
+        scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         renderInactive(SessionService.lastEndReason);
     }
     private Button button(String label,Runnable run){Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setOnClickListener(v->run.run());return b;}
@@ -214,9 +215,19 @@ public final class MainActivity extends Activity {
         if(!sessionValid())return;
         SessionService svc=service();Bitmap frame=svc==null?null:svc.lastFrame();
         if(frame==null)return;
+        screenFrame.setMaxHeight(Math.max(1,scroll.getHeight()/2));
+        screenFrame.setScaleType(ImageView.ScaleType.FIT_CENTER);
         clearMarks.setVisibility(View.VISIBLE);markTool.setVisibility(View.VISIBLE);
         screenFrame.clear();undoMark.setVisibility(View.VISIBLE);screenFrame.setImageBitmap(frame);screenFrame.setVisibility(View.VISIBLE);
         status.setText("Tap to circle a point. Drag to draw on this still. Marks clear when you leave.");
+        // The new image and controls can be below the fold after the user taps View.
+        screenFrame.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
+            @Override public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
+                v.removeOnLayoutChangeListener(this);
+                if(resumed&&v.isShown())scroll.scrollTo(0,Math.max(0,markTool.getTop()-8));
+            }
+        });
+        screenFrame.post(()->{if(resumed&&screenFrame.isShown())scroll.scrollTo(0,Math.max(0,markTool.getTop()-8));});
     }
     private void requestSpeech(){
         if(!sessionValid())return;

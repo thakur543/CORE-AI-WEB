@@ -72,11 +72,12 @@ class NativeCapture:
             return True
         if not self.enum(None,None,each,0):raise OSError("Cannot enumerate displays")
         return sorted(result,key=lambda m:(not m.primary,m.device))
-    def capture(self,monitor):
+    def _pixels(self,monitor,probe=False):
         if not self.secure_ok() or monitor not in self.monitors():raise OSError("Desktop inaccessible or selected monitor changed")
         sw,sh=monitor.right-monitor.left,monitor.bottom-monitor.top
         if not 1<=sw<=16384 or not 1<=sh<=16384:raise OSError("Unsupported monitor bounds")
         factor=min(1,960/max(sw,sh));w,h=max(1,round(sw*factor)),max(1,round(sh*factor))
+        if probe:w,h=192,108
         screen=self.getdc(None)
         if not screen:raise OSError("Desktop capture unavailable")
         dc=bm=old=None
@@ -100,6 +101,21 @@ class NativeCapture:
             self.release(None,screen)
         if not self.secure_ok() or monitor not in self.monitors():raise OSError("Desktop changed during capture")
         rgb=bytearray(w*h*3);rgb[0::3]=raw[2::4];rgb[1::3]=raw[1::4];rgb[2::3]=raw[0::4]
+        return rgb,w,h
+    def sample(self,monitor,excluded):
+        rgb,w,h=self._pixels(monitor,True)
+        # Ignore the visible overlay, including its changing timer and messages.
+        if excluded:
+            left,top,right,bottom=excluded
+            def scale(x,origin,size,limit):
+                return max(0,min(limit,round((x-origin)*limit/size)))
+            x0,x1=[scale(x,monitor.left,monitor.right-monitor.left,w) for x in (left-12,right+12)]
+            y0,y1=[scale(y,monitor.top,monitor.bottom-monitor.top,h) for y in (top-42,bottom+12)]
+            for y in range(y0,y1):
+                rgb[(y*w+x0)*3:(y*w+x1)*3]=bytes(3*(x1-x0))
+        return bytes(rgb)
+    def capture(self,monitor):
+        rgb,w,h=self._pixels(monitor)
         png=png_bytes(w,h,rgb)
         if len(png)>2_000_000:
             ow,oh=w,h;scale=min(1,720/max(w,h));w,h=max(1,round(w*scale)),max(1,round(h*scale))

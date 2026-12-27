@@ -55,3 +55,26 @@ with sync_playwright() as pw:
     assert pg.evaluate('scrollY')==100
     b.close()
 print("PASS native plan guard, real visible highlighting, verified scroll, stale, denied and cancelled action checks")
+
+with sync_playwright() as pw:
+    b=pw.chromium.launch(headless=True,**args)
+    ctx=b.new_context(service_workers='block');pg=ctx.new_page()
+    ctx.route('**/*',lambda r:r.fulfill(content_type="text/html",body="""
+    <button type=button>Explore</button>
+    <label>Theme<select><option>Mint</option><option>Blue</option></select></label>
+    <textarea aria-label="Scratch Notes"></textarea><span>Ready</span>"""))
+    pg.goto('https://example.com/')
+    live=Fixture();flag=threading.Event()
+    for text in ('move cursor to Explore','select Blue from Theme','type Original into Scratch Notes',
+                 'change Scratch Notes to Corrected','verify Ready'):
+        assert observed(text,do(text),None),text
+    assert pg.locator("select").input_value()=="Blue"
+    assert pg.locator("textarea").input_value()=="Corrected"
+    live.approve=lambda msg:(pg.locator("textarea").fill("My edit"),True)[-1]
+    reject('change Scratch Notes to Wrong','changed')
+    assert pg.locator("textarea").input_value()=="My edit"
+    live.approve=lambda msg:(pg.locator("option").first.evaluate("e=>e.disabled=true"),True)[-1]
+    reject('select Mint from Theme','changed')
+    assert pg.locator("select").input_value()=="Blue"
+    b.close()
+print("PASS pointer, selection, own-write correction, manual edit and changed option protections")
