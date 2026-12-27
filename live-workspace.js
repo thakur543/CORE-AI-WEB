@@ -287,7 +287,9 @@
 
   window.CoreLiveDesk=Object.freeze({clear,clearImage,showImage,answer,record,loadPreferences,paint,mask,
     forget(){turns.length=0;attach('');},
-    recognized(){return lines.map(({text,confidence})=>({text:mask(text),confidence}));},
+    recognized(){return lines.map(({text,confidence,box})=>({text:mask(text),confidence,box:{
+      x0:box.x0+(area?.x||0),x1:box.x1+(area?.x||0),y0:box.y0+(area?.y||0),y1:box.y1+(area?.y||0)
+    }}));},
     mark(i){if(lines[i])choose(i);},
     async readStill(){if(!reading&&source&&!lines.length&&!read.hidden)await process('read');}});
 })();

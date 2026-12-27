@@ -141,6 +141,15 @@ def main():
         spin(root,lambda:not app.stopping)
         assert app.previous is None
         print("PASS typed screen-only mode, opt-in Follow on real display, Pause, Stop clears context",flush=True)
+        root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
+        app.follow_mic=True;app.begin_follow("Where is Open?")
+        voice.emit("Open Notepad")
+        spin(root,lambda:app.type_dialog is not None)
+        assert not app.action_pending and app.visual_prompt=="Open Notepad" and not app.following
+        mod_entry=next(x for x in app.type_dialog.winfo_children() if isinstance(x,tk.Entry))
+        assert mod_entry.get()=="Open Notepad"
+        app.stop();spin(root,lambda:not app.stopping)
+        print("PASS Follow voice correction returned for review without dispatching an app command",flush=True)
     finally:
         if app.session:app.stop()
         root.destroy()

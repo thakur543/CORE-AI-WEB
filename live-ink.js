@@ -4,7 +4,7 @@
   const $=id=>document.getElementById(id),layer=$('liveSheet'),paper=$('livePaper'),ring=$('livePointer');
   const ctx=paper.getContext('2d'),back=$('liveStepBack'),clean=$('liveClean');
   const controls=new Map(Object.entries({
-    'new chat':'#navNew','search':'#navFind','universal search':'#navFind','core code':'[data-page=code]',
+    'run task':'#taskRun','new chat':'#navNew','search':'#navFind','universal search':'#navFind','core code':'[data-page=code]',
     'projects':'[data-page=projects]','plugins':'[data-page=plugins]','more':'#navMore','recent chats':'[data-page=sessions]',
     'menu':'#navOpen','send':'#sendButton,#followupSend','settings':'.top-actions [data-page=settings]',
     'account':'#navProfile','screen':'#coreLiveScreenMode','microphone':'#coreLiveQuickVoice',

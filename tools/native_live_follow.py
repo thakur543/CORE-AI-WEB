@@ -1,7 +1,7 @@
 """Local, one-at-a-time visual guidance. No action or navigation interface."""
 import time
 
-from live_vision import validate_reply
+from live_vision import VisionBrain, validate_reply
 
 INTERVAL = {"Fast": .75, "Balanced": 1.6, "Quiet": 3.5}
 
@@ -47,7 +47,10 @@ def follow(capture, monitor, question, brain, cancel, emit, rectangle, pace, dea
                 scans += 1
                 emit("reading", scans)
                 started = clock()
-                reply = validate_reply(brain.propose(question, frame, cancel, context=previous))
+                options = {"context": previous}
+                if isinstance(brain, VisionBrain):
+                    options["token_limit"] = {"Fast":128, "Balanced":220, "Quiet":280}.get(pace(),220)
+                reply = validate_reply(brain.propose(question, frame, cancel, **options))
                 if not active():
                     return
                 after = sample()

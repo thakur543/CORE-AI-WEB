@@ -2,6 +2,8 @@
 
 Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser tab. Enter as a guest or unlock a local account. Select CORE Live beside the account name. The floating glass panel starts with screen capture and microphone off.
 
+[Guided examples and full capability checklist](CORE-LIVE-CAPABILITIES.md)
+
 ## Try it in a minute
 
 1. Choose **Task → More settings → Try a plan**. Read the three steps and select **Start plan**. Live opens Projects, opens Core Code and calculates 17 plus 8. It checks the active workspace after each move.
@@ -14,7 +16,7 @@ Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser ta
 | Capability | Browser workspace | Windows local companion | Windows native floating panel |
 | --- | --- | --- | --- |
 | Questions | On-device CORE-LM, local tools, separate public references | Optional Qwen vision and voice | Optional Qwen and installed Microsoft speech |
-| Seeing the screen | Selected image, frozen frame or local English text readings from a shared window | Selected still or changed frames during Follow | One selected display frame per visual task |
+| Seeing the screen | Selected image, frozen frame or local English text readings from a shared window | Selected still or changed frames during Follow | One frame per task, or opt into Follow for changed views |
 | Acting | CORE workspace pages, visible scrolling, an empty draft, approved website opening | Reviewed Calculator, Notepad and foreground-app operations | Reviewed app launches, new Notepad, dedicated browser with verified actions |
 | Pointing | Highlight recognized text or a known control. Draw on the page or preview | Marker on the last analyzed image | Temporary display ring or a dedicated browser control outline |
 | Stop | Stop, Escape, tab hidden or account change | Stop, Escape, hidden page or share ended | Stop, Escape in the panel, hidden overlay, lock or five-minute expiry |
@@ -25,7 +27,7 @@ A browser tab cannot drive unrelated desktop or phone apps. Phone web mode uses 
 
 On a supported desktop browser, open **Screen** and choose **Share screen**. Select just the relevant window. Capture requests no system audio. Choose **Get English reader** once if needed, then **Watch locally**. The screen picker alone starts only the preview. The optional [Tesseract.js](https://github.com/naptha/tesseract.js) pack uses approximately 7 MB. Only public pack files are fetched. A verified worker processes the shared pixels in this tab. No screen recording is saved. Do not share passwords, private messages or payment details.
 
-The reader compares low-resolution frames, runs one recognition job at a time and displays the last processed image. Fast, Normal and Slow set a minimum delay of 0.7, 1.6 and 3.5 seconds between scans. Device processing takes extra time. A slow refresh rechecks unchanged views. Small text, animation and low contrast can cause mistakes. The reader can miss changes and private text. Manually check the result. Markup clears on a changed view.
+The reader compares low-resolution frames, runs one recognition job at a time and displays the last processed image. Under Screen checks, Fast, Balanced and Quiet set a minimum delay of 0.7, 1.6 and 3.5 seconds between scans. Device processing takes extra time. A slow refresh rechecks unchanged views. Small text, animation and low contrast can cause mistakes. The reader can miss changes and private text. Manually check the result. Markup clears on a changed view.
 
 | Try saying or typing | Expected behaviour |
 | --- | --- |
@@ -39,7 +41,13 @@ The reader compares low-resolution frames, runs one recognition job at a time an
 
 **Stop watching** ends OCR and returns to screen preview. **Freeze one frame** ends the stream and keeps a still. **Stop** ends the whole session and clears temporary work. Watching has a five-minute limit. A still can be cropped, read, annotated and saved. Screen text and model replies never act as commands. Online reference lookup requires a separate public query.
 
+The change timeline holds the four latest text changes with counts and elapsed time. Try “Describe the screen layout” for the rough positions of recognized labels. **Redact area** paints an opaque box on the exported preview only. Readings and source pixels remain in the session until cleared. Screen sharing expires after five minutes even without OCR.
+
 ## Voice, control and memory
+
+**Listen for corrections during plans** is optional and off by default. With a supported local speech engine, say “wait, open Core Code” during a plan. A partial correction can pause work. The final phrase creates a new review which retains the completed steps. **Pause** and **Stop** always work as buttons. The browser never treats screen text, recognition guesses or a model answer as approval.
+
+Select a preferred workspace and try “Open my preferred app”. Action speed and screen checks are independent. Change note colours under personal rules. Saving settings excludes microphone permission, sharing permission and hands-free mode.
 
 Use **Speak** to dictate. Partial text is a preview. Only finalized speech is considered. Website opening always needs a tap. For hands-free questions, turn on the checkbox in More settings and tap Speak. Local questions can get an automatic answer. Read aloud uses installed local voices. The microphone restarts between replies, up to five minutes after activation. A command, silence, interruption or microphone error can require a fresh tap. This is turn-taking speech. During playback use the mic button to interrupt, or press Stop. Saying “stop” works only while the microphone is listening.
 

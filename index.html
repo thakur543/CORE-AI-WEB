@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-title" content="CORE AI">
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
-<link rel="stylesheet" href="./core-live-app.css?v=13">
+<link rel="stylesheet" href="./core-live-app.css?v=14">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -280,7 +280,7 @@
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
-<script src="./profile.js?v=0.17.0-device-session1-lookup3"></script>
+<script src="./profile.js?v=0.17.0-device-session1-lookup4"></script>
 <script src="./auth-config.js?v=0.17.0"></script>
 <script src="./accounts.js?v=0.17.0-device-session1"></script>
 <script src="./memory-ui.js?v=0.17.0-device-session1"></script>
@@ -289,11 +289,11 @@
 <script src="./workbench.js?v=0.17.0"></script>
 <script src="./context.js?v=0.17.0"></script>
 <script src="./browser-runtime.js?v=0.17.0-2"></script>
-<script src="./site-plan.js?v=0.17.0"></script>
+<script src="./site-plan.js?v=0.17.0-live1"></script>
 <script src="./site-art.js?v=0.17.0"></script>
 <script src="./site-styles.js?v=0.17.0"></script>
 <script src="./site-actions.js?v=0.17.0"></script>
-<script src="./site-build.js?v=0.17.0"></script>
+<script src="./site-build.js?v=0.17.0-live1"></script>
 <script src="./site-ui.js?v=0.17.0"></script>
 <script src="./facts.js?v=0.17.0"></script>
 <script src="./web-lookup.js?v=0.17.0-r3"></script>
@@ -301,7 +301,7 @@
 <script src="./code-extras.js?v=0.17.0"></script>
 <script src="./salesforce.js?v=0.17.0"></script>
 <script src="./compose-code.js?v=0.17.0"></script>
-<script src="./media-editor.js?v=0.17.0"></script>
+<script src="./media-editor.js?v=0.17.0-live1"></script>
 <script src="./live-ui.js?v=0.17.0-lookup1"></script>
 <dialog id="voiceDialog" aria-labelledby="voiceTitle">
   <div class="task-heading"><h2 id="voiceTitle">Voice &amp; language</h2><button class="quiet-button" type="button" id="voiceClose">Close ×</button></div>
@@ -321,7 +321,7 @@
 <script src="./art-studio.js?v=0.17.0"></script>
 <script src="./brand-art.js?v=0.17.0"></script>
 <script src="./image-reply.js?v=0.17.0"></script>
-<script src="./core-code.js?v=0.17.0"></script>
+<script src="./core-code.js?v=0.17.0-live1"></script>
 <script src="./navigation.js?v=0.17.0-device-session1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
   <div id="coreLiveDetails" class="core-live-details" hidden>
@@ -332,11 +332,18 @@
     <div class="core-live-controls" id="livePin" hidden><span id="livePinned"></span><button type="button" id="liveUnpin">Remove text</button></div>
     <textarea id="coreLiveTask" maxlength="800" rows="2" placeholder="Ask or type a task…"></textarea>
     <div class="core-live-controls core-live-primary-actions"><button type="button" id="coreLiveAsk" aria-label="Ask CORE-LM (text only)">Send</button><button type="button" id="coreLiveNavigate" disabled>Open website</button></div>
+    <div id="liveQuickPlans" aria-label="Try a guided task">
+      <button type="button" data-live-example="store">Build a shop</button>
+      <button type="button" data-live-example="apex">Learn Apex</button>
+      <button type="button" data-live-example="media">Edit a photo</button>
+    </div>
     <div id="liveInterim" role="status" hidden></div>
     <div id="liveMission" hidden>
       <div class="live-bar"><strong id="liveProgress" role="status">Review steps</strong><button type="button" id="liveCancel">Cancel</button></div>
+      <progress id="liveMeter" aria-label="Plan completion" value="0" max="1"></progress>
       <ol id="liveSteps"></ol>
-      <div class="core-live-controls"><button type="button" id="liveProceed">Start</button><button type="button" id="livePause">Pause</button><button type="button" id="liveRevise">Edit remaining</button></div>
+      <p id="livePlanHint" hidden></p>
+      <div class="core-live-controls"><button type="button" id="liveShowResult" hidden>View in Core Code</button><button type="button" id="liveProceed">Start</button><button type="button" id="livePause">Pause</button><button type="button" id="liveRevise">Edit remaining</button></div>
     </div>
     <p id="coreLiveNavigationHint" hidden role="status"></p>
     <div id="coreLiveReply" role="status" aria-live="polite" class="core-live-reply" hidden></div>
@@ -346,12 +353,19 @@
     <p id="coreLiveMobileHelp" class="core-live-mobile-help" hidden>Phone preview: type a question or an exact website command, or choose a screenshot. This web app cannot share or control other phone apps.</p>
     <div class="core-live-controls"><button type="button" id="coreLiveQuickScreenshot" hidden>Choose screenshot</button><button type="button" id="coreLiveExample">Try example</button></div>
     <div id="liveSettings" class="live-block">
+      <p id="liveUsage" role="status"></p>
       <div class="live-bar"><strong>Live guide</strong><button type="button" id="liveExample">Try a plan</button></div>
       <div class="core-live-controls"><button type="button" id="liveSketch">Draw on this page</button><button type="button" data-page="command" id="liveBack">Assistant</button></div>
       <p>Combine steps with “then”. Try “Open Projects then open Core Code”. Say “Recap this session” for recent questions. Check each result or change the next step.</p>
       <details id="livePersonal"><summary>Speed, shortcuts &amp; personal rules</summary>
-      <div class="core-live-controls"><label>Speed <select id="livePace"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select></label>
+      <div class="core-live-controls"><label>Action speed <select id="livePace" aria-label="Action speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select></label>
       <label>Shortcut <select id="liveKey"><option value="Space">Ctrl Shift Space</option><option value="KeyL">Ctrl Shift L</option><option value="off">Off</option></select></label></div>
+      <div class="live-grid">
+        <label>Screen checks<select id="liveScan"><option value="slow">Quiet</option><option value="normal" selected>Balanced</option><option value="fast">Fast</option></select></label>
+        <label>Preferred app<select id="livePreferred"><option value="code">Core Code</option><option value="command">Assistant</option><option value="projects">Projects</option><option value="memory">Memory</option><option value="settings">Settings</option></select></label>
+        <label>Note text<input type="color" id="liveNoteText" value="#eaffff"></label>
+        <label>Note background<input type="color" id="liveNoteBg" value="#101c30"></label>
+      </div>
       <label><input type="checkbox" id="liveReview"> Confirm each step</label>
       <label><input type="checkbox" id="liveFocus"> Keep focus in the task box</label>
       <label><input type="checkbox" id="liveBrief"> Short replies</label>
@@ -363,6 +377,7 @@
       </details>
       <p id="liveSaveState" role="status">Only settings can be saved. Session history clears when you close Live.</p>
     </div>
+    <label><input type="checkbox" id="liveListenPlan"> Listen for corrections during plans. Uses on-device speech for up to five minutes. Say “pause” or “stop”.</label>
     <label><input type="checkbox" id="liveTalk"> Hands-free questions for up to five minutes after you tap Speak. The mic restarts between local replies. Actions still need review.</label>
     <div class="core-live-controls core-live-voice-controls"><label for="coreLiveVoiceLang">Voice language</label><select id="coreLiveVoiceLang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">हिन्दी / Hinglish</option><option value="te-IN">తెలుగు · Telugu</option><option value="ta-IN">தமிழ்</option><option value="bn-IN">বাংলা</option><option value="mr-IN">मराठी</option><option value="gu-IN">ગુજરાતી</option><option value="kn-IN">ಕನ್ನಡ</option><option value="ml-IN">മലയാളം</option><option value="es-ES">Español</option><option value="fr-FR">Français</option><option value="de-DE">Deutsch</option><option value="pt-BR">Português</option><option value="it-IT">Italiano</option><option value="ja-JP">日本語</option><option value="zh-CN">中文</option><option value="ko-KR">한국어</option><option value="ar-SA">العربية</option></select><button type="button" id="coreLiveVoice">🎙 Speak task locally</button><button type="button" id="coreLiveVoicePack" hidden>Download browser voice pack</button></div>
     <label id="liveRememberRow" hidden><input id="liveRememberLanguage" type="checkbox"> Remember this voice language in my local account</label>
@@ -383,6 +398,7 @@
       <div class="core-live-controls"><button type="button" id="liveGetReader" hidden>Get English reader · 7 MB</button><button type="button" id="liveStartWatch" hidden>Watch locally</button><button type="button" id="liveEndWatch" hidden>Stop watching</button></div>
       <p id="liveWatchState" role="status"></p>
       <canvas id="liveMirror" hidden aria-label="Last analyzed frame with highlighted matches"></canvas>
+      <div id="liveTimeline" aria-label="Recent screen changes"></div>
       <div id="liveWatchLines"></div>
     </div>
     <div id="liveReaderBox" hidden>
@@ -398,7 +414,7 @@
     </div>
     <div class="live-block" id="liveMarks" hidden>
       <div class="core-live-controls">
-        <label>Mark up <select id="liveTool"><option value="crop">Select</option><option value="arrow">Arrow</option><option value="circle">Circle</option><option value="box">Box</option><option value="pen">Pen</option><option value="note">Note</option><option value="color">Sample colour</option></select></label>
+        <label>Mark up <select id="liveTool"><option value="crop">Select</option><option value="redact">Redact area</option><option value="arrow">Arrow</option><option value="circle">Circle</option><option value="box">Box</option><option value="pen">Pen</option><option value="note">Note</option><option value="color">Sample colour</option></select></label>
         <label>Ink <input type="color" id="liveInk" value="#19dbef"></label>
         <button type="button" id="liveUndo">Undo</button><button type="button" id="liveErase">Clear</button><button type="button" id="livePNG">Save PNG</button>
       </div>
@@ -462,10 +478,11 @@
 <script src="./app-install.js?v=1"></script>
 <script src="./core-offline-voice.js?v=2"></script>
 <script src="./live-reader.js?v=2"></script>
-<script src="./live-workspace.js?v=2"></script>
-<script src="./live-sight.js?v=1"></script>
-<script src="./live-ink.js?v=1"></script>
-<script src="./live-guide.js?v=1"></script>
-<script src="./core-live-app.js?v=11"></script>
+<script src="./live-workspace.js?v=3"></script>
+<script src="./live-sight.js?v=2"></script>
+<script src="./live-ink.js?v=2"></script>
+<script src="./live-workflows.js?v=1"></script>
+<script src="./live-guide.js?v=2"></script>
+<script src="./core-live-app.js?v=12"></script>
 </body>
 </html>

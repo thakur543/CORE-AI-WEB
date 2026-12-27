@@ -65,6 +65,17 @@ final class OneFrameProjection {
             // Some display drivers do not dispatch the first listener callback reliably. Poll the
             // same one-shot ImageReader; capture still stops after the first obtained frame.
             handler.postDelayed(new Runnable(){public void run(){if(!finished&&reader!=null){onImage(reader);if(!finished)handler.postDelayed(this,150);}}},150);
+            // Some devices do not invalidate a static source when the display is attached.
+            // Ask the SAME display to redraw once, only if the reader is still empty.
+            handler.postDelayed(()->{
+                if(finished||reader==null||display==null)return;
+                onImage(reader);
+                if(finished)return;
+                try{
+                    display.setSurface(null);
+                    display.setSurface(reader.getSurface());
+                }catch(RuntimeException e){fail();}
+            },1800);
             handler.postDelayed(()->{if(!finished){android.util.Log.w("COREProjection","One requested frame timed out");fail();}},10000);
             return true;
         }catch(RuntimeException e){android.util.Log.w("COREProjection","Capture setup refused: "+e.getClass().getSimpleName());fail();return false;}

@@ -33,6 +33,10 @@
     for(const shape of shapes){
       const {points,type,color,note}=shape,a=points[0],b=points.at(-1),dx=b.x-a.x,dy=b.y-a.y;
       c.beginPath();c.strokeStyle=c.fillStyle=color;
+      if(type==='redact'){
+        c.save();c.shadowBlur=0;c.fillStyle='#10131b';c.fillRect(a.x,a.y,dx,dy);c.restore();
+        continue;
+      }
       if(type==='box')c.rect(a.x,a.y,dx,dy);
       if(type==='circle')c.ellipse(a.x+dx/2,a.y+dy/2,Math.abs(dx/2),Math.abs(dy/2),0,0,Math.PI*2);
       if(type==='pen'){c.moveTo(a.x,a.y);for(const p of points)c.lineTo(p.x,p.y);}
@@ -44,7 +48,7 @@
       if(type==='note'){
         c.font='bold '+Math.max(16,size*5)+'px system-ui';
         const w=Math.min(c.canvas.width-8,c.measureText(note).width+size*2),x=Math.max(0,Math.min(a.x,c.canvas.width-w)),y=Math.max(size*6,a.y);
-        c.fillStyle='#080d19e8';c.fillRect(x,y-size*6,w,size*7);
+        c.fillStyle=shape.background||'#101c30';c.fillRect(x,y-size*6,w,size*7);
         c.fillStyle=color;c.fillText(note,x+size,y-size,Math.max(1,w-size*2));
       }else c.stroke();
     }
@@ -76,7 +80,7 @@
       if(tool.value==='note'&&!note){$('liveLabel').focus();return;}
       if(items.length>=60){mark.textContent='Undo or clear a mark before adding more.';return;}
       canvas.setPointerCapture(e.pointerId);
-      drag={id:e.pointerId,type:tool.value,points:[p],color:$('liveInk').value,note};redraw();
+      drag={id:e.pointerId,type:tool.value,points:[p],color:tool.value==='note'?$('liveNoteText').value:$('liveInk').value,background:$('liveNoteBg').value,note};redraw();
     },true);
     for(const evt of ['pointermove','pointerup','pointercancel'])canvas.addEventListener(evt,e=>{
       if(!drag||drag.id!==e.pointerId)return;
@@ -102,6 +106,7 @@
     },'image/png');
   };
   function clearWatch(){
+    $('liveTimeline').replaceChildren();
     if(session){
       session.ctrl.abort();clearTimeout(session.timer);clearTimeout(session.deadline);session=null;
     }
@@ -162,7 +167,7 @@
   }
   async function read(s){
     if(!valid(s))return;
-    const delay=({slow:3500,normal:1600,fast:700})[$('livePace').value]||1600;
+    const delay=({slow:3500,normal:1600,fast:700})[$('liveScan').value]||1600;
     if(video.videoWidth&&video.readyState>=2&&!drag){
       const sampleNow=sample(),changed=different(sampleNow,s.last);
       if(changed||!fresh||performance.now()-s.checked>12000){
@@ -183,6 +188,12 @@
             const next=result.map(l=>({...l,text:desk.mask(l.text)}));
             if(!revision||next.length!==lines.length||next.some((l,i)=>l.text!==lines[i].text)){
               previous=lines.map(l=>l.text);revision++;
+              const now=next.map(l=>l.text);
+              if(revision>1){
+                const timeline=$('liveTimeline'),row=document.createElement('div');
+                row.textContent=Math.round((performance.now()-s.start)/1000)+'s · '+now.filter(t=>!previous.includes(t)).length+' appeared · '+previous.filter(t=>!now.includes(t)).length+' disappeared';
+                timeline.prepend(row);if(timeline.children.length>4)timeline.lastChild.remove();
+              }
             }
             lines=next;
             s.last=sampleNow;s.checked=performance.now();fresh=!stale;
@@ -205,7 +216,7 @@
   }
   $('liveStartWatch').onclick=async()=>{
     if(session||video.hidden||!dialog.open||document.hidden)return;
-    const s=session={ctrl:new AbortController(),watch:true,until:performance.now()+300000,checked:0};
+    const s=session={ctrl:new AbortController(),watch:true,start:performance.now(),until:performance.now()+300000,checked:0};
     $('liveStartWatch').hidden=true;$('liveEndWatch').hidden=false;
     state.textContent='Starting the text reader on this device…';
     dialog.dispatchEvent(new Event('livewatch'));
@@ -242,6 +253,26 @@
   }
   $('liveFind').onclick=async()=>{if(hasStill)await desk.readStill();if(dialog.open&&!$('liveMarks').hidden)find(target.value);};
   target.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('liveFind').click();}};
+  function layout(){
+    if(!hasStill&&(!watching()||!fresh||video.readyState<2||different(session.last,sample())))
+      return {ok:false,text:'Wait for a stable reading before checking the layout.'};
+    const canvas=hasStill?crop:mirror,all=visibleLines().filter(l=>l.confidence>=65&&l.box);
+    if(!all.length)return {ok:false,text:'No clear labels. Read a closer crop or turn on Watch locally.'};
+    const groups=new Map(),labels=[];
+    for(const line of all){
+      const {x0,y0,x1,y1}=line.box;
+      const x=(x0+x1)/2/canvas.width,y=(y0+y1)/2/canvas.height;
+      const region=(y<.33?'Upper':y<.67?'Middle':'Lower')+(x<.33?' left':x<.67?' centre':' right');
+      if(!groups.has(region))groups.set(region,[]);
+      groups.get(region).push(line.text.slice(0,75));
+      if(/^(?:save|open|cancel|help|back|next|continue|close|settings|menu|edit|file|new|developer console|setup|test|run all|apex class)$/i.test(line.text.trim()))labels.push(line.text);
+    }
+    const hints=labels.length?'Possible controls · '+labels.slice(0,6).join(' / ')+'. Ask “Highlight '+labels[0]+'”.':'Only text positions are known.';
+    const numeric=all.map(l=>l.text).filter(t=>/\d/.test(t));
+    const total=numeric.length>=2&&numeric.length<=12&&numeric.every(t=>/^[-+]?\d+(?:\.\d+)?$/.test(t.trim()))?
+        'Numeric lines · total '+numeric.reduce((n,t)=>n+Number(t),0)+'\n':'';
+    return {ok:true,text:(hints+'\n'+total+[...groups].map(([key,rows])=>key+' · '+rows.slice(0,3).join(' / ')).join('\n')).slice(0,1200)};
+  }
   function describe(diff){
     const all=visibleLines().map(l=>l.text);
     if(!all.length)return {ok:false,text:'Read a screenshot or start Watch locally on a shared window first.'};
@@ -250,5 +281,5 @@
     const text=diff?[added.length?'Appeared — '+added.join(' · '):'',removed.length?'Disappeared — '+removed.join(' · '):''].filter(Boolean).join('\n')||'No text changed.':all.join('\n');
     return {ok:true,text:text.slice(0,1600)};
   }
-  window.CoreLiveSight=Object.freeze({share,still,watching,draw,find,describe,visibleLines});
+  window.CoreLiveSight=Object.freeze({share,still,watching,draw,find,describe,layout,visibleLines});
 })();

@@ -58,6 +58,7 @@ class Overlay:
         self.muted=False;self.following=None;self.previous=None;self.bounds=None
         self.speed="Balanced";self.visual_prompt="";self.hotkeys=StopKeys()
         self.allow_screen=True;self.allow_voice=True
+        self.follow_mic=False;self.revise_follow=False
         root.bind("<Escape>",lambda e:self.stop(),add="+")
         root.bind("<Control-Shift-space>",lambda e:self.type_task(),add="+")
         self.events=queue.SimpleQueue();self.brain=None;self.brain_lock=threading.Lock()
@@ -133,14 +134,16 @@ class Overlay:
         self.stop_button.configure(state="normal" if active else "disabled")
         free=active and not self.busy and not self.step_window and not self.type_dialog
         self.type_button.configure(state="normal" if free else "disabled")
-        self.mic_button.configure(text="Mic on" if self.muted else "Mute",
-                                  state="normal" if free and self.allow_voice and not self.following else "disabled")
+        listening=self.follow_mic if self.following else not self.muted
+        may_listen=free or (self.following and not self.following.is_set())
+        self.mic_button.configure(text="Mute" if listening else "Mic on",
+                                  state="normal" if may_listen and self.allow_voice else "disabled")
         self.follow_button.configure(text="Pause" if self.following else "Follow",
             state="normal" if active and self.allow_screen and (self.following or free) else "disabled")
         self.detail_button.configure(state="normal" if active and self.answer else "disabled")
         if active:
             remaining=max(0,int(self.session["deadline"]-self.clock()+.999))
-            self.timer.set(f"{remaining//60:02d}:{remaining%60:02d}")
+            self.timer.set(("! " if remaining<=30 else "")+f"{remaining//60:02d}:{remaining%60:02d}")
         elif not self.stopping:self.timer.set("05:00")
     def ask_consent(self,monitors):
         dialog=tk.Toplevel(self.root);dialog.title("Allow CORE Live");dialog.configure(bg=BG);dialog.transient(self.root);dialog.attributes("-topmost",True);dialog.resizable(False,False)
@@ -194,7 +197,19 @@ class Overlay:
         self.muted=not self.allow_voice;self.hotkeys=StopKeys()
         self.summary.set("Selected display allowed · one frame per visual task." if self.allow_screen else "Screen off · only approved app and browser tasks.")
         self.status.set("Ready · starting local microphone");self.paint();self.listen()
+    def listen_follow(self):
+        if not self.session or not self.following or self.following.is_set() or not self.allow_voice:return
+        self.voice_generation+=1;vg=self.voice_generation;sid=self.session["id"]
+        self.voice.listen(lambda text:self.events.put(("correction",sid,vg,text)),
+                          lambda text:self.events.put(("follow_voice",sid,vg,text)))
     def toggle_mic(self):
+        if self.following and self.allow_voice and not self.following.is_set():
+            self.follow_mic=not self.follow_mic
+            self.muted=not self.follow_mic
+            self.voice_generation+=1;self.voice.stop()
+            if self.follow_mic:self.listen_follow()
+            else:self.status.set("Following · mic off")
+            self.paint();return
         if not self.session or not self.allow_voice or self.busy or self.step_window or self.type_dialog:return
         self.muted=not self.muted;self.voice_generation+=1;self.voice.stop()
         self.listen();self.paint()
@@ -214,6 +229,7 @@ class Overlay:
     def pause_follow(self):
         job=self.following
         if not job or job.is_set():return
+        self.voice_generation+=1;self.voice.stop();self.follow_mic=False
         job.set();self.status.set("Pausing · discarding pending result")
         self.clear_marker();self.frame=None;self.answer=None
         if self.detail:self.detail.destroy();self.detail=None
@@ -231,7 +247,9 @@ class Overlay:
         if self.detail:self.detail.destroy();self.detail=None
         self.clear_marker();self.answer=None;self.frame=None
         self.visual_prompt=question;self.busy=True;self.following=job=threading.Event()
-        self.interrupt=None;self.status.set("Following display · mic paused")
+        self.interrupt=None;self.muted=not self.follow_mic
+        if self.follow_mic:self.listen_follow()
+        self.status.set("Following · "+("mic on" if self.follow_mic else "mic off"))
         self.summary.set("Waiting for a stable view…");self.paint()
         def emit(kind,data):
             if not job.is_set():self.events.put((kind,s["id"],job,data))
@@ -446,9 +464,14 @@ class Overlay:
         d=tk.Toplevel(self.root);self.type_dialog=d;d.title("Type local task");d.transient(self.root);d.attributes("-topmost",True);d.configure(bg=BG)
         if follow_mode:
             d.title("Follow selected display")
-            tk.Label(d,text="Read changes on the selected display with local vision until Pause, Stop or timeout. The microphone pauses. No clicks or commands. Avoid private content. What should I look for?",bg=BG,fg=FG,wraplength=390,justify="left").pack(padx=12,pady=8)
+            tk.Label(d,text="Read changes on the selected display with local vision until Pause, Stop or timeout. For voice corrections, enable the mic below. No clicks or commands. Avoid private content. What should I look for?",bg=BG,fg=FG,wraplength=390,justify="left").pack(padx=12,pady=8)
             pace=tk.StringVar(value=self.speed)
+            tk.Label(d,text="Vision pace · refresh interval and local reply limit",bg=BG,fg=SUB).pack()
             tk.OptionMenu(d,pace,*INTERVAL).pack()
+            corrections=tk.BooleanVar(value=False)
+            if self.allow_voice:
+                tk.Checkbutton(d,text="Listen for Pause, Stop or a revised question",variable=corrections,
+                               bg=BG,fg=FG,selectcolor=GLASS,activebackground=GLASS,activeforeground=FG).pack(pady=5)
         else:
             tk.Label(d,text="Try “Open Notepad then write Hello” or “Open Wikipedia then scroll down”.",bg=BG,fg=FG).pack(padx=12,pady=8)
         field=tk.Entry(d,width=42);field.pack(padx=12,pady=8);field.focus_set()
@@ -457,6 +480,7 @@ class Overlay:
             if d is not self.type_dialog:return
             text=field.get()[:500];self.type_dialog=None;d.destroy()
             if send and text.strip() and follow_mode:
+                self.follow_mic=self.allow_voice and corrections.get()
                 self.speed=pace.get();self.begin_follow(text.strip())
             elif send and text.strip():self.task(text)
             else:self.listen()
@@ -488,6 +512,7 @@ class Overlay:
         if not old:return
         if self.following:self.following.set();self.following=None
         self.previous=None;self.visual_prompt="";self.bounds=None
+        self.follow_mic=False;self.revise_follow=False
         self.session=None;self.generation+=1;self.voice_generation+=1
         with old["launch_lock"]:old["cancel"].set()
         if self.note_session:self.note_session.cancel.set()
@@ -547,23 +572,42 @@ class Overlay:
                 self.stopping=False;self.paint();continue
             s=self.session
             if not s or s["id"]!=sid:continue
+            if kind in ("correction","follow_voice"):
+                if not self.following or self.following.is_set() or not self.follow_mic or vg!=self.voice_generation:continue
+                if kind=="follow_voice":
+                    if "unavailable" in data:self.follow_mic=False
+                    self.status.set("Follow · "+data[:60]);continue
+                words=norm(data).rstrip(".!?।")
+                if words in {"stop","stop live","रुको","ఆపు","ruko"}:
+                    self.stop();continue
+                if words not in {"wait","pause","hold on","ఆగు","रुको ज़रा"}:
+                    # A correction is a new visual question for review. Even “click”
+                    # or “open” cannot route audio from Follow into the action engine.
+                    self.visual_prompt=str(data).strip()[:500];self.revise_follow=True
+                self.pause_follow();continue
             if kind=="follow_end":
                 if vg is not self.following:continue
                 if self.interrupt is not None and self.interrupt.is_alive():
                     self.root.after(80,lambda event=(kind,sid,vg,data):self.events.put(event));continue
                 self.following=None;self.busy=False;self.frame=None;self.answer=None
-                self.listen();self.summary.set(data);continue
+                self.follow_mic=False;self.voice_generation+=1;self.voice.stop()
+                if self.revise_follow:
+                    self.revise_follow=False;self.type_task(follow_mode=True)
+                    self.status.set("Review your new visual question")
+                else:
+                    self.listen();self.summary.set(data)
+                continue
             if kind in ("guidance","reading","moving"):
                 if vg is not self.following or vg.is_set():continue
                 if kind=="guidance":
                     self.answer,frame,w,h,count,seconds=data;self.frame=(frame,w,h)
                     self.previous={"task":self.visual_prompt,"answer":self.answer["summary"]}
                     self.summary.set(self.answer["summary"][:116])
-                    self.status.set(f"Following · {count} reads · {seconds:.1f}s · mic off")
+                    self.status.set(f"Following · {count} reads · {seconds:.1f}s · "+("mic on" if self.follow_mic else "mic off"))
                 else:
                     self.frame=None;self.answer=None;self.clear_marker()
                     if self.detail:self.detail.destroy();self.detail=None
-                    self.status.set("Following · mic off · local vision")
+                    self.status.set("Following · local vision · "+("mic on" if self.follow_mic else "mic off"))
                     self.summary.set("Waiting for a stable view…" if kind=="moving" else f"Reading changed view {data}…")
                 continue
             if kind=="final":self.task(data,sid,vg)

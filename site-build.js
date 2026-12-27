@@ -150,6 +150,8 @@
   <style>
 :root { --accent: ${p.accent}; --on-accent: ${fg}; --display: ${p.serif?"Georgia,'Times New Roman',serif":"Arial,Helvetica,sans-serif"}; --weight: ${p.serif?400:700}; }
 ${window.SiteStyles}
+${p.navy?'body.dark{--bg:#091d38;--paper:#112d50;--text:#f5f9ff;--dim:#ccdbed}':''}
+${p.smallLogo?'.logo svg{width:22px;height:22px}.logo{font-size:16px}':''}
   </style>
 </head>
 <body id="top" class="${p.dark?'dark ':''}${p.center?'center ':''}${p.sections.length>5?'many ':''}${headline.length>46?'long':''}">

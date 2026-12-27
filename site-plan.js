@@ -164,6 +164,8 @@
     const subject=!base && topic && !/^(?:portfolio|business|company|personal|website|project|brand|own|shop|store|work|product|self|family|website design)$/i.test(topic) && topic.length<=55 ? topic : '';
     const intro=quoted(text,'tagline|subtitle|description|intro|subheading')||base?.description||description;
     return Object.freeze({
+      navy:/\b(?:navy|dark blue)\b/i.test(clean)||(!/\bbackground\b/i.test(clean)&&!!old?.navy),
+      smallLogo:/\blogo (?:a (?:bit|little) )?smaller|smaller logo|shrink (?:the )?logo/i.test(clean)||(!/\b(?:larger|bigger)\b/i.test(clean)&&!!old?.smallLogo),
       name:brand,item,kind,main,heading,accent,dark,sections,editor:!!editor&&sections.includes('products'),cart:cart&&shop,email,
       label:quoted(text,'eyebrow|label')||base?.label||(kind==='phones'?label:subject||label),
       headline:title,description:intro,cta:quoted(text,'button(?: text)?|cta')||base?.cta||'',

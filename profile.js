@@ -377,6 +377,10 @@
     checkTime();
     const sanitize=o=>({
       pace:['slow','normal','fast'].includes(o.pace)?o.pace:'normal',
+      scan:['slow','normal','fast'].includes(o.scan)?o.scan:'normal',
+      preferred:['command','projects','code','settings','memory'].includes(o.preferred)?o.preferred:'code',
+      noteText:/^#[a-f0-9]{6}$/i.test(o.noteText)?o.noteText:'#eaffff',
+      noteBg:/^#[a-f0-9]{6}$/i.test(o.noteBg)?o.noteBg:'#101c30',
       review:o.review===true,brief:o.brief===true,focus:o.focus===true,
       key:['Space','KeyL','off'].includes(o.key)?o.key:'Space',
       rules:typeof o.rules==='string'?o.rules.trim().slice(0,260):''

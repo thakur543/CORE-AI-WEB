@@ -9,6 +9,14 @@ rules. It cannot overlay the secure desktop, logon UI or every full-screen
 exclusive application. This is a Windows laptop milestone, not a phone or
 hosted cross-origin overlay.
 
+## Follow a changing display
+
+In **Start Live**, select **Screen + typing only** for silent visual guidance or allow the screen and mic together. The two options without display access support typed or spoken app and dedicated browser commands. Each device session has a five-minute deadline. Press **Follow**, ask one visual question and select **Allow Follow**. Enable the microphone for corrections only when wanted. A new spoken question during Follow goes to a review box and cannot launch a program. Press Pause to change the question or stop reading. Stop clears the prior visual exchange.
+
+Fast, Balanced and Quiet set minimum scan delays of 0.75, 1.6 and 3.5 seconds. Reply limits are 128, 220 and 280 tokens. Processing adds time. Follow skips unchanged views and drops stale answers when the sampled display changes during inference. It processes one request at a time. It may miss small changes. A hidden or locked display ends the session.
+
+The native panel checks for **Ctrl+Shift+F12** and two separate **Escape** presses within 0.8 seconds while a session is active. If a shortcut is missed, press the visible **Stop** button. In the dedicated browser try **Move cursor to Explore**, **Select Blue from Theme**, **Type Hello into Scratch Notes**, **Change Scratch Notes to Welcome** and **Wait for Draft ready**. Use exact accessible labels. A correction requires the same page, original element and unchanged text. A dispatched click needs a separate expected result check before a plan can continue.
+
 ## Guided tasks and screen hints
 
 Use the latest source on Windows. With the panel focused, Ctrl+Shift+Space opens Type during an idle session. Escape in the panel, plan, details or task box ends the session. The visible Stop button still works. The shortcut only applies while this app has focus.
@@ -31,10 +39,9 @@ Use the latest source on Windows. With the panel focused, Ctrl+Shift+Space opens
    shortcuts. No elevation, policy bypass or unsigned binary installer.
 3. Click CORE Live Native (or START-CORE-LIVE-NATIVE.bat in the source folder).
    The overlay starts in **Ready**, with screen and microphone off. Click
-   Start Live, choose one full display and explicitly allow the local screen
-   and microphone session. The visible countdown is at most **5 minutes**.
+   Start Live and choose which inputs to allow for this session. The visible countdown is at most **5 minutes**.
 4. Speak a task. Only a final completed offline recognition result is accepted;
-   interim/repeated callbacks cannot submit twice. The overlay captures one
+   interim/repeated callbacks cannot submit twice. For a visual question outside Follow, the overlay captures one
    current frame of the selected full display and asks the pinned local Qwen
    model. If Windows has no supported installed Microsoft desktop recognizer,
    use the Type button. No cloud recognition fallback. Optional installed

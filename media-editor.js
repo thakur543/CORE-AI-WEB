@@ -19,13 +19,16 @@
       const m=q.match(new RegExp('(?:decrease|reduce|lower|increase|raise|set)?\\s*'+name+'(?: by| to| of)?\\s*([+-]?\\d{1,3})\\s*%','i'));
       return m?clamp(/ to /i.test(m[0])?Number(m[1]):100+(/lower|reduce|decrease/i.test(m[0])?-1:1)*Number(m[1]),0,200):fallback;
     };
-    const unsupported=/\b(?:remove (?:the )?(?:background|people|objects?|watermark)|replace (?:the )?(?:background|face)|stabilize|generate|subtitles|transcribe|upscale|slow motion|animation|music|merge|join clips|face swap|retouch|green screen|speed up)\b/i.test(q);
-    return {video,width:Number(size?.[1]||width?.[1]||0),height:Number(size?.[2]||0),
+    const fourK=/\b(?:4k|uhd)\b/i.test(q);
+    const cutout=/\b(?:remove|replace) (?:this |the |my )?background\b/i.test(q);
+    const unsupported=/\b(?:remove (?:the )?(?:people|objects?|watermark)|replace (?:the )?face|stabilize|generate|subtitles|transcribe|upscale|slow motion|animation|music|merge|join clips|face swap|retouch|green screen|speed up)\b/i.test(q);
+    return {video,width:Number(size?.[1]||width?.[1]||(fourK?3840:0)),height:Number(size?.[2]||(fourK?2160:0)),
+      cutout,backdrop:/dark blue|navy/i.test(q)?'Dark blue':video?'Black':'Transparent',threshold:32,
       ratio:/\bsquare\b|1:1/i.test(q)?'1:1':q.match(/\b(?:16:9|9:16|4:3|4:5|3:2)\b/i)?.[0]||'Original',
       rotate:rotation?Number(rotation[1])*(/left|counterclockwise|anti.clockwise/i.test(q)?-1:1):0,
       flip:/\b(?:mirror|flip horizontally|horizontal flip)\b/i.test(q),
       gray:/\b(?:gr[ea]yscale|black (?:and|&) white|monochrome)\b/i.test(q),
-      brightness:adjust('brightness',/\b(?:brighten|brighter)\b/i.test(q)?118:/darken|darker/i.test(q)?82:100),
+      brightness:adjust('brightness',/\b(?:brighten|brighter|improve (?:the )?lighting)\b/i.test(q)?118:/darken|darker/i.test(q)?82:100),
       contrast:adjust('contrast',100),saturation:adjust('saturation',100),caption:cap,unsupported,
       start:span?Number(span[1]):0,end:span?Number(span[2]):Number(q.match(/(?:first|trim to|duration of)\s*(\d+(?:\.\d+)?)\s*(?:s\b|seconds?)/i)?.[1]||0),
       mute:/\b(?:mute|muted|remove (?:the )?audio|without (?:sound|audio)|silent)\b/i.test(q)};
@@ -38,8 +41,8 @@
     const aspect=plan.width&&plan.height?plan.width/plan.height:a&&b?a/b:rw/rh;
     const cw=Math.min(rw,rh*aspect),ch=cw/aspect;
     const target=plan.width||cw;
-    const max=plan.video?1920:4096;
-    const factor=Math.min(target/cw,max/cw,max/ch);
+    const max=plan.video?(target>1920||plan.height>1920?3840:1920):4096;
+    const factor=Math.min(target/cw,max/cw,max/ch,Math.sqrt((plan.video?3840*2160:4096*4096)/(cw*ch)));
     const unit=plan.video?2:1;
     const pixels=x=>Math.max(unit,Math.round(x*factor/unit)*unit);
     return {w:pixels(cw),h:pixels(ch),sx:(w-(swap?ch:cw))/2,sy:(h-(swap?cw:ch))/2,sw:swap?ch:cw,sh:swap?cw:ch,swap};
@@ -53,17 +56,40 @@
     ctx.save();ctx.translate(g.w/2,g.h/2);
     if(plan.flip)ctx.scale(-1,1);
     ctx.rotate(plan.rotate*Math.PI/180);
-    ctx.filter=`brightness(${plan.brightness}%) contrast(${plan.contrast}%) saturate(${plan.saturation}%) grayscale(${plan.gray?100:0}%)`;
+    if(plan.brightness!==100||plan.contrast!==100||plan.saturation!==100||plan.gray)
+      ctx.filter=`brightness(${plan.brightness}%) contrast(${plan.contrast}%) saturate(${plan.saturation}%) grayscale(${plan.gray?100:0}%)`;
     const dw=g.swap?g.h:g.w,dh=g.swap?g.w:g.h;
-    ctx.imageSmoothingQuality='high';
+    ctx.imageSmoothingQuality=plan.video?'medium':'high';
     ctx.drawImage(source,g.sx,g.sy,g.sw,g.sh,-dw/2,-dh/2,dw,dh);
     ctx.restore();
+    if(plan.cutout)removeBackdrop(ctx,g.w,g.h,plan);
     if(plan.caption){
       const size=Math.max(10,Math.round(Math.min(g.w,g.h)*.055));
       ctx.save();ctx.font='600 '+size+'px system-ui';ctx.fillStyle='white';ctx.shadowColor='black';ctx.shadowBlur=size*.22;
       ctx.textAlign='center';ctx.fillText(plan.caption,g.w/2,g.h-size*.9,g.w*.9);ctx.restore();
     }
     return g;
+  }
+  // A local colour key for uniform backgrounds. Compare against the top-left
+  // patch. No inferred subject mask or semantic segmentation.
+  function removeBackdrop(ctx,w,h,plan){
+    const image=ctx.getImageData(0,0,w,h),d=image.data;
+    const radius=Math.min(8,w,h),samples=radius*radius;
+    let r=0,g=0,b=0;
+    for(let y=0;y<radius;y++)for(let x=0;x<radius;x++){
+      const i=(y*w+x)*4;r+=d[i];g+=d[i+1];b+=d[i+2];
+    }
+    r/=samples;g/=samples;b/=samples;
+    const key=({'Dark blue':[9,29,56],White:[255,255,255],Black:[0,0,0]})[plan.backdrop];
+    const tolerance=Math.max(1,Math.min(120,Number(plan.threshold)||32));
+    for(let i=0;i<d.length;i+=4){
+      const diff=Math.max(Math.abs(d[i]-r),Math.abs(d[i+1]-g),Math.abs(d[i+2]-b));
+      if(diff>tolerance+10)continue;
+      const keep=Math.max(0,(diff-tolerance)/10);
+      if(!key)d[i+3]*=keep;
+      else for(let k=0;k<3;k++)d[i+k]=Math.round(d[i+k]*keep+key[k]*(1-keep));
+    }
+    ctx.putImageData(image,0,0);
   }
   function open(el,plan,current,selectedFile){
     const make=(tag,text='')=>{const item=document.createElement(tag);item.textContent=text;return item;};
@@ -94,10 +120,16 @@
     field('Centre crop','ratio','select',plan.ratio,['Original','1:1','16:9','9:16','4:3','4:5','3:2']);
     field('Rotate clockwise','rotate','select',String((plan.rotate+360)%360),['0','90','180','270']);
     for(const k of ['width','height']){
-      const f=field(k==='width'?'Width in pixels':'Height in pixels',k,'number',plan[k]||'');f.min=2;f.max=video?1920:4096;f.placeholder='Auto';
+      const f=field(k==='width'?'Width in pixels':'Height in pixels',k,'number',plan[k]||'');f.min=2;f.max=video?3840:4096;f.placeholder='Auto';
     }
     for(const k of ['brightness','contrast','saturation']){
       const f=field(k[0].toUpperCase()+k.slice(1)+' %',k,'number',plan[k]);f.min=0;f.max=200;
+    }
+    if(!plan.art){
+      field('Remove solid background','cutout','checkbox',plan.cutout);
+      field('Replace with','backdrop','select',plan.backdrop||(video?'Black':'Transparent'),video?['Black','White','Dark blue']:['Transparent','Black','White','Dark blue']);
+      const threshold=field('Colour tolerance','threshold','number',plan.threshold||32);threshold.min=1;threshold.max=120;
+      fields.append(make('p','Matches the top-left colour across the frame. Check edges and similar colours. 4K is an output size and can be slow on a phone.'));
     }
     field('Caption','caption','text',plan.caption).maxLength=100;
     field('Mirror','flip','checkbox',plan.flip);field('Black and white','gray','checkbox',plan.gray);
@@ -263,20 +295,34 @@
           });
         }
         if(!valid()||id!==generation)return;
-        draw(canvas,source,p);
         stream=canvas.captureStream(30);
         if(!p.mute)stream.addTrack(audio.dest.stream.getAudioTracks()[0].clone());
         const chunks=[];
-        rec=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:4500000});
+        rec=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:canvas.width*canvas.height>2073600?18000000:4500000});
         rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
         rec.onerror=()=>fail('The browser could not record this clip.');
         rec.onstop=()=>publish(new Blob(chunks,{type:'video/webm'}),id);
-        rec.start(1000);await source.play();
+        // Attach the track before painting the first frame. A slow 4K render
+        // can otherwise reach the clip end before a single frame is captured.
+        let started=false;
+        rec.onstart=()=>{started=true;};
+        rec.start(1000);
+        draw(canvas,source,p);
+        stream.getVideoTracks()[0]?.requestFrame?.();
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        if(!valid()||id!==generation||!rec)return;
+        await source.play();
+        const flushUntilReady=deadline=>{
+          if(!valid()||id!==generation||!rec||rec.state!=='recording')return;
+          if(started||performance.now()>=deadline){rec.stop();return;}
+          status.textContent='Finishing video…';
+          setTimeout(()=>flushUntilReady(deadline),60);
+        };
         const frame=()=>{
           if(!valid()||id!==generation||!rec)return;
           try{
             draw(canvas,source,p);
-            if(source.ended||source.currentTime>=p.end){source.pause();if(rec.state==='recording')rec.stop();return;}
+            if(source.ended||source.currentTime>=p.end){source.pause();flushUntilReady(performance.now()+7000);return;}
             if(document.hidden)return fail('Rendering paused when the tab was hidden. Keep the tab visible and retry.');
             status.textContent='Rendering · '+Math.max(0,Math.floor(100*(source.currentTime-p.start)/(p.end-p.start)))+'%';
             requestAnimationFrame(frame);

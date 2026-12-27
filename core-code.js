@@ -24,11 +24,13 @@
     if(/\.json$/i.test(name))try{JSON.parse(source);}catch{findings.unshift('Invalid JSON. Check delimiters and quoting.');}
     return name+' · '+lines.length+' lines\n'+(findings.join('\n')||'No issues found by these checks.')+'\nStatic checks only. No code was run.';
   }
+  let liveRun,liveReset;
   function init(toast){
     const input=$('taskInput'),list=$('taskList'),stage=$('taskResults'),tasks=[];
     const sites=window.CoreSites.session();
-    let busy=false,generation=0,active=null,prior=null,example='';
-    const valid=task=>task.generation===generation&&tasks.includes(task);
+    let busy=false,generation=0,active=null,prior=null,example='',liveSite=null;
+    const liveMedia=new Set();
+    const valid=task=>task.generation===generation&&tasks.includes(task)&&!task.cancelled;
     function select(task){
       active=task;
       for(const t of tasks){t.result.hidden=t!==task;t.link.setAttribute('aria-pressed',String(t===task));}
@@ -38,6 +40,17 @@
     function update(t,state){
       t.status=state;t.state.textContent=state;
       if(t===active)$('taskLabel').textContent=state;
+      if(!t.live||['Queued','Working','Validating'].includes(state))return;
+      const proof=t.result.querySelector('.site-success')?.textContent;
+      const apex=[...t.result.querySelectorAll('code')].some(c=>/@IsTest/i.test(c.textContent));
+      const ok=state==='Ready'&&(!t.site||!!proof)&&
+        (t.live.kind!=='apex'||apex)&&(t.live.kind!=='media'||!!t.result.querySelector('input[type=file]'));
+      if(ok&&t.site&&t.live.session===liveEpoch)liveSite=t.site;
+      t.live.resolve({ok,text:!ok?'Check the Core Code result before retrying.':
+        proof?proof+'. Review the preview in Core Code. Nothing published.':
+        apex?'Class and tests prepared. Compile and run them in a Salesforce sandbox.':
+        t.live.kind==='media'?'Editor ready. Choose a file in Core Code, check the preview and export when ready.':
+        'Result available in Core Code. Check it before use.'});
     }
     function result(task,source,name){
       const pre=make('pre'),code=make('code',source);
@@ -56,15 +69,25 @@
       if(t.file){
         el.replaceChildren(make('pre',audit(t.file.source,t.file.name)));t.file=null;return 'Reviewed';
       }
+      if(t.live?.kind==='media'){
+        const plan=window.CoreMedia.parse(t.prompt,/\b(?:video|clip)\b/i.test(t.prompt)?'video':'image');
+        const dispose=window.CoreMedia.open(el,plan,()=>valid(t));
+        liveMedia.add(()=>{dispose();el.replaceChildren(make('p','Local media cleared when Live stopped.'));update(t,'Closed');});
+        return 'Ready';
+      }
       const {question:q,intent}=await window.CoreLanguages.prepare(t.prompt);
       if(!valid(t))return;
       const site=t.site||sites.request(q,intent);
       if(site){
         update(t,'Validating');
-        await sites.create(el,site,toast,()=>valid(t));
+        await sites.create(el,site,toast,()=>valid(t),next=>{
+          if(liveSite===t.site)liveSite=next;
+          t.site=next;
+        });
+        if(t.live&&valid(t)&&el.querySelector('.site-card'))window.CoreLiveWorkflows.storefront(el);
         return el.classList.contains('error')?'Check failed':'Ready';
       }
-      let answer=window.CoreCompose.reply(q,prior)||window.CoreApex.reply(q,prior)||window.CoreCodeExtras.solve(q,example);
+      let answer=(t.live?.kind==='apex'&&window.CoreApex.reply(q))||window.CoreCompose.reply(q,prior)||window.CoreApex.reply(q,prior)||window.CoreCodeExtras.solve(q,example);
       if(!answer)answer=await window.BrowserLM.ask({question:q,mode:'code',history:tasks.slice(0,tasks.indexOf(t)).slice(-3).filter(x=>x.status==='Ready'&&!x.review).map(x=>x.prompt)});
       if(!valid(t))return;
       prior=answer.context||null;example=answer.example||'';
@@ -86,12 +109,12 @@
       busy=true;update(t,'Working');
       try{const state=await run(t);if(valid(t))update(t,state);}
       catch{if(valid(t)){t.result.textContent='Could not complete this request. Try a smaller task or check the browser runtime.';update(t,'Check failed');}}
-      finally{if(valid(t)){busy=false;next();}}
+      finally{if(t.generation===generation){busy=false;next();}}
     }
-    function add(prompt,file=null,restored=false,site=null){
+    function add(prompt,file=null,restored=false,site=null,live=null){
       if(!prompt.trim()||prompt.length>4000||tasks.length>=20){toast('Use a task of 1–4,000 characters. This board holds up to 20 tasks.');return;}
       if(window.LessonEngine.secret.test(prompt)){toast('Remove credentials or private identifiers first.');return;}
-      const t={prompt,file,site,review:!!file,generation,state:make('small'),result:make('div','','task-output message assistant')};
+      const t={prompt,file,site,live,review:!!file,generation,state:make('small'),result:make('div','','task-output message assistant')};
       t.link=btn('',()=>select(t));t.link.append(t.state,make('span',prompt));
       list.prepend(t.link);stage.append(t.result);
       tasks.push(t);select(t);update(t,restored?'Paused':'Queued');
@@ -99,6 +122,30 @@
       else next();
       return true;
     }
+    let liveEpoch=0;
+    liveReset=()=>{
+      liveEpoch++;liveSite=null;
+      for(const t of tasks){
+        if(!t.live||!['Queued','Working','Validating'].includes(t.status))continue;
+        t.cancelled=true;
+        t.result.replaceChildren(make('p','Live stopped. Unfinished result discarded.'));
+        update(t,'Cancelled');
+      }
+      for(const close of liveMedia)close();
+      liveMedia.clear();
+    };
+    liveRun=(kind,prompt)=>new Promise(resolve=>{
+      const fail=text=>resolve({ok:false,text});
+      if(busy||tasks.some(t=>t.status==='Queued'))return fail('Wait for the current Core Code task to finish, then retry.');
+      if(!window.CoreLiveWorkflows?.usesBoard(kind)||window.CoreLiveWorkflows.protectedText(prompt))return fail('Check the task and remove sensitive details.');
+      if(kind==='revision'&&!liveSite)return fail('Create a site with Live in this session first.');
+      let site=null;
+      if(kind==='site'||kind==='revision'){
+        site=window.SitePlan.parse(prompt,kind==='revision'?liveSite:null);
+        if(!site)return fail('Describe the website or the change more precisely.');
+      }
+      if(!add(prompt,null,false,site,{kind,resolve,session:liveEpoch}))fail('Check the brief or free a task slot in Core Code.');
+    });
     $('taskRun').onclick=()=>{if(add(input.value.trim()))input.value='';};
     input.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('taskRun').click();};
     $('taskAudit').onclick=()=>{
@@ -124,7 +171,8 @@
       }catch{toast('Could not import these tasks. Check the export and available space.');}
     };
     function reset(){
-      generation++;sites.reset();busy=false;prior=null;example='';tasks.length=0;
+      for(const t of tasks)t.live?.resolve({ok:false,text:'The board was reset.'});
+      liveReset();generation++;sites.reset();busy=false;prior=null;example='';tasks.length=0;
       list.replaceChildren();stage.replaceChildren();input.value='';select(null);
     }
     $('taskClear').onclick=()=>{if(!tasks.length||window.confirm('Clear these tasks and their generated results?'))reset();};
@@ -135,5 +183,5 @@
       }
     }};
   }
-  window.CoreBoard=Object.freeze({init,audit});
+  window.CoreBoard=Object.freeze({init,audit,runLive:(...args)=>liveRun?.(...args),resetLive:()=>liveReset?.()});
 })();
