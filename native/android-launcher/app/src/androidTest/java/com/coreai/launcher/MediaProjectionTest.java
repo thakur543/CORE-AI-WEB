@@ -87,9 +87,20 @@ public class MediaProjectionTest {
             view.undo();target.eraseColor(android.graphics.Color.WHITE);
             view.draw(new android.graphics.Canvas(target));
             if(view.count()==0&&target.sameAs(image))checks.incrementAndGet();
+            for(int tool=1;tool<=3;tool++){
+                view.setTool(tool);
+                for(int type:new int[]{android.view.MotionEvent.ACTION_DOWN,android.view.MotionEvent.ACTION_UP}){
+                    float x=type==android.view.MotionEvent.ACTION_DOWN?80:140;
+                    android.view.MotionEvent e=android.view.MotionEvent.obtain(t,t,type,x,x,0);
+                    view.onTouchEvent(e);e.recycle();
+                }
+                target.eraseColor(android.graphics.Color.WHITE);view.draw(new android.graphics.Canvas(target));
+                if(view.count()==1&&!target.sameAs(image))checks.incrementAndGet();
+                view.clear();
+            }
             view.clear();view.setImageDrawable(null);
             image.recycle();target.recycle();
         });
-        assertEquals(3,checks.get());
+        assertEquals(6,checks.get());
     }
 }

@@ -24,10 +24,20 @@ public final class MainActivity extends Activity {
     private Button begin, review, approve, reject, stop, speak, closeWindow, allowScreen, viewFrame;
     private FrameMarks screenFrame;
     private TextView hearing;
-    private Button undoMark;
+    private Button undoMark,clearMarks;
+    private Spinner markTool,language;
+    private final String[] languages={"","en-IN","hi-IN","te-IN","ta-IN","bn-IN"};
+    private Spinner choices(String description,String...items){
+        Spinner picker=new Spinner(this);
+        picker.setSaveEnabled(false);picker.setContentDescription(description);
+        ArrayAdapter<String> values=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,items);
+        values.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        picker.setAdapter(values);
+        return picker;
+    }
     private void hideFrame(){
         screenFrame.clear();screenFrame.setImageDrawable(null);screenFrame.setVisibility(View.GONE);
-        undoMark.setVisibility(View.GONE);
+        undoMark.setVisibility(View.GONE);clearMarks.setVisibility(View.GONE);markTool.setVisibility(View.GONE);
     }
     private String screenRequestId;
     private Intent pendingProjection;
@@ -65,8 +75,15 @@ public final class MainActivity extends Activity {
         viewFrame=button("View last local frame",()->showFrame());
         undoMark=button("Undo last mark",()->screenFrame.undo());undoMark.setVisibility(View.GONE);
         screenFrame=new FrameMarks(this);screenFrame.setAdjustViewBounds(true);screenFrame.setContentDescription("Local captured screen frame");screenFrame.setVisibility(View.GONE);
+        language=choices("Local speech language","Device language","English (India)","हिन्दी / Hinglish","తెలుగు","தமிழ்","বাংলা");
+        markTool=choices("Drawing tool","Pen · tap for circle","Arrow","Circle","Box");
+        markTool.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> parent){}
+            public void onItemSelected(AdapterView<?> parent,View v,int index,long id){screenFrame.setTool(index);}
+        });
+        clearMarks=button("Clear all marks",()->screenFrame.clear());
         status=new TextView(this);
-        for(View v:new View[]{title,info,begin,task,speak,hearing,review,status,choices,target,approve,reject,allowScreen,viewFrame,undoMark,screenFrame,stop,closeWindow})box.addView(v);
+        for(View v:new View[]{title,info,begin,task,language,speak,hearing,review,status,choices,target,approve,reject,allowScreen,viewFrame,markTool,undoMark,clearMarks,screenFrame,stop,closeWindow})box.addView(v);
         ScrollView scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         renderInactive(SessionService.lastEndReason);
     }
@@ -101,6 +118,7 @@ public final class MainActivity extends Activity {
         if(svc.listening())clearProposal();
         speak.setText(svc.listening()?"Stop listening":"Speak task locally");
         speak.setEnabled(svc.listening()||SessionService.localSpeech(this));
+        language.setEnabled(!svc.listening());
         review.setEnabled(!svc.listening());
         String partial=svc.preview();
         hearing.setText(partial==null?"":"Hearing · "+partial);
@@ -196,6 +214,7 @@ public final class MainActivity extends Activity {
         if(!sessionValid())return;
         SessionService svc=service();Bitmap frame=svc==null?null:svc.lastFrame();
         if(frame==null)return;
+        clearMarks.setVisibility(View.VISIBLE);markTool.setVisibility(View.VISIBLE);
         screenFrame.clear();undoMark.setVisibility(View.VISIBLE);screenFrame.setImageBitmap(frame);screenFrame.setVisibility(View.VISIBLE);
         status.setText("Tap to circle a point. Drag to draw on this still. Marks clear when you leave.");
     }
@@ -222,6 +241,7 @@ public final class MainActivity extends Activity {
         if(!sessionValid())return;
         clearProposal();
         SessionService svc=service();
+        if(svc!=null)svc.speechLanguage(languages[Math.max(0,language.getSelectedItemPosition())]);
         if(svc==null||!svc.enableMicAndListen())status.setText("Local microphone unavailable. Type your task.");
     }
     @Override protected void onResume(){

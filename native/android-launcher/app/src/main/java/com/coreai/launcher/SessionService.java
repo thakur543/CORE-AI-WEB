@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.graphics.Bitmap;
 import android.os.*;
 import android.speech.*;
+import android.text.TextUtils;
 import java.util.*;
 
 /** User-started visible foreground session. No background launch or restart. */
@@ -29,6 +30,11 @@ public final class SessionService extends Service {
     private SpeechRecognizer recognizer;
     // Never use notification text, a launch proposal or saved state for partial speech.
     private String previewText;
+    private String speechLanguage;
+    void speechLanguage(String tag){
+        if(valid()&&!speaking&&Arrays.asList("en-IN","hi-IN","te-IN","ta-IN","bn-IN","").contains(tag))
+            speechLanguage=tag;
+    }
     String preview(){return speaking?previewText:null;}
     void cancelTurn(){
         if(!active||!speaking)return;
@@ -75,7 +81,7 @@ public final class SessionService extends Service {
             if(active)return START_NOT_STICKY; // never reset/extend a running deadline
             if(!notificationAllowed(this)||!unlocked(this)){lastEndReason="Notification permission or unlocked display required. Session not started.";stopSelf();return START_NOT_STICKY;}
             token=UUID.randomUUID().toString();deadline=SystemClock.elapsedRealtime()+SESSION_MS;
-            active=true;micEnabled=false;transcript=null;transcriptRevision=0;revision=0;latestFrame=null;frameRevision=0;capturePending=false;
+            active=true;speechLanguage=null;micEnabled=false;transcript=null;transcriptRevision=0;revision=0;latestFrame=null;frameRevision=0;capturePending=false;
             message=localSpeech(this)?"Session active. Type or speak Open <app name>.":"Session active. On-device speech unavailable; type Open <app name>.";
             try{foreground(false);}catch(RuntimeException e){end("Android refused foreground session. Nothing started.");return START_NOT_STICKY;}
             handler.post(guard);
@@ -101,6 +107,7 @@ public final class SessionService extends Service {
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",action(STOP,2)).build());
         if(micEnabled&&!speaking&&!capturePending)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,"Listen once locally",action(LISTEN,3)).build());
         if(projection!=null&&!capturePending&&!speaking)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_camera,"Capture one frame",action(CAPTURE,4)).build());
+        if(Build.VERSION.SDK_INT>=31)b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.build();
     }
     private void foreground(boolean microphone){foreground(microphone,projection!=null);}
@@ -115,7 +122,9 @@ public final class SessionService extends Service {
         else startForeground(NOTIFICATION,n);
     }
     private void publish(String text){
-        message=text;revision++;
+        message=text;revision++;refreshNotification();
+    }
+    private void refreshNotification(){
         NotificationManager n=getSystemService(NotificationManager.class);
         if(active&&n!=null)try{n.notify(NOTIFICATION,notification());}catch(RuntimeException e){end("Notification unavailable. Session stopped.");}
     }
@@ -181,7 +190,7 @@ public final class SessionService extends Service {
             Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,java.util.Locale.getDefault().toLanguageTag())
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE,TextUtils.isEmpty(speechLanguage)?Locale.getDefault().toLanguageTag():speechLanguage)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
             recognizer.startListening(i);publish("Starting on-device microphone…");
             handler.postDelayed(()->{if(active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline)){stopSpeech();publish("Listening timed out. Type your task.");}},SPEECH_MS);
@@ -209,9 +218,16 @@ public final class SessionService extends Service {
             public void revoked(){projection=null;capturePending=false;latestFrame=null;end("Screen permission revoked. Session stopped.");}
         });
         try{
-            foreground(micEnabled,true);
+            // Build the first foreground notification with the capture action already
+            // present. Android can coalesce the immediate notify() after startForeground.
+            // The main looper serializes intent handling with the OS consent result.
             projection=p;
+            foreground(micEnabled,true);
             if(!p.arm(code,data))throw new IllegalStateException("Projection permission unavailable");
+            // Refresh after the foreground transition, only for this live grant.
+            handler.postDelayed(()->{
+                if(projection==p&&p.armed()&&!capturePending&&valid())refreshNotification();
+            },1200);
             publish("Screen permission granted. Switch to your chosen app, then tap Capture one frame in the notification.");
             return true;
         }catch(RuntimeException e){
@@ -221,7 +237,7 @@ public final class SessionService extends Service {
         }
     }
     private void captureOne(){
-        if(!valid()||projection==null||capturePending||speaking)return;
+        if(!valid()||!screenArmed()||capturePending||speaking)return;
         final OneFrameProjection p=projection;capturePending=true;publish("One frame in 3 seconds. Close the notification shade.");
         android.util.Log.i("COREProjection","Explicit notification frame request accepted");
         handler.postDelayed(()->{if(valid()&&projection==p&&capturePending)p.capture();},2800);
