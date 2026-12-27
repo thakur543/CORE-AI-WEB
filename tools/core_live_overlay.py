@@ -9,6 +9,8 @@ import live_control
 from installed_apps import Catalog,requested_name,norm
 import native_notepad_adapter as note
 import native_live_browser as web
+import native_live_marks as marks
+from native_live_follow import follow, StopKeys, INTERVAL
 
 SESSION_SECONDS=300
 BG="#151515";FG="#f5f5f5";SUB="#d3d3d3";ACC="#696969"
@@ -18,10 +20,66 @@ GLINT_PNG="iVBORw0KGgoAAAANSUhEUgAAABoAAAAaCAYAAACpSkzOAAACQklEQVR42u2WPWhTURTHz
 
 def default_brain():return VisionBrain(default_dir())
 
+def local_phrase(text):
+    """Short, explicit command equivalents. Never translate dictated content."""
+    word=norm(text).rstrip("?!।.")
+    for command,phrases in (
+        ("scroll down",("neeche jao","niche jao","नीचे जाओ","नीचे स्क्रॉल करो","కిందకి వెళ్ళు")),
+        ("scroll up",("upar jao","ऊपर जाओ","పైకి వెళ్ళు")),
+        ("open browser",("browser kholo","ब्राउज़र खोलो","బ్రౌజర్ తెరువు")),
+        ("open Notepad",("notepad kholo","नोटपैड खोलो","నోట్‌ప్యాడ్ తెరువు")),
+        ("new tab",("naya tab kholo","नया टैब खोलो","కొత్త ట్యాబ్ తెరువు")),
+        ("next tab",("agla tab","अगला टैब","తదుపరి ట్యాబ్")),
+        ("previous tab",("pichla tab","पिछला टैब","మునుపటి ట్యాబ్")),
+        ("annotate screen",("mark screen","draw on screen","screen par likho","स्क्रीन पर लिखो","స్క్రీన్ మీద రాయి")),
+        ("stop",("ruko","बस करो","ఆపండి"))):
+        if word in phrases:return command
+    return text
+
+
+def steps_for(text):
+    """A task chain can only name actions the existing adapters already accept."""
+    parts=[p.strip() for p in re.split(r"\s+(?:and\s+)?(?:then|phir|फिर|తర్వాత)\s+|\s*(?:->|→)\s*",text,flags=re.I)]
+    if len(parts)<2:return None
+    parts=[local_phrase(step) for step in parts]
+    if len(parts)>6 or len(text)>500:return []
+    for step in parts:
+        command=web.parse(step)
+        if not step or len(step)>200:return []
+        if command:
+            if command[0] in ("invalid","core"):return []
+            if command[0] in ("click","type","highlight","select","hover","revise","verify","wait") and (not command[1] or web.DENY.search(step)):return []
+        elif not note.parse(step) and not requested_name(step):return []
+    return parts
+
+def observed(text,reply,selected):
+    """An OS launch request or a dispatched click alone does not establish success."""
+    command=web.parse(text)
+    if command:
+        kind=command[0]
+        if kind=="open":return reply.startswith("Opened ") and reply.endswith(" in dedicated browser.")
+        if kind=="click":return False  # a UI change is not proof of the intended task outcome
+        if kind in ("verify","wait"):return reply=="Unique text verified in the browser viewport."
+        return reply=={"select":"Browser selection verified.","revise":"Literal text inserted and verified.",
+                       "hover":"Browser pointer position verified.","type":"Literal text inserted and verified.","new":"New dedicated browser tab opened.",
+                       "next":"Selected next tab in dedicated browser.","previous":"Selected previous tab in dedicated browser.",
+                       "close":"Selected tab closed and verified.","scroll":"Browser scroll verified.",
+                       "highlight":"Highlighted the visible control. No click."}.get(kind)
+    if note.parse(text):return reply in ("Literal text inserted and verified; note session ended.",
+                                       "Notepad Find Cancel button invoked; dialog closed and session ended.")
+    return bool(selected and norm(requested_name(text) or "")=="notepad" and reply.endswith(" launch requested successfully."))
+
 class Overlay:
     def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None,browser_factory=web.Browser):
         self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent;self.app_catalog=app_catalog or Catalog()
         self.browser_factory=browser_factory;self.browser_session=None
+        self.chain=[];self.chain_index=0;self.step_window=None;self.marker=None
+        self.muted=False;self.following=None;self.previous=None;self.bounds=None
+        self.speed="Balanced";self.visual_prompt="";self.hotkeys=StopKeys()
+        self.allow_screen=True;self.allow_voice=True
+        self.follow_mic=False;self.revise_follow=False
+        root.bind("<Escape>",lambda e:self.stop(),add="+")
+        root.bind("<Control-Shift-space>",lambda e:self.type_task(),add="+")
         self.events=queue.SimpleQueue();self.brain=None;self.brain_lock=threading.Lock()
         self.session=None;self.generation=0;self.voice_generation=0;self.busy=False;self.worker=None;self.stopping=False;self.closing=False;self.action_pending=False;self.selected_note=None;self.note_session=None
         self.frame=None;self.answer=None;self.detail=None;self.type_dialog=None;self.app_dialog=None;self.last_secure=0;self.capture_count=0
@@ -41,6 +99,10 @@ class Overlay:
         logo=tk.Canvas(top,width=32,height=32,bg=GLASS,highlightthickness=0);logo.pack(side="left",padx=(0,5));self.brand(logo)
         tk.Label(top,text="CORE Live",font=("Segoe UI",12,"bold"),bg=GLASS,fg=FG).pack(side="left")
         tk.Label(top,textvariable=self.timer,font=("Segoe UI",10,"bold"),bg=GLASS,fg="#f4f4f4").pack(side="right")
+        self.mic_button=tk.Button(top,text="Mute",command=self.toggle_mic,bg=GLASS_BUTTON,fg=FG,relief="flat",font=("Segoe UI",9))
+        self.mic_button.pack(side="right",padx=6)
+        self.follow_button=tk.Button(top,text="Follow",command=self.toggle_follow,bg=GLASS_BUTTON,fg=FG,relief="flat",font=("Segoe UI",9))
+        self.follow_button.pack(side="right")
         # Keep the action row above the variable status/summary, so Stop is
         # always visible even if a device uses a larger text scale.
         row=tk.Frame(shell,bg=GLASS);row.pack(fill="x",padx=8,pady=(0,3))
@@ -89,22 +151,34 @@ class Overlay:
         if active and (self._opacity<1 or self._fade is not None):self._tint(True)
         self.start_button.configure(state="normal" if not active and not self.stopping and not self.closing else "disabled")
         self.stop_button.configure(state="normal" if active else "disabled")
-        self.type_button.configure(state="normal" if active and not self.busy else "disabled")
-        self.detail_button.configure(state="normal" if active and self.answer else "disabled")
+        free=active and not self.busy and not self.step_window and not self.type_dialog and not self.detail
+        self.type_button.configure(state="normal" if free else "disabled")
+        listening=self.follow_mic if self.following else not self.muted
+        may_listen=free or (self.following and not self.following.is_set())
+        self.mic_button.configure(text="Mute" if listening else "Mic on",
+                                  state="normal" if may_listen and self.allow_voice else "disabled")
+        self.follow_button.configure(text="Pause" if self.following else "Follow",
+            state="normal" if active and self.allow_screen and (self.following or free) else "disabled")
+        self.detail_button.configure(state="normal" if active and self.answer and not self.detail else "disabled")
         if active:
             remaining=max(0,int(self.session["deadline"]-self.clock()+.999))
-            self.timer.set(f"{remaining//60:02d}:{remaining%60:02d}")
+            self.timer.set(("! " if remaining<=30 else "")+f"{remaining//60:02d}:{remaining%60:02d}")
         elif not self.stopping:self.timer.set("05:00")
     def ask_consent(self,monitors):
         dialog=tk.Toplevel(self.root);dialog.title("Allow CORE Live");dialog.configure(bg=BG);dialog.transient(self.root);dialog.attributes("-topmost",True);dialog.resizable(False,False)
         result=[];choice=tk.IntVar(value=0)
-        tk.Label(dialog,text="Allow local screen + microphone?",bg=BG,fg=FG,font=("Segoe UI",13,"bold")).pack(anchor="w",padx=18,pady=(15,5))
-        tk.Label(dialog,text="Choose one full display. CORE Live sees one frame only when you finish speaking or type a task. The mic session lasts up to 5 minutes. Everything stays on this computer. Stop at any time; do not share private or password screens.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
+        tk.Label(dialog,text="Choose local permissions",bg=BG,fg=FG,font=("Segoe UI",13,"bold")).pack(anchor="w",padx=18,pady=(15,5))
+        tk.Label(dialog,text="One display frame per visual question. Follow needs a separate request. Choose typed input to keep the microphone off. Local session expires in 5 minutes. Stop with Ctrl+Shift+F12 or double Escape. Avoid private windows.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
         for i,m in enumerate(monitors):
             text=f"{m.device} · {m.right-m.left} × {m.bottom-m.top}"+(" · primary" if m.primary else "")
             tk.Radiobutton(dialog,text=text,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#363636",activebackground=BG,activeforeground=FG).pack(anchor="w",padx=18,pady=3)
         row=tk.Frame(dialog,bg=BG);row.pack(fill="x",padx=18,pady=14)
-        def allow():result.append(monitors[choice.get()]);dialog.destroy()
+        def allow(screen=True,voice=True):
+            self.allow_screen=screen;self.allow_voice=voice
+            result.append(monitors[choice.get()]);dialog.destroy()
+        tk.Button(dialog,text="Screen + typing only",command=lambda:allow(True,False)).pack(side="left",padx=12,pady=8)
+        tk.Button(dialog,text="Mic + typing only",command=lambda:allow(False,True)).pack(side="left",padx=12,pady=8)
+        tk.Button(dialog,text="Typing only",command=lambda:allow(False,False)).pack(side="left",padx=12,pady=8)
         tk.Button(row,text="Allow selected screen + mic",command=allow,bg="#5a5a5a",fg=FG,relief="flat",padx=10,pady=6).pack(side="left")
         tk.Button(row,text="Cancel",command=dialog.destroy,bg="#363636",fg=FG,relief="flat",padx=10,pady=6).pack(side="right")
         dialog.protocol("WM_DELETE_WINDOW",dialog.destroy);dialog.grab_set();dialog.wait_window()
@@ -139,20 +213,146 @@ class Overlay:
             self.status.set("Screen access unavailable · unlocked desktop required");return
         self.generation+=1;self.session={"id":self.generation,"monitor":monitor,"deadline":self.clock()+SESSION_SECONDS,"cancel":threading.Event(),"launch_lock":threading.Lock()}
         self.frame=None;self.answer=None;self.busy=False;self.last_secure=self.clock()
-        self.summary.set("Selected display allowed · one frame per final task.")
+        self.muted=not self.allow_voice;self.hotkeys=StopKeys()
+        self.summary.set("Selected display allowed · one frame per visual task." if self.allow_screen else "Screen off · only approved app and browser tasks.")
         self.status.set("Ready · starting local microphone");self.paint();self.listen()
+    def listen_follow(self):
+        if not self.session or not self.following or self.following.is_set() or not self.allow_voice:return
+        self.voice_generation+=1;vg=self.voice_generation;sid=self.session["id"]
+        self.voice.listen(lambda text:self.events.put(("correction",sid,vg,text)),
+                          lambda text:self.events.put(("follow_voice",sid,vg,text)))
+    def toggle_mic(self):
+        if self.following and self.allow_voice and not self.following.is_set():
+            self.follow_mic=not self.follow_mic
+            self.muted=not self.follow_mic
+            self.voice_generation+=1;self.voice.stop()
+            if self.follow_mic:self.listen_follow()
+            else:self.status.set("Following · mic off")
+            self.paint();return
+        if not self.session or not self.allow_voice or self.busy or self.step_window or self.type_dialog:return
+        self.muted=not self.muted;self.voice_generation+=1;self.voice.stop()
+        self.listen();self.paint()
     def listen(self):
+        if self.muted:
+            self.status.set("Microphone off · type a task");return
         if not self.session or self.busy or self.clock()>=self.session["deadline"]:return
         sid=self.session["id"];self.voice_generation+=1;vg=self.voice_generation
-        self.status.set("Screen allowed · preparing local microphone")
+        self.status.set("Preparing local microphone")
         def final(text):self.events.put(("final",sid,vg,text))
         def state(text):self.events.put(("voice",sid,vg,text))
         self.voice.listen(final,state)
-    def task(self,text,sid=None,vg=None):
+    def toggle_follow(self):
+        if self.following:
+            self.pause_follow();return
+        self.type_task(follow_mode=True)
+    def pause_follow(self,keep_view=False):
+        job=self.following
+        if not job or job.is_set():return
+        self.voice_generation+=1;self.voice.stop();self.follow_mic=False
+        job.set();self.status.set("Pausing · discarding pending result")
+        self.clear_marker()
+        if not keep_view:
+            self.frame=None;self.answer=None
+            if self.detail:self.detail.destroy();self.detail=None
+        # Wait for the cancelled worker to exit before another inference can start.
+        def interrupt():
+            with self.brain_lock:brain=self.brain
+            if brain:
+                try:brain.stop()
+                except Exception:pass
+        self.interrupt=threading.Thread(target=interrupt,daemon=True);self.interrupt.start()
+    def begin_follow(self,question):
+        s=self.session
+        if not s or self.busy or not self.allow_screen or not question or not self.visible():return
+        self.voice_generation+=1;self.voice.stop()
+        if self.detail:self.detail.destroy();self.detail=None
+        self.clear_marker();self.answer=None;self.frame=None
+        self.visual_prompt=question;self.busy=True;self.following=job=threading.Event()
+        self.interrupt=None;self.muted=not self.follow_mic
+        if self.follow_mic:self.listen_follow()
+        self.status.set("Following · "+("mic on" if self.follow_mic else "mic off"))
+        self.summary.set("Waiting for a stable view…");self.paint()
+        def emit(kind,data):
+            if not job.is_set():self.events.put((kind,s["id"],job,data))
+        def work():
+            result="Follow interrupted"
+            try:
+                with self.brain_lock:
+                    if self.brain is None:self.brain=self.brain_factory()
+                    brain=self.brain
+                follow(self.capture,s["monitor"],question,brain,job,emit,lambda:self.bounds,
+                       lambda:self.speed,s["deadline"],self.clock,self.previous)
+                result="Follow paused · edit or resume with Follow"
+            except Exception:
+                result="Follow paused" if job.is_set() else "Follow unavailable · check display and local vision setup"
+            finally:
+                self.events.put(("follow_end",s["id"],job,result))
+        self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
+    def clear_marker(self):
+        marker=self.marker;self.marker=None
+        if marker:
+            try:marker.destroy()
+            except tk.TclError:pass
+    def point_on_display(self):
+        # User requests a short-lived visual hint only, never a cursor event.
+        if not self.session or not self.answer or self.answer["action"]!="guide" or not self.visible():return
+        if not self.capture.secure_ok() or self.session["monitor"] not in self.capture.monitors():return
+        self.clear_marker();m=self.session["monitor"]
+        x=round(m.left+(m.right-m.left-1)*self.answer["x"]/1000)
+        y=round(m.top+(m.bottom-m.top-1)*self.answer["y"]/1000)
+        hint=tk.Toplevel(self.root);hint.withdraw();self.marker=hint
+        try:
+            hint.overrideredirect(True);hint.attributes("-topmost",True)
+            hint.attributes("-transparentcolor","#ff00ff")
+            canvas=tk.Canvas(hint,width=60,height=60,highlightthickness=0,bg="#ff00ff")
+            canvas.pack()
+            for color,width in (("#091735",8),("#66ffdd",4)):
+                canvas.create_oval(9,9,51,51,outline=color,width=width)
+            hint.geometry(f"60x60+{x-30}+{y-30}");hint.deiconify()
+            self.root.after(3000,lambda:self.clear_marker() if hint is self.marker else None)
+        except tk.TclError:self.clear_marker()
+    def review_step(self,last="",retry=False):
+        if not self.session or self.chain_index>=len(self.chain):return
+        self.voice.stop();self.voice_generation+=1
+        current=self.session
+        d=tk.Toplevel(self.root);self.step_window=d;d.transient(self.root);d.title("CORE Live · review plan")
+        d.configure(bg=BG);d.attributes("-topmost",True)
+        tk.Label(d,text=f"Step {self.chain_index+1} of {len(self.chain)}",bg=BG,fg=FG,font=("Segoe UI",12,"bold")).pack(anchor="w",padx=16,pady=8)
+        if last:tk.Label(d,text=last,bg=BG,fg=SUB,wraplength=395,justify="left").pack(anchor="w",padx=16,pady=6)
+        field=tk.Entry(d,width=52);field.insert(0,self.chain[self.chain_index]);field.pack(padx=16,pady=6,fill="x")
+        rest=self.chain[self.chain_index+1:]
+        status=tk.StringVar(value=("Next · "+" → ".join(rest)) if rest else "Last step. Review the target before you continue.")
+        tk.Label(d,textvariable=status,bg=BG,fg=SUB,wraplength=395,justify="left").pack(anchor="w",padx=16)
+        row=tk.Frame(d,bg=BG);row.pack(pady=12,padx=16,fill="x")
+        def decide(accept):
+            if current is not self.session or d is not self.step_window:return
+            text=field.get().strip()
+            if accept and (not text or len(text)>200 or not steps_for("open browser then "+text) or steps_for(text) is not None):
+                status.set("Enter one supported task. No step executed.");return
+            self.step_window=None;d.destroy()
+            if not accept:
+                self.chain=[];self.status.set("Remaining steps cancelled");self.summary.set("Previously completed actions are unchanged.");self.paint();self.listen();return
+            self.chain[self.chain_index]=text
+            self.task(text,current["id"],self.voice_generation,reviewed=True)
+        # No implicit execution on focus or timeout. A failed action needs explicit retry.
+        tk.Button(row,text="Retry step" if retry else "Run this step",command=lambda:decide(True)).pack(side="left")
+        tk.Button(row,text="Cancel remaining",command=lambda:decide(False)).pack(side="right")
+        d.protocol("WM_DELETE_WINDOW",lambda:decide(False));d.bind("<Escape>",lambda e:self.stop())
+        self.status.set("Review before continuing");self.summary.set(f"Step {self.chain_index+1} of {len(self.chain)} · microphone paused");self.paint()
+    def task(self,text,sid=None,vg=None,reviewed=False):
         s=self.session
         if not s or self.busy or not self.visible() or self.clock()>=s["deadline"] or (sid is not None and sid!=s["id"]) or (vg is not None and vg!=self.voice_generation):return
-        text=str(text).strip()
-        if not text or len(text)>500:return
+        text=local_phrase(str(text).strip())
+        if not text or len(text)>500 or self.step_window or self.detail:return
+        if norm(text).rstrip(".!?") in {"stop","stop live","रुको","ఆపు"}:
+            self.stop();return
+        self.clear_marker()
+        if not reviewed:
+            parts=steps_for(text)
+            if parts is not None:
+                if not parts:
+                    self.summary.set("Unsupported plan. Use 2–6 short browser, app or Notepad steps.");self.listen();return
+                self.chain=parts;self.chain_index=0;self.review_step();return
         self.voice_generation+=1;self.voice.stop();self.busy=True;self.frame=None;self.answer=None
         browser_command=web.parse(text)
         if browser_command:
@@ -174,18 +374,27 @@ class Overlay:
                         if norm(name)=="notepad":self.events.put(("apps",s["id"],0,(name,[])))
                         else:self.events.put(("action",s["id"],0,"App catalog unavailable. Nothing executed."))
             self.worker=threading.Thread(target=discover,daemon=True);self.worker.start();return
-        self.status.set("Working · selected screen, local Qwen");self.summary.set(text[:110]);self.paint()
+        if not self.allow_screen:
+            self.busy=False;self.listen();self.summary.set("Screen off. Start a new session for visual tasks.");self.paint();return
+        markup=norm(text).rstrip(".!?।")=="annotate screen"
+        if not markup:self.visual_prompt=text
+        self.status.set("Preparing one still for markup" if markup else "Working · selected screen, local Qwen");self.summary.set(text[:110]);self.paint()
         def work():
             try:
                 if s["cancel"].is_set() or not self.capture.secure_ok():raise OSError("Desktop inaccessible")
                 frame,w,h=self.capture.capture(s["monitor"])
                 if s["cancel"].is_set():return
                 self.capture_count+=1
+                if markup:
+                    if not s["cancel"].is_set() and self.capture.secure_ok():
+                        self.events.put(("markup",s["id"],0,(frame,w,h)))
+                    return
                 with self.brain_lock:
                     if self.brain is None:self.brain=self.brain_factory()
                     brain=self.brain
                 if s["cancel"].is_set():return
-                answer=validate_reply(brain.propose(text,frame,s["cancel"]))
+                args={"context":self.previous} if self.previous else {}
+                answer=validate_reply(brain.propose(text,frame,s["cancel"],**args))
                 if s["cancel"].is_set() or not self.capture.secure_ok():return
                 self.events.put(("answer",s["id"],0,(answer,frame,w,h)))
             except Exception:
@@ -273,43 +482,101 @@ class Overlay:
             finally:
                 if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
         self.worker=threading.Thread(target=action,daemon=True);self.worker.start()
-    def type_task(self):
-        if not self.session or self.busy or self.type_dialog:return
+    def type_task(self,follow_mode=False):
+        if not self.session or self.busy or self.type_dialog or self.step_window or self.detail:return
         self.voice.stop();self.voice_generation+=1
         d=tk.Toplevel(self.root);self.type_dialog=d;d.title("Type local task");d.transient(self.root);d.attributes("-topmost",True);d.configure(bg=BG)
-        tk.Label(d,text="Open a public website, click a visible label, type into a field, or ask Qwen.",bg=BG,fg=FG).pack(padx=12,pady=8)
+        if follow_mode:
+            d.title("Follow selected display")
+            tk.Label(d,text="Read changes on the selected display with local vision until Pause, Stop or timeout. For voice corrections, enable the mic below. No clicks or commands. Avoid private content. What should I look for?",bg=BG,fg=FG,wraplength=390,justify="left").pack(padx=12,pady=8)
+            pace=tk.StringVar(value=self.speed)
+            tk.Label(d,text="Vision pace · refresh interval and local reply limit",bg=BG,fg=SUB).pack()
+            tk.OptionMenu(d,pace,*INTERVAL).pack()
+            corrections=tk.BooleanVar(value=False)
+            if self.allow_voice:
+                tk.Checkbutton(d,text="Listen for Pause, Stop or a revised question",variable=corrections,
+                               bg=BG,fg=FG,selectcolor=GLASS,activebackground=GLASS,activeforeground=FG).pack(pady=5)
+        else:
+            tk.Label(d,text="Try “Build a shop”, “Learn Apex”, “Edit a photo”, or “Open Notepad then write Hello”.",bg=BG,fg=FG).pack(padx=12,pady=8)
         field=tk.Entry(d,width=42);field.pack(padx=12,pady=8);field.focus_set()
+        if follow_mode:field.insert(0,self.visual_prompt or "Explain the current screen and the next step.");field.select_range(0,tk.END)
         def done(send=False):
+            if d is not self.type_dialog:return
             text=field.get()[:500];self.type_dialog=None;d.destroy()
-            if send and text.strip():self.task(text)
+            if send and text.strip() and follow_mode:
+                self.follow_mic=self.allow_voice and corrections.get()
+                self.speed=pace.get();self.begin_follow(text.strip())
+            elif send and text.strip():self.task(text)
             else:self.listen()
-        field.bind("<Return>",lambda e:done(True));d.protocol("WM_DELETE_WINDOW",done)
-        tk.Button(d,text="Run task",command=lambda:done(True)).pack(pady=8)
+        d.bind("<Escape>",lambda e:self.stop())
+        if not follow_mode:field.bind("<Return>",lambda e:done(True))
+        d.protocol("WM_DELETE_WINDOW",done)
+        tk.Button(d,text="Allow Follow" if follow_mode else "Run task",command=lambda:done(True)).pack(pady=8)
+        if not follow_mode and self.allow_screen:
+            def mark():
+                if d is not self.type_dialog:return
+                self.type_dialog=None;d.destroy();self.task("Annotate screen")
+            tk.Button(d,text="Mark screen · take one still",command=mark).pack(pady=4)
+        tk.Button(d,text="Cancel",command=done).pack(pady=6)
     def show_details(self):
         if not self.answer or not self.frame or not self.session:return
-        if self.detail:
-            try:self.detail.destroy()
-            except tk.TclError:pass
+        if self.detail:return
+        # Keep our own editor out of the changing-screen feed and mute while
+        # editing. Resuming either input requires an explicit user action.
+        if self.following:self.pause_follow(keep_view=True)
+        self.voice_generation+=1;self.voice.stop();self.muted=True;self.clear_marker()
+        self.status.set("Marking a still · screen and mic paused")
         d=tk.Toplevel(self.root);self.detail=d;d.title("CORE Live · last selected frame");d.transient(self.root);d.configure(bg=BG);d.attributes("-topmost",True)
         tk.Label(d,text=self.answer["summary"],bg=BG,fg=FG,wraplength=600,justify="left").pack(padx=10,pady=6)
         data,w,h=self.frame;img=tk.PhotoImage(data=data.split(",",1)[1],format="png");d._image=img
+        factor=max(1,(w+max(480,d.winfo_screenwidth()-70)-1)//max(480,d.winfo_screenwidth()-70),
+                   (h+max(280,d.winfo_screenheight()-300)-1)//max(280,d.winfo_screenheight()-300))
+        if factor>1:
+            img=img.subsample(factor);w,h=img.width(),img.height();d._image=img
         canvas=tk.Canvas(d,width=w,height=h,bg=BG,highlightthickness=0);canvas.pack()
         canvas.create_image(0,0,image=img,anchor="nw")
         if self.answer["action"]=="guide":
             x=self.answer["x"]*w/1000;y=self.answer["y"]*h/1000
             canvas.create_oval(x-9,y-9,x+9,y+9,fill="#e63b48",outline="#ffffff",width=2)
-        tk.Label(d,text="Still image · suggested location only, no action executed",bg=BG,fg=SUB).pack(pady=5)
-        def close():self.detail=None;d.destroy()
+            tk.Button(d,text="Show ring on selected display for 3 seconds · last frame only",command=self.point_on_display).pack(pady=4)
+        def close():
+            if d is not self.detail:return
+            self.detail=None;d.destroy();self.paint()
+            self.status.set("Mic off · choose Follow or Mic on to resume")
+        def project(history):
+            if not history or d is not self.detail or not self.session or not self.allow_screen:return
+            monitor=self.session["monitor"]
+            try:
+                if (not self.visible() or not self.capture.secure_ok() or monitor not in self.capture.monitors()
+                        or self.clock()>=self.session["deadline"]):
+                    self.stop("Display unavailable · stopped");return
+                self.clear_marker()
+                hint=marks.project(self.root,monitor,history,w,h)
+                self.marker=hint
+                close()
+                self.status.set("Last still · marks clear in 5 seconds")
+                self.root.after(5000,lambda:self.clear_marker() if hint is self.marker else None)
+            except (OSError,tk.TclError):
+                self.clear_marker();self.status.set("Could not show marks on this display")
+        d._marks=marks.Marks(d,canvas,project)
+        d.bind("<Escape>",lambda e:self.stop())
+        tk.Label(d,text="Still image · positions may have changed. Type a note above, then place it on the image.",bg=BG,fg=SUB).pack(pady=5)
+        tk.Button(d,text="Close marks",command=close).pack(pady=3)
         d.protocol("WM_DELETE_WINDOW",close)
+        self.paint()
     def stop(self,reason="Stopped · screen + microphone off"):
         old=self.session
         if not old:return
+        if self.following:self.following.set();self.following=None
+        self.previous=None;self.visual_prompt="";self.bounds=None
+        self.follow_mic=False;self.revise_follow=False
         self.session=None;self.generation+=1;self.voice_generation+=1
         with old["launch_lock"]:old["cancel"].set()
         if self.note_session:self.note_session.cancel.set()
         self.selected_note=None
         self.voice.stop();self.busy=False;self.frame=None;self.answer=None
-        for attr in ("detail","type_dialog","app_dialog"):
+        self.chain=[];self.chain_index=0;self.clear_marker()
+        for attr in ("detail","type_dialog","app_dialog","step_window"):
             d=getattr(self,attr);setattr(self,attr,None)
             if d:
                 try:d.destroy()
@@ -344,7 +611,11 @@ class Overlay:
             return
         now=self.clock()
         if self.session:
-            if now>=self.session["deadline"]:self.stop("5-minute session ended · screen + mic off")
+            x,y=self.root.winfo_rootx(),self.root.winfo_rooty()
+            self.bounds=(x,y,x+self.root.winfo_width(),y+self.root.winfo_height())
+            if os.name=="nt" and self.hotkeys.check(lambda k:bool(ctypes.windll.user32.GetAsyncKeyState(k)&0x8000),now):
+                self.stop("Emergency stop · screen + mic off")
+            elif now>=self.session["deadline"]:self.stop("5-minute session ended · screen + mic off")
             elif not self.visible():self.stop("Overlay hidden · screen + microphone off")
             elif now-self.last_secure>=.25:
                 self.last_secure=now
@@ -358,10 +629,55 @@ class Overlay:
                 self.stopping=False;self.paint();continue
             s=self.session
             if not s or s["id"]!=sid:continue
+            if kind in ("correction","follow_voice"):
+                if not self.following or self.following.is_set() or not self.follow_mic or vg!=self.voice_generation:continue
+                if kind=="follow_voice":
+                    if "unavailable" in data:self.follow_mic=False
+                    self.status.set("Follow · "+data[:60]);continue
+                words=norm(data).rstrip(".!?।")
+                if words in {"stop","stop live","रुको","ఆపు","ruko"}:
+                    self.stop();continue
+                if words not in {"wait","pause","hold on","ఆగు","रुको ज़रा"}:
+                    # A correction is a new visual question for review. Even “click”
+                    # or “open” cannot route audio from Follow into the action engine.
+                    self.visual_prompt=str(data).strip()[:500];self.revise_follow=True
+                self.pause_follow();continue
+            if kind=="follow_end":
+                if vg is not self.following:continue
+                if self.interrupt is not None and self.interrupt.is_alive():
+                    self.root.after(80,lambda event=(kind,sid,vg,data):self.events.put(event));continue
+                self.following=None;self.busy=False
+                if not self.detail:self.frame=None;self.answer=None
+                self.follow_mic=False;self.voice_generation+=1;self.voice.stop()
+                if self.detail:continue
+                if self.revise_follow:
+                    self.revise_follow=False;self.type_task(follow_mode=True)
+                    self.status.set("Review your new visual question")
+                else:
+                    self.listen();self.summary.set(data)
+                continue
+            if kind in ("guidance","reading","moving"):
+                if vg is not self.following or vg.is_set():continue
+                if kind=="guidance":
+                    self.answer,frame,w,h,count,seconds=data;self.frame=(frame,w,h)
+                    self.previous={"task":self.visual_prompt,"answer":self.answer["summary"]}
+                    self.summary.set(self.answer["summary"][:116])
+                    self.status.set(f"Following · {count} reads · {seconds:.1f}s · "+("mic on" if self.follow_mic else "mic off"))
+                else:
+                    self.frame=None;self.answer=None;self.clear_marker()
+                    if self.detail:self.detail.destroy();self.detail=None
+                    self.status.set("Following · local vision · "+("mic on" if self.follow_mic else "mic off"))
+                    self.summary.set("Waiting for a stable view…" if kind=="moving" else f"Reading changed view {data}…")
+                continue
             if kind=="final":self.task(data,sid,vg)
-            elif kind=="voice" and vg==self.voice_generation and not self.busy:self.status.set(data+" · screen allowed")
+            elif kind=="voice" and vg==self.voice_generation and not self.busy:self.status.set(data+(" · screen allowed" if self.allow_screen else " · screen off"))
+            elif kind=="markup":
+                self.frame=data;self.busy=False
+                self.answer={"action":"still","summary":"Draw on this frame. Show marks only when the display is still in the same place."}
+                self.show_details()
             elif kind=="answer":
                 self.answer,frame,w,h=data;self.frame=(frame,w,h);self.summary.set(self.answer["summary"][:116])
+                self.previous={"task":self.visual_prompt,"answer":self.answer["summary"]}
                 self.status.set("Qwen suggestion · no action executed");self.busy=False;self.paint()
                 self.voice_generation+=1;tag=self.voice_generation
                 self.voice.speak(self.answer["summary"],lambda:self.events.put(("spoken",sid,tag,None)))
@@ -369,6 +685,24 @@ class Overlay:
             elif kind=="launched_note":self.selected_note=data
             elif kind=="action":
                 self.action_pending=False;self.busy=False;self.status.set(data);self.summary.set(data);self.paint()
+                if self.chain:
+                    verified=observed(self.chain[self.chain_index],data,self.selected_note)
+                    if verified:self.chain_index+=1
+                    if self.chain_index<len(self.chain):
+                        if verified:self.review_step("Verified · "+data)
+                        elif data.endswith(" launch requested successfully."):
+                            self.chain=[];data+=" Launch unverified, remaining steps cancelled."
+                        elif "dispatched" in data:
+                            # Never repeat a dispatched click. Require an explicit checkpoint.
+                            if self.chain_index+1<len(self.chain) and (web.parse(self.chain[self.chain_index+1]) or ("",))[0] in ("verify","wait"):
+                                self.chain_index+=1;self.review_step(data+" Check the expected result.")
+                            else:
+                                self.chain=[];data+=" Check the result manually. Remaining steps cancelled."
+                        else:self.review_step("Step unverified · "+data+" Check for changes before retrying.",True)
+                        if self.chain:continue
+                    else:
+                        data=f"Verified all {len(self.chain)} steps.";self.chain=[]
+                    self.status.set(data);self.summary.set(data)
                 self.voice_generation+=1;tag=self.voice_generation
                 self.voice.speak(data,lambda:self.events.put(("spoken",sid,tag,None)))
             elif kind=="spoken" and vg==self.voice_generation:self.listen()

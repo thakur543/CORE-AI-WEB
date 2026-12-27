@@ -11,6 +11,11 @@
   <p id="screenState" role="status">Screen sharing is off.</p><p id="voiceState" role="status"></p>
   <button id="voicePack" type="button" hidden>Download local language pack</button>
   <form id="commands"><label class="sr-only" for="command">Type a task instead</label><input id="command" maxlength="500" autocomplete="off" placeholder="Or type a task" disabled><button id="analyze" type="submit" disabled>Send</button></form>
+  <div id="guideControls" hidden>
+    <button type="button" id="followScreen" disabled>Follow screen changes</button>
+    <button type="button" id="interrupt" hidden>Interrupt reply</button>
+    <p id="followState" class="note" role="status">Type a visual question first. Follow checks changed frames locally for up to five minutes. Suggestions only. Avoid private screens.</p>
+  </div>
   <div id="proposal" hidden><p id="plan"></p><button id="confirm" type="button">Review and run</button><button id="discard" type="button">Cancel proposal</button></div>
   <div id="result" role="status" aria-live="polite"></div>
   <video id="screen" autoplay muted playsinline hidden aria-label="Selected local screen preview"></video>

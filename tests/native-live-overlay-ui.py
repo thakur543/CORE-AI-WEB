@@ -10,6 +10,7 @@ class CountCapture:
     def __init__(self,base):self.base=base;self.ok=True;self.calls=0
     def secure_ok(self):return self.ok and self.base.secure_ok()
     def monitors(self):return self.base.monitors()
+    def sample(self,monitor,rectangle):return self.base.sample(monitor,rectangle)
     def capture(self,monitor):
         self.calls+=1;frame,w,h=self.base.capture(monitor)
         raw=base64.b64decode(frame.split(",",1)[1]);i=8;parts=[]
@@ -120,6 +121,56 @@ def main():
         assert cap.calls==1
         print("PASS actual minimized/hidden overlay stops screen and mic session",flush=True)
         win.deiconify()
+        spin(root,app.visible)
+        root.after(200,lambda:click_dialog(win,"Screen + typing only"));app.start_button.invoke()
+        assert app.muted and app.session and app.allow_screen
+        class LocalGuide:
+            def propose(self,question,frame,cancel,context=None):
+                return dict(action="guide",x=210,y=350,summary="Open button")
+            def stop(self):pass
+        app.brain=LocalGuide()
+        app.toggle_follow()
+        assert app.type_dialog and cap.calls==1
+        click_dialog(app.type_dialog,"Allow Follow")
+        spin(root,lambda:app.answer is not None,timeout=15)
+        assert app.following and app.answer["summary"]=="Open button" and cap.calls>=2
+        app.toggle_follow()
+        spin(root,lambda:not app.following)
+        assert app.frame is None and app.answer is None and app.previous
+        app.stop()
+        spin(root,lambda:not app.stopping)
+        assert app.previous is None
+        print("PASS typed screen-only mode, opt-in Follow on real display, Pause, Stop clears context",flush=True)
+        root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
+        app.follow_mic=True;app.begin_follow("Where is Open?")
+        voice.emit("Open Notepad")
+        spin(root,lambda:app.type_dialog is not None)
+        assert not app.action_pending and app.visual_prompt=="Open Notepad" and not app.following
+        mod_entry=next(x for x in app.type_dialog.winfo_children() if isinstance(x,tk.Entry))
+        assert mod_entry.get()=="Open Notepad"
+        app.stop();spin(root,lambda:not app.stopping)
+        print("PASS Follow voice correction returned for review without dispatching an app command",flush=True)
+        root.after(200,lambda:click_dialog(win,"Screen + typing only"));app.start_button.invoke()
+        before=cap.calls
+        app.type_task();click_dialog(app.type_dialog,"Mark screen · take one still")
+        spin(root,lambda:app.detail and app.detail.winfo_viewable())
+        panel=app.detail;editor=panel._marks
+        assert cap.calls==before+1 and app.muted
+        for name in ("Arrow","Box","Pen","Circle","Note"):
+            editor.tool.set(name)
+            if name=="Note":editor.note.insert(0,"Open here")
+            editor.canvas.event_generate("<ButtonPress-1>",x=35,y=45)
+            editor.canvas.event_generate("<B1-Motion>",x=120,y=100)
+            editor.canvas.event_generate("<ButtonRelease-1>",x=160,y=150)
+            root.update()
+        assert len(editor.history)==5 and len(editor.canvas.find_withtag("user"))==6
+        editor.undo();assert len(editor.history)==4
+        click_dialog(panel,"Show on display · 5 s");root.update()
+        assert app.marker and app.marker.winfo_viewable() and not app.detail
+        assert cap.calls==before+1 and not app.action_pending
+        app.stop();spin(root,lambda:not app.stopping)
+        assert not app.marker and not app.frame
+        print("PASS still markup, four shapes, note, undo, projected marks, no new capture, Stop clears",flush=True)
     finally:
         if app.session:app.stop()
         root.destroy()

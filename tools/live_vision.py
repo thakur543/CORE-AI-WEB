@@ -146,8 +146,10 @@ class VisionBrain:
             except (OSError,ValueError,error.URLError):pass
             time.sleep(.5)
         self.stop();raise TimeoutError("Local model startup timed out")
-    def propose(self,prompt,frame,cancelled,context=None):
+    def propose(self,prompt,frame,cancelled,context=None,token_limit=220):
+        if token_limit not in (128,220,280):raise ValueError("Unknown vision pace")
         payload=build_payload(prompt,frame,context)
+        payload["max_tokens"]=token_limit
         self.start(cancelled)
         if cancelled.is_set():raise OSError("Cancelled")
         try:

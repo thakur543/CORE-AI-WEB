@@ -9,6 +9,35 @@ rules. It cannot overlay the secure desktop, logon UI or every full-screen
 exclusive application. This is a Windows laptop milestone, not a phone or
 hosted cross-origin overlay.
 
+## Follow a changing display
+
+In **Start Live**, select **Screen + typing only** for silent visual guidance or allow the screen and mic together. The two options without display access support typed or spoken app and dedicated browser commands. Each device session has a five-minute deadline. Press **Follow**, ask one visual question and select **Allow Follow**. Enable the microphone for corrections only when wanted. A new spoken question during Follow goes to a review box and cannot launch a program. Press Pause to change the question or stop reading. Stop clears the prior visual exchange.
+
+Fast, Balanced and Quiet set minimum scan delays of 0.75, 1.6 and 3.5 seconds. Reply limits are 128, 220 and 280 tokens. Processing adds time. Follow skips unchanged views and drops stale answers when the sampled display changes during inference. It processes one request at a time. It may miss small changes. A hidden or locked display ends the session.
+
+The native panel checks for **Ctrl+Shift+F12** and two separate **Escape** presses within 0.8 seconds while a session is active. If a shortcut is missed, press the visible **Stop** button. In the dedicated browser try **Move cursor to Explore**, **Select Blue from Theme**, **Type Hello into Scratch Notes**, **Change Scratch Notes to Welcome** and **Wait for Draft ready**. Use exact accessible labels. A correction requires the same page, original element and unchanged text. A dispatched click needs a separate expected result check before a plan can continue.
+
+## Mark the desktop
+
+With screen permission, choose **Type → Mark screen · take one still**, or say “Annotate screen”. No model is needed. **Details** on a visual reply also opens this editor. Opening the editor pauses Follow and mutes the microphone. Select Arrow, Box, Circle or Pen and drag on the image. For a note, type the label, choose Note, pick ink and fill colours and place it on the image. You can undo or clear marks. **Show on display · 5 s** closes the editor and projects your annotations on the selected display. They are temporary and never click the controls. Positions are based on the last still and may be out of date. Stop clears the image and marks.
+
+## Prepare a task in Core Code
+
+Try **Build a shop**, **Learn Apex**, **Edit a photo**, or **Edit my video in 4K and mute the audio**. Read the prompt and approve the fixed example only if it fits. The companion opens the public CORE AI site in a separate temporary browser, selects guest mode and prepares the steps for review. It uses a fixed template and keeps the original transcript out of the URL. Review or change the brief and select **Start plan** in the guest tab. When the shop finishes, try **Wait, change the background to dark blue and make the logo smaller** in the native panel. Keep the same guest tab selected. New prompts cannot replace an unfinished plan or an edited draft.
+
+The dedicated browser closes at Stop or timeout and has downloads disabled. Use the regular [CORE AI web app](https://thakur543.github.io/CORE-AI-WEB/) for files or longer work. The web microphone and screen remain off unless you enable them separately.
+
+## Guided tasks and screen hints
+
+Use the latest source on Windows. With the panel focused, Ctrl+Shift+Space opens Type during an idle session. Escape in the panel, plan, details or task box ends the session. The visible Stop button still works. The shortcut only applies while this app has focus.
+
+- Try **Open Notepad then write Pack the blue samples**. Review each step before running it. The write adapter requires a newly identified, supported blank Notepad window opened by this session. A launch request by itself cannot verify an app. If the new target cannot be identified, the chain stops.
+- Try **Open Wikipedia then scroll down**. This uses a temporary, separate browser. Review **Scroll up**, **Scroll down**, **Scroll to top**, **Scroll to bottom** or **Highlight [exact button or link label]** when prompted. The browser checks the selected page again after approval. The highlight fades without a click. A scroll must move in the requested direction.
+- Try “neeche jao”, “ऊपर जाओ” or “పైకి వెళ్ళు” for the supported navigation vocabulary. Scroll on a loaded page with more content in that direction. Recognition depends on the installed speech engine.
+- Use two to six short steps separated by “then”, “phir”, “फिर”, “తర్వాత” or an arrow. Edit the next step or cancel the remaining work. Retry only after checking the result. Finished actions cannot be undone. Keep “then” out of literal text in a chain. Use a single task for ordinary text.
+- For a location suggested by the local vision model, open Details and use **Show ring**. The temporary ring marks the last captured position for three seconds. The screen may have changed. The ring never clicks or moves the cursor.
+- The separate local web companion can follow a visual question as a shared window changes. See [the preview guide](CORE-LIVE-PREVIEW.md).
+
 ## One-time setup and daily use
 
 1. Extract the reviewed complete source ZIP. Existing verified Qwen model
@@ -21,10 +50,9 @@ hosted cross-origin overlay.
    shortcuts. No elevation, policy bypass or unsigned binary installer.
 3. Click CORE Live Native (or START-CORE-LIVE-NATIVE.bat in the source folder).
    The overlay starts in **Ready**, with screen and microphone off. Click
-   Start Live, choose one full display and explicitly allow the local screen
-   and microphone session. The visible countdown is at most **5 minutes**.
+   Start Live and choose which inputs to allow for this session. The visible countdown is at most **5 minutes**.
 4. Speak a task. Only a final completed offline recognition result is accepted;
-   interim/repeated callbacks cannot submit twice. The overlay captures one
+   interim/repeated callbacks cannot submit twice. For a visual question outside Follow, the overlay captures one
    current frame of the selected full display and asks the pinned local Qwen
    model. If Windows has no supported installed Microsoft desktop recognizer,
    use the Type button. No cloud recognition fallback. Optional installed
@@ -45,7 +73,7 @@ and default accessible input desktop immediately before and after every
 single frame. No attempts to bypass protected content, UAC/lock screens or
 exclusive software. No continuous screenshot recording; frames and tasks
 exist only in RAM and the authenticated local Qwen child, never in chat files
-or external services. Existing CORE-LM and hosted UI are unchanged.
+or external services. The Windows adapter does not replace CORE-LM or connect to the hosted UI.
 
 ## Verification gate
 

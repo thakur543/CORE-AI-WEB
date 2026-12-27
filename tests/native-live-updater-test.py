@@ -58,3 +58,19 @@ except Rejected:pass
 try:ReleaseClient().archive("https://evil.example",Path("never"));raise AssertionError("External URL accepted")
 except Rejected:pass
 print("PASS fixed public repository and stable ref, no arbitrary URL")
+
+# The guide must be loadable with only the source files allowed by the updater.
+import ast
+release=manifest_paths((ROOT/MANIFEST).read_bytes())
+assert 'tools/native_live_browser.py' in release
+for name in sorted(release):
+    module=ast.parse((ROOT/name).read_bytes(),filename=name)
+    for node in ast.walk(module):
+        if isinstance(node,ast.Import):names=[alias.name for alias in node.names]
+        elif isinstance(node,ast.ImportFrom):names=[node.module or ""]
+        else:continue
+        for dependency in names:
+            rel="tools/"+dependency.split(".")[0]+".py"
+            if (ROOT/rel).is_file():
+                assert rel in release,(name,rel)
+print("PASS approved release includes the dedicated browser and all local Python imports")

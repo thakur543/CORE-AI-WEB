@@ -1,5 +1,12 @@
 # CORE Live: Skydive-inspired desktop preview
 
+## Follow a changing window on Windows
+
+After the optional local vision setup, start the loopback companion and choose a window with **Start Live**. Enter a question such as “Where is the active tab?” and choose **Follow screen changes**. Microphone input pauses while following. Live checks for a visual change about every 2.5 seconds between replies and keeps only one inference in flight. Processing happens on this PC. Response time depends on hardware. An unchanged screen does not require another inference. Small changes can be missed.
+
+The first frame and subsequent changed frames are sent only to the selected loopback companion. Follow mode discards stale guidance if it detects a change during inference. It never prepares or runs a suggested action. Use **Interrupt reply**, edit the question or press **End follow** to stop following while keeping the session open. Use **Stop** or **Escape** to end sharing and clear the session. A hidden page, an ended capture track or the five-minute follow limit ends the session. Keep other private windows out of the share.
+
+
 **Start without GitHub each day:** after one-time source/model setup, [register the CORE Live desktop and Start menu shortcuts](CORE-LIVE-LAUNCHER.md).
 This is a **development preview** that extends the existing CORE AI workspace,
 not a new intelligence model. Skydive is described in OpenAI's announcement:
@@ -18,8 +25,7 @@ to disable native actions.
 
 ## Current functionality
 - Share a chosen window/screen using the browser's explicit capture picker.
-  Live video stays in the tab; optional Qwen analyzes one still only after
-  a final spoken task or typed Send, only within the explicitly started session. No cloud upload or recording. Stop releases capture tracks; closing the tab stops them.
+  Video stays in the tab. By default Qwen receives a still after a final voice task or Send. Follow mode also analyzes changed frames during an explicit session. No cloud upload or recording. Stop releases capture tracks; closing the tab stops them.
 - Click **Start Live**: the browser asks which screen/window to share; declining permits voice/text-only use. Local speech starts only if the browser confirms on-device recognition. Final-only speech is routed once, without a Submit button; interim/repeated results never execute. After a task it listens again when safe, or tap Listen to retry if the browser ends recognition.
 - Review the proposal and click confirm. Native Windows confirmation defaults
   to No. Calculator and Notepad launch via fixed executables resolved from

@@ -6,6 +6,8 @@
     "tools/core_live_launcher.py",
     "tools/core_live_overlay.py",
     "tools/native_live_capture.py",
+    "tools/native_live_follow.py",
+    "tools/native_live_marks.py",
     "tools/native_live_voice.py",
     "tools/installed_apps.py",
     "tools/native_notepad_adapter.py",

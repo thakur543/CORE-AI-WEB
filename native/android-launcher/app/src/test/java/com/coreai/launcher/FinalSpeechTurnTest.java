@@ -12,4 +12,11 @@ public class FinalSpeechTurnTest {
         int third=t.begin();assertNull(t.finish(third,"",1,100));
         assertNull(t.finish(third,"Open replay",2,100));
     }
+    @Test public void previewNeverConsumesOrReplaysATurn(){
+        FinalSpeechTurn t=new FinalSpeechTurn();int n=t.begin();
+        assertEquals("Open",t.preview(n," Open",1,20));assertNull(t.preview(n,"Open",20,20));
+        assertEquals("Open Notes",t.finish(n,"Open Notes",10,20));
+        assertNull(t.preview(n,"Late",10,20));
+        n=t.begin();t.cancel();assertNull(t.preview(n,"Old",10,20));
+    }
 }

@@ -48,7 +48,7 @@ async function test(){
  assert.equal(await request(scope,'GET','navigate'),'cached');
  assert.equal(fallback.at(-1),scope+'index.html');
  assert.equal(await request(scope+'app.js?v=0.17.0-lookup2'),'cached');
- for(const file of ['core-live-app.js?v=10','live-reader.js?v=1','live-workspace.js?v=1','core-live-app.css?v=12'])assert.equal(await request(scope+file),'cached');
+ for(const file of ['core-live-app.js?v=12','live-reader.js?v=2','live-sight.js?v=2','live-workflows.js?v=1','live-guide.js?v=2','live-ink.js?v=2','live-workspace.js?v=3','core-live-app.css?v=14'])assert.equal(await request(scope+file),'cached');
  for(const url of [scope+'?code=auth',scope+'action/capabilities',scope+'core-lm.json?other',scope+'private/file','https://example.com/secret']){
   assert.equal(await request(url,'GET','navigate'),undefined);
  }

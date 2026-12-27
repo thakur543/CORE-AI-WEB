@@ -51,9 +51,14 @@ class LocalVoice:
                 if not inputs:raise OSError("No identifiable installed microphone input")
                 recognizer.AudioInput=inputs[0]
                 context=recognizer.CreateRecoContext()
-                context.EventInterests=16 # only completed recognition, not hypotheses
+                context.EventInterests=16|32 # final plus on-screen hypothesis, never execute partial text
                 grammar=context.CreateGrammar(1);grammar.DictationLoad("",0)
                 class Sink:
+                    def OnHypothesis(self,stream,position,result):
+                        if cancel.is_set():return
+                        try:text=str(client.Dispatch(result).PhraseInfo.GetText()).strip()
+                        except Exception:return
+                        if text and not cancel.is_set():on_status("Hearing · "+text[:70])
                     def OnRecognition(self,stream,position,kind,result):
                         if cancel.is_set():return
                         try:text=str(client.Dispatch(result).PhraseInfo.GetText()).strip()
