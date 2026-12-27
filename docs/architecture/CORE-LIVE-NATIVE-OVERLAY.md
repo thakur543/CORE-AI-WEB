@@ -11,7 +11,7 @@ hosted cross-origin overlay.
 
 ## Follow a changing display
 
-In **Start Live**, select **Screen + typing only** for silent visual guidance or allow the screen and mic together. The two options without display access support typed or spoken app and dedicated browser commands. Each device session has a five-minute deadline. Press **Follow**, ask one visual question and select **Allow Follow**. Enable the microphone for corrections only when wanted. A new spoken question during Follow goes to a review box and cannot launch a program. Press Pause to change the question or stop reading. Stop clears the prior visual exchange.
+In **Start Live**, select **Screen + typing only** for silent visual guidance or allow the screen and mic together. The two options without display access support typed or spoken app and dedicated browser commands. Each device session has a five-minute deadline. Say **Follow my screen** or press **Follow**. Check the display and microphone choices, then select **Allow Follow**. Use **Edit question** to type if desired. Spoken visual follow-ups stay in read-only Follow. Other phrases pause for review and cannot launch a program. Press Pause to change the question or stop reading. Stop clears the prior visual exchange.
 
 Fast, Balanced and Quiet set minimum scan delays of 0.75, 1.6 and 3.5 seconds. Reply limits are 128, 220 and 280 tokens. Processing adds time. Follow skips unchanged views and drops stale answers when the sampled display changes during inference. It processes one request at a time. It may miss small changes. A hidden or locked display ends the session.
 
@@ -23,7 +23,7 @@ With screen permission, choose **Type → Mark screen · take one still**, or sa
 
 ## Prepare a task in Core Code
 
-Try **Build a shop**, **Learn Apex**, **Edit a photo**, or **Edit my video in 4K and mute the audio**. Read the prompt and approve the fixed example only if it fits. The companion opens the public CORE AI site in a separate temporary browser, selects guest mode and prepares the steps for review. It uses a fixed template and keeps the original transcript out of the URL. Review or change the brief and select **Start plan** in the guest tab. When the shop finishes, try **Wait, change the background to dark blue and make the logo smaller** in the native panel. Keep the same guest tab selected. New prompts cannot replace an unfinished plan or an edited draft.
+Try **Open Projects**, **Open Core Code**, **Build a shop**, **Learn Apex**, **Edit a photo**, or **Edit my video in 4K and mute the audio**. Read the prompt and approve the fixed example only if it fits. The companion opens the public CORE AI site in a separate temporary browser, selects guest mode and runs the approved steps directly. It uses a fixed template and keeps the original transcript out of the URL. The editor stays closed. Live checks the completed steps before reporting success. When the shop finishes, try **Wait, change the background to dark blue and make the logo smaller** in the native panel. Keep the same guest tab selected. New prompts cannot replace an unfinished plan or an edited draft.
 
 The dedicated browser closes at Stop or timeout and has downloads disabled. Use the regular [CORE AI web app](https://thakur543.github.io/CORE-AI-WEB/) for files or longer work. The web microphone and screen remain off unless you enable them separately.
 

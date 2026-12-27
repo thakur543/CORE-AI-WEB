@@ -146,6 +146,8 @@ def main():
         voice.emit("Open Notepad")
         spin(root,lambda:app.type_dialog is not None)
         assert not app.action_pending and app.visual_prompt=="Open Notepad" and not app.following
+        assert not any(isinstance(x,tk.Entry) for x in app.type_dialog.winfo_children())
+        click_dialog(app.type_dialog,"Edit question")
         mod_entry=next(x for x in app.type_dialog.winfo_children() if isinstance(x,tk.Entry))
         assert mod_entry.get()=="Open Notepad"
         app.stop();spin(root,lambda:not app.stopping)

@@ -7,6 +7,8 @@ CORE_PAGE="https://thakur543.github.io/CORE-AI-WEB/"
 # The computer assistant only hands off fixed examples. No transcript, file,
 # arbitrary URL, account or page-derived text is passed to this workspace.
 EXAMPLES={
+    "projects":"Open Projects",
+    "code":"Open Core Code",
     "shop":"Create an e-commerce website for my mobile shop with a cart and search",
     "apex":"Teach me how to create an Apex class in Salesforce",
     "photo":"Remove the background from my photo, improve the lighting and export in 4K",
@@ -15,8 +17,8 @@ EXAMPLES={
 }
 def example(raw):
     q=" ".join(raw.casefold().strip().rstrip(".!?।").split())
-    q=re.sub(r"^(?:hey )?core[, ]+","",q)
-    q=re.sub(r"^(?:please |can you |wait,? )","",q)
+    q=re.sub(r"^(?:hey )?core(?: ai)?[, ]+","",q)
+    q=re.sub(r"^(?:please |(?:can|could|would) you (?:please )?|wait,? )","",q)
     for key,text in EXAMPLES.items():
         if q==text.casefold():return key
     for key,pattern in [
@@ -179,7 +181,7 @@ class Browser:
         if reuse and (self.page is not page or page.url!=CORE_PAGE):
             raise Rejected("Select the original guest tab first.")
         before=list(self.context.pages)
-        if not self.approve("Prepare this example for review in the official CORE AI guest workspace?\n"+
+        if not self.approve("Run this command in the official CORE AI guest workspace?\n"+
               CORE_PAGE+"\n"+EXAMPLES[key]+"\nThe temporary tab closes when Live stops. Use the regular web app for downloads."):
             raise Rejected("Declined")
         self.checked(c)
@@ -200,35 +202,38 @@ class Browser:
             page.locator("#coreLiveApp").click()
             self.core_page=page
             self.core_doc=page.locator("#coreLiveDialog").element_handle()
-            self.core_last=""
+            self.core_last=None
         self.checked(c)
         if self.page is not page or page.url!=CORE_PAGE or self.safe_page() is not page:
             raise Rejected("Workspace changed")
-        # Fill a known template and prepare its review. Never press Start plan.
-        ok=self.core_doc.evaluate("""(dialog,parts)=>{
-          const [previous,next,revision]=parts,field=document.getElementById('coreLiveTask');
-          if(location.href!==parts[3]||!dialog.isConnected||!dialog.open||
-             document.getElementById('accountDialog').open||window.CoreProfile?.view()?.profile||
-             !window.CoreLiveGuide||!window.CoreLiveWorkflows||
-             !['', 'done'].includes(dialog.dataset.planning||'')||
-             (revision && dialog.dataset.planning!=='done')||
-             field.value!==previous||field.disabled||field.readOnly||
-             dialog.dataset.sessionState!=='ready')return false;
+        # Never fill the editor or click a generic Run control. Keep a handle to
+        # the completed plan so we cannot replace a manual task or a new session.
+        result=self.core_doc.evaluate_handle("""async(dialog,parts)=>{
+          const [previous,next,revision,origin]=parts;
+          const field=document.getElementById('coreLiveTask');
+          const ready=()=>location.href===origin&&dialog.isConnected&&dialog.open&&!document.hidden&&
+            !document.getElementById('accountDialog').open&&!window.CoreProfile?.view()?.profile&&
+            document.getElementById('coreLiveDetails').hidden&&!field.value&&!field.disabled&&!field.readOnly;
+          if(!ready()||dialog.dataset.sessionState!=='ready'||!window.CoreLiveGuide?.direct||
+             !window.CoreLiveWorkflows||dialog.dataset.planning!==(previous?'done':undefined)||
+             (previous&&previous!==document.querySelector('#liveSteps li:last-child'))||
+             (revision&&!previous))return null;
           const action=window.CoreLiveWorkflows.classify(next);
-          if(!action||!['site','revision','apex','media'].includes(action.kind))return false;
-          if(document.getElementById('coreLiveDetails').hidden)
-            document.getElementById('coreLiveTaskToggle').click();
-          field.value=next;
-          field.dispatchEvent(new Event('input',{bubbles:true}));
-          window.CoreLiveGuide.review(next);
-          return field.value===next && dialog.dataset.planning==='review' &&
-            !document.getElementById('liveProceed').hidden &&
-            document.querySelectorAll('#liveSteps li').length===2;
+          const workspace=next==='Open Projects'||next==='Open Core Code';
+          if(!workspace&&!['site','revision','apex','media'].includes(action?.kind))return null;
+          const result=await window.CoreLiveGuide.direct(next);
+          if(!ready()||!result?.ok||dialog.dataset.planning!=='done'||
+             document.querySelectorAll('#liveSteps li[data-state="done"]').length!==(workspace?1:2))
+             return null;
+          return document.querySelector('#liveSteps li:last-child');
         }""",[self.core_last,EXAMPLES[key],key=="revision",CORE_PAGE])
         self.checked(c)
-        if not ok or page.url!=CORE_PAGE:raise Rejected("Check the existing guest task. No plan started.")
-        self.core_last=EXAMPLES[key]
-        return "CORE plan ready for review. Choose Start plan in the guest tab."
+        if result.as_element() is None or page.url!=CORE_PAGE:
+            result.dispose()
+            raise Rejected("Check the existing guest task. Completion was not verified.")
+        if self.core_last is not None:self.core_last.dispose()
+        self.core_last=result.as_element()
+        return "Verified in Core Code." if key!="projects" else "Projects opened and verified."
     def action(self,cmd,c):
         kind,label,literal=cmd;self.current_cancel=c
         if self.context is None and kind not in ('open','new','invalid','core'):raise Rejected('Say Open browser or a public website first')

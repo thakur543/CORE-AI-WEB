@@ -27,9 +27,12 @@ public class LaunchFlowTest {
         if(!find(By.text("Start 5-minute session")).isEnabled())click("Stop session");
         click("Start 5-minute session");
         UiObject2 allow=dev.wait(Until.findObject(By.text("Allow")),3000);if(allow!=null)allow.click();
-        assertTrue(dev.wait(Until.hasObject(By.desc("CORE Live launch task").enabled(true)),15000));
+        assertTrue(dev.wait(Until.hasObject(By.text("Type instead").enabled(true)),15000));
+        assertFalse(dev.hasObject(By.desc("CORE Live launch task")));
     }
-    private void command(String label){find(By.desc("CORE Live launch task")).setText("Open "+label);click("Review installed app");}
+    private void command(String label){
+        if(!dev.hasObject(By.desc("CORE Live launch task")))click("Type instead");
+        find(By.desc("CORE Live launch task")).setText("Open "+label);click("Review installed app");}
     private String installedLabel(String pkg) throws Exception{
         ActivityInfo ai=ctx.getPackageManager().getActivityInfo(new ComponentName(pkg,pkg+".FixtureActivity"),0);
         return ai.loadLabel(ctx.getPackageManager()).toString();
@@ -58,6 +61,31 @@ public class LaunchFlowTest {
         Intent launcher=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());assertNotNull(launcher);
         launcher.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(launcher);
         check("CORE Live — Android app launcher");
+    }
+    // The emulator lacks a speech model. Inject only the final string at the
+    // Activity boundary, and exercise real package matching, approval and launch.
+    private void spoken(String words,boolean foreground){
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            for(android.app.Activity a:androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)){
+                if(a instanceof MainActivity){((MainActivity)a).acceptSpeech(words,foreground);return;}
+            }
+            fail("No foreground CORE Live activity");
+        });
+    }
+    @Test public void voiceApprovalAndSessionReuse() throws Exception {
+        String command="CORE, please open "+installedLabel(ONE)+".";
+        start();spoken(command,true);
+        check("Open this exact launcher? Nothing happens until you approve.");
+        assertFalse(dev.hasObject(By.desc("CORE Live launch task")));
+        click("Allow repeat voice opens of this app for this session");
+        click("Approve opening this app");check("Sunflower fixture is open");
+        backToLauncher();dev.waitForIdle();spoken(command,false);
+        check("Open this exact launcher? Nothing happens until you approve.");
+        click("Reject proposal");spoken(command,true);check("Sunflower fixture is open");
+        backToLauncher();start();spoken(command,true);
+        check("Open this exact launcher? Nothing happens until you approve.");
+        click("Stop session");
     }
     @Test public void actualTwoInstalledAppLaunches() throws Exception {
         String one=installedLabel(ONE),two=installedLabel(TWO);assertNotEquals(one,two);

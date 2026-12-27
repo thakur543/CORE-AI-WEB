@@ -1,8 +1,8 @@
-// Only a final, reviewed user task can reach a tool. Tool output is always data.
+// Only a final user command or reviewed draft can reach a tool. Tool output is always data.
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const clean=s=>s.normalize('NFKC').trim().replace(/^(?:hey\s+)?core(?! (?:code|ai)\b)[, ]+/i,'').replace(/^(?:please|can you|could you)\s+/i,'');
+  const clean=s=>s.normalize('NFKC').trim().replace(/^(?:hey\s+)?core(?: ai)?(?! code\b)[, ]+/i,'').replace(/^(?:please|(?:can|could|would) you(?: please)?)\s+/i,'');
   const protectedText=s=>/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/u.test(s)||
       /\b(?:password|passcode|secret|otp|token|api[ -]?key|private key|card number|cvv|bank account)\b/i.test(s)||
       !!window.LessonEngine?.secret.test(s);
@@ -18,6 +18,9 @@
   function normalize(raw){
     const text=clean(raw);
     const aliases=new Map([
+      ['build a mobile shop',examples.store],['create a mobile shop',examples.store],['make a mobile shop',examples.store],['build a shop',examples.store],['make me a shop',examples.store],['build my mobile shop',examples.store],
+      ['learn apex',examples.apex],['teach me apex',examples.apex],['edit a photo',examples.media],
+      ['मेरी स्क्रीन पर क्या है','what is on my screen'],['నా స్క్రీన్ మీద ఏముంది','what is on my screen'],
       ['नीचे स्क्रॉल करो','scroll down'],['नीचे जाओ','scroll down'],['ऊपर जाओ','scroll up'],['neeche jao','scroll down'],['upar jao','scroll up'],
       ['కిందకి వెళ్ళు','scroll down'],['పైకి వెళ్ళు','scroll up'],['स्क्रीन पढ़ो','read my screen'],['screen padho','read my screen'],
       ['screen pe kya hai','describe the screen layout'],['स्क्रीन पर क्या है','describe the screen layout'],['స్క్రీన్ మీద ఏముంది','describe the screen layout'],
@@ -28,7 +31,7 @@
     return aliases.get(text.toLowerCase().replace(/[.!?।]+$/,''))||text;
   }
   function classify(raw){
-    const t=normalize(raw);
+    const t=normalize(raw).replace(/^(?:i (?:want|need) (?:you to )?|please |could you please |can you please )/i,'').replace(/^make me (?:an? )?/i,'make a ');
     if(/^(?:describe (?:my |the )?screen(?: layout)?|screen layout|what controls (?:can you see|are visible)|explain (?:my |the )?screen)$/i.test(t))return {kind:'layout'};
     if(/^(?:guide me through|teach me to use|show me how to use|give me a tour of) (?:core ai|core code|this app)$/i.test(t))
       return {kind:'tour'};

@@ -62,7 +62,11 @@ print("PASS fixed public repository and stable ref, no arbitrary URL")
 # The guide must be loadable with only the source files allowed by the updater.
 import ast
 release=manifest_paths((ROOT/MANIFEST).read_bytes())
-assert 'tools/native_live_browser.py' in release
+assert {'tools/native_live_browser.py','tools/core_live_overlay.py','tools/native_live_voice.py',
+        'tools/native_live_follow.py','tools/native_live_capture.py'}.issubset(release)
+# The stable archive must contain every runtime adapter needed for voice dispatch.
+for adapter in release:
+    assert (ROOT/adapter).is_file() and (ROOT/adapter).stat().st_size,adapter
 for name in sorted(release):
     module=ast.parse((ROOT/name).read_bytes(),filename=name)
     for node in ast.walk(module):

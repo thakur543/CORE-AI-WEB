@@ -414,3 +414,22 @@
  #coreLiveDialog[open] .core-live-details{background-color:#0c172ca6}
  #coreLiveDialog[open] #liveMission{background-color:#08142965}
 }
+
+/* Keep the two permission choices visible beside the compact controller. */
+#coreLiveDialog #liveLaunch{display:flex;align-items:center;gap:5px;justify-content:center;width:100%;padding:4px;box-sizing:border-box;border:1px solid #ffffff50;border-radius:28px;background:#101d2ecf;box-shadow:0 6px 20px #060c1e44,inset 0 1px 1px #ffffff30;backdrop-filter:blur(18px)}
+#coreLiveDialog #liveLaunch button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #fff2;background:#fff1;font:600 12px/1.2 system-ui;color:#f8fbff;border-radius:22px;min-height:34px;padding:6px 8px;cursor:pointer;white-space:nowrap}
+#coreLiveDialog #liveLaunch button:hover{background-color:#fff3}
+#coreLiveDialog #liveLaunch #liveStart{background:#a3f5df;color:#0a2633;border-color:#e0fff8}
+#coreLiveDialog #liveLaunch #liveStart[aria-pressed=true]{color:#fff;background:#84394a;border-color:#ffa5b8}
+#coreLiveDialog .live-signal{width:3px;height:14px;border-radius:3px;background:currentColor;box-shadow:-4px 0 0 -1px currentColor,4px 0 0 -1px currentColor;margin-inline:4px}
+#coreLiveDialog #coreLiveActionNotice{background-color:#101a2ee8;max-height:min(20dvh,155px);overflow:auto;font-size:13px}
+#coreLiveDialog #coreLiveActionNotice .core-live-action-buttons:empty{display:none}
+#coreLiveDialog .core-live-details{min-height:0;flex:1 1 auto}
+#coreLiveDialog .core-live-session{flex:0 0 auto}
+#coreLiveDialog #coreLiveReply{white-space:pre-line;overflow-wrap:anywhere}
+#coreLiveDialog #liveLaunch button:disabled{opacity:.6;cursor:wait}
+@media(max-width:760px){#coreLiveDialog #liveLaunch button{min-height:42px}}
+@media(max-height:400px){#coreLiveDialog[data-expanded=true] #liveLaunch{display:none}}
+
+#coreLiveDialog #liveAnswer{display:block;color:#fff;background:#102036f2;max-height:min(23dvh,180px);font:500 14px/1.45 system-ui;white-space:pre-line;overflow:auto;overflow-wrap:anywhere}
+#coreLiveDialog #liveAnswer[hidden],#coreLiveDialog[data-expanded=true] #liveAnswer,#coreLiveDialog #liveLaunch [hidden]{display:none}

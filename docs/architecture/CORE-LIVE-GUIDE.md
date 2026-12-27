@@ -4,7 +4,17 @@ Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser ta
 
 [Guided examples and full capability checklist](CORE-LIVE-CAPABILITIES.md)
 
-## Try it in a minute
+## Start with your voice
+
+1. Tap **Start Live** and grant microphone access. If prompted, choose a local browser speech pack or **Enable English · 47 MB**. The optional English download uses verified speech files and no microphone. Tap Start Live again after setup.
+2. Say **Open Projects**, **Calculate 25 plus 37** or **Build a mobile shop**. Wait for Listening before the next command. Try **Change the background to dark blue and make the logo smaller** after building a shop. Only a final command can act. Results appear in the controller or Core Code. The editor stays closed.
+3. On desktop, select **Follow screen**, choose a window and approve the 7 MB English reader if prompted. On a phone choose **Screenshot**. Ask **What do you see?**, **Where is Developer Console?** or **What changed on my screen?** Changes require two readings of a shared window. OCR reads text. It can miss or misread controls.
+4. On supported desktop browsers, open **Float** before switching tabs. The microphone and shared view remain active only while the controller is visible, for up to five minutes. Go to CORE to run workspace commands. Closing the floating window stops the session.
+5. **Mute** interrupts listening or a spoken reply. **Stop** clears Live. A site or generated example already created in Core Code stays in the workspace.
+
+Use **Task** only if you want to type or edit a plan. Enable **Always confirm** under personal rules to review each command. Drafts and interactive tours require confirmation. Live never sends or publishes your work.
+
+## Manual plans and drawing
 
 1. Choose **Task → More settings → Try a plan**. Read the three steps and select **Start plan**. Live opens Projects, opens Core Code and calculates 17 plus 8. It checks the active workspace after each move.
 2. Choose **Pause** before the next step or start using the workspace yourself. **Edit remaining** puts the unfinished instructions back in the task box. Send the revision to review a new plan. **Cancel** drops remaining work. Completed actions remain in place.
@@ -19,7 +29,7 @@ Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser ta
 | Seeing the screen | Selected image, frozen frame or local English text readings from a shared window | Selected still or changed frames during Follow | One frame per task, or opt into Follow for changed views |
 | Acting | CORE workspace pages, visible scrolling, an empty draft, approved website opening | Reviewed Calculator, Notepad and foreground-app operations | Reviewed app launches, new Notepad, dedicated browser with verified actions |
 | Pointing | Highlight recognized text or a known control. Draw on the page or preview | Marker on the last analyzed image | Temporary display ring or a dedicated browser control outline |
-| Stop | Stop, Escape, tab hidden or account change | Stop, Escape, hidden page or share ended | Stop, Escape in the panel, hidden overlay, lock or five-minute expiry |
+| Stop | Stop, Escape, no visible controller or account change | Stop, Escape, hidden page or share ended | Stop, Escape in the panel, hidden overlay, lock or five-minute expiry |
 
 A browser tab cannot drive unrelated desktop or phone apps. Phone web mode uses a screenshot. There is no new Android accessibility service, macOS native controller, remote desktop connection or automatic launch. The Windows build requires setup on the PC.
 
@@ -45,11 +55,11 @@ The change timeline holds the four latest text changes with counts and elapsed t
 
 ## Voice, control and memory
 
-**Listen for corrections during plans** is optional and off by default. With a supported local speech engine, say “wait, open Core Code” during a plan. A partial correction can pause work. The final phrase creates a new review which retains the completed steps. **Pause** and **Stop** always work as buttons. The browser never treats screen text, recognition guesses or a model answer as approval.
+**Start Live** enables correction listening for supported multi-step plans. Manual plans have an optional **Listen for corrections during plans** setting. With a supported local speech engine, say “wait, open Core Code” during a plan. A partial correction can pause work. A supported final correction can continue from completed work. Manual plans return to review. **Pause** and **Stop** always work as buttons. The browser never treats screen text, recognition guesses or a model answer as approval.
 
 Select a preferred workspace and try “Open my preferred app”. Action speed and screen checks are independent. Change note colours under personal rules. Saving settings excludes microphone permission, sharing permission and hands-free mode.
 
-Use **Speak** to dictate. Partial text is a preview. Only finalized speech is considered. Website opening always needs a tap. For hands-free questions, turn on the checkbox in More settings and tap Speak. Local questions can get an automatic answer. Read aloud uses installed local voices. The microphone restarts between replies, up to five minutes after activation. A command, silence, interruption or microphone error can require a fresh tap. This is turn-taking speech. During playback use the mic button to interrupt, or press Stop. Saying “stop” works only while the microphone is listening.
+Use **Speak** for one turn. Partial text is a preview. In **Start Live**, explicitly named built-in public websites can open directly. A blocked popup, other URL, one-shot website request or confirmation rule requires a tap. Local questions can get an automatic answer. Read aloud uses installed local voices. The microphone restarts between replies, up to five minutes after activation. A command, silence, interruption or microphone error can require a fresh tap. This is turn-taking speech. During playback use the mic button to interrupt, or press Stop. Saying “stop” works only while the microphone is listening.
 
 - The locale picker includes English (India and US), Hindi, Telugu, Tamil, Bengali, Marathi, Gujarati, Kannada, Malayalam, Spanish, French, German, Portuguese, Italian, Japanese, Chinese, Korean and Arabic. Recognition and playback depend on installed device support. Deeper intent handling still varies by language. English has the broadest coverage. Compatible phone browsers can optionally install the 47 MB [Vosk](https://alphacephei.com/vosk/) English pack.
 - **Ctrl+Shift+Space** works in this page. It opens the panel, pauses a running plan or interrupts active voice or an answer. In **More settings → Speed, shortcuts & personal rules** select Ctrl+Shift+L or Off. Browser and OS shortcuts may take precedence. Moving the mouse across the workspace, clicking or starting to type there pauses a running plan. Resume explicitly after checking.

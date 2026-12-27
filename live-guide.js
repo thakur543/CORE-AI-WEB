@@ -1,4 +1,4 @@
-// The only source of executable steps is an explicitly reviewed user draft.
+// Only final user commands and explicitly reviewed drafts may run steps.
 // Screen text, local answers and web results are never fed back into this parser.
 (() => {
   'use strict';
@@ -140,7 +140,7 @@
     plan={steps,index:prefix.length,state:'review'};
     for(const s of steps)if(s.kind==='unknown')s.result='Unsupported step. Edit it before starting.';
     draw(steps.some(s=>['unknown','blocked'].includes(s.kind))?'Plan needs an edit':'Review '+steps.length+(steps.length===1?' step':' steps'));
-    mission.scrollIntoView({block:'nearest'});
+    if(!$('coreLiveDetails').hidden)mission.scrollIntoView({block:'nearest'});
   }
   function pause(){
     if(plan?.state!=='running')return;
@@ -163,7 +163,7 @@
       if(!b||b.disabled)return fail('Workspace unavailable.');
       b.click();await sleep(150);
       if(!current(n))return;
-      if(rules().focus)field.focus({preventScroll:true});
+      if(rules().focus&&!plan.direct)field.focus({preventScroll:true});
       return $('page-'+s.arg)?.classList.contains('active')?{ok:true,text:'Workspace opened.'}:fail('Could not verify the active workspace.');
     }
     if(s.kind==='draft'){
@@ -190,7 +190,9 @@
       desk.record(q,a);return {ok:true,text:a.text.slice(0,rules().brief?220:1200)};
     }
     if(s.kind==='wait'&&!sight.watching())return fail('Start Watch locally on a shared window and retry.');
-    if(!sight.watching()&&$('liveReaderBox').hidden)return fail('Choose a screenshot or start Watch locally, then retry.');
+    if(!sight.watching()&&$('liveReaderBox').hidden)return fail('Select Follow screen or choose a screenshot, then retry.');
+    if(!sight.watching()&&!await window.CoreReader.ready())return fail('Get the English text reader in Screen, then retry.');
+    if(!current(n))return;
     if(!sight.watching())await desk.readStill();
     if(!current(n))return;
     if(s.kind==='layout')return sight.layout();
@@ -205,7 +207,7 @@
       if(!current(n))return;
       if(s.kind==='wait'&&!sight.watching())return fail('Watching stopped. Reconnect and retry.');
       const check=sight.find(s.arg,s.kind!=='find');
-      if(check.ok){if(s.kind==='find')openScreen();return check;}
+      if(check.ok){if(s.kind==='find'&&!plan.direct)openScreen();return check;}
       if(s.kind!=='wait')return check;
       await sleep(500);
     }while(performance.now()-started<45000);
@@ -231,6 +233,39 @@
       draw('Next · '+(plan.index+1)+' of '+plan.steps.length);
       await sleep(({slow:2400,normal:1100,fast:380})[settings().pace]);
     }
+  }
+  // Direct mode never interprets a model reply or screen content as a command.
+  // Validate the whole plan before starting even its first step.
+  const directKinds=new Set(['page','scroll','locate','question','site','apex','revision','code','media',
+    'draft','read','changes','debug','wait','find','verify','layout']);
+  async function direct(text,correct=false){
+    if(!panel.open||document.hidden)return {text:'Return to CORE AI to run a workspace command.'};
+    if(text!=null){
+      review(text,correct);
+      if(plan)plan.direct=true;
+    }
+    const job=plan;
+    if(!job?.direct||['done','running'].includes(job.state))return;
+    const unsupported=job.steps.slice(job.index).find(s=>!directKinds.has(s.kind)||
+      (s.kind==='page'&&blocked(s.arg))||(s.kind==='draft'&&workflows.protectedText(s.arg)));
+    if(unsupported){
+      const message=unsupported.kind==='unknown'?'Unsupported step. Try “Open Projects” or “Build a mobile shop”.':
+        unsupported.kind==='page'?'Your Live rules block this workspace.':'Remove private details or external actions first.';
+      resetPlan();return {text:message};
+    }
+    const next=job.steps[job.index];
+    if(!next)return;
+    if(text==null||(!rules().review&&!next.manual&&next.kind!=='draft'))await run();
+    if(plan!==job)return;
+    const step=job.steps[job.index];
+    if(job.state==='done'){
+      if(!$('liveShowResult').hidden)$('liveShowResult').click();
+      return {ok:true,text:job.steps.at(-1).result};
+    }
+    if(!step)return;
+    const retry=job.state==='failed',resume=job.state==='paused';
+    return {review:true,action:retry?'Retry':resume?'Resume':'Approve',
+      text:retry?step.result:(resume?'Paused. Continue with ':'Allow ')+step.raw.slice(0,180)+'?'};
   }
   $('liveShowResult').onclick=()=>{
     if(plan?.state!=='done'||!$('page-code').classList.contains('active'))return;
@@ -278,5 +313,5 @@
        ['site','revision'].includes(plan?.steps[plan.index]?.kind))return;
     pause();
   });
-  window.CoreLiveGuide=Object.freeze({reset,load,resetPlan,review,pause,inspect,rules,blocked,active:()=>!!plan});
+  window.CoreLiveGuide=Object.freeze({reset,load,resetPlan,review,direct,pause,inspect,rules,blocked,active:()=>!!plan});
 })();

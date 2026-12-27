@@ -21,6 +21,12 @@ public final class MainActivity extends Activity {
     private AppCatalog catalog;
     private TextView status,target;
     private EditText task;
+    private Button type;
+    private CheckBox rememberApp;
+    private AppCatalog.Candidate allowedVoiceApp;
+    private boolean startWithVoice;
+    private int voiceEpoch=-1;
+    private String requestedMicSession;
     private Button begin, review, approve, reject, stop, speak, closeWindow, allowScreen, viewFrame;
     private ScrollView scroll;
     private FrameMarks screenFrame;
@@ -55,12 +61,15 @@ public final class MainActivity extends Activity {
         super.onCreate(saved);catalog=new AppCatalog(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(22,26,22,22);
         TextView title=new TextView(this);title.setText("CORE Live — Android app launcher");title.setTextSize(23);
-        TextView info=new TextView(this);info.setText("Start a visible 5-minute local session. Notification permission is required. Close this window or switch apps and the session stays available via its notification; Stop ends it. Launch review/approval always stays in this visible window. No network or general app automation. Optional Android screen permission captures one explicitly requested local frame; no model analysis.");
-        begin=button("Start 5-minute session",()->startSession()); 
+        TextView info=new TextView(this);info.setText("Say “Open Camera” or another installed app name. Review the first launch. A 5-minute local session stays visible in notifications. Stop ends it. Screen sharing is one optional frame. No network or in-app controls.");
+        begin=button("Start 5-minute session",()->{startWithVoice=false;startSession();});
         task=new EditText(this);task.setSaveEnabled(false);task.setSingleLine(true);task.setHint("Open installed app name");task.setContentDescription("CORE Live launch task");task.setFilters(new InputFilter[]{new InputFilter.LengthFilter(180)});
         task.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int d){}public void onTextChanged(CharSequence s,int a,int b,int c){clearProposal();if(active)status.setText("Task changed. Review the app before approval.");}public void afterTextChanged(Editable e){}});
         hearing=new TextView(this);hearing.setVisibility(View.GONE);hearing.setSaveEnabled(false);
+        type=button("Type instead",()->typing(task.getVisibility()!=View.VISIBLE));
         speak=button("Speak task locally",()->{
+            typing(false);
+            if(!active){startWithVoice=true;startSession();return;}
             SessionService svc=service();
             if(svc!=null&&svc.listening()){svc.cancelTurn();clearProposal();syncService();}
             else requestSpeech();
@@ -68,6 +77,8 @@ public final class MainActivity extends Activity {
         review=button("Review installed app",()->reviewTask());
         choices=new LinearLayout(this);choices.setOrientation(LinearLayout.VERTICAL);
         target=new TextView(this);target.setTextIsSelectable(true);
+        rememberApp=new CheckBox(this);rememberApp.setSaveEnabled(false);
+        rememberApp.setText("Allow repeat voice opens of this app for this session");
         approve=button("Approve opening this app",()->approveLaunch());
         reject=button("Reject proposal",()->{clearProposal();status.setText("Rejected. No app opened.");});
         stop=button("Stop session",()->endSession("Stopped. No app opened."));
@@ -84,9 +95,15 @@ public final class MainActivity extends Activity {
         });
         clearMarks=button("Clear all marks",()->screenFrame.clear());
         status=new TextView(this);
-        for(View v:new View[]{title,info,begin,task,language,speak,hearing,review,status,choices,target,approve,reject,allowScreen,viewFrame,markTool,undoMark,clearMarks,screenFrame,stop,closeWindow})box.addView(v);
+        for(View v:new View[]{title,info,language,speak,hearing,begin,type,task,review,status,choices,target,rememberApp,approve,reject,allowScreen,viewFrame,markTool,undoMark,clearMarks,screenFrame,stop,closeWindow})box.addView(v);
         scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         renderInactive(SessionService.lastEndReason);
+    }
+    private void typing(boolean show){
+        if(!show)task.clearFocus();
+        task.setVisibility(show?View.VISIBLE:View.GONE);
+        review.setVisibility(task.getVisibility());
+        type.setText(show?"Hide typing":"Type instead");
     }
     private Button button(String label,Runnable run){Button b=new Button(this);b.setAllCaps(false);b.setText(label);b.setOnClickListener(v->run.run());return b;}
     private SessionService service(){SessionService svc=SessionService.instance;return svc!=null&&svc.valid()?svc:null;}
@@ -101,8 +118,8 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFY_REQUEST);return;
         }
-        if(!SessionService.notificationAllowed(this)){status.setText("Notification permission required. Enable CORE Live notifications in Android settings first.");return;}
-        if(!SessionService.unlocked(this)){status.setText("Unlock the phone before starting CORE Live.");return;}
+        if(!SessionService.notificationAllowed(this)){startWithVoice=false;status.setText("Notification permission required. Enable CORE Live notifications in Android settings first.");return;}
+        if(!SessionService.unlocked(this)){startWithVoice=false;status.setText("Unlock the phone before starting CORE Live.");return;}
         try{
             startForegroundService(new Intent(this,SessionService.class).setAction(SessionService.START));
             status.setText("Starting visible local session…");begin.setEnabled(false);
@@ -113,10 +130,15 @@ public final class MainActivity extends Activity {
         SessionService svc=service();
         if(svc==null){if(active)renderInactive(SessionService.lastEndReason);return;}
         if(!active||!Objects.equals(serviceId,svc.id())){
+            voiceEpoch=-1;allowedVoiceApp=null;typing(false);type.setEnabled(true);
             active=true;serviceId=svc.id();generation++;serviceRevision=-1;transcriptRevision=0;
             clearProposal();lastFrameRevision=svc.frameRevision();deadline=svc.until();task.setEnabled(true);review.setEnabled(true);stop.setEnabled(true);begin.setEnabled(false);closeWindow.setEnabled(true);
         }
-        if(svc.listening())clearProposal();
+        if(startWithVoice&&resumed){
+            startWithVoice=false;requestSpeech();
+        }
+        type.setEnabled(!svc.listening());
+        if(svc.listening()){clearProposal();typing(false);}
         speak.setText(svc.listening()?"Stop listening":"Speak task locally");
         speak.setEnabled(svc.listening()||SessionService.localSpeech(this));
         language.setEnabled(!svc.listening());
@@ -129,7 +151,12 @@ public final class MainActivity extends Activity {
         int next=svc.transcriptRevision();
         if(next!=transcriptRevision){
             String text=svc.takeTranscript(transcriptRevision);transcriptRevision=next;
-            if(text!=null){task.setText(text);status.setText("Transcript ready. Review the exact installed app; no action taken.");}
+            if(text!=null){
+                boolean foreground=voiceEpoch==generation&&resumed&&hasWindowFocus();
+                voiceEpoch=-1;serviceRevision=svc.revision();
+                acceptSpeech(text,foreground);
+                return;
+            }
         }
         if(serviceRevision!=svc.revision()){
             serviceRevision=svc.revision();
@@ -138,25 +165,43 @@ public final class MainActivity extends Activity {
     }
     private void renderInactive(String message){
         active=false;serviceId=null;generation++;clearProposal();
-        hearing.setText("");hearing.setVisibility(View.GONE);speak.setText("Speak task locally");
-        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(false);stop.setEnabled(false);closeWindow.setEnabled(false);allowScreen.setEnabled(false);viewFrame.setEnabled(false);hideFrame();pendingProjection=null;screenRequestId=null;begin.setEnabled(true);status.setText(message);}
+        startWithVoice=false;voiceEpoch=-1;allowedVoiceApp=null;requestedMicSession=null;
+        typing(false);type.setEnabled(false);
+        hearing.setText("");hearing.setVisibility(View.GONE);speak.setText("Start Live");
+        if(task!=null){task.setText("");task.setEnabled(false);review.setEnabled(false);speak.setEnabled(SessionService.localSpeech(this));stop.setEnabled(false);closeWindow.setEnabled(false);allowScreen.setEnabled(false);viewFrame.setEnabled(false);hideFrame();pendingProjection=null;screenRequestId=null;begin.setEnabled(true);status.setText(message);}
     }
     private void endSession(String message){
         SessionService svc=SessionService.instance;if(svc!=null)svc.end(message);
         renderInactive(message);
     }
     private void clearProposal(){
-        pending=null;consentDeadline=0;
+        pending=null;consentDeadline=0;rememberApp.setChecked(false);rememberApp.setVisibility(View.GONE);
         if(choices!=null){choices.removeAllViews();target.setText("");approve.setEnabled(false);reject.setEnabled(false);}
     }
-    private void reviewTask(){
+    private void reviewTask(){resolveCommand(task.getText().toString(),false);}
+    // Voice finals never populate, focus or submit the manual editor. A turn from
+    // the notification or one interrupted by leaving this Activity always asks.
+    void acceptSpeech(String text,boolean foreground){
+        if(!sessionValid())return;
+        typing(false);
+        String command=CommandParser.spoken(text);
+        if(CommandParser.stop(command)){endSession("Voice stopped the session.");return;}
+        resolveCommand(command,foreground&&hasWindowFocus());
+    }
+    private void resolveCommand(String command,boolean direct){
         if(!sessionValid())return;
         clearProposal();
-        String label=CommandParser.target(task.getText().toString());
-        if(label==null){status.setText("Type Open followed by one exact installed app name.");return;}
+        String label=CommandParser.target(command);
+        if(label==null){status.setText("Say Open followed by one installed app name.");return;}
         List<AppCatalog.Candidate> matches=catalog.matches(label);
         if(matches.isEmpty()){status.setText("No visible installed launcher app with that exact name.");return;}
-        if(matches.size()==1){select(matches.get(0));return;}
+        if(matches.size()==1){
+            AppCatalog.Candidate app=matches.get(0);
+            if(direct&&app.same(allowedVoiceApp)){
+                launch(app,true);return;
+            }
+            select(app);return;
+        }
         final int epoch=generation;
         status.setText("More than one matching launcher. Choose the exact package and activity.");
         for(AppCatalog.Candidate candidate:matches){choices.addView(button("Choose "+candidate.display(),()->{if(sessionValid()&&generation==epoch)select(candidate);}));}
@@ -166,6 +211,7 @@ public final class MainActivity extends Activity {
         if(!sessionValid())return;
         clearProposal();
         if(catalog.revalidate(candidate)==null){status.setText("App changed or became unavailable. Review it again.");return;}
+        rememberApp.setVisibility(View.VISIBLE);rememberApp.setChecked(candidate.same(allowedVoiceApp));
         pending=candidate;consentDeadline=SystemClock.elapsedRealtime()+CONSENT_MS;
         target.setText("Proposed app:\n"+candidate.label+"\nPackage: "+candidate.packageName+"\nActivity: "+candidate.className);
         approve.setEnabled(true);reject.setEnabled(true);
@@ -177,10 +223,16 @@ public final class MainActivity extends Activity {
         if(!sessionValid())return;
         AppCatalog.Candidate chosen=pending;
         if(chosen==null||SystemClock.elapsedRealtime()>=consentDeadline){clearProposal();status.setText("No current proposal. Review the app again.");return;}
+        launch(chosen,rememberApp.isChecked());
+    }
+    private void launch(AppCatalog.Candidate chosen,boolean remember){
+        if(!sessionValid()||!hasWindowFocus())return;
         Intent exact=catalog.revalidate(chosen);
         if(exact==null){clearProposal();status.setText("App changed or became unavailable. No app opened.");return;}
         clearProposal();status.setText("Opening approved app. Session remains active in notification.");
+        if(remember||chosen.same(allowedVoiceApp))allowedVoiceApp=remember?chosen:null;
         try{startActivity(exact);}catch(ActivityNotFoundException|SecurityException e){
+                allowedVoiceApp=null;
                 status.setText("Android declined launcher. No app opened.");
         }
     }
@@ -233,7 +285,7 @@ public final class MainActivity extends Activity {
         if(!sessionValid())return;
         if(!SessionService.localSpeech(this)){status.setText("On-device speech unavailable; type your task.");return;}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC_REQUEST);return;
+            requestedMicSession=serviceId;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC_REQUEST);return;
         }
         listen();
     }
@@ -244,8 +296,10 @@ public final class MainActivity extends Activity {
             if(granted){if(resumed)startSession();else pendingStart=true;}
             else renderInactive("Notification denied. Session not started.");
         }else if(request==MIC_REQUEST){
-            if(granted&&resumed&&sessionValid())listen();
-            else status.setText(granted?"Tap Speak when visible.":"Microphone denied. Type your task.");
+            if(granted&&Objects.equals(requestedMicSession,serviceId)&&active){
+                if(resumed)listen();else startWithVoice=true;
+            }else status.setText("Microphone unavailable. Tap Speak to retry.");
+            requestedMicSession=null;
         }
     }
     private void listen(){
@@ -253,7 +307,8 @@ public final class MainActivity extends Activity {
         clearProposal();
         SessionService svc=service();
         if(svc!=null)svc.speechLanguage(languages[Math.max(0,language.getSelectedItemPosition())]);
-        if(svc==null||!svc.enableMicAndListen())status.setText("Local microphone unavailable. Type your task.");
+        voiceEpoch=generation;
+        if(svc==null||!svc.enableMicAndListen()){voiceEpoch=-1;status.setText("Local microphone unavailable. Check permissions and retry.");}
     }
     @Override protected void onResume(){
         super.onResume();resumed=true;

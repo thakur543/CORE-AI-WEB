@@ -291,5 +291,6 @@
       x0:box.x0+(area?.x||0),x1:box.x1+(area?.x||0),y0:box.y0+(area?.y||0),y1:box.y1+(area?.y||0)
     }}));},
     mark(i){if(lines[i])choose(i);},
-    async readStill(){if(!reading&&source&&!lines.length&&!read.hidden)await process('read');}});
+    async readStill(){const current=source;if(!reading&&current&&!lines.length&&await reader.ready()&&current===source)await process('read');},
+    async setupStill(){if(source)await process('install');}});
 })();

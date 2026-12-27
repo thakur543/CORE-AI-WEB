@@ -79,7 +79,7 @@ def check_prompt(page):
  expect(page.locator('#coreLiveTask')).to_be_visible()
  assert not page.locator('#coreLiveAdvanced').evaluate('(e)=>e.open')
  panel=page.locator('#coreLiveDetails').bounding_box()
- assert panel['width']<=373 and panel['height']<=235,panel
+ assert panel['width']<=373 and panel['height']<=(330 if page.locator('#coreLiveReply').is_visible() else 235),panel
  expect(page.locator('#coreLiveOfflineInstall')).to_be_hidden()
 def create_profile(page):
  page.get_by_role('button',name='Create a local account',exact=True).click()
@@ -127,9 +127,11 @@ try:
    if mobile:
     expect(page.locator('#coreLiveActionNotice')).to_be_hidden()
     page.locator('#coreLiveQuickVoice').click()
-    check_prompt(page)
+    expect(page.locator('#coreLiveDetails')).to_be_hidden()
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('Voice needs optional setup')
-    page.locator('#coreLiveVoiceSetup').click()
+    expect(page.locator('#coreLiveVoiceSetup')).to_contain_text('47 MB')
+    page.locator('#coreLiveTaskToggle').click()
+    page.locator('#coreLiveAdvanced > summary').click()
     expect(page.locator('#coreLiveOfflineInstall')).to_be_visible()
    else:
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Ready')
@@ -146,7 +148,9 @@ try:
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     assert page.evaluate('() => window.voiceCalls')==1
-    check_compact(page)
+    expect(page.locator('#liveAnswer')).to_have_text('62')
+    check_glass_pill(page,False)
+    assert page.locator('#coreLiveDialog').bounding_box()['height']<=160
     page.locator('#coreLiveTaskToggle').click()
     check_prompt(page)
     page.locator('#coreLiveAdvanced > summary').click()
@@ -269,6 +273,8 @@ try:
    assert profilePage.locator('#coreLiveTask').input_value()==''
    print('PASS', ('mobile' if mobile else 'desktop'), 'profile icon beside signed-in username, same local answer 62',flush=True)
    profileCtx.close()
+  from live_direct import exercise
+  exercise(browser,p,url)
   browser.close()
 finally:
  server.shutdown();server.server_close()

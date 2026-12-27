@@ -23,6 +23,13 @@ final class CommandParser {
             default:return false;
         }
     }
+    static String spoken(String input){
+        if(!safe(input))return null;
+        String words=normalized(input).replaceFirst("[.!?।]+$","")
+            .replaceFirst("^(?:hey )?core(?: ai)?[, ]+","")
+            .replaceFirst("^(?:please |(?:can|could|would) you (?:please )?)","");
+        return words.replaceFirst("^(?:launch|start) ","open ");
+    }
     static String target(String input){
         if(!safe(input))return null;
         String command=normalized(input);
