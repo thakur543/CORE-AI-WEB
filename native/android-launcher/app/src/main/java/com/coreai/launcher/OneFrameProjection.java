@@ -15,7 +15,7 @@ import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import java.nio.ByteBuffer;
 
-/** One explicitly requested local frame from the OS-selected share, then release. */
+/** One OS-approved projection. Single frame by default, or opt-in sampled reading. */
 final class OneFrameProjection {
     interface Result {
         void frame(Bitmap bitmap);
@@ -29,7 +29,7 @@ final class OneFrameProjection {
     private MediaProjection.Callback callback;
     private ImageReader reader;
     private VirtualDisplay display;
-    private boolean requested,finished;
+    private boolean requested,finished,following,scheduled,received;
     OneFrameProjection(Context c,Handler h,Result r){ctx=c;handler=h;result=r;}
     boolean arm(int code,Intent data){
         if(code!=Activity.RESULT_OK||data==null||projection!=null||finished)return false;
@@ -46,6 +46,7 @@ final class OneFrameProjection {
         projection.registerCallback(callback,handler);return true;
     }
     boolean armed(){return projection!=null&&!finished;}
+    boolean follow(){following=true;return capture();}
     boolean capture(){
         if(!armed()||requested)return false;
         requested=true;
@@ -58,25 +59,32 @@ final class OneFrameProjection {
             int w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
             int density=ctx.getResources().getDisplayMetrics().densityDpi;
             reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);
-            reader.setOnImageAvailableListener(r->onImage(r),handler);
-            display=projection.createVirtualDisplay("CORE Live one frame",w,h,density,
+            reader.setOnImageAvailableListener(r->{
+                if(!following){onImage(r);return;}
+                // Coalesce rapid changes. Process the newest image, including
+                // the last update of an app that has stopped animating.
+                if(finished||scheduled)return;
+                scheduled=true;
+                handler.postDelayed(()->{scheduled=false;onImage(r);},received?1500:350);
+            },handler);
+            display=projection.createVirtualDisplay(following?"CORE Live screen reader":"CORE Live one frame",w,h,density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,handler);
             if(display==null)throw new IllegalStateException("Projection display unavailable");
             // Some display drivers do not dispatch the first listener callback reliably. Poll the
             // same one-shot ImageReader; capture still stops after the first obtained frame.
-            handler.postDelayed(new Runnable(){public void run(){if(!finished&&reader!=null){onImage(reader);if(!finished)handler.postDelayed(this,150);}}},150);
+            handler.postDelayed(new Runnable(){public void run(){if(!received&&!finished&&reader!=null){onImage(reader);if(!finished&&!received)handler.postDelayed(this,150);}}},150);
             // Some devices do not invalidate a static source when the display is attached.
             // Ask the SAME display to redraw once, only if the reader is still empty.
             handler.postDelayed(()->{
-                if(finished||reader==null||display==null)return;
+                if(received||finished||reader==null||display==null)return;
                 onImage(reader);
-                if(finished)return;
+                if(received||finished)return;
                 try{
                     display.setSurface(null);
                     display.setSurface(reader.getSurface());
                 }catch(RuntimeException e){fail();}
             },1800);
-            handler.postDelayed(()->{if(!finished){android.util.Log.w("COREProjection","One requested frame timed out");fail();}},10000);
+            handler.postDelayed(()->{if(!finished&&!received){android.util.Log.w("COREProjection","Screen timed out");fail();}},10000);
             return true;
         }catch(RuntimeException e){android.util.Log.w("COREProjection","Capture setup refused: "+e.getClass().getSimpleName());fail();return false;}
     }
@@ -101,7 +109,11 @@ final class OneFrameProjection {
             bitmap=Bitmap.createBitmap(colors,w,h,Bitmap.Config.ARGB_8888);
         }catch(RuntimeException e){android.util.Log.w("COREProjection","Frame read failed: "+e.getClass().getSimpleName());if(image!=null){image.close();image=null;}fail();return;}
         finally{if(image!=null)image.close();}
-        if(bitmap!=null&&!finished){finished=true;release(true);result.frame(bitmap);}
+        if(bitmap!=null&&!finished){
+            received=true;
+            if(!following){finished=true;release(true);}
+            result.frame(bitmap);
+        }
     }
     private void fail(){if(finished)return;finished=true;release(true);result.failed();}
     void stop(){finished=true;release(true);}
