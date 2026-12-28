@@ -83,7 +83,8 @@ const CoreWorkbench=(()=>{
     if(raw.length>300)return;
     const q=raw.trim().toLowerCase().replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/²/g,'^2').replace(/³/g,'^3')
       .replace(/^(?:please |can you |could you |what is |how much is |find |solve |compute |calculate |the |evaluate )+/,'')
-      .replace(/[?.!]+$/g,'').trim();
+      .replace(/[?.!]+$/g,'').trim()
+      .replace(/^how many ([a-z/]{1,16}) (?:are (?:there )?)?in (-?\d{1,10}(?:\.\d+)?)\s*([a-z/]{1,16})$/,'convert $2 $3 to $1');
     const formula=quantities(q);if(formula)return formula;
     const purchase=proportion(q);if(purchase)return purchase;
     let m;

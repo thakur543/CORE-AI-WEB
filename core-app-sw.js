@@ -40,6 +40,7 @@ const SHELL = [
   "./study.js?v=0.17.0-2",
   "./study.js?v=0.18.0-r2",
   "./workbench.js?v=0.17.0",
+  "./workbench.js?v=0.18.0-r2",
   "./context.js?v=0.17.0",
   "./browser-runtime.js?v=0.17.0-3",
   "./site-plan.js?v=0.17.0-live1",

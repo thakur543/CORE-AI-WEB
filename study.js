@@ -227,9 +227,9 @@ const CoreStudy=(()=>{
       const row=Object.entries(course.atlas.capitals).find(([n])=>plain(n)===target);
       if(row)return answer(hi?row[0]+' की राजधानी '+capitalName(row[1])+' है।':'The capital of '+row[0]+' is '+capitalName(row[1])+'.','Geography · country-json snapshot');
     }
-    let key=q.match(/^(?:which|what) element (?:has|is represented by) (?:the )?(?:symbol |atomic number )?([a-z]+|\d{1,3})(?: protons)?$/)?.[1]||
+    let key=q.match(/^(?:which|what) (?:chemical )?element (?:has|is represented by) (?:the )?(?:(?:chemical )?symbol |atomic number )?([a-z]+|\d{1,3})(?: protons)?$/)?.[1]||
         q.match(/^(?:atomic number|chemical symbol|symbol|element|proton count|number of protons) (?:of |for |in |with |atomic number |number )*([a-z]+|\d{1,3})$/)?.[1]||
-        q.match(/^([a-z]+) (?:symbol|atomic number)$/)?.[1]||q.match(/^how many protons (?:does |are in )?(?:a |an )?([a-z]+)(?: atom)?(?: have)?$/)?.[1];
+        q.match(/^([a-z]+) (?:symbol|atomic number)$/)?.[1]||q.match(/^how many protons (?:does |(?:are (?:there )?)?in )?(?:a |an )?(?:atom of )?([a-z]+)(?: atom)?(?: have)?$/)?.[1];
     if(!key)return;
     key=({aluminium:'aluminum',sulphur:'sulfur',caesium:'cesium'})[key]||key;
     const r=course.atlas.elements.find(([n,s,i])=>[n.toLowerCase(),s.toLowerCase(),String(i)].includes(key));
@@ -239,6 +239,17 @@ const CoreStudy=(()=>{
   // Match the full subject and check that the lesson supplies the relation.
   function spokenRelation(raw,exact){
     const q=plain(raw).replace(/^(?:please )?(?:explain |tell me )?/,'');
+    // Prefer a matching process over a broader topic that only mentions it.
+    const process=q.match(/^how (?:does|do) (?:a |an |the )?(.+?) (?:turn|change|transform) ([a-z]+(?: [a-z]+)?) (?:into|to) ([a-z]+(?: [a-z]+)?)$/);
+    if(process){
+      const lesson=exact('how '+process[1]+' work')||exact('how '+process[1]+'s work')||exact(process[1]);
+      const term=s=>s.replace(/\bsunlight\b/g,'light').replace(/\belectricity\b/g,'electrical energy');
+      const from=term(process[2]),to=term(process[3]);
+      if(lesson&&from!==to&&lesson[2].split(/[.?!]+/).some(sentence=>{
+        const body=' '+term(plain(sentence))+' ';
+        return body.includes(' '+from+' into '+to+' ')||body.includes(' '+from+' to '+to+' ');
+      }))return lesson;
+    }
     const location=q.match(/^(?:where (?:is|are|can i find)|(?:in )?(?:which|what) (?:city|country) (?:is|are)|where) (?:the )?(.+?)(?: (?:is|are|situated|located|found))?(?: in)?$/);
     if(location){
       const lesson=exact(location[1]);
@@ -275,6 +286,7 @@ const CoreStudy=(()=>{
   }
   function respond(input,qa,history=[]){
     if(!qa?.course||input.length>360)return;
+    input=input.replace(/^(how (?:does|do) [a-z ]{1,55}) convert (?=[a-z ]{1,32} (?:to|into) [a-z ]{1,32}[.?!]*$)/i,'$1 turn ');
     if(/\b(?:program|function named|code for|give me code|write code|create an? (?:app|website)|implement|generate|compile|personal|calculate|convert|solve)\b/i.test(input))return;
     let q=input.trim().replace(/[?.!।]+$/,'');
     if(/\b(?:latest|currently|current|today|yesterday|as of|live|price of|nowadays|this year|ignore|my employer|my company|our company|internal policy|my case|password|api key)\b/i.test(q)||/[${}`]|https?:\/\//i.test(q))return;
