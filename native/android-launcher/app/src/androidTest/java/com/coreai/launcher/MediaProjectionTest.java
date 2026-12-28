@@ -50,7 +50,9 @@ public class MediaProjectionTest {
     }
     @Test public void followAcrossAppsUntilStopped() throws Exception {
         begin();
-        click("Follow screen");click("Choose screen");shareEntireScreen();
+        click("Follow screen");
+        UiObject2 confirm=match("Choose screen");assertNotNull("Missing scope disclosure",confirm);confirm.click();
+        shareEntireScreen();
         dev.pressHome();SystemClock.sleep(3500);waitArmed(true);
         main(()->{
             SessionService service=SessionService.instance;

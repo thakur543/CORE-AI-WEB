@@ -7,7 +7,6 @@ import com.googlecode.tesseract.android.TessBaseAPI;
 import java.io.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
-import java.util.zip.GZIPInputStream;
 
 /** One local worker and one pending frame. Never write screen pixels or OCR results to disk. */
 final class LiveReading {
@@ -42,7 +41,12 @@ final class LiveReading {
                     text=candidate!=null&&ocr.meanConfidence()>=55?candidate:"";
                     ocr.clear();
                 }
-            }catch(IOException|RuntimeException|LinkageError failed){text=null;}
+            }catch(IOException|RuntimeException|LinkageError failed){
+                // No OCR output or app contents in diagnostics.
+                android.util.Log.w("COREProjection","Reader failure "+failed.getClass().getSimpleName()
+                    +" at "+(failed.getStackTrace().length>0?failed.getStackTrace()[0].toString():"unknown"));
+                text=null;
+            }
             final String value=text;
             main.post(()->{
                 if(closed)return;
@@ -63,7 +67,7 @@ final class LiveReading {
         if(!english.isFile()){
             File tmp=File.createTempFile("ocr",".tmp",data);
             try{
-                try(InputStream in=new GZIPInputStream(context.getAssets().open("eng.traineddata.gz"));
+                try(InputStream in=context.getAssets().open("eng.traineddata");
                     OutputStream out=new FileOutputStream(tmp)){
                     byte[] buf=new byte[16384];
                     for(int n;(n=in.read(buf))!=-1;)out.write(buf,0,n);
@@ -72,7 +76,7 @@ final class LiveReading {
             }finally{tmp.delete();}
         }
         ocr=new TessBaseAPI();
-        if(!ocr.init(root.getAbsolutePath()+File.separator,"eng"))throw new IOException();
+        if(!ocr.init(root.getAbsolutePath()+File.separator,"eng",TessBaseAPI.OEM_LSTM_ONLY))throw new IOException("Reader init");
         ocr.setPageSegMode(11); // sparse text, suitable for labels and menus
     }
     void close(){

@@ -31,7 +31,7 @@ tasks.register("prepareLiveAssets") {
     doLast {
         def dir = generated.get().asFile
         dir.mkdirs()
-        def language = new File(dir, "eng.traineddata.gz")
+        def language = new File(temporaryDir, "eng.traineddata.gz")
         def digest = { data -> java.security.MessageDigest.getInstance("SHA-256").digest(data).encodeHex().toString() }
         def expected = "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
         if (!language.exists() || digest(language.bytes)!=expected) {
@@ -42,6 +42,12 @@ tasks.register("prepareLiveAssets") {
             def bytes = input.inputStream.withCloseable { it.readNBytes(2952874) }
             if (bytes.length!=2952873 || digest(bytes)!=expected) throw new GradleException("Invalid English data")
             language.bytes=bytes
+        }
+        def output = new File(dir, "eng.traineddata")
+        language.withInputStream { compressed ->
+            new java.util.zip.GZIPInputStream(compressed).withCloseable { data ->
+                output.withOutputStream { dest -> dest << data }
+            }
         }
         if (digest(checkpoint.bytes)!="2751db1ee3a03d2cedd9aeb308b6285e3a7e675bd7e07d456904d376d18ed80c")
             throw new GradleException("Check the updated CORE-LM before repackaging answers")
