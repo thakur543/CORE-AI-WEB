@@ -77,7 +77,8 @@ def parse(text):
     m=re.fullmatch(r"(?:change|replace) (.+) (?:to|with) (.+)",raw,re.I)
     if m:return ("revise",m[1].strip(),m[2].strip())
     if low.startswith("highlight "):return ("highlight",raw[10:].strip(),None)
-    if low.startswith("click "):return ("click",raw[6:].strip(),None)
+    m=re.fullmatch(r"(?:click|tap|press) (?:on )?(?:the )?(.+?)(?: button)?[.?!]?",raw,re.I)
+    if m:return ("click",m[1].strip(),None)
     m=re.fullmatch(r"type (.+) into (.+)",raw,re.I)
     if m:return ("type",m[2].strip(),m[1])
     return None
@@ -106,6 +107,7 @@ class Browser:
     """Single owner thread. Playwright control flows through its local process pipe."""
     def __init__(self,approve=consent,validator=public_url,channel=None,headless=False,dependency=ensure_dependency):
         self.approve=approve;self.validator=validator;self.channel=channel;self.headless=headless;self.dependency=dependency
+        self.auto_click=False
         self.requests=queue.Queue();self.closed=threading.Event();self.worker=threading.Thread(target=self.loop,daemon=True);self.worker.start()
     def perform(self,command,cancel):
         if self.closed.is_set():raise Rejected("Browser session ended")
@@ -337,7 +339,11 @@ class Browser:
             if not href or not self.validator(urljoin(before,href)):raise Rejected("Link destination not public")
         summary=f"{kind.title()} {label} on {urlsplit(before).hostname}?"
         if literal:summary+="\nExact literal: "+literal
-        if not self.approve(summary+"\nWebsite effects can vary."):raise Rejected("Declined")
+        direct=(self.auto_click and kind=="click" and role=="button"
+                and re.fullmatch(r"(?:details|menu|help|contents|overview|expand|collapse|show more|show less|previous|next|next page|previous page|back|preview|open menu|close menu|show details|hide details)",label,re.I)
+                and not re.search(r"confirm|allow|accept|grant|publish|save|agree|order|purchase|send|remove|continue|subscribe|pay|share|post|process|cart|cancel|erase|reset",meta["meta"],re.I)
+                and handle.evaluate("e=>document.hasFocus()&&!e.form&&!e.closest('dialog,[role=dialog],[inert],[aria-disabled=true]')"))
+        if not direct and not self.approve(summary+"\nWebsite effects can vary."):raise Rejected("Declined")
         self.checked(c)
         if p.is_closed() or p.url!=before or self.page is not p or list(self.context.pages)!=pages or p.evaluate("document.visibilityState")!='visible':raise Rejected("Page changed; nothing executed")
         newrole,newloc=candidates();newhandle=newloc.element_handle()
@@ -390,7 +396,35 @@ class Browser:
         # Read-only local page-state digest; no values, content or hashes leave this process.
         import hashlib
         def digest():return hashlib.sha256(p.locator("body").inner_text(timeout=2000).encode()).digest()
-        old=digest();handle.click(timeout=3000)
+        old=digest()
+        # Only an explicitly selected element may receive a click. The arrow
+        # is visual feedback, never a source of raw input coordinates.
+        pointed=handle.evaluate("""async e=>{
+          const r=e.getBoundingClientRect(),mark=document.createElement('div');
+          mark.dataset.coreArrow="";mark.setAttribute('aria-hidden','true');
+          const x=r.left+r.width/2,y=r.top+r.height/2;
+          mark.style.cssText='all:initial;position:fixed;top:0;left:0;pointer-events:none;z-index:2147483647;width:21px;height:28px;background:#18edbb;clip-path:polygon(0 0,98% 61%,57% 61%,82% 92%,60% 100%,36% 66%,5% 96%)';
+          let abort=false;const take=()=>{abort=true};
+          const events=['pointermove','pointerdown','keydown','wheel','visibilitychange'];
+          events.forEach(k=>document.addEventListener(k,take,true));
+          document.documentElement.append(mark);
+          try{
+            const move=mark.animate([{transform:'translate('+innerWidth*.52+'px,'+innerHeight*.65+'px)'},
+              {transform:'translate('+x+'px,'+y+'px)'}],{duration:370,easing:'ease-out',fill:'forwards'});
+            await Promise.race([move.finished,new Promise(done=>setTimeout(done,800))]);
+            return !abort&&move.playState==='finished'&&e.isConnected&&document.visibilityState==='visible';
+          }finally{events.forEach(k=>document.removeEventListener(k,take,true));mark.remove()}
+        }""")
+        self.checked(c)
+        if not pointed or p.url!=before or self.page is not p or list(self.context.pages)!=pages:
+            raise Rejected("Page or input changed before click")
+        lastrole,last=candidates()
+        if lastrole!=role or not handle.evaluate("(e,other)=>e===other",last.element_handle()) or handle.evaluate(INSPECT)!=meta:
+            raise Rejected("Control changed before click")
+        if direct and not handle.evaluate("e=>document.hasFocus()&&!e.form&&!e.closest('dialog,[role=dialog],[inert],[aria-disabled=true]')"):
+            raise Rejected("Page focus or control changed")
+        self.checked(c)
+        handle.click(timeout=900)
         self.checked(c)
         if p.url!=before or len(self.context.pages)!=len(pages):return "Click dispatched; browser navigation observed."
         for _ in range(8):

@@ -53,7 +53,7 @@ const cases=[
   ['look up my pin',/kept local/i],
   ['look up my screen',/kept local/i],
   ['look up my bank account',/kept local/i],
-  ['what causes tides',/look up/i],
+  ['what causes tides',/Moon/i],['what causes the violet atlas anomaly',/look up/i],
   ['what is my passcode',/private/i]
 ];
 

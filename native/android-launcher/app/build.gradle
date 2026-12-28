@@ -49,7 +49,7 @@ tasks.register("prepareLiveAssets") {
                 output.withOutputStream { dest -> dest << data }
             }
         }
-        if (digest(checkpoint.bytes)!="2751db1ee3a03d2cedd9aeb308b6285e3a7e675bd7e07d456904d376d18ed80c")
+        if (digest(checkpoint.bytes)!="bf04060d836da1d8882a4e50d3b5adc7229fae83fdd4a044814f2e77b693377e")
             throw new GradleException("Check the updated CORE-LM before repackaging answers")
         def model = new groovy.json.JsonSlurper().parse(checkpoint)
         def answers=[:]

@@ -483,3 +483,6 @@ body:has(#coreLiveDialog[open]) #startLiveNow{display:none}
  .topbar .top-actions{gap:6px}
  .topbar .top-actions .help-button{display:none}
 }
+
+#coreLiveDialog[data-floating=true] .core-live-session{visibility:hidden;position:absolute;pointer-events:none}
+#coreLiveDialog #liveDock{padding:6px 13px;border:1px solid #ffffff30;border-radius:24px;background:#101923;color:#d6fff4;font:500 12px system-ui;cursor:pointer}

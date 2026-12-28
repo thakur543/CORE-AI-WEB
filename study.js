@@ -207,6 +207,15 @@ const CoreStudy=(()=>{
   const answer=(text,mode='CORE-LM · study',language)=>({text,mode,language});
   function atlas(raw,course){
     const q=plain(raw).replace(/^(?:please |tell me about |tell me |what s |what is |which is |which city is |name |give me |can you tell me |what is the |what are |find |the )+/,'').replace(/^(?:the )/,'');
+    const city=q.match(/^(?:which|what) (?:country|nation) (?:has|uses) (.+?) as (?:its |the )?(?:national )?capital(?: city)?$/)
+      ||q.match(/^(.+?) is (?:the )?capital(?: city)? of (?:which|what) (?:nation|country)$/)
+      ||q.match(/^where is (.+?) (?:the )?capital$/);
+    if(city){
+      const key=v=>plain(v.normalize('NFD').replace(/\p{M}/gu,''));
+      const rows=Object.entries(course.atlas.capitals).filter(([,v])=>key(v)===key(city[1]));
+      if(rows.length===1)return answer(rows[0][1]+' is the capital of '+rows[0][0]+'.','Geography · country-json snapshot');
+      return;
+    }
     const cap=q.match(/^(?:capital(?: city)? (?:of |for )?|)(.+?)(?: national)? capital(?: city)?$/)||q.match(/^capital(?: city)? (?:of |for )?(?:the )?(.+?)$/);
     const hi=q.match(/^(.+?) (?:ki (?:capital|rajdhani) kya hai|की राजधानी क्या है|की राजधानी)$/);
     if(cap||hi){
@@ -215,7 +224,8 @@ const CoreStudy=(()=>{
       const row=Object.entries(course.atlas.capitals).find(([n])=>plain(n)===target);
       if(row)return answer(hi?row[0]+' की राजधानी '+row[1]+' है।':'The capital of '+row[0]+' is '+row[1]+'.','Geography · country-json snapshot');
     }
-    let key=q.match(/^(?:atomic number|chemical symbol|symbol|element|proton count|number of protons) (?:of |for |in |with |atomic number |number )*([a-z]+|\d{1,3})$/)?.[1]||
+    let key=q.match(/^(?:which|what) element (?:has|is represented by) (?:the )?(?:symbol |atomic number )?([a-z]+|\d{1,3})(?: protons)?$/)?.[1]||
+        q.match(/^(?:atomic number|chemical symbol|symbol|element|proton count|number of protons) (?:of |for |in |with |atomic number |number )*([a-z]+|\d{1,3})$/)?.[1]||
         q.match(/^([a-z]+) (?:symbol|atomic number)$/)?.[1]||q.match(/^how many protons (?:does |are in )?(?:a |an )?([a-z]+)(?: atom)?(?: have)?$/)?.[1];
     if(!key)return;
     key=({aluminium:'aluminum',sulphur:'sulfur',caesium:'cesium'})[key]||key;
@@ -234,6 +244,13 @@ const CoreStudy=(()=>{
       if(!prev)return;
       q=correct(prev,qa);
     }
+    // Remove conversational framing only at the edges. Keep negations,
+    // qualifiers and subjects intact. Only use the disambiguated local lesson.
+    q=q.replace(/^(?:hey |okay )?core[, ]+/i,'')
+       .replace(/^(?:could|can|would) you (?:please )?(?:quickly )?(?:explain|tell me (?:about )?|break down) +/i,'explain ')
+       .replace(/^(?:quick question|one more question|by the way|in simple terms)[,: ]+/i,'')
+       .replace(/[, ]+(?:in plain english|for a beginner|in everyday language|in easy words|please|samjhao|kya hota hai|గురించి చెప్పు)$/iu,'').trim();
+    if(/\b(?:boiling point|melting point|density|freezing point|molar mass) of /i.test(q))return;
     const lookup=atlas(q,qa.course);
     if(lookup)return lookup;
     q=q.replace(/^(?:what is |explain |describe |tell me about )?(?:the )?difference between /i,'compare ').replace(/\s+(?:as|in) (?:a )?(?:table|json|one sentence|simple words)$/i,'');
@@ -254,7 +271,16 @@ const CoreStudy=(()=>{
     q=q.replace(/\s+(?:without (?:an )?examples?|no example)$/i,'');
     const limited=q.match(/\b(?:in |use |exactly |in exactly )?(1|2|3|one|two|three) (sentences?|bullet points?|bullets?|lines?)$/i);
     if(limited)q=q.slice(0,limited.index).trim();
-    const direct=resolve(q,qa);
+    const ask=q.replace(/^(?:please )?(?:tell me |explain )?(?:which|what) (?:is |was )?(?:the )?/i,'')
+      .replace(/^(planet|ocean|desert) (?:is|was) (?:the )?(largest|biggest|hottest|deepest|smallest)$/i,'$2 $1')
+      .replace(/^(largest|biggest|hottest|smallest) planet (?:in (?:the |our )?solar system|of (?:the |our )?solar system)$/i,'$1 planet')
+      .replace(/^(largest|deepest) ocean (?:in (?:the )?world|on earth)$/i,'$1 ocean')
+      .replace(/^biggest planet$/i,'largest planet');
+    let direct=resolve(q,qa);
+    if(!direct && ask!==q){
+      const exact=qa.course.topics.filter(t=>t[1].some(name=>plain(name)===plain(ask)));
+      if(exact.length===1)direct=exact[0];
+    }
     const topic=direct||related(q,qa);
     if(!topic)return;
     const [area,[title],body,example,ref]=topic;

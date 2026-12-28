@@ -133,22 +133,19 @@ def main():
         print("PASS actual minimized/hidden overlay stops screen and mic session",flush=True)
         win.deiconify()
         spin(root,app.visible)
-        def allow_mini():
-            choice=next(c for c in descendants(win) if isinstance(c,tk.Checkbutton) and "mini bar" in c.cget("text"))
-            choice.invoke();click_dialog(win,"Mic + typing only")
-        root.after(200,allow_mini);app.start_button.invoke()
-        assert app.keep_mini and not app.allow_screen
-        win.iconify()
-        spin(root,lambda:app.mini and app.visible() and app.mini_stop.winfo_viewable())
-        assert app.session and win.winfo_height()<=104 and win.winfo_width()<=274
+        root.after(200,lambda:click_dialog(win,"Mic + typing only"));app.start_button.invoke()
+        assert not app.allow_screen and not app.auto_click
+        original=(app.mic_button,app.stop_button,win.winfo_width(),win.winfo_height())
+        root.lift();root.focus_force();root.update()
+        spin(root,lambda:app.visible() and app.stop_button.winfo_viewable())
+        assert get(hwnd,-20)&8 and app.session
+        assert original==(app.mic_button,app.stop_button,win.winfo_width(),win.winfo_height())
         voice.emit("what is 34 times 3")
         spin(root,lambda:app.summary.get()=="102")
         assert not app.type_dialog and cap.calls==1
-        app.set_mini(False);app.window_close();root.update()
-        assert app.session and app.mini and app.mini_stop.winfo_viewable()
-        app.mini_stop.invoke();spin(root,lambda:not app.stopping)
-        assert app.text_turn is None and not app.keep_mini and not app.mini and app.session is None
-        print("PASS mini opt-in, minimize and close to visible Stop, mic-only math without a capture",flush=True)
+        app.stop_button.invoke();spin(root,lambda:not app.stopping)
+        assert app.text_turn is None and app.session is None
+        print("PASS one unchanged topmost microphone bar across focus changes, no capture",flush=True)
         root.after(200,lambda:click_dialog(win,"Screen + typing only"));app.start_button.invoke()
         assert app.muted and app.session and app.allow_screen
         class LocalGuide:

@@ -67,7 +67,7 @@
   let listening=false, working=false, choosingScreen=false, checkingVoice=false, pickingFile=false, pickGeneration=0, deferredFile=null;
   const mobileExperience=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1) || matchMedia('(max-width:760px) and (pointer:coarse)').matches;
   const localSpeechCapable=()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;return !!(Speech&&typeof Speech.available==='function'&&Speech.prototype&&('processLocally' in Speech.prototype));};
-  const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), quickSetup=by('coreLiveVoiceSetup'), companionFallback=by('coreLiveCompanionFallback');
+  const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), quickSetup=by('coreLiveVoiceSetup');
   let fallbackArmed=false;
   function showNotice(message='', options={}){
     fallbackArmed=!!options.popup;
@@ -78,7 +78,7 @@
     else if(navigateButton.parentNode!==navigationHome)navigationHome.append(navigateButton);
     notice.scrollTop=0;
     if(options.popup){fallback.href=options.popup;fallback.textContent='Open '+new URL(options.popup).hostname;}else fallback.removeAttribute('href');
-    noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;quickSetup.hidden=!options.setup;companionFallback.hidden=!options.companion||mobileExperience();
+    noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;quickSetup.hidden=!options.setup;
   }
   const details=by('coreLiveDetails'), advanced=by('coreLiveAdvanced'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
   function sessionState(){
@@ -283,7 +283,10 @@
     if(supported()){void requestShare(true);return;}
     screenPick=true;setDetails(false);beginFilePick();file.click();
   };
-  float.onclick=()=>view.pop({voice:toggleLive,ask:q=>respondTo(q,true),stop:()=>closeSession(true),endScreen,notice:showNotice});
+  function floatBar(automatic=false){
+    if(!mobileExperience()&&view.available()&&!view.floating())void view.pop({automatic,stop:()=>closeSession(true),notice:showNotice});
+  }
+  float.onclick=()=>floatBar();
   share.addEventListener('click',()=>void requestShare(false));retryScreen.addEventListener('click',()=>void requestShare(false));
   freeze.addEventListener('click', () => {
     if (!stream || !video.videoWidth || !video.videoHeight) { announce('Wait for the screen preview to be ready.'); return; }
@@ -405,7 +408,7 @@
   function openDestination(url){
     if(!dialog.open||document.hidden||!url)return;
     if(guide.blocked(new URL(url).hostname)){showNotice('Your Live rules block this destination.');return;}
-    disarm();stopVoice();stopSpeaking();guide.resetPlan();
+    if(!view.floating())disarm();stopVoice();stopSpeaking();guide.resetPlan();
     setDetails(false);
     let child=null;
     try{
@@ -415,7 +418,8 @@
       child.location.replace(url);
       if(child.closed)throw Error('Tab closed');
       navigateButton.disabled=true;navigationHint.textContent='Tab requested. Check the destination in your browser.';
-      if(dialog.open)showNotice(mobileExperience()?'Opening '+new URL(url).hostname+'.':'Opening '+new URL(url).hostname+'. For a cross-tab microphone, use CORE Live Native.',{companion:true});
+      if(dialog.open)showNotice('Opening '+new URL(url).hostname+'.');
+      if(view.floating())nextQuestion();
     }catch(_){
       try{child?.close();}catch(__){}
       if(dialog.open)showNotice('Browser blocked the new tab. Open explicitly.',{popup:url});
@@ -464,7 +468,7 @@
     }
     if(/^(?:stop sharing|end screen|stop watching)$/.test(word)){endScreen();nextQuestion();return;}
     if(!guide.inspect(command)&&/^(?:open|launch|start|click|type|control|run|close)\b/i.test(command)){
-      showNotice('Say Open plus a public website address.',{companion:true});
+      showNotice('I can’t start that app from this page. Say Open plus a public website address.');
       nextQuestion();return;
     }
     void respondTo(command,true,correcting);
@@ -669,11 +673,15 @@
     talk.checked=autoSpeak.checked=listenPlans.checked=handsFree=true;
     void startVoice();
   }
-  liveStart.onclick=toggleLive;
+  function startFloating(){
+    if(!handsFree&&!talkUntil&&!listening&&!checkingVoice)floatBar(true);
+    toggleLive();
+  }
+  liveStart.onclick=startFloating;
   by('startLiveNow').onclick=()=>{
     if(dialog.open||document.hidden||document.querySelector('dialog[open]'))return;
     open.click();
-    if(dialog.open)toggleLive();
+    if(dialog.open)startFloating();
   };
   // Keep chat dictation and local Live recognition mutually exclusive.
   document.addEventListener('click',e=>{

@@ -130,7 +130,7 @@ class Overlay:
     def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None,browser_factory=web.Browser):
         self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent;self.app_catalog=app_catalog or Catalog()
         self.browser_factory=browser_factory;self.browser_session=None
-        self.text_turn=None;self.mini=False;self.keep_mini=False
+        self.text_turn=None;self.auto_click=False
         self.chain=[];self.chain_index=0;self.step_window=None;self.marker=None
         self.muted=False;self.following=None;self.previous=None;self.bounds=None
         self.speed="Balanced";self.visual_prompt="";self.hotkeys=StopKeys()
@@ -151,62 +151,34 @@ class Overlay:
         root.bind("<F8>",self.toggle_glass,add="+")
         root.bind("<Enter>",lambda event:self._tint(True) if event.widget is root else None,add="+")
         root.bind("<Leave>",lambda event:self._tint(False) if event.widget is root else None,add="+")
-        root.geometry(f"318x145+{max(10,root.winfo_screenwidth()-342)}+24");root.protocol("WM_DELETE_WINDOW",self.window_close)
+        root.geometry(f"318x121+{max(10,root.winfo_screenwidth()-342)}+24");root.protocol("WM_DELETE_WINDOW",self.close)
         shell=tk.Frame(root,bg=GLASS,highlightthickness=1,highlightbackground=GLASS_EDGE,highlightcolor=GLASS_EDGE);shell.pack(fill="both",expand=True,padx=3,pady=3)
         self.shell=shell
-        top=tk.Frame(shell,bg=GLASS);top.pack(fill="x",padx=8,pady=(4,1))
-        logo=tk.Canvas(top,width=32,height=32,bg=GLASS,highlightthickness=0);logo.pack(side="left",padx=(0,5));self.brand(logo)
-        tk.Label(top,text="CORE Live",font=("Segoe UI",12,"bold"),bg=GLASS,fg=FG).pack(side="left")
-        tk.Label(top,textvariable=self.timer,font=("Segoe UI",10,"bold"),bg=GLASS,fg="#f4f4f4").pack(side="right")
-        self.mic_button=tk.Button(top,text="Mute",command=self.toggle_mic,bg=GLASS_BUTTON,fg=FG,relief="flat",font=("Segoe UI",9))
-        self.mic_button.pack(side="right",padx=6)
-        self.follow_button=tk.Button(top,text="Follow",command=self.toggle_follow,bg=GLASS_BUTTON,fg=FG,relief="flat",font=("Segoe UI",9))
-        self.follow_button.pack(side="right")
-        # Keep the action row above the variable status/summary, so Stop is
-        # always visible even if a device uses a larger text scale.
-        row=tk.Frame(shell,bg=GLASS);row.pack(fill="x",padx=8,pady=(0,3))
-        def button(text,cmd,color=GLASS_BUTTON):return tk.Button(row,text=text,command=cmd,bg=color,fg=FG,activebackground=ACC,activeforeground=FG,relief="flat",highlightthickness=1,highlightbackground=GLASS_EDGE,padx=7,pady=3,font=("Segoe UI",9,"bold"),disabledforeground="#c4c4c4")
-        self.start_button=button("Start Live",self.start,"#626262");self.start_button.pack(side="left",padx=(0,3))
-        self.stop_button=button("Stop",self.stop,"#4e4e4e");self.stop_button.pack(side="left",padx=(0,3))
-        self.type_button=button("Type",self.type_task);self.type_button.pack(side="left",padx=(0,3))
-        self.detail_button=button("Details",self.show_details);self.detail_button.pack(side="left")
-        tk.Label(shell,textvariable=self.status,bg=GLASS,fg="#f4f4f4",font=("Segoe UI",9,"bold"),wraplength=286,justify="left",anchor="w").pack(fill="x",padx=8)
-        tk.Label(shell,textvariable=self.summary,bg=GLASS,fg=SUB,font=("Segoe UI",9),wraplength=286,justify="left",anchor="nw").pack(fill="both",expand=True,padx=8,pady=(1,3))
-        self.mini_shell=tk.Frame(root,bg=GLASS)
-        bar=tk.Frame(self.mini_shell,bg=GLASS);bar.pack(fill="x",padx=4,pady=(3,1))
-        tk.Button(bar,text="CORE Live ↗",command=lambda:self.set_mini(False),bg=GLASS_BUTTON,fg=FG,relief="flat").pack(side="left")
-        self.mini_stop=tk.Button(bar,text="Stop",command=self.stop,bg="#78394a",fg=FG,relief="flat")
-        self.mini_stop.pack(side="right")
-        self.mini_mic=tk.Button(bar,command=self.toggle_mic,bg=GLASS_BUTTON,fg=FG,relief="flat")
-        self.mini_mic.pack(side="right",padx=5)
-        tk.Label(bar,textvariable=self.timer,bg=GLASS,fg=FG).pack(side="left",padx=5)
-        tk.Label(self.mini_shell,textvariable=self.status,bg=GLASS,fg=FG,font=("Segoe UI",9,"bold"),anchor="w").pack(fill="x",padx=7)
-        tk.Label(self.mini_shell,textvariable=self.summary,bg=GLASS,fg=SUB,font=("Segoe UI",9),wraplength=254,justify="left",anchor="nw").pack(fill="both",expand=True,padx=7)
-        root.bind("<Unmap>",self.on_unmap,add="+")
+        # The same bar stays visible for the session, including app switches.
+        bar=tk.Frame(shell,bg=GLASS);bar.pack(fill="x",padx=4,pady=(4,3))
+        logo=tk.Canvas(bar,width=32,height=32,bg=GLASS,highlightthickness=0)
+        logo.pack(side="left",padx=(0,3));self.brand(logo)
+        def button(text,cmd,color=GLASS_BUTTON,font=("Segoe UI",8,"bold")):
+            return tk.Button(bar,text=text,command=cmd,bg=color,fg=FG,activebackground=ACC,activeforeground=FG,
+                relief="flat",bd=0,highlightthickness=0,padx=4,pady=6,font=font,disabledforeground="#c4c4c4")
+        self.stop_button=button("Stop",self.stop,"#713446")
+        self.stop_button.pack(side="right",padx=1)
+        self.mic_button=button("Mic on",self.toggle_mic,"#165a55")
+        self.mic_button.pack(side="left",padx=1)
+        self.start_button=button("Start Live",self.start,GLASS)
+        self.start_button.pack(side="left",padx=1)
+        self.follow_button=button("Follow",self.toggle_follow)
+        self.follow_button.pack(side="left",padx=1)
+        self.type_button=button("Type",self.type_task)
+        self.type_button.pack(side="left",padx=1)
+        self.detail_button=button("Details",self.show_details)
+        self.detail_button.pack(side="left",padx=1)
+        sub=tk.Frame(shell,bg=GLASS);sub.pack(fill="x",padx=7)
+        tk.Label(sub,textvariable=self.timer,font=("Segoe UI",9,"bold"),bg=GLASS,fg="#afffe6").pack(side="right")
+        tk.Label(sub,textvariable=self.status,bg=GLASS,fg=FG,font=("Segoe UI",9,"bold"),anchor="w").pack(fill="x")
+        tk.Label(shell,textvariable=self.summary,bg=GLASS,fg=SUB,font=("Segoe UI",9),wraplength=293,justify="left",anchor="nw").pack(fill="both",expand=True,padx=7,pady=(1,3))
         self.paint();root.after(80,self.tick)
         root.after_idle(lambda:self._tint(False))
-
-    def set_mini(self,active):
-        if active==self.mini or (active and (not self.session or self.closing)):return
-        self.mini=active
-        if active:
-            self.shell.pack_forget();self.mini_shell.pack(fill="both",expand=True)
-            self.root.geometry("274x104")
-        else:
-            self.mini_shell.pack_forget();self.shell.pack(fill="both",expand=True,padx=3,pady=3)
-            self.root.geometry("318x145")
-        self.paint()
-    def window_close(self):
-        if self.session and self.keep_mini and not self.mini and not self.closing:
-            self.set_mini(True);return
-        self.close()
-    def on_unmap(self,event):
-        if event.widget is self.root and self.session and self.keep_mini:
-            self.root.after_idle(self.restore_mini)
-    def restore_mini(self):
-        if not self.session or not self.keep_mini or self.closing or self.root.state()!="iconic":return
-        self.root.deiconify();self.set_mini(True)
-        self.root.attributes("-topmost",True);self.root.update_idletasks()
 
     def toggle_glass(self,event=None):
         self._glass=not self._glass
@@ -241,7 +213,7 @@ class Overlay:
     def paint(self):
         active=self.session is not None
         if active and (self._opacity<1 or self._fade is not None):self._tint(True)
-        self.start_button.configure(state="normal" if not active and not self.stopping and not self.closing else "disabled")
+        self.start_button.configure(text="CORE Live" if active else "Start Live",state="normal" if not active and not self.stopping and not self.closing else "disabled")
         self.stop_button.configure(state="normal" if active else "disabled")
         free=active and not self.busy and not self.step_window and not self.type_dialog and not self.detail
         self.type_button.configure(state="normal" if free else "disabled")
@@ -249,7 +221,6 @@ class Overlay:
         may_listen=free or (self.following and not self.following.is_set())
         self.mic_button.configure(text="Mute" if listening else "Mic on",
                                   state="normal" if may_listen and self.allow_voice else "disabled")
-        self.mini_mic.configure(text=self.mic_button.cget("text"),state=self.mic_button.cget("state"))
         self.follow_button.configure(text="Pause" if self.following else "Follow",
             state="normal" if active and self.allow_screen and (self.following or free) else "disabled")
         self.detail_button.configure(state="normal" if active and (self.answer or self.text_turn) and not self.detail else "disabled")
@@ -259,17 +230,17 @@ class Overlay:
         elif not self.stopping:self.timer.set("05:00")
     def ask_consent(self,monitors):
         dialog=tk.Toplevel(self.root);dialog.title("Allow CORE Live");dialog.configure(bg=BG);dialog.transient(self.root);dialog.attributes("-topmost",True);dialog.resizable(False,False)
-        result=[];choice=tk.IntVar(value=0);keep=tk.BooleanVar(value=False)
+        result=[];choice=tk.IntVar(value=0);automatic=tk.BooleanVar(value=False)
         tk.Label(dialog,text="Choose local permissions",bg=BG,fg=FG,font=("Segoe UI",13,"bold")).pack(anchor="w",padx=18,pady=(15,5))
         tk.Label(dialog,text="Only visual questions take a frame. Say “Follow my screen” to read changes until Pause or Stop. Choose typed input to keep the microphone off. Local session expires in 5 minutes. Stop with Ctrl+Shift+F12 or double Escape. Avoid private windows.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
         for i,m in enumerate(monitors):
             text=f"{m.device} · {m.right-m.left} × {m.bottom-m.top}"+(" · primary" if m.primary else "")
             tk.Radiobutton(dialog,text=text,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#363636",activebackground=BG,activeforeground=FG).pack(anchor="w",padx=18,pady=3)
-        tk.Checkbutton(dialog,text="Keep a visible mini bar when I minimize or close this window",
-            variable=keep,bg=BG,fg=FG,selectcolor=GLASS,activebackground=BG,activeforeground=FG).pack(anchor="w",padx=16,pady=4)
+        tk.Checkbutton(dialog,text="Allow direct clicks on navigation buttons in the dedicated browser",
+            variable=automatic,bg=BG,fg=FG,selectcolor=GLASS,activebackground=BG,activeforeground=FG).pack(anchor="w",padx=16,pady=4)
         row=tk.Frame(dialog,bg=BG);row.pack(fill="x",padx=18,pady=14)
         def allow(screen=True,voice=True):
-            self.allow_screen=screen;self.allow_voice=voice;self.keep_mini=keep.get()
+            self.allow_screen=screen;self.allow_voice=voice;self.auto_click=automatic.get()
             result.append(monitors[choice.get()]);dialog.destroy()
         tk.Button(dialog,text="Screen + typing only",command=lambda:allow(True,False)).pack(side="left",padx=12,pady=8)
         tk.Button(dialog,text="Mic + typing only",command=lambda:allow(False,True)).pack(side="left",padx=12,pady=8)
@@ -449,10 +420,6 @@ class Overlay:
         if norm(text).rstrip(".!?") in {"stop","stop live","रुको","ఆపు"}:
             self.stop();return
         self.clear_marker()
-        if norm(text) in ("mini mode","minimize core live","compact mode"):
-            self.keep_mini=True;self.set_mini(True);return
-        if norm(text) in ("expand core live","full mode"):
-            self.set_mini(False);return
         if norm(text)=="follow my screen":
             if self.allow_screen:
                 self.follow_mic=self.allow_voice and not self.muted
@@ -539,12 +506,14 @@ class Overlay:
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
 
     def run_browser(self,command,s):
-        self.action_pending=True;self.status.set("Dedicated browser · review");self.summary.set("Separate local browser, no extension. Stop closes it.");self.paint()
+        self.action_pending=True;self.status.set("Dedicated browser");self.summary.set("Separate local browser, no extension. Stop closes it.");self.paint()
         def action():
             reply="Browser command unavailable."
             try:
                 if not s["cancel"].is_set() and self.capture.secure_ok():
-                    if self.browser_session is None:self.browser_session=self.browser_factory()
+                    if self.browser_session is None:
+                        self.browser_session=self.browser_factory()
+                        if self.auto_click:self.browser_session.auto_click=True
                     reply=self.browser_session.perform(command,s["cancel"])
             except web.Rejected as e:reply=str(e)[:180]
             except Exception:pass
@@ -716,7 +685,7 @@ class Overlay:
         self.previous=None;self.visual_prompt="";self.bounds=None
         self.follow_mic=False;self.revise_follow=False
         self.session=None;self.generation+=1;self.voice_generation+=1
-        self.text_turn=None;self.keep_mini=False;self.set_mini(False)
+        self.text_turn=None;self.auto_click=False
         with old["launch_lock"]:old["cancel"].set()
         if self.note_session:self.note_session.cancel.set()
         self.selected_note=None
@@ -757,7 +726,6 @@ class Overlay:
             return
         now=self.clock()
         if self.session:
-            if self.keep_mini and self.root.state()=="iconic":self.restore_mini()
             x,y=self.root.winfo_rootx(),self.root.winfo_rooty()
             self.bounds=(x,y,x+self.root.winfo_width(),y+self.root.winfo_height())
             if os.name=="nt" and self.hotkeys.check(lambda k:bool(ctypes.windll.user32.GetAsyncKeyState(k)&0x8000),now):

@@ -56,6 +56,18 @@ def exercise(browser,p,url):
             assert not errors,errors
         click('startLiveNow')
         page.wait_for_function('started===1')
+        if not mobile and page.evaluate('CoreLiveSession.available()'):
+            page.wait_for_function('CoreLiveSession.floating()')
+            assert page.evaluate('''()=>{
+               const d=documentPictureInPicture.window.document;
+               return d.getElementById('liveLaunch') && d.getElementById('coreLiveQuickVoice') &&
+                 d.getElementById('coreLiveClose') && !d.querySelector('input') && !d.body.innerText.includes('Native setup');
+            }''')
+            say('what is 23 plus 19')
+            page.wait_for_function("documentPictureInPicture.window.document.querySelector('#liveAnswer').innerText==='42'")
+            page.evaluate("documentPictureInPicture.window.document.getElementById('liveFloat').click()")
+            page.wait_for_function('!CoreLiveSession.floating() && coreLiveDialog.open')
+            print('PASS direct Start Live floats original microphone bar, speaks, answers and returns',flush=True)
         page.evaluate("say('Open YouTube',false)")
         compact()
         assert not page.evaluate('attempts')
@@ -78,7 +90,7 @@ def exercise(browser,p,url):
             ('what is fourteen divided by zero','undefined'),('what can you do','Open Projects'),
             ('समय क्या है','Your local time'),('ఇప్పుడు సమయం ఎంత','Your local time'),
             ('what is my location','permission'),('what do you know about me','Live session'),
-            ('what causes tides','Look up'),('look up my email address','Kept local'),
+            ('what causes tides','Moon'),('what causes the violet atlas anomaly','Look up'),('look up my email address','Kept local'),
             ('what can you see on my screen','Tap'),('explain gravity','masses')]:
             say(words)
             expect(el('liveAnswer')).to_contain_text(fragment)
@@ -116,7 +128,7 @@ def exercise(browser,p,url):
         expect(el('liveAnswer')).to_contain_text('recover after a setback')
         page.evaluate("liveAutoLookup.checked=false")
         compact()
-        print('PASS 27 fresh spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
+        print('PASS 28 fresh spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
         say('Build a mobile shop')
         expect(el('liveSteps')).to_contain_text('checks passed',timeout=30000)
         expect(el('taskList').locator('button')).to_have_count(1)
@@ -156,7 +168,7 @@ def exercise(browser,p,url):
         if not mobile and el('liveFloat').is_visible():
             click('liveFloat')
             page.wait_for_function("CoreLiveSession.floating()")
-            assert page.evaluate("!documentPictureInPicture.window.document.querySelector('input').getClientRects().length")
+            assert page.evaluate("!documentPictureInPicture.window.document.querySelector('input')")
             page.evaluate("""()=>{
                Object.defineProperty(document,'hidden',{configurable:true,value:true});
                document.dispatchEvent(new Event('visibilitychange'));
