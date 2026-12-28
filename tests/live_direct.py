@@ -1,5 +1,6 @@
 """Inject speech events only. Use the real DOM, local model, planner and board."""
 from playwright.sync_api import expect
+import json
 
 SPEECH="""()=>{
   window.started=0;window.attempts=0;window.replies=[];window.open=()=>{++attempts;return null};
@@ -28,10 +29,14 @@ def exercise(browser,p,url):
     for mobile in (False,True):
         ctx=browser.new_context(**(p.devices['Pixel 7'] if mobile else {}))
         page=ctx.new_page()
-        errors=[];outbound=[]
+        errors=[];outbound=[];sources=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         def intercept(r):
             if r.request.url.startswith(url) and r.request.method=='GET':return r.continue_()
+            if r.request.url=='https://api.dictionaryapi.dev/api/v2/entries/en/resilient':
+                sources.append(r.request.url)
+                entry={'word':'resilient','license':{'name':'CC BY-SA 3.0','url':'https://creativecommons.org/licenses/by-sa/3.0/'},'sourceUrls':['https://en.wiktionary.org/wiki/resilient'],'meanings':[{'partOfSpeech':'adjective','definitions':[{'definition':'Able to recover after a setback.'}]}]}
+                return r.fulfill(status=200,content_type='application/json',body=json.dumps([entry]),headers={'Access-Control-Allow-Origin':'*'})
             outbound.append(r.request.url);r.abort()
         page.route('**/*',intercept)
         page.set_default_timeout(14000)
@@ -58,6 +63,41 @@ def exercise(browser,p,url):
         say('calculate twenty five plus thirty seven')
         expect(el('liveAnswer')).to_have_text('62')
         assert page.evaluate("replies.includes('62')")
+        # New prompts use the same recognition event path as incoming final speech.
+        for words,fragment in [
+            ('what time is it in Tokyo','Asia/Tokyo'),('and in Sydney','Australia/Sydney'),
+            ('what is the capital of Canada','Ottawa'),('what about Portugal','Lisbon'),
+            ('who founded Google','Sergey Brin'),('why is the sky blue','scatter'),
+            ('what is 18 percent of 250','45'),('convert 3 miles to kilometres','4.828'),
+            ('what is a CPU','instructions'),('what is photosynthesis','light energy'),
+            ('what is fourteen divided by zero','undefined'),('what can you do','Open Projects'),
+            ('समय क्या है','Your local time'),('ఇప్పుడు సమయం ఎంత','Your local time'),
+            ('what is my location','permission'),('what do you know about me','Live session'),
+            ('what causes tides','Look up'),('look up my email address','Kept local'),
+            ('what can you see on my screen','Tap'),('explain gravity','masses')]:
+            say(words)
+            expect(el('liveAnswer')).to_contain_text(fragment)
+            compact()
+        assert not sources and not outbound,(sources,outbound)
+        assert page.evaluate("""()=>{
+          const a=getComputedStyle(liveAnswer),n=getComputedStyle(coreLiveActionNotice);
+          return [a,n].every(s=>s.boxShadow==='none'&&s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.borderTopWidth==='0px')
+            &&liveLaunch.offsetHeight<=51&&liveLaunch.offsetWidth<=286
+            &&liveAnswer.getBoundingClientRect().top>=liveLaunch.getBoundingClientRect().bottom
+        }""")
+        say('look up define resilient')
+        expect(el('liveAnswer')).to_contain_text('recover after a setback')
+        expect(el('liveAnswer').locator('a').first).to_be_visible()
+        assert len(sources)==1,sources
+        page.evaluate("liveAutoLookup.checked=true")
+        say('what is my password')
+        expect(el('liveAnswer')).to_contain_text('on your device')
+        assert not outbound and len(sources)==1
+        say('define resilient')
+        expect(el('liveAnswer')).to_contain_text('recover after a setback')
+        page.evaluate("liveAutoLookup.checked=false")
+        compact()
+        print('PASS 23 fresh spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
         say('Build a mobile shop')
         expect(el('liveSteps')).to_contain_text('checks passed',timeout=30000)
         expect(el('taskList').locator('button')).to_have_count(1)

@@ -79,7 +79,11 @@
     liveStart.setAttribute('aria-pressed',String(!!(handsFree||listening||talkUntil||checkingVoice)));
     by('liveStartText').textContent=handsFree||listening||talkUntil||checkingVoice?'Mute':'Start Live';
     follow.disabled=choosingScreen;
-    follow.textContent=sharing?'End screen':supported()?'Follow screen':'Screenshot';
+    liveStart.title=by('liveStartText').textContent+' · drag to move · Home to reset';
+    liveStart.setAttribute('aria-label',by('liveStartText').textContent+' · drag or use arrow keys to move');
+    follow.title=sharing?'End screen':supported()?'Follow screen':'Screenshot';
+    follow.setAttribute('aria-label',follow.title);
+    follow.setAttribute('aria-pressed',String(sharing));
     float.hidden=mobileExperience()||!view.available();
     const state=listening?'Listening':working?'Working':dialog.dataset.planning==='running'?'In progress':dialog.dataset.planning==='paused'?'Paused':sight.watching()?'Watching':sharing?'Sharing':choosingScreen?'Choose screen':checkingVoice?'Checking voice':'Ready';
     quickVoice.classList.toggle('is-live-mic',listening);
@@ -94,7 +98,7 @@
     disarm();stopVoice();stopSpeaking();guide.pause();setDetails(false);window.CoreLiveInk.start();
   });
   function setDetails(expanded,focus=false){
-    details.hidden=!expanded;if(!expanded)advanced.open=false;dialog.dataset.expanded=String(expanded);dialog.dataset.advanced=String(advanced.open);taskToggle.setAttribute('aria-expanded',String(expanded));taskToggle.textContent=expanded?'Hide':'Task';taskToggle.title=expanded?'Collapse task prompt':'Type a task';
+    details.hidden=!expanded;if(!expanded)advanced.open=false;dialog.dataset.expanded=String(expanded);dialog.dataset.advanced=String(advanced.open);taskToggle.setAttribute('aria-expanded',String(expanded));taskToggle.title=expanded?'Collapse task prompt':'Type a task';taskToggle.setAttribute('aria-label',taskToggle.title);
     if(focus){if(expanded)task.focus();else taskToggle.focus();}
   }
   advanced.addEventListener('toggle',()=>{dialog.dataset.advanced=String(advanced.open);});
@@ -113,7 +117,7 @@
   const ask = by('coreLiveAsk'), reply = by('coreLiveReply'), speak = by('coreLiveSpeak'), autoSpeak = by('coreLiveAutoSpeak'), voiceStatus = by('coreLiveVoiceStatus'), pack = by('coreLiveVoicePack');
   const voiceNotice = text => { voiceStatus.textContent = text; };
   const stopSpeaking = () => { clearTimeout(playbackLimit);if(speaking){ speaking=null; window.speechSynthesis?.cancel(); } };
-  const clearReply = () => { taskGeneration++;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
+  const clearReply = () => { desk.interrupt();taskGeneration++;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
   const announce = text => { status.textContent = text; };
   // Smartphone/PWA capture cannot operate other apps; avoid a nonfunctional screen permission prompt.
   const supported = () => !mobileExperience()&&typeof navigator.mediaDevices?.getDisplayMedia === 'function';
@@ -536,7 +540,7 @@
     stopVoice();stopSpeaking();const token=voiceGeneration;checkingVoice=true;voiceDisabled(true);sessionState();
     arm();offlineSession=window.CoreOfflineVoice.start({
       onPartial(transcript){if(token===voiceGeneration)partial(transcript);},
-      onState(message){if(token!==voiceGeneration||!dialog.open)return;offlineStatus.textContent=message;voiceNotice(message);listening=message.startsWith('Listening');if(listening&&!micUntil){micUntil=performance.now()+300000;showUsage();}checkingVoice=!listening;sessionState();showNotice(message);},
+      onState(message){if(token!==voiceGeneration||!dialog.open)return;offlineStatus.textContent=message;voiceNotice(message);listening=message.startsWith('Listening');if(listening&&!micUntil){micUntil=performance.now()+300000;showUsage();}checkingVoice=!listening;sessionState();showNotice(listening?'':message);},
       onFinal(transcript){if(token!==voiceGeneration||!view.visible())return;offlineSession=null;listening=checkingVoice=false;voiceDisabled(false);updateOfflineControls();sessionState();offlineStatus.textContent='Final English speech transcribed locally. Microphone stopped.';voiceNotice('Final spoken task received locally.');finishUtterance(transcript,token);},
       onError(message){if(token!==voiceGeneration||!dialog.open)return;disarm();offlineSession=null;listening=checkingVoice=false;voiceDisabled(false);updateOfflineControls();sessionState();offlineStatus.textContent=message;voiceNotice(message);showNotice(message);}
     });
@@ -576,7 +580,7 @@
       session.lang=language;session.continuous=planMic;session.interimResults=true;
       const finals=new Map();let failed=false,finished=false;
       session.onstart=()=>{
-        if(recognition===session&&token===voiceGeneration){if(!planMic)arm();micUntil=talkUntil||performance.now()+300000;showUsage();listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');showNotice(planMic?'Listening for corrections. Say pause or stop.':talkUntil?'Listening locally. Say Stop to end hands-free questions.':'Say “Open YouTube” or an exact website address.');}
+        if(recognition===session&&token===voiceGeneration){if(!planMic)arm();micUntil=talkUntil||performance.now()+300000;showUsage();listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');showNotice(planMic?'Listening for corrections. Say pause or stop.':talkUntil?'':'Say “Open YouTube” or an exact website address.');}
       };
       session.onresult=e=>{
         if(recognition!==session||token!==voiceGeneration||!view.visible()||failed||finished)return;
@@ -692,9 +696,22 @@
   task.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask.click();}
   });
-  function displayAnswer(text,spoken){
+  function addReferences(output,sources){
+    for(const source of (sources||[]).slice(0,4)){
+      const href=window.CoreLookup.safeLink(source.url);
+      if(!href)continue;
+      const link=document.createElement('a');
+      link.href=href;link.target='_blank';link.rel='noopener noreferrer';
+      link.textContent=source.title?.slice(0,62)||new URL(href).hostname;
+      output.append('\n',link);
+    }
+  }
+  function displayAnswer(text,spoken,sources){
+
     replyText=text;reply.hidden=false;reply.textContent=text;speak.disabled=false;
     if(spoken&&details.hidden){answerCard.textContent=text;answerCard.hidden=false;answerCard.scrollTop=0;}
+    addReferences(reply,sources);
+    if(spoken&&details.hidden)addReferences(answerCard,sources);
     if(autoSpeak.checked)speakReply();
   }
   async function respondTo(question,spoken=false,correct=false){
@@ -711,7 +728,7 @@
     reply.textContent=intent?'Checking the screen locally…':'CORE-LM is thinking locally…';
     if(spoken)showNotice(reply.textContent);
     try{
-      let text;
+      let text,sources;
       if(intent){
         if(!stream&&!sight.hasStill()){
           text=supported()?'Tap Follow screen and choose a window first.':'Tap Screenshot and select an image to read.';
@@ -730,6 +747,7 @@
         const answer=await desk.answer(question);
         if(!active())return;
         text=answer?.text?.trim()||'CORE-LM did not return a usable answer.';
+        sources=answer?.sources;
         if(answer?.text)desk.record(question,answer);
       }
       if(!active())return;
@@ -737,7 +755,7 @@
         const first=text.split(/(?<=[.!?])\s+/)[0];text=first.length<=240?first:text.slice(0,237)+'…';
       }
       if(spoken)showNotice();
-      displayAnswer(text,spoken);
+      displayAnswer(text,spoken,sources);
     }catch{
       if(active()){showNotice();displayAnswer('I couldn’t finish that request. Please retry.',spoken);}
     }finally{

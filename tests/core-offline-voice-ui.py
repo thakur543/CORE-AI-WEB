@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
 runtime='https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js'
-model='https://raw.githubusercontent.com/ccoreilly/vosk-browser/49772cd2fb0da14645cb73cea431a2ce6c6e90d01a/models/vosk-model-small-en-us-0.15.tar.gz'
+model='https://raw.githubusercontent.com/ccoreilly/vosk-browser/49772cd2fb0da14645cb73cea431a2ce6c6e90d0/models/vosk-model-small-en-us-0.15.tar.gz'
 audio='https://raw.githubusercontent.com/alphacep/vosk-api/62eff59f481bed86f32c16f0b5748902fee6a8f6/python/example/test.wav'
 specs=[
  (runtime,'vosk.js',5804767,'29504515526e974f4cb053cf08811c4de5fb2a74007c0a5a957db50eaa8d5d0c'),
@@ -22,7 +22,12 @@ try:
  with tempfile.TemporaryDirectory() as temp, sync_playwright() as p:
   temp=Path(temp)
   for source,name,n,sha in specs:
-   with urllib.request.urlopen(source,timeout=90) as r: data=r.read(n+1)
+   print('Verifying',name,flush=True)
+   try:
+    with urllib.request.urlopen(source,timeout=90) as r: data=r.read(n+1)
+   except OSError:
+    if source!=runtime:raise
+    with urllib.request.urlopen('https://unpkg.com/vosk-browser@0.0.8/dist/vosk.js',timeout=90) as r:data=r.read(n+1)
    assert len(data)==n and hashlib.sha256(data).hexdigest()==sha,(name,len(data))
    (temp/name).write_bytes(data)
   print('PASS verified upstream WASM, compact model and open-source recorded speech fixture',flush=True)
