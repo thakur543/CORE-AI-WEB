@@ -271,15 +271,25 @@ const CoreStudy=(()=>{
     q=q.replace(/\s+(?:without (?:an )?examples?|no example)$/i,'');
     const limited=q.match(/\b(?:in |use |exactly |in exactly )?(1|2|3|one|two|three) (sentences?|bullet points?|bullets?|lines?)$/i);
     if(limited)q=q.slice(0,limited.index).trim();
-    const ask=q.replace(/^(?:please )?(?:tell me |explain )?(?:which|what) (?:is |was )?(?:the )?/i,'')
+    // Recover a whole lesson label from a spoken question, without
+    // removing qualifiers from the middle or matching arbitrary substrings.
+    const ask=q.replace(/^(?:please )?(?:tell me |explain )?(?:which|what|who) (?:is |was )?(?:the )?/i,'')
+      .replace(/^(?:name of the )?(?:line|meridian|parallel) at (?=.+ degrees (?:latitude|longitude)$)/i,'')
       .replace(/^(planet|ocean|desert) (?:is|was) (?:the )?(largest|biggest|hottest|deepest|smallest)$/i,'$2 $1')
       .replace(/^(largest|biggest|hottest|smallest) planet (?:in (?:the |our )?solar system|of (?:the |our )?solar system)$/i,'$1 planet')
       .replace(/^(largest|deepest) ocean (?:in (?:the )?world|on earth)$/i,'$1 ocean')
       .replace(/^biggest planet$/i,'largest planet');
     let direct=resolve(q,qa);
-    if(!direct && ask!==q){
-      const exact=qa.course.topics.filter(t=>t[1].some(name=>plain(name)===plain(ask)));
-      if(exact.length===1)direct=exact[0];
+    const locateExact=subject=>{
+      const key=plain(subject);
+      const exact=qa.course.topics.filter(t=>t[1].some(name=>plain(name)===key));
+      return exact.length===1?exact[0]:null;
+    };
+    if(!direct && ask!==q && (!/^who /i.test(q)||/^first (?:person|human) /i.test(ask)))direct=locateExact(ask);
+    if(!direct){
+      const formation=q.match(/^how (?:do|does|did) (?:the |a |an )?(.+?) (?:form|originate|develop)$/i);
+      const subject=formation&&locateExact(formation[1]);
+      if(subject&&/\b(?:forms?|formed|develops?|developed|grows?|grew|built)\b/i.test(subject[2]))direct=subject;
     }
     const topic=direct||related(q,qa);
     if(!topic)return;

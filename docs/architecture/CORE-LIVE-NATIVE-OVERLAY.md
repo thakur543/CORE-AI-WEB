@@ -9,11 +9,11 @@ rules. It cannot overlay the secure desktop, logon UI or every full-screen
 exclusive application. This is a Windows laptop milestone, not a phone or
 hosted cross-origin overlay.
 
-## Voice answers and mini bar
+## Voice answers and the microphone bar
 
 Say “What time is it in Tokyo?”, “What is 18 percent of 250?” or “Explain evaporation”. Arithmetic and common clock requests use the device directly. General questions go to the installed local Qwen model without a screenshot, even in a microphone-only session. “Repeat that” repeats the last text answer. **Details** shows a longer reply. The text route uses one recent text question and answer, cleared on Stop. It has no web search and cannot run model-generated actions.
 
-Select **Keep a visible mini bar when I minimize or close this window** during consent or say “Mini mode”. The timer, mic, Stop and plain reply stay on a smaller topmost window. Press **CORE Live ↗** to expand. Closing the mini bar ends the session. Without this opt-in, hiding or minimizing ends access. Stop, locking the PC and expiry still end the session.
+The main microphone bar stays on top while you change ordinary Windows applications. No second view or special voice command is needed. Stop, minimizing or closing the bar, locking the computer and the five-minute deadline end access.
 
 After allowing screen and microphone, say “Follow my screen” to begin watching the selected display directly. Use **Follow** to choose a custom prompt or pace. Say “Pause” to leave this read-only mode before giving new app commands.
 
@@ -109,7 +109,7 @@ your everyday browser cookies, login and tabs are untouched. Stay in that
 browser for the controlled session. Say **Open new tab**, **Next tab**,
 **Previous tab**, or **Close tab** (review). Say **Click <exact visible
 accessible name>** or **Type <literal> into <exact visible field name>**. The
-selected control and site are reviewed before any page action. Only a safe,
+default is to review each selected control and site. The session consent option **Allow direct clicks** lets an exact, unique navigation button such as Details or Show more run directly in the focused dedicated browser. The pointer glides to the target and CORE rechecks it before clicking. For existing Chrome tabs, use the [floating browser bar](CORE-LIVE-GUIDE.md#click-a-visible-button) with the selected-tab extension. Only a safe,
 unique visible native browser-accessible control, no hidden, credential, form,
 payment, send, delete, CAPTCHA, privileged, ambiguous or sensitive targets.
 Unknown labels are manual. Literal typing only into empty fields; no overwrite.

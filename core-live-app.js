@@ -439,7 +439,7 @@
     if(blocked.review||blocked.unknown.length||blocked.blocked.size){
       showNotice('Your Live rules require manual website clicks.');nextQuestion();return;
     }
-    if(!view.floating()||!document.hidden||dialog.dataset.pageControl!=='armed'){
+    if(!view.floating()||dialog.dataset.pageControl!=='armed'){
       showNotice(mobileExperience()?'Use “Open Projects” inside CORE. Other apps stay under your control.':
         !view.floating()?'Tap Float across apps and keep the bar open.':
         !dialog.dataset.pageControl?'For other tabs, enable CORE Live Browser Control in Chrome.':
@@ -489,7 +489,7 @@
     if(press&&!correcting&&(!guide.active()||dialog.dataset.planning==='done')){
       guide.resetPlan();
       const label=press[1].trim().normalize('NFKC');
-      if(!document.hidden&&label&&guide.inspect('Open '+label)&&/^(?:projects|core code|plugins|settings|memory|recent chats|assistant|agents)$/i.test(label)){
+      if(dialog.dataset.pageControl!=='armed'&&!document.hidden&&label&&guide.inspect('Open '+label)&&/^(?:projects|core code|plugins|settings|memory|recent chats|assistant|agents)$/i.test(label)){
         void respondTo('Click '+label,true);return;
       }
       clearReply();clickByVoice(label);return;
