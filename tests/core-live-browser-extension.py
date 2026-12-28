@@ -16,6 +16,8 @@ path=ROOT/'core-live-extension'
 manifest=json.loads((path/'manifest.json').read_text())
 assert set(manifest['permissions'])=={'activeTab','scripting','sidePanel'}
 assert not manifest.get('host_permissions') and not manifest.get('content_scripts') and manifest['incognito']=='not_allowed'
+assert manifest['optional_host_permissions']==['http://127.0.0.1/*']
+assert manifest['content_security_policy']['extension_pages'].endswith('connect-src http://127.0.0.1:39330')
 with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     ctx=p.chromium.launch_persistent_context(d,headless=False,channel='chromium',args=[f'--disable-extensions-except={path}',f'--load-extension={path}','--no-sandbox'])
     worker=ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
