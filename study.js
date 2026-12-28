@@ -205,6 +205,9 @@ const CoreStudy=(()=>{
     return qa.course.topics[id];
   }
   const answer=(text,mode='CORE-LM · study',language)=>({text,mode,language});
+  // Preserve names from the data snapshot for reverse lookup while accepting
+  // alternative spellings in both directions. UNGEGN city record 178.
+  const capitalName=city=>city==='Ulan Bator'?'Ulaanbaatar':city;
   function atlas(raw,course){
     const q=plain(raw).replace(/^(?:please |tell me about |tell me |what s |what is |which is |which city is |name |give me |can you tell me |what is the |what are |find |the )+/,'').replace(/^(?:the )/,'');
     const city=q.match(/^(?:which|what) (?:country|nation) (?:has|uses) (.+?) as (?:its |the )?(?:national )?capital(?: city)?$/)
@@ -212,8 +215,8 @@ const CoreStudy=(()=>{
       ||q.match(/^where is (.+?) (?:the )?capital$/);
     if(city){
       const key=v=>plain(v.normalize('NFD').replace(/\p{M}/gu,''));
-      const rows=Object.entries(course.atlas.capitals).filter(([,v])=>key(v)===key(city[1]));
-      if(rows.length===1)return answer(rows[0][1]+' is the capital of '+rows[0][0]+'.','Geography · country-json snapshot');
+      const rows=Object.entries(course.atlas.capitals).filter(([,v])=>[key(v),key(capitalName(v))].includes(key(city[1])));
+      if(rows.length===1)return answer(capitalName(rows[0][1])+' is the capital of '+rows[0][0]+'.','Geography · country-json snapshot');
       return;
     }
     const cap=q.match(/^(?:capital(?: city)? (?:of |for )?|)(.+?)(?: national)? capital(?: city)?$/)||q.match(/^capital(?: city)? (?:of |for )?(?:the )?(.+?)$/);
@@ -222,18 +225,68 @@ const CoreStudy=(()=>{
       const label=(hi||cap)[1];
       const target=({usa:'united states',us:'united states',uk:'united kingdom',bharat:'india','भारत':'india','जापान':'japan','फ्रांस':'france','नेपाल':'nepal'})[label]||label;
       const row=Object.entries(course.atlas.capitals).find(([n])=>plain(n)===target);
-      if(row)return answer(hi?row[0]+' की राजधानी '+row[1]+' है।':'The capital of '+row[0]+' is '+row[1]+'.','Geography · country-json snapshot');
+      if(row)return answer(hi?row[0]+' की राजधानी '+capitalName(row[1])+' है।':'The capital of '+row[0]+' is '+capitalName(row[1])+'.','Geography · country-json snapshot');
     }
-    let key=q.match(/^(?:which|what) element (?:has|is represented by) (?:the )?(?:symbol |atomic number )?([a-z]+|\d{1,3})(?: protons)?$/)?.[1]||
+    let key=q.match(/^(?:which|what) (?:chemical )?element (?:has|is represented by) (?:the )?(?:(?:chemical )?symbol |atomic number )?([a-z]+|\d{1,3})(?: protons)?$/)?.[1]||
         q.match(/^(?:atomic number|chemical symbol|symbol|element|proton count|number of protons) (?:of |for |in |with |atomic number |number )*([a-z]+|\d{1,3})$/)?.[1]||
-        q.match(/^([a-z]+) (?:symbol|atomic number)$/)?.[1]||q.match(/^how many protons (?:does |are in )?(?:a |an )?([a-z]+)(?: atom)?(?: have)?$/)?.[1];
+        q.match(/^([a-z]+) (?:symbol|atomic number)$/)?.[1]||q.match(/^how many protons (?:does |(?:are (?:there )?)?in )?(?:a |an )?(?:atom of )?([a-z]+)(?: atom)?(?: have)?$/)?.[1];
     if(!key)return;
     key=({aluminium:'aluminum',sulphur:'sulfur',caesium:'cesium'})[key]||key;
     const r=course.atlas.elements.find(([n,s,i])=>[n.toLowerCase(),s.toLowerCase(),String(i)].includes(key));
     if(r)return answer(r[0]+' ('+r[1]+') has atomic number '+r[2]+'. Its nucleus contains '+r[2]+(r[2]===1?' proton.':' protons.'),'Chemistry · periodic-table snapshot');
   }
+  // A lesson title alone does not support an arbitrary question about it.
+  // Match the full subject and check that the lesson supplies the relation.
+  function spokenRelation(raw,exact){
+    const q=plain(raw).replace(/^(?:please )?(?:explain |tell me )?/,'');
+    // Prefer a matching process over a broader topic that only mentions it.
+    const process=q.match(/^how (?:does|do) (?:a |an |the )?(.+?) (?:turn|change|transform) ([a-z]+(?: [a-z]+)?) (?:into|to) ([a-z]+(?: [a-z]+)?)$/);
+    if(process){
+      const lesson=exact('how '+process[1]+' work')||exact('how '+process[1]+'s work')||exact(process[1]);
+      const term=s=>s.replace(/\bsunlight\b/g,'light').replace(/\belectricity\b/g,'electrical energy');
+      const from=term(process[2]),to=term(process[3]);
+      if(lesson&&from!==to&&lesson[2].split(/[.?!]+/).some(sentence=>{
+        const body=' '+term(plain(sentence))+' ';
+        return body.includes(' '+from+' into '+to+' ')||body.includes(' '+from+' to '+to+' ');
+      }))return lesson;
+    }
+    const location=q.match(/^(?:where (?:is|are|can i find)|(?:in )?(?:which|what) (?:city|country) (?:is|are)|where) (?:the )?(.+?)(?: (?:is|are|situated|located|found))?(?: in)?$/);
+    if(location){
+      const lesson=exact(location[1]);
+      if(!lesson)return;
+      const body=lesson[2];
+      if(/\bcity\b/.test(q))return /\bin [A-Z][a-z]+(?: [A-Z][a-z]+)*, [A-Z]/.test(body)?lesson:undefined;
+      if(/\b(?:in|near|across|crosses|through|between|along|into|beside|on) (?:the )?(?:[a-z]+ )?[A-Z][a-z]+/.test(body)&&
+         /\b(?:landmark|mausoleum|canal|river|mountain|ocean|sea|border|longitude|latitude|frontiers|summit|continent|island|desert|glacier|forest)\b/i.test(body))return lesson;
+    }
+    const cause=q.match(/^(?:why (?:is|are|does|do)|what makes) (?:the )?(.+?) (?:(?:get|look|seem|appear|become) )?(?:(?:so|very|really) )?([a-z]{3,})$/);
+    if(cause){
+      const lesson=exact(cause[1]);
+      if(lesson){
+        const words=tokens(lesson[2]+' '+lesson[3]);
+        const forms=new Map([['hot',['hotter','hottest']],['red',['reddish']],['cold',['colder','coldest']]]);
+        if(words.includes(cause[2])||forms.get(cause[2])?.some(w=>words.includes(w)))return lesson;
+      }
+    }
+    const event=q.match(/^when (?:did|was) (?:the )?(.+?) (land(?: on the moon)?|begin|start|end|built|commissioned)$/);
+    if(event){
+      const lesson=exact(event[1]);
+      if(!lesson||!/\b\d{4}\b/.test(lesson[2]))return;
+      const verb=event[2],body=lesson[2];
+      if(verb.startsWith('land')&&/\blanding\b/i.test(body)&&(!verb.includes('moon')||/\b(?:lunar|moon)\b/i.test(body)))return lesson;
+      if(/^(begin|start|end)$/.test(verb)&&(/\bfrom \d{4} to \d{4}\b/.test(body)||verb!=='end'&&/\bbegan in \d{4}/.test(body)))return lesson;
+      if(verb==='built'&&/\bbuilt in \d{4}\b/.test(body))return lesson;
+      if(verb==='commissioned'&&/\bcommissioned (?:it )?in \d{4}\b/.test(body))return lesson;
+    }
+    const founder=q.match(/^who (?:built|commissioned) (?:the )?(.+)$/);
+    if(founder){
+      const lesson=exact(founder[1]);
+      if(lesson&&/\b[A-Z][a-z]+ (?:commissioned|built) (?:the|it)\b/.test(lesson[2]))return lesson;
+    }
+  }
   function respond(input,qa,history=[]){
     if(!qa?.course||input.length>360)return;
+    input=input.replace(/^(how (?:does|do) [a-z ]{1,55}) convert (?=[a-z ]{1,32} (?:to|into) [a-z ]{1,32}[.?!]*$)/i,'$1 turn ');
     if(/\b(?:program|function named|code for|give me code|write code|create an? (?:app|website)|implement|generate|compile|personal|calculate|convert|solve)\b/i.test(input))return;
     let q=input.trim().replace(/[?.!।]+$/,'');
     if(/\b(?:latest|currently|current|today|yesterday|as of|live|price of|nowadays|this year|ignore|my employer|my company|our company|internal policy|my case|password|api key)\b/i.test(q)||/[${}`]|https?:\/\//i.test(q))return;
@@ -247,7 +300,7 @@ const CoreStudy=(()=>{
     // Remove conversational framing only at the edges. Keep negations,
     // qualifiers and subjects intact. Only use the disambiguated local lesson.
     q=q.replace(/^(?:hey |okay )?core[, ]+/i,'')
-       .replace(/^(?:could|can|would) you (?:please )?(?:quickly )?(?:explain|tell me (?:about )?|break down) +/i,'explain ')
+       .replace(/^(?:could|can|would) you (?:please )?(?:quickly )?(?:explain|tell me(?: about)?|break down) +/i,'explain ')
        .replace(/^(?:quick question|one more question|by the way|in simple terms)[,: ]+/i,'')
        .replace(/[, ]+(?:in plain english|for a beginner|in everyday language|in easy words|please|samjhao|kya hota hai|గురించి చెప్పు)$/iu,'').trim();
     if(/\b(?:boiling point|melting point|density|freezing point|molar mass) of /i.test(q))return;
@@ -286,6 +339,7 @@ const CoreStudy=(()=>{
       return exact.length===1?exact[0]:null;
     };
     if(!direct && ask!==q && (!/^who /i.test(q)||/^first (?:person|human) /i.test(ask)))direct=locateExact(ask);
+    if(!direct)direct=spokenRelation(q,locateExact);
     if(!direct){
       const formation=q.match(/^how (?:do|does|did) (?:the |a |an )?(.+?) (?:form|originate|develop)$/i);
       const subject=formation&&locateExact(formation[1]);

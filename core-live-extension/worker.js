@@ -89,7 +89,25 @@ async function pageOp(mode,arg){
    }
    return r.width>2&&r.height>2&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
  }
- const meta=e=>[label(e),e.innerText,e.name,e.id,e.title,e.autocomplete,e.placeholder,e.getAttribute('data-action'),e.getAttribute('href'),e.getAttribute('aria-expanded'),e.getAttribute('role')].join(' ');
+ const meta=e=>[label(e),e.innerText,e.name,e.id,e.title,e.autocomplete,e.placeholder,e.getAttribute('data-action'),e.getAttribute('href'),e.getAttribute('aria-expanded'),e.getAttribute('role'),e.getAttribute('aria-controls'),e.getAttribute('aria-selected')].join(' ');
+ // Accept custom section names only for a standard disclosure or a tab
+ // that identifies one local panel. A generic element with the same text
+ // is never enough. Re-evaluate these relationships just before clicking.
+ function section(e){
+   if(!e.innerText.trim()||e.hasAttribute('onclick')||e.hasAttribute('form')||
+      e.hasAttribute('aria-haspopup')||e.querySelector('a,button,input,select,textarea,[role=button]'))return false;
+   if(e.tagName==='SUMMARY')return e.parentElement?.tagName==='DETAILS'&&
+     e.parentElement.querySelector(':scope > summary')===e&&!e.hasAttribute('role');
+   if(!['BUTTON','SPAN','DIV','LI'].includes(e.tagName)||e.getAttribute('role')!=='tab'||
+      !e.closest('[role=tablist]')||e.getAttribute('aria-selected')!=='false')return false;
+   const id=e.getAttribute('aria-controls');
+   if(!id||/\s/.test(id)||document.querySelectorAll('#'+CSS.escape(id)).length!==1)return false;
+   const panel=document.getElementById(id);
+   return panel?.getAttribute('role')==='tabpanel'&&
+     !panel.closest('form,dialog,[role=dialog],[role=alertdialog]')&&
+     !panel.querySelector('form,input,textarea,select,[contenteditable=true]')&&
+     (!panel.hasAttribute('aria-labelledby')||!!e.id&&panel.getAttribute('aria-labelledby')===e.id);
+ }
  function permitted(e,direct=false){
    const l=label(e);
    if(!l||l.length>72||bad.test(meta(e))||e.form||e.isContentEditable||e.closest('form,dialog,[role=dialog],[role=alertdialog],[contenteditable=true]')||!visible(e))return '';
@@ -103,7 +121,11 @@ async function pageOp(mode,arg){
        /%|=|;/.test(url.pathname+url.hash)||bad.test(url.pathname+url.hash))return '';
      return 'click';
    }
-   if(direct&&(!navigation.test(l)||e.innerText.trim()&&norm(e.innerText).toLowerCase()!==l.toLowerCase()))return '';
+   if(direct&&e.innerText.trim()&&norm(e.innerText).toLowerCase()!==l.toLowerCase())return '';
+   if(direct&&!navigation.test(l)){
+     if(e.tagName==='BUTTON'&&e.type!=='button')return '';
+     return section(e)?'click':'';
+   }
    if((e.tagName==='BUTTON'&&(e.type==='button'||direct&&!e.hasAttribute('type')&&!e.hasAttribute('form'))||e.tagName==='SUMMARY'||e.getAttribute('role')==='tab')&&
      (navigation.test(l)||!direct&&/^(show|hide|expand|collapse|open|close|toggle|details|menu|next|previous|back|more|less|tab|view)\b/i.test(l)))return 'click';
    if(!direct&&(e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&e.type==='text'))&&!e.readOnly&&e.getAttribute('autocomplete')==='off'&&/^(notes?|draft|scratch|text|description)\b/i.test(l))return 'type';
