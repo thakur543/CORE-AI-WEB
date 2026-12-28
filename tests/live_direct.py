@@ -82,6 +82,8 @@ def exercise(browser,p,url):
         for words,fragment in [
             ('what time is it in Tokyo','Asia/Tokyo'),('and in Sydney','Australia/Sydney'),
             ('what is the capital of Canada','Ottawa'),('what about Portugal','Lisbon'),
+            ('why is Venus so hot','carbon dioxide'),('in which city is Charminar located','Hyderabad'),
+            ('when did Apollo 11 land on the moon','July 1969'),('what is the capital of Mongolia','Ulaanbaatar'),
             ('who founded Google','Sergey Brin'),('why is the sky blue','scatter'),
             ('what is 18 percent of 250','45'),('convert 3 miles to kilometres','4.828'),
             ('what is Python','programming language'),('what is HTML','structure'),
@@ -128,7 +130,7 @@ def exercise(browser,p,url):
         expect(el('liveAnswer')).to_contain_text('recover after a setback')
         page.evaluate("liveAutoLookup.checked=false")
         compact()
-        print('PASS 28 fresh spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
+        print('PASS spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
         if not mobile:
             say('click the Plugins button')
             expect(page.locator('[data-core-live-arrow]')).to_be_attached()

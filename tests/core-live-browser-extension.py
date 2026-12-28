@@ -135,11 +135,31 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
       document.body.append(a);
       const form=document.createElement('form');
       form.innerHTML='<button type="button" onclick="++window.hits">Menu</button>';document.body.append(form);
+      document.body.insertAdjacentHTML('beforeend',
+        '<details id="extra"><summary>Dimensions</summary>Wide</details>'+
+        '<div role="tablist"><button id="basketball" type="button" role="tab" aria-selected="false" aria-controls="rules">Game rules</button></div>'+
+        '<section id="rules" role="tabpanel" aria-labelledby="basketball" hidden>Team size</section>'+
+        '<button type="button" onclick="++window.hits">Unrelated</button>');
+      document.getElementById('basketball').addEventListener('click',e=>{
+        document.getElementById('rules').hidden=false;
+        e.currentTarget.setAttribute('aria-selected','true');
+      });
     }''')
     time.sleep(1)
     speak('click World geography')
     until("coreLiveActionMessage.textContent.includes('Clicked')")
     expect(fixture.locator('#result')).to_have_text('Section selected')
+    time.sleep(1)
+    speak('Click Dimensions')
+    expect(fixture.locator('#extra')).to_have_attribute('open','')
+    time.sleep(1)
+    speak('Click Game rules tab')
+    expect(fixture.locator('#rules')).to_be_visible()
+    time.sleep(1)
+    speak('Click Unrelated')
+    until("coreLiveActionMessage.textContent.includes('single visible')")
+    assert fixture.evaluate('hits===1')
+    print('PASS exact named disclosure and linked tab, unknown button refused',flush=True)
     time.sleep(1)
     speak('click Menu')
     until("coreLiveActionMessage.textContent.includes('single visible')")

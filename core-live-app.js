@@ -518,7 +518,9 @@
     }
     if(/^(?:stop sharing|end screen|stop watching)$/.test(word)){endScreen();nextQuestion();return;}
     if(!guide.inspect(command)&&/^(?:open|launch|start|click|type|control|run|close)\b/i.test(command)){
-      showNotice('I can’t start that app from this page. Say Open plus a public website address.');
+      showNotice(/^(open|launch|start)\b/i.test(command)
+        ?'I couldn’t open that here. For a public website address, try “Open example.com”.'
+        :'I can’t do that here. Try “Click Details” on a selected Chrome tab.');
       nextQuestion();return;
     }
     void respondTo(command,true,correcting);
