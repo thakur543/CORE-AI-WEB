@@ -39,9 +39,10 @@ def confirm(yes=True):
     d.child_window(title="Yes" if yes else "No",control_type="Button").invoke()
 def task(text,result,review=False,yes=True):
     mod.spin(root,lambda:voice.final is not None and not app.busy)
+    turn=voice.final
     voice.emit(text)
     if review:confirm(yes)
-    mod.spin(root,lambda:result in app.summary.get() and not app.busy,timeout=40)
+    mod.spin(root,lambda:voice.final is not turn and result in app.summary.get() and not app.busy,timeout=40)
 try:
     root.update();app.start_button.invoke()
     task("Open https://example.com/","Opened example.com",True)

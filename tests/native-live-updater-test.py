@@ -82,3 +82,11 @@ for name in sorted(release):
             if (ROOT/rel).is_file():
                 assert rel in release,(name,rel)
 print("PASS approved release includes the dedicated browser and all local Python imports")
+
+# Verify the stable payload actually contains the single-bar controller and
+# the scoped click handler tested by the Windows UI job.
+overlay=(ROOT/"tools/core_live_overlay.py").read_text(encoding="utf-8")
+browser=(ROOT/"tools/native_live_browser.py").read_text(encoding="utf-8")
+assert "self.mini_shell" not in overlay and 'root.attributes("-topmost",True)' in overlay
+assert "self.auto_click=False" in browser and "coreArrow" in browser
+print("PASS single topmost bar and scoped pointer in the stable payload")

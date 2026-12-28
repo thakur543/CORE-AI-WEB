@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CORE Live Browser Control (preview)",
-  "version": "0.1.0",
-  "description": "Explicitly selected browser tabs, local voice and reviewed page actions.",
+  "version": "0.2.0",
+  "description": "Voice navigation on a tab you select, with a visible pointer and reviewed text entry.",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
@@ -17,7 +17,7 @@
     "default_path": "panel.html"
   },
   "action": {
-    "default_title": "Arm selected tab and open CORE Live"
+    "default_title": "Allow navigation clicks on this tab for 5 minutes or stop current access"
   },
   "commands": {
     "_execute_action": {
@@ -28,5 +28,17 @@
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://thakur543.github.io/CORE-AI-WEB/*"
+      ],
+      "js": [
+        "live.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_idle"
+    }
+  ]
 }

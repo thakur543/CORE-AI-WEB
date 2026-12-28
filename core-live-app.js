@@ -31,6 +31,7 @@
     else if(!usageTick)usageTick=setInterval(showUsage,1000);
   }
   function disarm(){
+    cancelClick();
     clearTimeout(talkTimer);clearTimeout(talkLimit);talkUntil=0;handsFree=false;
     interim.hidden=true;interim.textContent='';
   }
@@ -427,6 +428,46 @@
   }
   task.addEventListener('input',()=>{disarm();stopVoice();clearReply();showNotice();updateTaskActions();});
   navigateButton.addEventListener('click',()=>openDestination(destination(task.value)));
+  let pendingClick=null;
+  function cancelClick(){
+    if(!pendingClick)return;
+    clearTimeout(pendingClick.timer);pendingClick=null;
+    window.postMessage({kind:'core-live-cancel'},location.origin);
+  }
+  function clickByVoice(label){
+    const blocked=guide.rules();
+    if(blocked.review||blocked.unknown.length||blocked.blocked.size){
+      showNotice('Your Live rules require manual website clicks.');nextQuestion();return;
+    }
+    if(!view.floating()||!document.hidden||dialog.dataset.pageControl!=='armed'){
+      showNotice(mobileExperience()?'Use “Open Projects” inside CORE. Other apps stay under your control.':
+        !view.floating()?'Tap Float across apps and keep the bar open.':
+        !dialog.dataset.pageControl?'For other tabs, enable CORE Live Browser Control in Chrome.':
+        'On the website, press Alt+Shift+L or select CORE Live Browser Control, then repeat your command.');
+      nextQuestion();return;
+    }
+    const id=crypto.randomUUID();
+    cancelClick();
+    pendingClick={id,timer:setTimeout(()=>{
+      if(pendingClick?.id!==id)return;
+      cancelClick();showNotice('No click confirmation. Check the page before trying again.');nextQuestion();
+    },4500)};
+    showNotice('Pointing to “'+label+'”…');
+    window.postMessage({kind:'core-live-click',label,id},location.origin);
+  }
+  window.addEventListener('message',e=>{
+    if(!pendingClick||e.origin!==location.origin||e.source!==window||e.data?.kind!=='core-live-click-result'||pendingClick.id!==e.data.id)return;
+    clearTimeout(pendingClick.timer);pendingClick=null;
+    if(!view.visible())return;
+    const messages=new Map([
+      ['changed','Clicked. The page changed.'],['clicked','Clicked. I couldn’t verify a visible change.'],
+      ['missing','I need a single visible navigation control with that exact label.'],
+      ['busy','One click at a time.'],['unsafe','This action needs your review on the website.']
+    ]);
+    showNotice(messages.get(e.data.code)||'Interrupted. Check the selected page before trying again.');
+    nextQuestion();
+  });
+
   function finishUtterance(transcript,token){
     if(token!==voiceGeneration||!view.visible())return;
     partial('');
@@ -443,6 +484,15 @@
       guide.pause();disarm();sessionState();
       showNotice(active?'Paused. Completed steps are saved.':'Microphone paused.',{review:active&&details.hidden,action:'Resume'});
       return;
+    }
+    const press=phrase.replace(/[.!?।]+$/u,'').match(/^(?:click|tap|press)\s+(?:on\s+)?(?:the\s+)?(.{1,72}?)(?:\s+(?:button|link|tab))?$/i);
+    if(press&&!correcting&&(!guide.active()||dialog.dataset.planning==='done')){
+      guide.resetPlan();
+      const label=press[1].trim().normalize('NFKC');
+      if(!document.hidden&&label&&guide.inspect('Open '+label)&&/^(?:projects|core code|plugins|settings|memory|recent chats|assistant|agents)$/i.test(label)){
+        void respondTo('Click '+label,true);return;
+      }
+      clearReply();clickByVoice(label);return;
     }
     const command=spokenCommand(phrase.replace(/^(?:wait|instead|actually|correction)[, ]+/i,'').slice(0,800));
     if(correcting&&guide.active()){
@@ -664,7 +714,7 @@
     if(listenPlans.checked&&dialog.dataset.planning==='running'&&!monitoring&&!listening)void startVoice(true);
   });
   function toggleLive(){
-    if(handsFree||talkUntil||listening||checkingVoice){
+    if(handsFree||talkUntil||listening||checkingVoice||pendingClick){
       disarm();talk.checked=false;stopVoice();stopSpeaking();showNotice('Microphone muted.');return;
     }
     if(offlineSetup||!view.visible())return;
@@ -688,6 +738,7 @@
     if(dialog.open&&e.target.closest?.('[data-voice]'))closeSession(false);
   },true);
   function micButton(){
+    if(pendingClick){disarm();showNotice("Interrupted. Check the page.");return;}
     if(listening||checkingVoice){if(monitoring)guide.pause();disarm();stopVoice();showNotice('Microphone paused.');return;}
     if(working)clearReply();
     window.CoreLiveInk.close();guide.pause();disarm();void startVoice();

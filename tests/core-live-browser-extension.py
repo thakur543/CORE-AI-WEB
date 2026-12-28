@@ -15,7 +15,8 @@ url=f"http://127.0.0.1:{server.server_port}/"
 path=ROOT/'core-live-extension'
 manifest=json.loads((path/'manifest.json').read_text())
 assert set(manifest['permissions'])=={'activeTab','scripting','sidePanel'}
-assert not manifest.get('host_permissions') and not manifest.get('content_scripts') and manifest['incognito']=='not_allowed'
+assert not manifest.get('host_permissions') and manifest['incognito']=='not_allowed'
+assert manifest['content_scripts']==[{'matches':['https://thakur543.github.io/CORE-AI-WEB/*'],'js':['live.js'],'all_frames':False,'run_at':'document_idle'}]
 with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     ctx=p.chromium.launch_persistent_context(d,headless=False,channel='chromium',args=[f'--disable-extensions-except={path}',f'--load-extension={path}','--no-sandbox'])
     worker=ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
@@ -68,5 +69,77 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     panel.locator('#stop').evaluate('(e)=>e.click()');status('Stopped')
     command('open new tab');status('Click CORE Live toolbar icon')
     print('PASS actual extension permission, selected-tab capture handled, visible controls, reviewed click and type, stale target, speech replay dedup, tabs and stop')
+    # Serve the actual workspace under its only permitted origin. Every asset
+    # is intercepted locally. Only recognition events and speech output are fake.
+    from live_direct import SPEECH
+    from urllib.parse import urlparse
+    import mimetypes
+    def serve(route):
+        name=urlparse(route.request.url).path.removeprefix('/CORE-AI-WEB/') or 'index.html'
+        file=(ROOT/name).resolve()
+        if ROOT in file.parents and file.is_file():
+            route.fulfill(path=file,content_type=mimetypes.guess_type(file)[0] or 'application/octet-stream')
+        else:route.abort()
+    ctx.route('https://thakur543.github.io/CORE-AI-WEB/**',serve)
+    site=ctx.new_page()
+    site.goto('https://thakur543.github.io/CORE-AI-WEB/')
+    site.get_by_role('button',name='Use as guest',exact=True).click()
+    site.evaluate(SPEECH)
+    site.locator('#startLiveNow').click()
+    site.wait_for_function("CoreLiveSession.floating() && coreLiveDialog.dataset.pageControl==='ready'",timeout=14000)
+    fixture.bring_to_front()
+    fixture.evaluate("""()=>{
+      result.textContent='Waiting';
+      window.hits=0;window.arrows=0;
+      const b=document.querySelector('button');
+      b.addEventListener('click',()=>++window.hits);
+      new MutationObserver(()=>{
+        const arrow=document.querySelector('[data-core-live-arrow]');
+        if(arrow&&arrow.getAnimations().length)++window.arrows
+      }).observe(document.documentElement,{childList:true})
+    }""")
+    def speak(label):
+        site.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'&&!mic.stopped",timeout=9000)
+        site.evaluate('x=>say(x)',label)
+    def arm():
+        fixture.bring_to_front()
+        time.sleep(.5)
+        subprocess.run(['xdotool','key','alt+shift+l'],check=True)
+        site.wait_for_function("coreLiveDialog.dataset.pageControl==='armed'",timeout=8500)
+    site.wait_for_function("document.hidden && CoreLiveSession.visible()")
+    speak('click Details')
+    site.wait_for_function("coreLiveActionMessage.innerText.includes('Alt+Shift')")
+    assert fixture.evaluate('hits')==0
+    arm()
+    speak('Please click on the Details button.')
+    expect(fixture.locator('#result')).to_have_text('Details opened')
+    site.wait_for_function("coreLiveActionMessage.innerText.includes('Clicked')")
+    assert fixture.evaluate('hits===1 && arrows>0 && !document.querySelector("[data-core-live-arrow]")')
+    speak('click Delete account')
+    site.wait_for_function("coreLiveActionMessage.innerText.includes('review')")
+    fixture.evaluate("document.body.append(document.querySelector('button').cloneNode(true))")
+    speak('click details')
+    site.wait_for_function("coreLiveActionMessage.innerText.includes('single visible')")
+    fixture.evaluate('document.body.lastElementChild.remove()')
+    time.sleep(.5)
+    speak('tap details')
+    fixture.wait_for_selector('[data-core-live-arrow]',state='attached')
+    fixture.locator('button').first.evaluate("e=>e.style.marginLeft='40px'")
+    site.wait_for_function("coreLiveActionMessage.innerText.includes('Interrupted')")
+    assert fixture.evaluate('hits===1')
+    time.sleep(.6)
+    speak('click Details')
+    fixture.wait_for_selector('[data-core-live-arrow]',state='attached')
+    fixture.keyboard.press('Escape')
+    site.wait_for_function("coreLiveActionMessage.innerText.includes('Interrupted')")
+    assert fixture.evaluate('hits===1')
+    time.sleep(.6)
+    speak('click Details')
+    fixture.wait_for_selector('[data-core-live-arrow]',state='attached')
+    site.evaluate("documentPictureInPicture.window.document.getElementById('coreLiveClose').click()")
+    fixture.wait_for_timeout(800)
+    assert fixture.evaluate('hits===1 && !document.querySelector("[data-core-live-arrow]")')
+    assert site.evaluate("!coreLiveDialog.open && !CoreLiveSession.floating()")
+    print("PASS real selected tab, floating microphone, animated direct click, duplicate speech, ambiguous/sensitive, move, Escape and Stop")
     ctx.close()
 server.shutdown()
