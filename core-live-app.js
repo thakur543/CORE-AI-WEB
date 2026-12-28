@@ -452,7 +452,7 @@
       if(pendingClick?.id!==id)return;
       cancelClick();showNotice('No click confirmation. Check the page before trying again.');nextQuestion();
     },4500)};
-    showNotice('Pointing to “'+label+'”…');
+    showNotice('Checking “'+label+'”…');
     window.postMessage({kind:'core-live-click',label,id},location.origin);
   }
   window.addEventListener('message',e=>{

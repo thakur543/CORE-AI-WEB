@@ -129,6 +129,21 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     until("coreLiveActionMessage.textContent.includes('Clicked')")
     expect(fixture.locator('#result')).to_have_text('Details opened')
     assert fixture.evaluate('hits===1 && arrows>0 && !document.querySelector("[data-core-live-arrow]")')
+    fixture.evaluate('''()=>{
+      const a=document.createElement('a');a.textContent='World geography';a.href='#result';
+      a.addEventListener('click',e=>{e.preventDefault();result.textContent='Section selected'});
+      document.body.append(a);
+      const form=document.createElement('form');
+      form.innerHTML='<button type="button" onclick="++window.hits">Menu</button>';document.body.append(form);
+    }''')
+    time.sleep(1)
+    speak('click World geography')
+    until("coreLiveActionMessage.textContent.includes('Clicked')")
+    expect(fixture.locator('#result')).to_have_text('Section selected')
+    time.sleep(1)
+    speak('click Menu')
+    until("coreLiveActionMessage.textContent.includes('single visible')")
+    assert fixture.evaluate('hits===1')
     speak('click Delete account')
     until("coreLiveActionMessage.textContent.includes('review')")
     fixture.evaluate("document.body.append(document.querySelector('button').cloneNode(true))")
@@ -152,6 +167,7 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     fixture.wait_for_selector('[data-core-live-arrow]',state='attached')
     site.evaluate("documentPictureInPicture.window.document.getElementById('coreLiveClose').click()")
     fixture.wait_for_timeout(800)
+    print('after stop',fixture.evaluate('''()=>[hits,!!document.querySelector('[data-core-live-arrow]')]'''),flush=True)
     assert fixture.evaluate('hits===1 && !document.querySelector("[data-core-live-arrow]")')
     assert site.evaluate("!coreLiveDialog.open && !CoreLiveSession.floating()")
     print("PASS real selected tab, floating microphone, animated direct click, duplicate speech, ambiguous/sensitive, move, Escape and Stop")

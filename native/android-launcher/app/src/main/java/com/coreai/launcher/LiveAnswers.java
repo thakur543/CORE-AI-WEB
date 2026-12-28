@@ -110,6 +110,14 @@ final class LiveAnswers {
             byte[] b=new byte[8192];for(int n;(n=input.read(b))!=-1;)buffer.write(b,0,n);
             bank=new JSONObject(buffer.toString(StandardCharsets.UTF_8.name()));
         }catch(Exception e){return null;}
+        String name=q.toLowerCase(Locale.ROOT).trim().replaceFirst("[?.!]+$","").replaceAll("\\s+"," ");
+        String subject=name.replaceFirst("^(?:what (?:is|are)|who (?:is|was)|tell me about|explain|describe|define|which is) (?:the |an? )?","");
+        if(subject.startsWith("capital of ")){
+            String city=bank.optString("capital:"+subject.substring(11),null);
+            if(city!=null)return city+".";
+        }
+        String entry=bank.optString("subject:"+name,bank.optString("subject:"+subject,null));
+        if(entry!=null&&entry.startsWith("topic"))return bank.optString(entry,null);
         Set<String> words=new TreeSet<>(Arrays.asList(q.replaceAll("[^a-z0-9'+# ]"," ").trim().split("\\s+")));
         return bank.optString(String.join(" ",words),null);
     }

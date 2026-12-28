@@ -6,10 +6,14 @@ const sensitive=/password|passcode|secret|credential|token|login|sign[ -]?in|sig
 // A toolbar action in the same browser window grants this one tab for five
 // minutes at most. Selecting a different tab or document cancels the grant.
 const bars=new Map();
+function cancelPoint(s){
+ const p=s.pending;s.pending=null;
+ if(p?.point)void onPage({id:s.tabId},'cancel',{id:p.point.id},p.point.documentId).catch(()=>{});
+}
 function revoke(w){
  const s=sessions.get(w);
  if(s?.bar){
-   sessions.delete(w);s.pending=null;
+   sessions.delete(w);cancelPoint(s);
    chrome.action.setBadgeText({tabId:s.tabId,text:''}).catch(()=>{});
    try{s.bar.postMessage({state:'ready'})}catch{}
  }
@@ -40,7 +44,7 @@ chrome.runtime.onConnect.addListener(bar=>{
  bar.onMessage.addListener(async msg=>{
    const s=sessions.get(w);
    if(msg?.kind==='ping'){if(s?.bar===bar&&Date.now()>=s.expires)revoke(w);return}
-   if(msg?.kind==='cancel'){if(s?.bar===bar)s.pending=null;return}
+   if(msg?.kind==='cancel'){if(s?.bar===bar)cancelPoint(s);return}
    if(msg?.kind!=='click'||!s||s.bar!==bar||bars.get(w)!==bar||s.pending||Date.now()>=s.expires)return;
    const {id,label}=msg;
    const send=code=>{try{bar.postMessage({id,code})}catch{}};
@@ -56,16 +60,18 @@ chrome.runtime.onConnect.addListener(bar=>{
    try{
      const tab=await current();
      const point=await onPage(tab,'prepare',{label,kind:'click',direct:true});
+     if(s.pending?.id!==id)throw Error('Cancelled');
+     s.pending.point=point;
      await onPage(await current(),'point',{id:point.id},point.documentId);
      const res=await onPage(await current(),'execute',{id:point.id,direct:true},point.documentId);
      send(res.changed?'changed':'clicked');
    }catch(err){
      send(/unique|supported/.test(err.message)?'missing':'cancelled');
-   }finally{if(s.pending?.id===id)s.pending=null;}
+   }finally{if(s.pending?.id===id)cancelPoint(s);}
  });
 });
 for(const ev of [chrome.tabs.onActivated,chrome.tabs.onUpdated,chrome.tabs.onRemoved]){
- ev.addListener((a,b,c)=>{for(const s of sessions.values()){if(ev===chrome.tabs.onActivated&&a.tabId!==s.tabId)s.pending=null;
+ ev.addListener((a,b,c)=>{for(const s of sessions.values()){if(s.bar)continue;if(ev===chrome.tabs.onActivated&&a.tabId!==s.tabId)s.pending=null;
  if(ev===chrome.tabs.onUpdated&&(b.status==='loading'||b.url)){if(a===s.pending?.tabId)s.pending=null;if(a===s.tabId)s.url='';}
  if(ev===chrome.tabs.onRemoved){s.created.delete(a);if(a===s.pending?.tabId)s.pending=null;if(a===s.tabId)s.url='';}}});
 }
@@ -88,14 +94,17 @@ async function pageOp(mode,arg){
    const l=label(e);
    if(!l||l.length>72||bad.test(meta(e))||e.form||e.isContentEditable||e.closest('form,dialog,[role=dialog],[role=alertdialog],[contenteditable=true]')||!visible(e))return '';
    if(e.tagName==='A'){
-     const url=new URL(e.href,location.href);
-     if(!navigation.test(l)||!e.getAttribute('href')||url.origin!==location.origin||url.username||url.password||url.search||
+     let url;try{url=new URL(e.href,location.href)}catch{return ''}
+     if(document.querySelector('base[target]')||e.innerText.trim()&&norm(e.innerText).toLowerCase()!==l.toLowerCase())return '';
+     const article=/^\/(?:wiki|docs|guide|articles|help|learn|reference|topics|blog|tutorials)\/[A-Za-z0-9_./-]+$/i.test(url.pathname);
+     const fragment=url.pathname===location.pathname&&url.hash.length>1&&!!document.getElementById(url.hash.slice(1));
+     if(!(navigation.test(l)||article||fragment)||!e.getAttribute('href')||url.origin!==location.origin||url.username||url.password||url.search||
        e.target&&!/^_self$/i.test(e.target)||e.hasAttribute('download')||e.hasAttribute('ping')||e.hasAttribute('onclick')||
        /%|=|;/.test(url.pathname+url.hash)||bad.test(url.pathname+url.hash))return '';
      return 'click';
    }
    if(direct&&(!navigation.test(l)||e.innerText.trim()&&norm(e.innerText).toLowerCase()!==l.toLowerCase()))return '';
-   if((e.tagName==='BUTTON'&&e.type==='button'||e.tagName==='SUMMARY'||e.getAttribute('role')==='tab')&&
+   if((e.tagName==='BUTTON'&&(e.type==='button'||direct&&!e.hasAttribute('type')&&!e.hasAttribute('form'))||e.tagName==='SUMMARY'||e.getAttribute('role')==='tab')&&
      (navigation.test(l)||!direct&&/^(show|hide|expand|collapse|open|close|toggle|details|menu|next|previous|back|more|less|tab|view)\b/i.test(l)))return 'click';
    if(!direct&&(e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&e.type==='text'))&&!e.readOnly&&e.getAttribute('autocomplete')==='off'&&/^(notes?|draft|scratch|text|description)\b/i.test(l))return 'type';
    return '';
@@ -118,6 +127,10 @@ async function pageOp(mode,arg){
  }
  const p=globalThis.__coreLivePending;
  if(!p||p.id!==arg.id)return {error:'Control changed; prepare again.'};
+ if(mode==='cancel'){
+   p.interrupted=true;p.cleanup?.();globalThis.__coreLivePending=null;
+   return {cancelled:true};
+ }
  const stable=()=>{
    if(globalThis.__coreLivePending!==p||p.interrupted||performance.now()>p.expires||location.href!==p.href||
       (p.direct&&!document.hasFocus())||matches(p.label,p)!==p.e||meta(p.e)!==p.signature)return 'Control changed; prepare again.';
@@ -144,7 +157,7 @@ async function pageOp(mode,arg){
    const limit=setTimeout(interrupt,2000);abort.signal.addEventListener('abort',()=>clearTimeout(limit),{once:true});
    await Promise.race([move.finished.catch(()=>{}),new Promise(done=>abort.signal.addEventListener('abort',done,{once:true}))]);
    if(move.playState!=='finished'||stable()){interrupt();return {error:'Control changed before click.'}}
-   p.pointed=true;return {ready:true};
+   mark.remove();p.pointed=true;return {ready:true};
  }
  if(mode!=='execute'||p.direct!==!!arg.direct||p.direct&&!p.pointed)return {error:'Control changed; prepare again.'};
  p.cleanup?.();error=stable();globalThis.__coreLivePending=null;

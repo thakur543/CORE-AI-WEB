@@ -66,6 +66,21 @@ tasks.register("prepareLiveAssets") {
                 }
             }
         }
+        // Index exact spoken lesson names from the same verified checkpoint.
+        // Preserve word order and label ambiguity, with no model download.
+        def lessons=[:]
+        model.course.topics.eachWithIndex { row, index ->
+            answers["topic"+index+":"]=row[2]
+            row[1].each { name ->
+                def key="subject:"+name.toLowerCase(Locale.ROOT).trim()
+                def ref="topic"+index+":"
+                lessons[key]=lessons.containsKey(key)&&lessons[key]!=ref?"":ref
+            }
+        }
+        answers.putAll(lessons)
+        model.course.atlas.capitals.each { country,city ->
+            answers["capital:"+country.toLowerCase(Locale.ROOT)]=city
+        }
         new File(dir,"answers.json").setText(groovy.json.JsonOutput.toJson(answers.findAll{k,v->v}),"UTF-8")
     }
 }
