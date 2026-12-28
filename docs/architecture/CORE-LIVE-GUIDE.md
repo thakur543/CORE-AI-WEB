@@ -16,7 +16,7 @@ The microphone icon handles one turn or pauses listening. Tap **CORE Live** in t
 
 ## Asking for an answer
 
-Try “What time is it in Tokyo?” followed by “And in Sydney?”, “What is the capital of Canada?” followed by “What about Portugal?”, or “What is 18 percent of 250?”. Local answers appear as text under the microphone bar. Say “Repeat that” for the same answer.
+Try “What time is it in Tokyo?” followed by “And in Sydney?”, “What is the capital of Canada?” followed by “What about Portugal?”, or “What is 18 percent of 250?”. Answers appear as plain text below the microphone bar. Tap or say “Show more” for longer replies, including source links. Say “Repeat that” for the same answer.
 
 When web sources are enabled in Settings, say “Look up define resilient” to send a public topic. Under **More settings → Public reference**, you can allow eligible questions to be checked online when needed for the current session. This is off by default. Keep private details out of public requests. Live keeps screen text and audio local and suspends voice lookups during screen sharing or while a screenshot is attached.
 

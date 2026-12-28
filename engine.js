@@ -205,7 +205,39 @@ const CoreEngine=(()=>{
       }catch{}
       return {...proposed,text:'The local calculator could not validate that expression. Try a complete arithmetic expression. Nothing was executed.',plan:{...proposed.plan,status:'clarify',executed:false}};
     }
-    function reply({question,history=[],context='',mode='general'}){
+    // Prefer the exact subject of a direct Live definition over a specialist
+    // course that shares only part of the name (Python vs list comprehension).
+    // Use the checked question patterns, never a fuzzy substring match.
+    function definitionKey(words){
+      return words.filter(w=>!['a','an','the'].includes(w)).sort().join(' ');
+    }
+    const liveDefinitions=new Map();
+    for(const item of [...qa.topics,...qa.technical]){
+      if(['help','identity','model','version','offline','memory','hello'].includes(item.tag))continue;
+      for(const pattern of item.inputs){
+        if(!pattern.has('what')||!pattern.has('is')||pattern.size>6)continue;
+        const key=definitionKey([...pattern].filter(w=>w!=='what'&&w!=='is'));
+        if(!key||/\b(?:your|my|our|i|it|best|today|you|this|that|current)\b/.test(key))continue;
+        if(!liveDefinitions.has(key))liveDefinitions.set(key,item);
+        else if(liveDefinitions.get(key)!==item)liveDefinitions.set(key,null);
+      }
+    }
+    function liveDefinition(q,education){
+      const direct=q.match(/^(?:what(?: is|'s)|define|explain|tell me about) (?:an? |the )?([\p{L}+#]+(?: [\p{L}+#]+){0,3})[?.!]*$/iu);
+      if(!direct)return;
+      const key=definitionKey(CoreDecoder.words(direct[1]));
+      const entry=liveDefinitions.get(key);
+      if(!entry)return;
+      if(education&&!education.mode?.startsWith('Related explanation')){
+        const labels=studyTitles(q);
+        if(labels.some(name=>definitionKey(CoreDecoder.words(name))===key))return;
+      }
+      return {topic:entry.tag,mode:'CORE-LM · local definition',text:qa.text(entry.target)};
+    }
+    function studyTitles(q){
+      return typeof CoreStudy==='undefined'?[]:CoreStudy.resolve(q,qa)?.[1]||[];
+    }
+    function reply({question,history=[],context='',mode='general',live=false}){
       if(mode==='action')return actionPlan(question,context);
       if(mode==='action_execute')return executeLocalAction(question,context);
       let q=String(question||'').trim().slice(0,4000);
@@ -248,6 +280,10 @@ const CoreEngine=(()=>{
       let task=CoreReason.pattern(q,turns)||CoreReason.calc(q,turns)||CoreReason.logic(q);
       if(task)return task;
       const education=study?.respond(q,qa,turns);
+      if(live&&!context){
+        const answer=liveDefinition(q,education);
+        if(answer)return answer;
+      }
       if(education){
         if(education.mode?.startsWith('Related explanation')){
           // A validated decoder answer with an explicit subject is stronger

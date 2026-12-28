@@ -6,7 +6,14 @@
   const desk=window.CoreLiveDesk,guide=window.CoreLiveGuide,sight=window.CoreLiveSight;
   const view=window.CoreLiveSession,liveStart=by('liveStart'),follow=by('liveFollow'),float=by('liveFloat');
   const readerButton=by('liveEnableReader'),confirmStep=by('liveConfirm'),rejectStep=by('liveReject');
-  const answerCard=by('liveAnswer');
+  const answerCard=by('liveAnswer'),more=by('liveMore');
+  function expandAnswer(expanded){
+    more.setAttribute('aria-expanded',String(expanded));
+    more.textContent=expanded?'Show less':'Show more';
+    answerCard.classList.toggle('expanded',expanded);
+    answerCard.scrollTop=0;
+  }
+  more.onclick=()=>expandAnswer(!answerCard.classList.contains('expanded'));
   let handsFree=false,playbackLimit=0,screenPick=false;
   const talk=by('liveTalk'),interim=by('liveInterim');
   const listenPlans=by('liveListenPlan'),usage=by('liveUsage');
@@ -117,7 +124,7 @@
   const ask = by('coreLiveAsk'), reply = by('coreLiveReply'), speak = by('coreLiveSpeak'), autoSpeak = by('coreLiveAutoSpeak'), voiceStatus = by('coreLiveVoiceStatus'), pack = by('coreLiveVoicePack');
   const voiceNotice = text => { voiceStatus.textContent = text; };
   const stopSpeaking = () => { clearTimeout(playbackLimit);if(speaking){ speaking=null; window.speechSynthesis?.cancel(); } };
-  const clearReply = () => { desk.interrupt();taskGeneration++;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
+  const clearReply = () => { desk.interrupt();taskGeneration++;more.hidden=true;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
   const announce = text => { status.textContent = text; };
   // Smartphone/PWA capture cannot operate other apps; avoid a nonfunctional screen permission prompt.
   const supported = () => !mobileExperience()&&typeof navigator.mediaDevices?.getDisplayMedia === 'function';
@@ -421,6 +428,9 @@
     partial('');
     const phrase=transcript.trim().replace(/^(?:hey )?core(?: ai)?[, ]+(?!code\b)/i,'').replace(/^(?:please|(?:can|could|would) you(?: please)?)\s+/i,'');
     const word=normalizeUtterance(phrase).replace(/[।]+$/,'');
+    if(!more.hidden&&/^(?:show more|expand answer|show less|collapse answer)$/.test(word)){
+      expandAnswer(/^(show more|expand answer)$/.test(word));showNotice();nextQuestion();return;
+    }
     const correcting=monitoring||dialog.dataset.planning==='paused';
     monitoring=false;micUntil=0;showUsage();
     if(stopWords.test(word)){stop();showNotice('Stopped. Screen and microphone off.');return;}
@@ -711,7 +721,11 @@
     replyText=text;reply.hidden=false;reply.textContent=text;speak.disabled=false;
     if(spoken&&details.hidden){answerCard.textContent=text;answerCard.hidden=false;answerCard.scrollTop=0;}
     addReferences(reply,sources);
-    if(spoken&&details.hidden)addReferences(answerCard,sources);
+    if(spoken&&details.hidden){
+      addReferences(answerCard,sources);
+      expandAnswer(false);
+      more.hidden=answerCard.scrollHeight<=answerCard.clientHeight+2;
+    }
     if(autoSpeak.checked)speakReply();
   }
   async function respondTo(question,spoken=false,correct=false){

@@ -446,9 +446,12 @@
 #coreLiveDialog #liveAnswer,#coreLiveDialog #coreLiveActionNotice{
  display:block;width:100%;margin:0;padding:1px 0;border:0;border-radius:0;background:none;box-shadow:none;
  backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff;text-align:center;overflow:auto;
- max-height:min(23dvh,152px);font:550 14px/1.4 system-ui;white-space:pre-line;overflow-wrap:anywhere;
+ max-height:min(35dvh,250px);font:500 13px/1.4 system-ui;white-space:pre-line;overflow-wrap:anywhere;
  text-shadow:0 0 2px #000,0 1px 3px #000,0 0 7px #000,0 1px 12px #000;scrollbar-width:thin
 }
+#coreLiveDialog #liveAnswer:not(.expanded){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#coreLiveDialog #liveMore{border:0;background:none;box-shadow:none;color:#baffea;font:600 12px/1.2 system-ui;min-height:27px;margin:-4px 0 0;padding:3px 14px;cursor:pointer;text-shadow:0 1px 2px #000,0 0 5px #000}
+#coreLiveDialog #liveMore[hidden],#coreLiveDialog[data-expanded=true] #liveMore{display:none}
 #coreLiveDialog #coreLiveActionNotice{max-height:min(20dvh,138px);font-size:12px}
 #coreLiveDialog #coreLiveActionNotice[hidden],#coreLiveDialog .core-live-action-buttons:not(:has(>:not([hidden]))){display:none}
 #coreLiveDialog .core-live-action-buttons :is(button,a){background:#111d33f5}

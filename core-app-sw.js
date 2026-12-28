@@ -21,7 +21,7 @@ const SHELL = [
   "./assets/app-icon.svg",
   "./app-install.js?v=1",
   "./app-install.css?v=1",
-  "./lm-worker.js?v=0.17.0-2",
+  "./lm-worker.js?v=0.17.0-3",
   "./core-lm.json?v=2751db1ee3a0",
   "./styles.css?v=0.17.0",
   "./workspace-modules.css?v=0.17.0",
@@ -40,7 +40,7 @@ const SHELL = [
   "./study.js?v=0.17.0-2",
   "./workbench.js?v=0.17.0",
   "./context.js?v=0.17.0",
-  "./browser-runtime.js?v=0.17.0-2",
+  "./browser-runtime.js?v=0.17.0-3",
   "./site-plan.js?v=0.17.0-live1",
   "./site-art.js?v=0.17.0",
   "./site-styles.js?v=0.17.0",
@@ -69,7 +69,7 @@ const SHELL = [
   "./account-ui.js?v=0.17.0-device-session1",
   "./decoder.js?v=0.17.0",
   "./programs.js?v=0.17.0",
-  "./engine.js?v=0.17.0-2"
+  "./engine.js?v=0.17.0-3"
 ];
 const assets = new Set(SHELL.map(path => new URL(path, SCOPE).href));
 const index = new URL('./index.html', SCOPE).href;

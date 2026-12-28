@@ -1,6 +1,7 @@
 """Inject speech events only. Use the real DOM, local model, planner and board."""
 from playwright.sync_api import expect
 import json
+import subprocess
 from pathlib import Path
 
 SPEECH="""()=>{
@@ -27,6 +28,7 @@ SPEECH="""()=>{
 }"""
 
 def exercise(browser,p,url):
+    subprocess.run(['node',str(Path(__file__).with_name('live-answers-test.cjs'))],check=True)
     for mobile in (False,True):
         ctx=browser.new_context(**(p.devices['Pixel 7'] if mobile else {}))
         page=ctx.new_page()
@@ -70,6 +72,8 @@ def exercise(browser,p,url):
             ('what is the capital of Canada','Ottawa'),('what about Portugal','Lisbon'),
             ('who founded Google','Sergey Brin'),('why is the sky blue','scatter'),
             ('what is 18 percent of 250','45'),('convert 3 miles to kilometres','4.828'),
+            ('what is Python','programming language'),('what is HTML','structure'),
+            ('explain machine learning','learns patterns'),('what is HTTP','client'),
             ('what is a CPU','instructions'),('what is photosynthesis','light energy'),
             ('what is fourteen divided by zero','undefined'),('what can you do','Open Projects'),
             ('समय क्या है','Your local time'),('ఇప్పుడు సమయం ఎంత','Your local time'),
@@ -93,8 +97,15 @@ def exercise(browser,p,url):
         shot=Path(__file__).resolve().parents[1]/'artifacts'/('core-live-answer-phone.png' if mobile else 'core-live-answer-desktop.png')
         shot.parent.mkdir(exist_ok=True)
         page.locator('.core-live-session').screenshot(path=shot,animations='disabled')
+        expect(el('liveMore')).to_be_visible()
+        assert el('liveAnswer').bounding_box()['height']<=61
+        click('liveMore')
+        expect(el('liveMore')).to_have_attribute('aria-expanded','true')
+        assert el('liveAnswer').bounding_box()['height']>61
+        click('liveMore')
         say('look up define resilient')
         expect(el('liveAnswer')).to_contain_text('recover after a setback')
+        if el('liveMore').is_visible():click('liveMore')
         expect(el('liveAnswer').locator('a').first).to_be_visible()
         assert len(sources)==1,sources
         page.evaluate("liveAutoLookup.checked=true")
@@ -105,7 +116,7 @@ def exercise(browser,p,url):
         expect(el('liveAnswer')).to_contain_text('recover after a setback')
         page.evaluate("liveAutoLookup.checked=false")
         compact()
-        print('PASS 23 fresh spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
+        print('PASS 27 fresh spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
         say('Build a mobile shop')
         expect(el('liveSteps')).to_contain_text('checks passed',timeout=30000)
         expect(el('taskList').locator('button')).to_have_count(1)
