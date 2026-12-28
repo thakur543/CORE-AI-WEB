@@ -35,9 +35,12 @@
           notice(s===specs[0]?'Downloading verified offline runtime (6 MB)…':'Downloading verified English voice model (41 MB)…');
           const options={credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal};
           let r;
-          try{r=await fetch(s.url,options);}catch(error){if(signal.aborted||s!==specs[0])throw error;}
+          try{r=await fetch(s.url,options);}catch(error){if(signal.aborted)throw error;}
           if(!r?.ok&&s===specs[0]&&!signal.aborted)
             r=await fetch('https://unpkg.com/vosk-browser@0.0.8/dist/vosk.js',options);
+          if(!r?.ok&&s===specs[1]&&!signal.aborted)
+            r=await fetch('https://api.github.com/repos/ccoreilly/vosk-browser/git/blobs/e3d1cd066774967367b0a0f313cbb6379587d353',
+              {...options,headers:{Accept:'application/vnd.github.raw+json'}});
           bytes=await bytesVerified(r,s);
         }
         if(signal.aborted)throw Error('Cancelled');

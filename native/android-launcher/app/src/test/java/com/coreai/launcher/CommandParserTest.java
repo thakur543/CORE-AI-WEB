@@ -30,6 +30,10 @@ public class CommandParserTest {
     @Test public void spokenQuestionsAreNotLaunchCommands(){
         assertEquals("119",LiveAnswers.basic(CommandParser.spoken("Hey CORE, what is 17 times 7?")));
         assertEquals("2.5",LiveAnswers.basic("15 divided by 6"));
+        assertEquals("56",LiveAnswers.basic("calculate forty two plus fourteen"));
+        assertEquals("45",LiveAnswers.basic("what is 18 percent of 250"));
+        assertTrue(LiveAnswers.basic("what time is it in tokyo").startsWith("tokyo"));
+        assertTrue(LiveAnswers.basic("time in nowhere city").contains("verify"));
         assertEquals("Cannot divide by zero.",LiveAnswers.basic("8 divided by 0"));
         assertNotNull(LiveAnswers.basic("what day is it"));
         assertNotNull(LiveAnswers.basic("समय क्या है"));

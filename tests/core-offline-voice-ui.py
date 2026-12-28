@@ -2,7 +2,7 @@
 No generated audio or simulated ASR result in the recognition test."""
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-import functools, hashlib, os, re, tempfile, threading, urllib.request
+import time, functools, hashlib, os, re, tempfile, threading, urllib.request
 from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
@@ -23,11 +23,17 @@ try:
   temp=Path(temp)
   for source,name,n,sha in specs:
    print('Verifying',name,flush=True)
-   try:
-    with urllib.request.urlopen(source,timeout=90) as r: data=r.read(n+1)
-   except OSError:
-    if source!=runtime:raise
-    with urllib.request.urlopen('https://unpkg.com/vosk-browser@0.0.8/dist/vosk.js',timeout=90) as r:data=r.read(n+1)
+   fallback={runtime:'https://unpkg.com/vosk-browser@0.0.8/dist/vosk.js',
+             model:'https://api.github.com/repos/ccoreilly/vosk-browser/git/blobs/e3d1cd066774967367b0a0f313cbb6379587d353',
+             audio:'https://cdn.jsdelivr.net/gh/alphacep/vosk-api@62eff59f481bed86f32c16f0b5748902fee6a8f6/python/example/test.wav'}
+   for attempt,address in enumerate((source,fallback[source],source)):
+    try:
+     request=urllib.request.Request(address,headers={'Accept':'application/vnd.github.raw+json'} if address.startswith('https://api.github.com/') else {})
+     with urllib.request.urlopen(request,timeout=70) as r:data=r.read(n+1)
+     break
+    except OSError:
+     if attempt==2:raise
+     time.sleep(2)
    assert len(data)==n and hashlib.sha256(data).hexdigest()==sha,(name,len(data))
    (temp/name).write_bytes(data)
   print('PASS verified upstream WASM, compact model and open-source recorded speech fixture',flush=True)

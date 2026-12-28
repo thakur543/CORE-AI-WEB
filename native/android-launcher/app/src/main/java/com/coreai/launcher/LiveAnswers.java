@@ -14,7 +14,7 @@ final class LiveAnswers {
     private String lines="",change="";
     private boolean observed;
     private static final Pattern PRIVATE=Pattern.compile("(?i)password|passcode|one.time|\\botp\\b|verification code|credit card|bank account|api key|secret|recovery phrase|\\bpin\\b|cvv|authorization|private key");
-    private static final Pattern MATH=Pattern.compile("(?:(?:calculate|what is|what's) )?(-?\\d{1,8}) (plus|minus|times|multiplied by|divided by|[+*/-]) (-?\\d{1,8})");
+    private static final Pattern MATH=Pattern.compile("(?:(?:calculate|what is|what's) )?(-?\\d{1,8}) (plus|minus|times|multiplied by|divided by|percent of|[+*/-]) (-?\\d{1,8})");
     static String redact(String text){
         if(PRIVATE.matcher(text).find())return "Private screen. Reading paused.";
         StringBuilder out=new StringBuilder();
@@ -60,17 +60,43 @@ final class LiveAnswers {
         }
         return lines;
     }
+    private static final List<String> SMALL=Arrays.asList("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" "));
+    private static final List<String> TENS=Arrays.asList("twenty thirty forty fifty sixty seventy eighty ninety".split(" "));
+    private static String number(String input){
+        int n=SMALL.indexOf(input);
+        if(n>=0)return String.valueOf(n);
+        String[] names=input.split("[- ]");
+        if(names.length==0||names.length>2)return input;
+        int decade=TENS.indexOf(names[0]),units=names.length==1?0:SMALL.indexOf(names[1]);
+        return decade<0||units<0||units>9?input:String.valueOf((decade+2)*10+units);
+    }
+    private static String cityTime(String place){
+        String id=null;
+        if(Arrays.asList("india","delhi","bengaluru","hyderabad","mumbai").contains(place))id="Asia/Kolkata";
+        else if(place.equals("utc"))id="UTC";
+        else for(String name:TimeZone.getAvailableIDs()){
+            if(name.substring(name.lastIndexOf('/')+1).replace('_',' ').equalsIgnoreCase(place)){id=name;break;}
+        }
+        if(id==null)return "I couldn’t verify that time zone. Try a major city.";
+        DateFormat fmt=DateFormat.getTimeInstance(DateFormat.SHORT);
+        fmt.setTimeZone(TimeZone.getTimeZone(id));return place+" · "+fmt.format(new Date());
+    }
     static String basic(String q){
-        if(q.matches("(?:what(?:'s| is) (?:the )?(?:current )?time|what time is it|time|time now|समय क्या है|టైమ్ ఎంత)(?: now)?"))
+        if(q.matches("(?:what(?:'s| is) (?:the )?(?:current )?time|what time is it|time|time now|time kya hai|समय क्या है|టైమ్ ఎంత|ఇప్పుడు సమయం ఎంత)(?: now)?"))
             return DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date());
         if(q.matches("(?:what(?:'s| is) )?(?:today.s date|the date|date today|what day is it)(?: today)?"))
             return DateFormat.getDateInstance(DateFormat.FULL).format(new Date());
+        Matcher clock=Pattern.compile("(?:(?:what(?:'s| is)? |tell me )(?:the )?)?time(?: is it)? in ([a-z ]{2,45})").matcher(q);
+        if(clock.matches())return cityTime(clock.group(1));
+        Matcher pair=Pattern.compile("(?:(?:what is|what's|calculate) )?([a-z0-9-]+(?: [a-z]+)?) (plus|minus|times|multiplied by|divided by|percent of) ([a-z0-9-]+(?: [a-z]+)?)").matcher(q);
+        if(pair.matches())q=number(pair.group(1))+" "+pair.group(2)+" "+number(pair.group(3));
         Matcher m=MATH.matcher(q);
         if(m.matches()){
             long a=Long.parseLong(m.group(1)),b=Long.parseLong(m.group(3));
             switch(m.group(2)){
                 case "+":case "plus":return Long.toString(a+b);
                 case "-":case "minus":return Long.toString(a-b);
+                case "percent of":return java.math.BigDecimal.valueOf(a*b,2).stripTrailingZeros().toPlainString();
                 case "*":case "times":case "multiplied by":return Long.toString(a*b);
                 default:return b==0?"Cannot divide by zero.":a%b==0?Long.toString(a/b):Double.toString((double)a/b);
             }

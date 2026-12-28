@@ -8,7 +8,7 @@
     ['time kya hai','time'],['abhi kitne baje hain','time'],['समय क्या है','time'],['अभी कितने बजे हैं','time'],
     ['టైమ్ ఎంత','time'],['ఇప్పుడు సమయం ఎంత','time'],['aaj ki date kya hai','date'],
     ['आज कौन सा दिन है','day'],['ఈ రోజు తేదీ ఏమిటి','date'],['what day is it today','date'],
-    ['what is the date today','date'],["what's the date today",'date'],['what is today’s date','date']
+    ['what is the date today','date'],["what's the date today",'date'],["what is today's date",'date']
   ]);
   const question=/^(?:who|what|when|where|why|which|whose|how|does|do|are|is|can|explain|define|describe|compare|tell me about|meaning of|weather|forecast|temperature|time in|coordinates of|distance between)\b/i;
   const explicit=/^(?:search (?:the )?web for|look up(?: online)?|search online for|check public sources for)\s+/i;
@@ -41,6 +41,8 @@
       if(/^(?:calculate |what is |what's )?-?\d+(?:\.\d+)?\s*(?:divided by|\/)\s*(?:zero|0(?:\.0+)?)$/i.test(q))
         return {text:'Division by zero is undefined.'};
     }
+    if(!requested&&/^(?:what is|what.s|show|tell me|read)(?: me)? (?:my |the )?(?:password|pin|otp|passcode|private key)\b/i.test(q))
+      return {text:'Keep passwords and codes private. This question stayed on your device.'};
     const job=tools.type(q);
     const fact=lookup.fact(q,last?.fact);
     const suggest=()=>({text:online?'I don’t have a verified local answer. Say “Look up '+subject+'” to check public sources.':'I couldn’t verify that locally. Online sources are off in Runtime settings.'});

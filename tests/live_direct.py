@@ -1,6 +1,7 @@
 """Inject speech events only. Use the real DOM, local model, planner and board."""
 from playwright.sync_api import expect
 import json
+from pathlib import Path
 
 SPEECH="""()=>{
   window.started=0;window.attempts=0;window.replies=[];window.open=()=>{++attempts;return null};
@@ -85,6 +86,13 @@ def exercise(browser,p,url):
             &&liveLaunch.offsetHeight<=51&&liveLaunch.offsetWidth<=286
             &&liveAnswer.getBoundingClientRect().top>=liveLaunch.getBoundingClientRect().bottom
         }""")
+        page.wait_for_function("()=>coreLiveDialog.dataset.sessionState==='listening'&&!mic.stopped")
+        expect(el('coreLiveActionNotice')).to_be_hidden()
+        assert not el('coreLiveTitle').evaluate("e=>e.scrollWidth>e.parentElement.clientWidth+1")
+        assert not el('coreLiveSessionStatus').evaluate("e=>e.scrollWidth>e.parentElement.clientWidth+1")
+        shot=Path(__file__).resolve().parents[1]/'artifacts'/('core-live-answer-phone.png' if mobile else 'core-live-answer-desktop.png')
+        shot.parent.mkdir(exist_ok=True)
+        page.locator('.core-live-session').screenshot(path=shot,animations='disabled')
         say('look up define resilient')
         expect(el('liveAnswer')).to_contain_text('recover after a setback')
         expect(el('liveAnswer').locator('a').first).to_be_visible()

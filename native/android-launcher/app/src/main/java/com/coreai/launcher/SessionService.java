@@ -23,7 +23,7 @@ public final class SessionService extends Service {
     static volatile String lastEndReason="Ready. Start a session to open an app.";
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final FinalSpeechTurn speechTurn=new FinalSpeechTurn();
-    private boolean active,micEnabled,speaking,registered;
+    private boolean active,micEnabled,speaking,registered,followUps;
     private long deadline;
     private String token,transcript,message;
     private int revision,transcriptRevision;
@@ -37,9 +37,11 @@ public final class SessionService extends Service {
     }
     String preview(){return speaking?previewText:null;}
     void cancelTurn(){
-        if(!active||!speaking)return;
-        stopSpeech();publish("Listening stopped. No new task.");
+        if(!active||(!speaking&&!followUps))return;
+        followUps=false;silence();stopSpeech();publish("Listening stopped. No new task.");
     }
+    boolean handsFree(){return followUps;}
+    private static final String MUTE="com.coreai.launcher.MUTE";
     private static final String READ="com.coreai.launcher.READ",END_VIEW="com.coreai.launcher.END_VIEW";
     private final LiveAnswers answers=new LiveAnswers();
     private LiveReading reader;
@@ -92,12 +94,13 @@ public final class SessionService extends Service {
             handler.post(guard);
         }else if(active&&token!=null&&token.equals(intent.getStringExtra(TOKEN))){
             if(STOP.equals(action))end("Stopped. No app opened.");
-            else if(LISTEN.equals(action)&&valid()&&micEnabled)listen();
+            else if(MUTE.equals(action)&&valid())cancelTurn();
+            else if(LISTEN.equals(action)&&valid()&&micEnabled&&!followUps)listen();
             else if(CAPTURE.equals(action)&&valid()&&!following())captureOne();
             else if(READ.equals(action)&&valid()&&following()&&!speaking){
                 OneFrameProjection session=projection;
                 publish("Close the shade. Reading your screen in 4 seconds.");
-                handler.postDelayed(()->{if(valid()&&session==projection&&following()&&!speaking)answer("read my screen",true);},4000);
+                handler.postDelayed(()->{if(valid()&&session==projection&&following()&&!followUps&&!speaking)answer("read my screen",true);},4000);
             }
             else if(END_VIEW.equals(action)&&valid()&&following())endFollow();
         }else if(!active)stopSelf(); // stale notification cannot start a session
@@ -111,13 +114,14 @@ public final class SessionService extends Service {
     private Notification notification(){
         Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openUi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        String text=following()?(speaking?"Screen on · listening on device":"Screen on · local reading · tap Stop to end"):speaking?"Listening on-device · Stop anytime":capturePending?"One frame in 3 seconds · close shade":projection!=null?"OS screen permission · capture one frame":latestFrame!=null?"Local frame ready · open to view":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
+        String text=followUps?(following()?"Screen on · hands-free questions":"Hands-free questions · mic enabled"):following()?(speaking?"Screen on · listening on device":"Screen on · local reading · tap Stop to end"):speaking?"Listening on-device · Stop anytime":capturePending?"One frame in 3 seconds · close shade":projection!=null?"OS screen permission · capture one frame":latestFrame!=null?"Local frame ready · open to view":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
         Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("CORE Live active · 5-minute session").setContentText(text).setContentIntent(openUi)
             .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_SERVICE)
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop",action(STOP,2)).build());
-        if(micEnabled&&!speaking&&!capturePending)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,"Listen once locally",action(LISTEN,3)).build());
-        if(following()&&!speaking)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_view,"Read aloud",action(READ,5)).build());
+        if(followUps)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,"Mute",action(MUTE,7)).build());
+        if(micEnabled&&!followUps&&!speaking&&!capturePending)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_btn_speak_now,"Listen once locally",action(LISTEN,3)).build());
+        if(following()&&!followUps&&!speaking)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_view,"Read aloud",action(READ,5)).build());
         if(following()&&!micEnabled)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"End screen",action(END_VIEW,6)).build());
         if(projection!=null&&!following()&&!capturePending&&!speaking)b.addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_camera,"Capture one frame",action(CAPTURE,4)).build());
         if(Build.VERSION.SDK_INT>=31)b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
@@ -163,16 +167,19 @@ public final class SessionService extends Service {
     boolean microphoneEnabled(){return micEnabled;}
     boolean listening(){return speaking;}
     /** Called only by a visibly resumed Activity after explicit user microphone permission. */
-    boolean enableMicAndListen(){
+    boolean enableMicAndListen(){return enableMicAndListen(false);}
+    boolean enableMicAndListen(boolean again){
         if(!valid()||!localSpeech(this)||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)return false;
         if(!micEnabled){
             try{foreground(true);micEnabled=true;}
             catch(RuntimeException e){publish("Android refused microphone access. Type your task.");return false;}
         }
-        listen();return true;
+        if(capturePending||speaking)return false;
+        followUps=again;
+        listen();return speaking;
     }
     private void listen(){
-        if(!valid()||!micEnabled||speaking||capturePending||!localSpeech(this))return;
+        if(!valid()||!micEnabled||speaking||capturePending||!localSpeech(this)){followUps=false;return;}
         silence();stopSpeech();transcript=null;speaking=true;int epoch=speechTurn.begin();
         try{
             recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
@@ -187,7 +194,7 @@ public final class SessionService extends Service {
                     previewText=speechTurn.preview(epoch,first,SystemClock.elapsedRealtime(),deadline);
                 }public void onEvent(int t,Bundle b){}
                 public void onError(int e){if(current()){
-                    stopSpeech();
+                    followUps=false;stopSpeech();
                     if(valid())publish("Could not hear a command. Check the local speech language and retry.");
                 }}
                 public void onResults(Bundle results){if(current()){
@@ -195,10 +202,14 @@ public final class SessionService extends Service {
                     String text=speechTurn.finish(epoch,values==null||values.isEmpty()?null:values.get(0),SystemClock.elapsedRealtime(),deadline);
                     stopSpeech();
                     if(!valid())return;
-                    if(text==null){publish("No final command. Tap Speak to retry.");return;}
+                    if(text==null){followUps=false;publish("No final command. Tap Speak to retry.");return;}
                     if(CommandParser.stop(CommandParser.spoken(text))){end("Voice stopped the session. No app opened.");return;}
                     String command=CommandParser.spoken(text);
+                    if("mute".equals(command)||"pause microphone".equals(command)){
+                        followUps=false;publish("Microphone paused.");return;
+                    }
                     if(answer(command,true))return;
+                    followUps=false;
                     transcript=text;transcriptRevision++;publish("Voice command ready. Open CORE Live to check the app.");
                 }}
             });
@@ -208,12 +219,24 @@ public final class SessionService extends Service {
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,TextUtils.isEmpty(speechLanguage)?Locale.getDefault().toLanguageTag():speechLanguage)
                 .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
             recognizer.startListening(i);publish("Starting on-device microphone…");
-            handler.postDelayed(()->{if(active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline)){stopSpeech();publish("Listening timed out. Type your task.");}},SPEECH_MS);
-        }catch(RuntimeException e){stopSpeech();publish("On-device speech unavailable. Type your task.");}
+            handler.postDelayed(()->{if(active&&speaking&&speechTurn.valid(epoch,SystemClock.elapsedRealtime(),deadline)){followUps=false;stopSpeech();publish("Listening timed out. Type your task.");}},SPEECH_MS);
+        }catch(RuntimeException e){followUps=false;stopSpeech();publish("On-device speech unavailable. Type your task.");}
     }
     private void silence(){
         answerEpoch++;
-        if(speechOut!=null){speechOut.stop();speechOut.shutdown();speechOut=null;}
+        android.speech.tts.TextToSpeech prior=speechOut;speechOut=null;
+        if(prior!=null){
+            try{prior.stop();}catch(RuntimeException ignored){}
+            try{prior.shutdown();}catch(RuntimeException ignored){}
+        }
+    }
+    // A new 15-second question turn needs opt-in, successful offline playback and
+    // the same active session. Never reopen the mic on silence, a failed turn or Stop.
+    private void replied(long turn,boolean played){
+        if(turn!=answerEpoch||!valid())return;
+        if(!played){followUps=false;silence();refreshNotification();return;}
+        if(followUps&&!speaking&&micEnabled)listen();
+        else silence();
     }
     private void say(String text){
         silence();
@@ -221,21 +244,27 @@ public final class SessionService extends Service {
         try{
             speechOut=new android.speech.tts.TextToSpeech(this,status->handler.post(()->{
                 if(answerEpoch!=turn||speechOut==null||!valid()||speaking)return;
-                if(status!=android.speech.tts.TextToSpeech.SUCCESS){silence();return;}
+                if(status!=android.speech.tts.TextToSpeech.SUCCESS){replied(turn,false);return;}
                 try{
-                Set<android.speech.tts.Voice> voices=speechOut.getVoices();
-                if(voices==null){silence();return;}
-                for(android.speech.tts.Voice v:voices){
-                    if(!v.isNetworkConnectionRequired()&&"en".equals(v.getLocale().getLanguage())
-                        &&speechOut.setVoice(v)==android.speech.tts.TextToSpeech.SUCCESS){
-                        speechOut.speak(text.substring(0,Math.min(400,text.length())),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"core-live");
-                        return;
+                    Set<android.speech.tts.Voice> voices=speechOut.getVoices();
+                    if(voices==null){replied(turn,false);return;}
+                    for(android.speech.tts.Voice v:voices){
+                        if(v.isNetworkConnectionRequired()||!"en".equals(v.getLocale().getLanguage())
+                            ||speechOut.setVoice(v)!=android.speech.tts.TextToSpeech.SUCCESS)continue;
+                        speechOut.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){
+                            public void onStart(String id){}
+                            public void onDone(String id){handler.postDelayed(()->replied(turn,true),350);}
+                            public void onError(String id){handler.post(()->replied(turn,false));}
+                        });
+                        if(speechOut.speak(text.substring(0,Math.min(400,text.length())),
+                            android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"core-live")==android.speech.tts.TextToSpeech.SUCCESS)return;
+                        break;
                     }
-                }
-                silence();
-                }catch(RuntimeException unavailable){silence();}
+                }catch(RuntimeException unavailable){/* text stays available in the activity */}
+                replied(turn,false);
             }));
-        }catch(RuntimeException unavailable){silence();}
+            handler.postDelayed(()->{if(turn==answerEpoch)replied(turn,false);},45000);
+        }catch(RuntimeException unavailable){replied(turn,false);}
     }
     boolean answer(String command,boolean speak){
         if(command==null||!valid()||CommandParser.target(command)!=null)return false;
@@ -322,7 +351,7 @@ public final class SessionService extends Service {
         handler.postDelayed(()->{if(valid()&&projection==p&&capturePending)p.capture();},2800);
     }
     private void clearProjection(){
-        silence();answers.clear();
+        followUps=false;silence();answers.clear();
         if(reader!=null){reader.close();reader=null;}
         OneFrameProjection p=projection;projection=null;capturePending=false;latestFrame=null;frameRevision++;
         if(p!=null)p.stop();

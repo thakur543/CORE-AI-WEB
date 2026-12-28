@@ -12,7 +12,7 @@
     ++epoch;
     const saved=pip;pip=null;
     if(tick!==null){clearInterval(tick);tick=null;}
-    render=null;float.textContent='Float';float.disabled=false;
+    render=null;float.title='Float across tabs';float.setAttribute('aria-pressed','false');float.disabled=false;
     if(saved&&!saved.closed)saved.close();
   }
   const sheet=`
@@ -104,7 +104,7 @@
       win.addEventListener('pagehide',close,{once:true});
       d.addEventListener('visibilitychange',()=>{if(d.hidden)close();});
       d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}});
-      float.textContent='Show float';
+      float.title='Show floating controller';float.setAttribute('aria-pressed','true');
       tick=setInterval(()=>{if(pip!==win)return;if(win.closed||d.hidden||!dialog.open){close();return;}render();},300);
       render();
     }catch{

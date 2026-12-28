@@ -48,11 +48,32 @@ public class MediaProjectionTest {
         }
         UiObject2 start=match("Start now|Start recording|Start sharing|Share screen|Share");assertNotNull("OS consent confirmation / "+visible(),start);start.click();waitArmed(true);assertNull(frame());
     }
+    private void waitForRead(String phrase){
+        AtomicReference<String> answer=new AtomicReference<>("");
+        for(int i=0;i<65;i++){
+            main(()->{
+                SessionService s=SessionService.instance;
+                assertTrue(s!=null&&s.following());
+                assertTrue(s.answer("what do you see",false));
+                answer.set(s.message());
+            });
+            if(answer.get().toLowerCase(java.util.Locale.ROOT).contains(phrase))return;
+            SystemClock.sleep(400);
+        }
+        fail("Shared fixture did not produce expected text "+phrase+" / "+answer.get());
+    }
     @Test public void followAcrossAppsUntilStopped() throws Exception {
         begin();
         click("Follow screen");
         UiObject2 confirm=match("Choose screen");assertNotNull("Missing scope disclosure",confirm);confirm.click();
         shareEntireScreen();
+        // The fixture has its own process. Only UiAutomator in the test harness taps it.
+        click("Type instead");
+        dev.wait(Until.findObject(By.desc("CORE Live launch task").enabled(true)),8000).setText("Open Sunflower Workbench");
+        click("Review installed app");click("Approve opening this app");find("Sunflower fixture is open");
+        waitForRead("sunflower");
+        click("Open demo");find("Demo opened successfully");
+        waitForRead("successfully");
         dev.pressHome();SystemClock.sleep(3500);waitArmed(true);
         main(()->{
             SessionService service=SessionService.instance;
