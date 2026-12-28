@@ -13,8 +13,60 @@ android {
     }
 }
 dependencies {
+    implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
     androidTestImplementation 'androidx.test.uiautomator:uiautomator:2.3.0'
 }
+
+// Package the same pinned English reader data as web Live. No runtime network.
+// Only vetted local question patterns are copied from the shared checkpoint.
+def generated = layout.buildDirectory.dir("generated/live/assets")
+android.sourceSets.main.assets.srcDir(generated)
+tasks.register("prepareLiveAssets") {
+    def checkpoint = rootProject.file("../../core-lm.json")
+    inputs.file(checkpoint)
+    outputs.dir(generated)
+    doLast {
+        def dir = generated.get().asFile
+        dir.mkdirs()
+        def language = new File(temporaryDir, "eng.traineddata.gz")
+        def digest = { data -> java.security.MessageDigest.getInstance("SHA-256").digest(data).encodeHex().toString() }
+        def expected = "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
+        if (!language.exists() || digest(language.bytes)!=expected) {
+            def url = new URL("https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz")
+            def input = url.openConnection()
+            input.connectTimeout=15000
+            input.readTimeout=45000
+            def bytes = input.inputStream.withCloseable { it.readNBytes(2952874) }
+            if (bytes.length!=2952873 || digest(bytes)!=expected) throw new GradleException("Invalid English data")
+            language.bytes=bytes
+        }
+        def output = new File(dir, "eng.traineddata")
+        language.withInputStream { compressed ->
+            new java.util.zip.GZIPInputStream(compressed).withCloseable { data ->
+                output.withOutputStream { dest -> dest << data }
+            }
+        }
+        if (digest(checkpoint.bytes)!="2751db1ee3a03d2cedd9aeb308b6285e3a7e675bd7e07d456904d376d18ed80c")
+            throw new GradleException("Check the updated CORE-LM before repackaging answers")
+        def model = new groovy.json.JsonSlurper().parse(checkpoint)
+        def answers=[:]
+        [model.topics, model.technical].each { bank ->
+            bank.each { name, entry ->
+                if (name in ["help","offline","model","version"]) return
+                def answer=entry[0].collect{ model.tokens[it] }.join("").trim()
+                if (answer.length()>650 || answer.contains("```")) return
+                entry[1].each { ids ->
+                    def terms=ids.collect{ model.features[it][0].replace("%","") }.unique().sort()
+                    if (terms.size()<2 || terms.any{it.contains(" ")}) return
+                    def key=terms.join(" ")
+                    answers[key]=answers.containsKey(key)&&answers[key]!=answer?"":answer
+                }
+            }
+        }
+        new File(dir,"answers.json").setText(groovy.json.JsonOutput.toJson(answers.findAll{k,v->v}),"UTF-8")
+    }
+}
+tasks.named("preBuild").configure { dependsOn("prepareLiveAssets") }

@@ -27,4 +27,34 @@ public class CommandParserTest {
         assertTrue(CommandParser.stop("Stop Live!"));assertTrue(CommandParser.stop("ఆపు"));
         assertFalse(CommandParser.stop("open Stop"));assertFalse(CommandParser.stop("please do not stop"));
     }
+    @Test public void spokenQuestionsAreNotLaunchCommands(){
+        assertEquals("119",LiveAnswers.basic(CommandParser.spoken("Hey CORE, what is 17 times 7?")));
+        assertEquals("2.5",LiveAnswers.basic("15 divided by 6"));
+        assertEquals("56",LiveAnswers.basic("calculate forty two plus fourteen"));
+        assertEquals("45",LiveAnswers.basic("what is 18 percent of 250"));
+        assertTrue(LiveAnswers.basic("what time is it in tokyo").startsWith("tokyo"));
+        assertTrue(LiveAnswers.basic("time in nowhere city").contains("verify"));
+        assertEquals("Cannot divide by zero.",LiveAnswers.basic("8 divided by 0"));
+        assertNotNull(LiveAnswers.basic("what day is it"));
+        assertNotNull(LiveAnswers.basic("समय क्या है"));
+        assertNull(LiveAnswers.basic("open photos"));
+        assertNull(LiveAnswers.basic("what is 12 plus 3 minus 1"));
+    }
+    @Test public void screenChangesAreLocalAndExpire(){
+        LiveAnswers a=new LiveAnswers();
+        assertTrue(a.read("read screen",false,false).contains("approve"));
+        a.update("Draft\nSave");
+        assertTrue(a.read("what do you see",true,false).contains("Draft"));
+        a.update("Ready\nPublish");
+        assertTrue(a.read("what changed",true,false).contains("Ready"));
+        assertTrue(a.read("where is the publish button",true,false).contains("line 2"));
+        assertFalse(a.read("what changed",true,true).contains("Ready"));
+        a.update("Save\nSave");
+        assertTrue(a.read("find save",true,false).contains("Several"));
+        a.update("password\nInvisible");
+        assertFalse(a.read("what changed",true,false).contains("Invisible"));
+        assertFalse(LiveAnswers.redact("Contact me@example.org 9843222554").contains("@"));
+        a.clear();
+        assertFalse(a.read("read screen",true,false).contains("Private"));
+    }
 }

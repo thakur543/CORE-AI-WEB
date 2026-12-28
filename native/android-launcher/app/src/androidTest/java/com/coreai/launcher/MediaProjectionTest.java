@@ -34,20 +34,88 @@ public class MediaProjectionTest {
     private void waitArmed(boolean yes){for(int i=0;i<100;i++){if(armed()==yes)return;SystemClock.sleep(100);}fail("Projection armed="+armed()+" expected "+yes+" / "+visible());}
     private void notification(){dev.openNotification();find(NOTIFY);}
     private void expand(){UiObject2 title=find(NOTIFY);android.graphics.Rect r=title.getVisibleBounds();dev.swipe(r.centerX(),r.centerY(),r.centerX(),Math.min(dev.getDisplayHeight()-20,r.centerY()+300),20);}
-    @Test public void actualConsentAndOneFrame() throws Exception {
+    private void begin(){
         dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
         Intent i=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(i);find(TITLE);
         if(!find("Start 5-minute session").isEnabled())click("Stop session");
         click("Start 5-minute session");
         if(ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)click("Allow");
-        click("Allow one screen frame");UiObject2 cancel=match("Cancel|Don.t allow");assertNotNull("OS screen capture permission prompt / "+visible(),cancel);cancel.click();waitArmed(false);assertNull(frame());
-        android.util.Log.i("COREProjectionTest","PASS actual Android screen permission denial; no frame");
-        click("Allow one screen frame");
+    }
+    private void shareEntireScreen(){
         UiObject2 choice=dev.wait(Until.findObject(By.text(Pattern.compile("A single app|Single app|Share one app",Pattern.CASE_INSENSITIVE))),2500);
         if(choice!=null){
             choice.click();UiObject2 entire=match("Entire screen|Whole screen|Share entire screen");assertNotNull("OS entire-screen choice / "+visible(),entire);entire.click();
         }
         UiObject2 start=match("Start now|Start recording|Start sharing|Share screen|Share");assertNotNull("OS consent confirmation / "+visible(),start);start.click();waitArmed(true);assertNull(frame());
+    }
+    private void waitForRead(String phrase){
+        AtomicReference<String> answer=new AtomicReference<>("");
+        for(int i=0;i<65;i++){
+            main(()->{
+                SessionService s=SessionService.instance;
+                assertTrue(s!=null&&s.following());
+                assertTrue(s.answer("what do you see",false));
+                answer.set(s.message());
+            });
+            if(answer.get().toLowerCase(java.util.Locale.ROOT).contains(phrase))return;
+            SystemClock.sleep(400);
+        }
+        fail("Shared fixture did not produce expected text "+phrase+" / "+answer.get());
+    }
+    @Test public void followAcrossAppsUntilStopped() throws Exception {
+        begin();
+        click("Follow screen");
+        UiObject2 confirm=match("Choose screen");assertNotNull("Missing scope disclosure",confirm);confirm.click();
+        shareEntireScreen();
+        // The fixture has its own process. Only UiAutomator in the test harness taps it.
+        click("Type instead");
+        dev.wait(Until.findObject(By.desc("CORE Live launch task").enabled(true)),8000).setText("Open Sunflower Workbench");
+        click("Review installed app");click("Approve opening this app");find("Sunflower fixture is open");
+        waitForRead("sunflower");
+        click("Open demo");find("Demo opened successfully");
+        waitForRead("successfully");
+        dev.pressHome();SystemClock.sleep(3500);waitArmed(true);
+        main(()->{
+            SessionService service=SessionService.instance;
+            assertNotNull(service);assertTrue(service.following());
+            assertTrue(service.answer("what is 21 plus 36",false));
+            assertEquals("57",service.message());
+            assertTrue(service.answer("stop sharing",false));
+            assertFalse(service.following());
+            assertTrue(service.answer("what do you see",false));
+            assertTrue(service.message().contains("approve"));
+            service.end("Completed");
+        });
+        waitArmed(false);assertNull(frame());SystemClock.sleep(500);
+    }
+    @Test public void packagedLocalReaderAndAnswers() throws Exception {
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        LiveAnswers answers=new LiveAnswers();
+        assertTrue(answers.lookup(c,"what is a cpu").contains("instructions"));
+        assertTrue(answers.lookup(c,"explain python").contains("programming"));
+        assertNull(answers.lookup(c,"who sold the moon"));
+        Bitmap sample=Bitmap.createBitmap(720,180,Bitmap.Config.ARGB_8888);
+        sample.eraseColor(android.graphics.Color.WHITE);
+        android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        ink.setColor(android.graphics.Color.BLACK);ink.setTextSize(72);
+        new android.graphics.Canvas(sample).drawText("Receipt ready",50,110,ink);
+        java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+        AtomicReference<String> text=new AtomicReference<>();
+        LiveReading reader=new LiveReading(c,new android.os.Handler(android.os.Looper.getMainLooper()),value->{
+            text.set(value);done.countDown();
+        });
+        main(()->reader.submit(sample));
+        try{
+            assertTrue(done.await(25,java.util.concurrent.TimeUnit.SECONDS));
+            assertNotNull(text.get());assertTrue(text.get(),text.get().toLowerCase(java.util.Locale.ROOT).contains("receipt"));
+        }finally{main(reader::close);}
+    }
+    @Test public void actualConsentAndOneFrame() throws Exception {
+        begin();
+        click("Allow one screen frame");UiObject2 cancel=match("Cancel|Don.t allow");assertNotNull("OS screen capture permission prompt / "+visible(),cancel);cancel.click();waitArmed(false);assertNull(frame());
+        android.util.Log.i("COREProjectionTest","PASS actual Android screen permission denial; no frame");
+        click("Allow one screen frame");
+        shareEntireScreen();
         android.util.Log.i("COREProjectionTest","PASS actual OS screen capture consent; no frame before request");
         click("Type instead");
         dev.wait(Until.findObject(By.desc("CORE Live launch task").enabled(true)),8000).setText("Open Sunflower Workbench");

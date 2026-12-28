@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-title" content="CORE AI">
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
-<link rel="stylesheet" href="./core-live-app.css?v=15">
+<link rel="stylesheet" href="./core-live-app.css?v=16">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -288,7 +288,7 @@
 <script src="./study.js?v=0.17.0-2"></script>
 <script src="./workbench.js?v=0.17.0"></script>
 <script src="./context.js?v=0.17.0"></script>
-<script src="./browser-runtime.js?v=0.17.0-2"></script>
+<script src="./browser-runtime.js?v=0.17.0-3"></script>
 <script src="./site-plan.js?v=0.17.0-live1"></script>
 <script src="./site-art.js?v=0.17.0"></script>
 <script src="./site-styles.js?v=0.17.0"></script>
@@ -388,7 +388,7 @@
     <p id="coreLiveVoiceStatus" role="status">Local voice packs vary by device and language. Check the displayed destination before opening a website.</p>
     <label class="core-live-muted"><input type="checkbox" id="coreLiveAutoSpeak"> Read answers aloud automatically (local voice only)</label>
     <div class="core-live-controls"><button type="button" id="coreLiveSpeak" disabled>🔊 Read answer aloud</button><button type="button" id="coreLiveDraft">Use text in main assistant</button><button type="button" id="coreLiveCopy">Copy task text</button><button type="button" id="coreLiveStop">Clear task &amp; media</button></div>
-    <p class="core-live-muted">Ask CORE-LM uses the same on-device model as Assistant. Tasks and selected text stay in this session. Closing Live clears them. Public lookup sends just its separate query online. This page can guide the CORE AI workspace. Desktop actions need the Windows companion. No remote speech fallback. If voice is unsupported, type or use your device keyboard microphone (your device may send speech to its own provider). For Qwen screenshot interpretation, see the separate Windows companion below.</p>
+    <p class="core-live-muted">Ask CORE-LM uses the same on-device model as Assistant. Tasks and selected text stay in this session. Closing Live clears them. Say “Look up” and a public topic to check online sources. Screen text stays local. This page can guide the CORE AI workspace. Desktop actions need the Windows companion. No remote speech fallback. If voice is unsupported, type or use your device keyboard microphone (your device may send speech to its own provider). For Qwen screenshot interpretation, see the separate Windows companion below.</p>
   <details id="coreLiveScreenOptions" class="core-live-option"><summary id="coreLiveScreenHeading">Screen &amp; screenshot</summary>
     <p>Choose a screenshot or freeze one shared frame. Drag over the text you want to read. Images stay in this tab.</p>
     <div class="core-live-controls"><button type="button" id="coreLiveShare">Share screen</button><label for="coreLiveFile" class="core-live-button">Choose screenshot</label><input id="coreLiveFile" type="file" accept="image/png,image/jpeg,image/webp"><button type="button" id="coreLiveFreeze" disabled>Freeze one frame</button></div>
@@ -428,13 +428,15 @@
   </details>
   <details class="core-live-option" id="liveLookup">
     <summary>Public reference</summary>
-    <label for="livePublicTopic">Only this topic will be sent online</label>
+    <label><input type="checkbox" id="liveAutoLookup" autocomplete="off"> Check public questions online when needed for this session</label>
+    <p class="core-live-muted">This sends eligible standalone questions or place names to public sources. Screen text, audio and earlier turns stay on this device. Leave this off to use only explicit “Look up” requests.</p>
+    <label for="livePublicTopic">Look up a separate public topic</label>
     <input id="livePublicTopic" type="text" maxlength="140" autocomplete="off" placeholder="Try “define parallax”">
     <div class="core-live-controls"><button type="button" id="liveLookUp">Look up public topic</button></div>
     <div id="liveEvidence" role="status"></div>
   </details>
   <details id="coreLiveSetupOptions" class="core-live-capabilities core-live-option"><summary id="coreLiveSetupHeading">Windows companion &amp; privacy</summary>
-  <p id="coreLivePhoneSetup" hidden>On phones, voice commands, local answers and screenshot reading work in this browser. <a href="https://github.com/thakur543/CORE-AI-WEB/blob/main/native/android-launcher/README.md" target="_blank" rel="noopener noreferrer">Separate Android security-review source</a> covers approved installed-app launching, optional local voice and one consented screen frame. The previous developer APK is retired; no replacement installation release or confirmed Play Protect clearance. No general phone-app control is available in this web app.</p>
+  <p id="coreLivePhoneSetup" hidden>On phones, voice commands, local answers and screenshot reading work in this browser. <a href="https://github.com/thakur543/CORE-AI-WEB/blob/main/native/android-launcher/README.md" target="_blank" rel="noopener noreferrer">Separate Android security-review source</a> covers approved installed-app launching, optional local voice, a single frame or a time-limited shared screen with English text reading. The previous developer APK is retired; no replacement installation release or confirmed Play Protect clearance. No general phone-app control is available in this web app.</p>
   <ul class="core-live-desktop-help"><li><strong>Works here:</strong> permission-based screen preview (Windows desktop browsers where supported), local screenshot preview (including phones), optional live English text tracking, annotate or freeze a frame, local CORE-LM text answers, optional on-device speech input and output, exact spoken website navigation (Google, YouTube, GitHub, Wikipedia, or a public HTTP(S) address) (with explicit fallback if blocked), Stop &amp; clear.</li><li><strong>Qwen screen AI:</strong> not available on this public app. The separate Windows companion has a tested opt-in Qwen3.5-4B local desktop session with an approximately 3.43 GB first download; no paid AI API. Type or dictate a task, submit it to Qwen, and share a window for visual guidance on the newest selected frame. It can suggest a location, propose Calculator or Notepad, or inspect the foreground app with permission. Real Qwen on Windows CI identified a synthetic screen button in the browser session; physical microphone, speaker and native desktop permissions still need testing. CPU replies can take a minute or more.</li><li><strong>Not available:</strong> unrestricted mouse clicks, typing in arbitrary external apps, phone accessibility controls, remote monitoring, continuous general-purpose scene understanding or Skydive-level speed. An optional separately launched Windows developer preview supports only selected Calculator and Notepad controls, with consent for each action.</li></ul>
   <div id="coreLiveWindowsLaunch" hidden><a id="coreLiveLaunchSetup" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer">Set up CORE Live Native floating desktop shortcut</a><p class="core-live-muted">The website panel stays on CORE AI. For a floating microphone across tabs, open the CORE Live Native desktop shortcut after setup. No browser launch handler or automatic startup is installed.</p></div>
   <a class="core-live-windows-only" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-PREVIEW.md" target="_blank" rel="noopener noreferrer">Set up CORE Live on Windows (one-time source setup)</a>
@@ -444,20 +446,19 @@
   </details>
   </div>
   <div class="core-live-session">
-    <div id="liveLaunch" role="group" aria-label="Live session">
-      <button type="button" id="liveStart" title="Run supported voice commands and hear local answers for up to 5 minutes" aria-pressed="false"><span aria-hidden="true" class="live-signal"></span><span id="liveStartText">Start Live</span></button>
-      <button type="button" id="liveFollow" title="Choose a window for local English text tracking">Follow screen</button>
-      <button type="button" id="liveFloat" title="Keep a floating assistant visible across tabs" hidden>Float</button>
-    </div>
-    <div class="core-live-pill">
-      <span class="core-live-float-mark" aria-hidden="true"><img src="./assets/core-live-mark.svg?v=glint2" alt="" width="24" height="24"></span>
+    <div class="core-live-pill" id="liveLaunch" role="group" aria-label="Live session">
+      <button type="button" id="coreLiveScreenMode" title="Screen and Live options" aria-label="Screen and Live options" aria-controls="coreLiveScreenOptions"><span class="core-live-float-mark" aria-hidden="true"><img src="./assets/core-live-mark.svg?v=glint2" alt="" width="19" height="19"></span></button>
       <button type="button" id="coreLiveQuickVoice" aria-label="Speak task locally" title="Speak task locally"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"/></svg><span>Speak</span></button>
-      <div class="core-live-pill-status" tabindex="0" role="group" aria-label="Move CORE Live with arrow keys. Home resets position." title="Drag to move · double-click to reset"><strong id="coreLiveTitle">CORE Live</strong><span id="coreLiveSessionStatus" role="status" aria-live="polite">Ready</span><small id="coreLiveSessionHint">Local preview</small></div>
-      <button type="button" id="coreLiveTaskToggle" aria-expanded="false" aria-controls="coreLiveDetails" title="Type a task">Task</button>
-      <button type="button" id="coreLiveScreenMode" title="Screen and screenshot" aria-label="Screen and screenshot" aria-controls="coreLiveScreenOptions"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="3"/><path d="M8 21h8m-4-4v4"/></svg></button>
+      <button type="button" class="core-live-pill-status" id="liveStart" aria-pressed="false" title="Start Live · drag to move · Home to reset">
+        <strong id="coreLiveTitle">CORE Live</strong><span id="liveStartText">Start Live</span><span id="coreLiveSessionStatus" role="status" aria-live="polite">Ready</span><small id="coreLiveSessionHint">Local preview</small>
+      </button>
+      <button type="button" id="liveFollow" aria-label="Follow screen" title="Follow screen" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="3"/><path d="M8 21h8m-4-4v4"/></svg></button>
+      <button type="button" id="liveFloat" title="Float across tabs" aria-label="Float across tabs" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor"/></svg></button>
+      <button type="button" id="coreLiveTaskToggle" aria-expanded="false" aria-controls="coreLiveDetails" aria-label="Type a task" title="Type a task"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15.5h8"/></svg></button>
       <button type="button" id="coreLiveClose" aria-label="Stop and close CORE Live" title="Stop and close CORE Live">Stop</button>
     </div>
     <output id="liveAnswer" class="core-live-action-notice" hidden></output>
+    <button id="liveMore" type="button" aria-controls="liveAnswer" aria-expanded="false" hidden>Show more</button>
     <div id="coreLiveActionNotice" class="core-live-action-notice" hidden><span id="coreLiveActionMessage" role="status" aria-live="polite"></span><div class="core-live-action-buttons"><a id="coreLiveOpenFallback" target="_blank" rel="noopener noreferrer" hidden>Open website</a><button type="button" id="liveConfirm" hidden>Approve</button><button type="button" id="liveReject" hidden>Cancel</button><button type="button" id="liveEnableReader" hidden>Get reader &amp; follow · 7 MB</button><button type="button" id="coreLiveRetryScreen" hidden>Retry screen</button><button type="button" id="coreLiveQuickPack" hidden>Get voice pack</button><button type="button" id="coreLiveVoiceSetup" hidden>Enable English · 47 MB</button><a id="coreLiveCompanionFallback" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer" hidden>Native setup</a></div></div>
   </div>
 </dialog>
@@ -482,14 +483,15 @@
 <p>Browsers and operating systems may separate local profiles. Transfer encrypted backups to move chats. This app does not control other programs or phones.</p>
 <button type="button" data-close-install>Close</button></dialog>
 <script src="./app-install.js?v=1"></script>
-<script src="./core-offline-voice.js?v=2"></script>
+<script src="./core-offline-voice.js?v=3"></script>
 <script src="./live-reader.js?v=2"></script>
-<script src="./live-workspace.js?v=4"></script>
+<script src="./live-answers.js?v=1"></script>
+<script src="./live-workspace.js?v=5"></script>
 <script src="./live-sight.js?v=3"></script>
 <script src="./live-ink.js?v=2"></script>
 <script src="./live-workflows.js?v=2"></script>
 <script src="./live-guide.js?v=3"></script>
-<script src="./live-session.js?v=1"></script>
-<script src="./core-live-app.js?v=13"></script>
+<script src="./live-session.js?v=2"></script>
+<script src="./core-live-app.js?v=14"></script>
 </body>
 </html>

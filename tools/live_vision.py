@@ -146,6 +146,38 @@ class VisionBrain:
             except (OSError,ValueError,error.URLError):pass
             time.sleep(.5)
         self.stop();raise TimeoutError("Local model startup timed out")
+    def answer_text(self,prompt,cancelled,context=None):
+        """Read-only local Q&A. No action schema, images, transcripts or tool calls."""
+        if not isinstance(prompt,str) or not 1<=len(prompt.strip())<=500:raise ValueError("Invalid question")
+        messages=[{"role":"system","content":(
+            "Answer the user's question directly in their language. Use one or two short sentences under 220 characters. "
+            "No markdown. You have no screen, web, or actions. Never claim to have acted or seen the user's device. "
+            "Say when you cannot verify something current. Reply with a JSON object containing only the string answer.")}]
+        if context is not None:
+            if (not isinstance(context,tuple) or len(context)!=2 or
+                not all(isinstance(v,str) and 1<=len(v)<=limit for v,limit in zip(context,(500,240)))):
+                raise ValueError("Invalid text turn")
+            messages.extend([{"role":"user","content":context[0]},{"role":"assistant","content":context[1]}])
+        messages.append({"role":"user","content":prompt.strip()})
+        schema={"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":False}
+        payload={"model":MODEL_ALIAS,"stream":False,"temperature":0,"max_tokens":180,"messages":messages,
+                 "chat_template_kwargs":{"enable_thinking":False},"response_format":{"type":"json_object","schema":schema}}
+        if cancelled.is_set():raise OSError("Cancelled")
+        self.start(cancelled)
+        if cancelled.is_set():raise OSError("Cancelled")
+        result=self._http("/v1/chat/completions",payload)
+        if cancelled.is_set():raise OSError("Cancelled")
+        try:
+            content=result["choices"][0]["message"]["content"]
+            if not isinstance(content,str) or len(content)>2000:raise ValueError("Invalid answer")
+            data=json.loads(content)
+            if not isinstance(data,dict) or set(data)!={"answer"} or not isinstance(data["answer"],str):
+                raise ValueError("Expected a plain answer")
+            text=" ".join(data["answer"].split())
+            if not text or any(ord(c)<32 for c in text):raise ValueError("Invalid answer")
+            return text if len(text)<=240 else text[:236].rsplit(" ",1)[0]+"…"
+        except (KeyError,IndexError,TypeError) as exc:raise ValueError("Invalid answer") from exc
+
     def propose(self,prompt,frame,cancelled,context=None,token_limit=220):
         if token_limit not in (128,220,280):raise ValueError("Unknown vision pace")
         payload=build_payload(prompt,frame,context)

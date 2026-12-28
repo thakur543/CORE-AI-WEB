@@ -91,6 +91,12 @@ public class ForegroundSessionTest {
         android.util.Log.i("COREForegroundTest","PASS foreground notification persists after Home and explicit Activity finish; same deadline");
         stopFromNotification();android.util.Log.i("COREForegroundTest","PASS actual notification Stop and no automatic restart");
         reopen();click("Start 5-minute session");waitState(true);
+        // Synchronize the visible Activity with the service before shortening the test clock.
+        assertNotNull("Session controls became active",dev.wait(Until.findObject(By.text("Type instead").enabled(true)),10000));
+        main(()->{
+            SessionService s=SessionService.instance;
+            assertFalse(s.enableMicAndListen(true));assertFalse(s.handsFree());
+        });
         // Accelerate only the test clock boundary; production deadline remains exactly 300000ms.
         main(()->{try{Field f=SessionService.class.getDeclaredField("deadline");f.setAccessible(true);f.setLong(SessionService.instance,SystemClock.elapsedRealtime()+150);}catch(Exception e){throw new AssertionError(e);}});
         waitState(false);find("Session expired. No app opened.");

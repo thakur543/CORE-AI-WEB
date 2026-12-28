@@ -12,7 +12,7 @@
     ++epoch;
     const saved=pip;pip=null;
     if(tick!==null){clearInterval(tick);tick=null;}
-    render=null;float.textContent='Float';float.disabled=false;
+    render=null;float.title='Float across tabs';float.setAttribute('aria-pressed','false');float.disabled=false;
     if(saved&&!saved.closed)saved.close();
   }
   const sheet=`
@@ -27,7 +27,7 @@
     button:focus-visible,input:focus-visible{outline:2px solid #c0f9ff}input{width:0;flex:1;background:#080e17aa}
     header button{background:#732e43}form button{background:#a3f5df;color:#0a2733;font-weight:700}
     footer,nav{flex-wrap:wrap}footer button{flex:1} canvas{width:100%;max-height:40vh;object-fit:contain;border-radius:10px}
-    @media(max-height:280px){body{gap:4px;padding:5px}nav,small{display:none}input,button{min-height:30px;padding:3px 9px}}
+    @media(max-height:280px){body{gap:4px;padding:5px}small{display:none}nav{gap:4px}nav button{font-size:11px;padding:3px 6px}input,button{min-height:30px;padding:3px 9px}}
   `;
   async function pop(actions){
     if(!available()||!dialog.open||document.hidden)return;
@@ -35,7 +35,7 @@
     const token=++epoch;
     float.disabled=true;
     try{
-      const win=await window.documentPictureInPicture.requestWindow({width:370,height:425});
+      const win=await window.documentPictureInPicture.requestWindow({width:320,height:245});
       if(token!==epoch||!dialog.open){win.close();return;}
       pip=win;
       const d=win.document;
@@ -104,7 +104,7 @@
       win.addEventListener('pagehide',close,{once:true});
       d.addEventListener('visibilitychange',()=>{if(d.hidden)close();});
       d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}});
-      float.textContent='Show float';
+      float.title='Show floating controller';float.setAttribute('aria-pressed','true');
       tick=setInterval(()=>{if(pip!==win)return;if(win.closed||d.hidden||!dialog.open){close();return;}render();},300);
       render();
     }catch{

@@ -1,26 +1,27 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.17.0-r10';
+const CACHE = CACHE_PREFIX + '0.17.0-r11';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
-  "./core-live-app.css?v=15",
+  "./core-live-app.css?v=16",
   "./live-reader.js?v=2",
-  "./live-workspace.js?v=4",
+  "./live-answers.js?v=1",
+  "./live-workspace.js?v=5",
   "./live-sight.js?v=3",
   "./live-ink.js?v=2",
   "./live-workflows.js?v=2",
   "./live-guide.js?v=3",
-  "./live-session.js?v=1",
-  "./core-live-app.js?v=13",
-  "./core-offline-voice.js?v=2",
+  "./live-session.js?v=2",
+  "./core-live-app.js?v=14",
+  "./core-offline-voice.js?v=3",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
   "./assets/core-live-mark.svg?v=glint2",
   "./assets/app-icon.svg",
   "./app-install.js?v=1",
   "./app-install.css?v=1",
-  "./lm-worker.js?v=0.17.0-2",
+  "./lm-worker.js?v=0.17.0-3",
   "./core-lm.json?v=2751db1ee3a0",
   "./styles.css?v=0.17.0",
   "./workspace-modules.css?v=0.17.0",
@@ -39,7 +40,7 @@ const SHELL = [
   "./study.js?v=0.17.0-2",
   "./workbench.js?v=0.17.0",
   "./context.js?v=0.17.0",
-  "./browser-runtime.js?v=0.17.0-2",
+  "./browser-runtime.js?v=0.17.0-3",
   "./site-plan.js?v=0.17.0-live1",
   "./site-art.js?v=0.17.0",
   "./site-styles.js?v=0.17.0",
@@ -68,7 +69,7 @@ const SHELL = [
   "./account-ui.js?v=0.17.0-device-session1",
   "./decoder.js?v=0.17.0",
   "./programs.js?v=0.17.0",
-  "./engine.js?v=0.17.0-2"
+  "./engine.js?v=0.17.0-3"
 ];
 const assets = new Set(SHELL.map(path => new URL(path, SCOPE).href));
 const index = new URL('./index.html', SCOPE).href;

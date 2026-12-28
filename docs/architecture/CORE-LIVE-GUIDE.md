@@ -12,11 +12,19 @@ Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser ta
 4. On supported desktop browsers, open **Float** before switching tabs. The microphone and shared view remain active only while the controller is visible, for up to five minutes. Go to CORE to run workspace commands. Closing the floating window stops the session.
 5. **Mute** interrupts listening or a spoken reply. **Stop** clears Live. A site or generated example already created in Core Code stays in the workspace.
 
-Use **Task** only if you want to type or edit a plan. Enable **Confirm each step** under personal rules to review each command. Drafts and interactive tours require confirmation. Live never sends or publishes your work.
+The microphone icon handles one turn or pauses listening. Tap **CORE Live** in the middle to start a hands-free session. Drag the name to reposition the bar. The display icon selects a screen or screenshot. The logo opens options. Tap the keyboard icon only to type or edit a plan. Enable **Confirm each step** under personal rules to review each command. Drafts and interactive tours require confirmation. Live never sends or publishes your work.
+
+## Asking for an answer
+
+Try “What time is it in Tokyo?” followed by “And in Sydney?”, “What is the capital of Canada?” followed by “What about Portugal?”, or “What is 18 percent of 250?”. Answers appear as plain text below the microphone bar. Tap or say “Show more” for longer replies, including source links. Say “Repeat that” for the same answer.
+
+When web sources are enabled in Settings, say “Look up define resilient” to send a public topic. Under **More settings → Public reference**, you can allow eligible questions to be checked online when needed for the current session. This is off by default. Keep private details out of public requests. Live keeps screen text and audio local and suspends voice lookups during screen sharing or while a screenshot is attached.
+
+On Windows, the separate native app can answer from local Qwen with the screen off. Enable the visible mini bar in the consent prompt or say “Mini mode”. On Android, the [security-review launcher source](../../native/android-launcher/README.md) includes an optional five-minute foreground screen reader. It remains separate from the phone website and has no general tap service.
 
 ## Manual plans and drawing
 
-1. Choose **Task → More settings → Try a plan**. Read the three steps and select **Start plan**. Live opens Projects, opens Core Code and calculates 17 plus 8. It checks the active workspace after each move.
+1. Choose **Keyboard → More settings → Try a plan**. Read the three steps and select **Start plan**. Live opens Projects, opens Core Code and calculates 17 plus 8. It checks the active workspace after each move.
 2. Choose **Pause** before the next step or start using the workspace yourself. **Edit remaining** puts the unfinished instructions back in the task box. Send the revision to review a new plan. **Cancel** drops remaining work. Completed actions remain in place.
 3. Try **Point to New chat** with the sidebar visible. A mint outline appears for five seconds. Try **Draw on this page** for a temporary pen, arrows, boxes or circles. Undo removes the last mark. Done, resize or closing Live discards the drawing.
 4. Select **Screen → Choose screenshot** to mark up an image or use a colour sampler. Save PNG is an explicit local download that can contain private details. Check the preview first.

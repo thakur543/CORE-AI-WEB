@@ -7,7 +7,7 @@
   const cacheName='core-ai-offline-voice:'+scope+':v1';
   const specs=[
     {path:'core-offline-voice-runtime.v1.js',url:'https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js',bytes:5804767,sha:'29504515526e974f4cb053cf08811c4de5fb2a74007c0a5a957db50eaa8d5d0c',mime:'application/javascript'},
-    {path:'core-offline-voice-model.v1.tar.gz',url:'https://raw.githubusercontent.com/ccoreilly/vosk-browser/49772cd2fb0da14645cb73cea431a2ce6c6e90d01a/models/vosk-model-small-en-us-0.15.tar.gz',bytes:41184862,sha:'f0b24bb92a48ca575b6a96500d6b543f0f079c573dfe85bbe16001fc0404e1d8',mime:'application/gzip'}
+    {path:'core-offline-voice-model.v1.tar.gz',url:'https://raw.githubusercontent.com/ccoreilly/vosk-browser/49772cd2fb0da14645cb73cea431a2ce6c6e90d0/models/vosk-model-small-en-us-0.15.tar.gz',bytes:41184862,sha:'f0b24bb92a48ca575b6a96500d6b543f0f079c573dfe85bbe16001fc0404e1d8',mime:'application/gzip'}
   ];
   const url=s=>new URL(s.path,scope).href;
   const capable=()=>!!(isSecureContext&&navigator.mediaDevices?.getUserMedia&&window.AudioContext&&window.WebAssembly&&window.Worker&&window.caches&&navigator.serviceWorker&&crypto.subtle);
@@ -33,7 +33,14 @@
         let bytes;
         try{bytes=await bytesVerified(await cache.match(url(s)),s);}catch(_){
           notice(s===specs[0]?'Downloading verified offline runtime (6 MB)…':'Downloading verified English voice model (41 MB)…');
-          const r=await fetch(s.url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal});
+          const options={credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal};
+          let r;
+          try{r=await fetch(s.url,options);}catch(error){if(signal.aborted)throw error;}
+          if(!r?.ok&&s===specs[0]&&!signal.aborted)
+            r=await fetch('https://unpkg.com/vosk-browser@0.0.8/dist/vosk.js',options);
+          if(!r?.ok&&s===specs[1]&&!signal.aborted)
+            r=await fetch('https://api.github.com/repos/ccoreilly/vosk-browser/git/blobs/e3d1cd066774967367b0a0f313cbb6379587d353',
+              {...options,headers:{Accept:'application/vnd.github.raw+json'}});
           bytes=await bytesVerified(r,s);
         }
         if(signal.aborted)throw Error('Cancelled');

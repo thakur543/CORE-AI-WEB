@@ -142,6 +142,10 @@
     task.value={detail:'Explain in more detail',next:'Next step',repeat:'Repeat that'}[key];
     task.dispatchEvent(new Event('input'));el('coreLiveAsk').click();
   });
+  const automatic=el('liveAutoLookup');
+  let turn=null;
+  function interrupt(){turn?.abort();turn=null;}
+  automatic.addEventListener('change',interrupt);
   async function answer(question){
     const prev=turns.at(-1);
     const q=question.toLowerCase().replace(/[.!?]+$/,'').trim();
@@ -184,8 +188,16 @@
       if(subject.answer.explanation)return {text:(next?subject.answer.check:subject.answer.explanation)||subject.answer.text};
       question='Explain '+subject.q.replace(/^(?:what is|explain|tell me about)\s+/i,'')+' in detail';
     }
-    const answer=await window.BrowserLM.ask({question,history:turns.filter(t=>!t.short).map(t=>t.q),mode:'general'});
-    return answer;
+    interrupt();
+    const controller=turn=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),18000);
+    try{
+      const isolated=!!(attached||source||window.CoreLiveSight?.watching()||el('coreLiveVideo').srcObject||next||detail||mask(question)!==question);
+      return await window.CoreLiveAnswers.reply({raw:question,history:turns.filter(t=>!t.short).map(t=>t.q),
+        last:prev?.answer,online:allowed(),auto:automatic.checked,isolated,signal:controller.signal});
+    }catch{
+      return {text:controller.signal.aborted?'Lookup stopped.':'I couldn’t retrieve an answer. Check your connection or try a shorter question.'};
+    }finally{clearTimeout(timer);if(turn===controller)turn=null;}
   }
   function record(q,answer){
     if(!answer?.text||answer.recap)return;
@@ -197,7 +209,7 @@
   function cancelLookup(){
     query?.abort();query=null;lookup.disabled=!allowed();evidence.replaceChildren();
   }
-  if(web)new MutationObserver(cancelLookup).observe(web,{attributes:true,attributeFilter:['aria-pressed']});
+  if(web)new MutationObserver(()=>{interrupt();cancelLookup();}).observe(web,{attributes:true,attributeFilter:['aria-pressed']});
   topic.oninput=cancelLookup;
   lookup.onclick=async()=>{
     const value=topic.value.trim(),api=window.CoreLookup;
@@ -232,7 +244,7 @@
   remember.onchange=saveLanguage;
   language.addEventListener('change',()=>{if(remember.checked)void saveLanguage();});
   function clear(){
-    clearImage();cancelLookup();turns.length=0;follow.hidden=true;topic.value='';el('liveLookup').open=false;
+    interrupt();automatic.checked=false;clearImage();cancelLookup();turns.length=0;follow.hidden=true;topic.value='';el('liveLookup').open=false;
     language.value='en-IN';remember.checked=false;
   }
   panel.addEventListener('pointermove',e=>{
@@ -243,7 +255,7 @@
   panel.addEventListener('pointerleave',()=>panel.style.removeProperty('--light-x'));
   // Drag the status area without moving the whole workspace. Position is memory-only.
   const grip=panel.querySelector('.core-live-pill-status');
-  let position=null,moving=null,animation=0;
+  let position=null,moving=null,animation=0,dragged=false;
   function positionPanel(){
     if(!position||!panel.open)return;
     const vv=window.visualViewport;
@@ -265,16 +277,18 @@
   grip.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0)return;
     const r=panel.getBoundingClientRect();
-    moving={x:e.clientX-r.left-r.width/2,y:e.clientY-r.bottom};
+    dragged=false;moving={x:e.clientX-r.left-r.width/2,y:e.clientY-r.bottom,sx:e.clientX,sy:e.clientY};
     grip.setPointerCapture(e.pointerId);panel.dataset.moving='true';
   });
   grip.addEventListener('pointermove',e=>{
     if(!moving||!e.isPrimary)return;
+    if(!dragged&&Math.hypot(e.clientX-moving.sx,e.clientY-moving.sy)<5)return;
+    dragged=true;
     position={x:e.clientX-moving.x,y:e.clientY-moving.y};
     cancelAnimationFrame(animation);animation=requestAnimationFrame(positionPanel);
   });
   grip.addEventListener('lostpointercapture',()=>{moving=null;panel.removeAttribute('data-moving');});
-  grip.addEventListener('dblclick',dock);
+  grip.addEventListener('click',e=>{if(e.detail&&dragged)e.stopImmediatePropagation();},true);
   grip.addEventListener('keydown',e=>{
     const d=({ArrowUp:[0,-24],ArrowDown:[0,24],ArrowRight:[24,0],ArrowLeft:[-24,0]})[e.key];
     if(e.key==='Home'){e.preventDefault();dock();}
@@ -285,7 +299,7 @@
   window.visualViewport?.addEventListener('resize',positionPanel);
   panel.addEventListener('close',dock);
 
-  window.CoreLiveDesk=Object.freeze({clear,clearImage,showImage,answer,record,loadPreferences,paint,mask,
+  window.CoreLiveDesk=Object.freeze({clear,interrupt,clearImage,showImage,answer,record,loadPreferences,paint,mask,
     forget(){turns.length=0;attach('');},
     recognized(){return lines.map(({text,confidence,box})=>({text:mask(text),confidence,box:{
       x0:box.x0+(area?.x||0),x1:box.x1+(area?.x||0),y0:box.y0+(area?.y||0),y1:box.y1+(area?.y||0)
