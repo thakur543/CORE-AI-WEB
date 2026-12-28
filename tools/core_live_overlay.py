@@ -22,8 +22,14 @@ def default_brain():return VisionBrain(default_dir())
 
 def local_phrase(text):
     """Short, explicit command equivalents. Never translate dictated content."""
+    # Remove a wake word only at the beginning. Keep dictated text verbatim.
+    text=re.sub(r"^(?:hey )?core(?: ai)?[, ]+","",text,flags=re.I)
+    text=re.sub(r"^(?:please |(?:can|could|would) you (?:please )?)","",text,flags=re.I)
+    if re.match(r"^(?:open|scroll|follow|stop|pause|highlight|new tab|next tab|previous tab)\b",text,re.I) and not re.search(r"[:/]|\b(?:type|write|change)\b",text,re.I):
+        text=text.rstrip("?!।.")
     word=norm(text).rstrip("?!।.")
     for command,phrases in (
+        ("follow my screen",("follow screen","watch my screen","follow the screen","screen dekho","मेरी स्क्रीन देखो","నా స్క్రీన్ చూడు")),
         ("scroll down",("neeche jao","niche jao","नीचे जाओ","नीचे स्क्रॉल करो","కిందకి వెళ్ళు")),
         ("scroll up",("upar jao","ऊपर जाओ","పైకి వెళ్ళు")),
         ("open browser",("browser kholo","ब्राउज़र खोलो","బ్రౌజర్ తెరువు")),
@@ -319,14 +325,20 @@ class Overlay:
         d.configure(bg=BG);d.attributes("-topmost",True)
         tk.Label(d,text=f"Step {self.chain_index+1} of {len(self.chain)}",bg=BG,fg=FG,font=("Segoe UI",12,"bold")).pack(anchor="w",padx=16,pady=8)
         if last:tk.Label(d,text=last,bg=BG,fg=SUB,wraplength=395,justify="left").pack(anchor="w",padx=16,pady=6)
-        field=tk.Entry(d,width=52);field.insert(0,self.chain[self.chain_index]);field.pack(padx=16,pady=6,fill="x")
+        command=tk.StringVar(value=self.chain[self.chain_index])
+        label=tk.Label(d,textvariable=command,bg=BG,fg=FG,wraplength=395,justify="left")
+        label.pack(anchor="w",padx=16,pady=6)
+        def edit_step():
+            label.pack_forget();edit.pack_forget()
+            field=tk.Entry(d,width=52,textvariable=command);field.pack(padx=16,pady=6,fill="x",before=row)
+            field.focus_set()
         rest=self.chain[self.chain_index+1:]
         status=tk.StringVar(value=("Next · "+" → ".join(rest)) if rest else "Last step. Review the target before you continue.")
         tk.Label(d,textvariable=status,bg=BG,fg=SUB,wraplength=395,justify="left").pack(anchor="w",padx=16)
         row=tk.Frame(d,bg=BG);row.pack(pady=12,padx=16,fill="x")
         def decide(accept):
             if current is not self.session or d is not self.step_window:return
-            text=field.get().strip()
+            text=command.get().strip()
             if accept and (not text or len(text)>200 or not steps_for("open browser then "+text) or steps_for(text) is not None):
                 status.set("Enter one supported task. No step executed.");return
             self.step_window=None;d.destroy()
@@ -336,6 +348,7 @@ class Overlay:
             self.task(text,current["id"],self.voice_generation,reviewed=True)
         # No implicit execution on focus or timeout. A failed action needs explicit retry.
         tk.Button(row,text="Retry step" if retry else "Run this step",command=lambda:decide(True)).pack(side="left")
+        edit=tk.Button(row,text="Edit",command=edit_step);edit.pack(side="left",padx=8)
         tk.Button(row,text="Cancel remaining",command=lambda:decide(False)).pack(side="right")
         d.protocol("WM_DELETE_WINDOW",lambda:decide(False));d.bind("<Escape>",lambda e:self.stop())
         self.status.set("Review before continuing");self.summary.set(f"Step {self.chain_index+1} of {len(self.chain)} · microphone paused");self.paint()
@@ -347,6 +360,10 @@ class Overlay:
         if norm(text).rstrip(".!?") in {"stop","stop live","रुको","ఆపు"}:
             self.stop();return
         self.clear_marker()
+        if norm(text)=="follow my screen":
+            if self.allow_screen:self.toggle_follow()
+            else:self.summary.set("Screen permission is off for this session.");self.listen()
+            return
         if not reviewed:
             parts=steps_for(text)
             if parts is not None:
@@ -492,24 +509,30 @@ class Overlay:
             pace=tk.StringVar(value=self.speed)
             tk.Label(d,text="Vision pace · refresh interval and local reply limit",bg=BG,fg=SUB).pack()
             tk.OptionMenu(d,pace,*INTERVAL).pack()
-            corrections=tk.BooleanVar(value=False)
+            corrections=tk.BooleanVar(value=self.allow_voice and not self.muted)
             if self.allow_voice:
                 tk.Checkbutton(d,text="Listen for Pause, Stop or a revised question",variable=corrections,
                                bg=BG,fg=FG,selectcolor=GLASS,activebackground=GLASS,activeforeground=FG).pack(pady=5)
         else:
             tk.Label(d,text="Try “Build a shop”, “Learn Apex”, “Edit a photo”, or “Open Notepad then write Hello”.",bg=BG,fg=FG).pack(padx=12,pady=8)
-        field=tk.Entry(d,width=42);field.pack(padx=12,pady=8);field.focus_set()
-        if follow_mode:field.insert(0,self.visual_prompt or "Explain the current screen and the next step.");field.select_range(0,tk.END)
+        question=tk.StringVar(value=(self.visual_prompt or "Explain the current screen and the next step.") if follow_mode else "")
+        def edit_question():
+            if follow_mode:label.pack_forget();edit.pack_forget()
+            field=tk.Entry(d,width=42,textvariable=question);field.pack(padx=12,pady=8);field.focus_set()
+            if not follow_mode:field.bind("<Return>",lambda e:done(True))
+        if follow_mode:
+            label=tk.Label(d,textvariable=question,bg=BG,fg=FG,justify="left",wraplength=390);label.pack(padx=12,pady=8)
+            edit=tk.Button(d,text="Edit question",command=edit_question);edit.pack()
+        else:edit_question()
         def done(send=False):
             if d is not self.type_dialog:return
-            text=field.get()[:500];self.type_dialog=None;d.destroy()
+            text=question.get()[:500];self.type_dialog=None;d.destroy()
             if send and text.strip() and follow_mode:
                 self.follow_mic=self.allow_voice and corrections.get()
                 self.speed=pace.get();self.begin_follow(text.strip())
             elif send and text.strip():self.task(text)
             else:self.listen()
         d.bind("<Escape>",lambda e:self.stop())
-        if not follow_mode:field.bind("<Return>",lambda e:done(True))
         d.protocol("WM_DELETE_WINDOW",done)
         tk.Button(d,text="Allow Follow" if follow_mode else "Run task",command=lambda:done(True)).pack(pady=8)
         if not follow_mode and self.allow_screen:
@@ -651,8 +674,14 @@ class Overlay:
                 self.follow_mic=False;self.voice_generation+=1;self.voice.stop()
                 if self.detail:continue
                 if self.revise_follow:
-                    self.revise_follow=False;self.type_task(follow_mode=True)
-                    self.status.set("Review your new visual question")
+                    self.revise_follow=False
+                    # An already-authorized visual follow-up stays read-only.
+                    # Imperative requests still cannot dispatch commands in Follow.
+                    if re.match(r"^(?:what|where|why|how|describe|explain|read|which|show me)\b",self.visual_prompt,re.I):
+                        self.follow_mic=self.allow_voice;self.begin_follow(self.visual_prompt)
+                    else:
+                        self.type_task(follow_mode=True)
+                        self.status.set("Review your new visual question")
                 else:
                     self.listen();self.summary.set(data)
                 continue

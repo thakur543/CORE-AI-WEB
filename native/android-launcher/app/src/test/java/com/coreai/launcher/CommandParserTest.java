@@ -10,6 +10,14 @@ public class CommandParserTest {
         assertNull(CommandParser.target("Open test\nrun something"));
         assertNull(CommandParser.target(null));
     }
+    @Test public void naturalSpeechAndPunctuation(){
+        assertEquals("camera",CommandParser.target(CommandParser.spoken("Hey CORE, please open Camera.")));
+        assertEquals("photos",CommandParser.target(CommandParser.spoken("CORE AI, launch Photos!")));
+        assertEquals("camera",CommandParser.target(CommandParser.spoken("Camera kholo।")));
+        assertTrue(CommandParser.stop(CommandParser.spoken("CORE, stop live.")));
+        assertNull(CommandParser.spoken("Open Camera\nOpen Mail"));
+        assertFalse("camera".equals(CommandParser.target(CommandParser.spoken("Don't open Camera"))));
+    }
     @Test public void exactRegionalLabelsAndInterrupts(){
         for(String task:new String[]{"Open Camera","Camera kholo","Camera खोलो","Camera తెరువు","Camera திற","Camera খোলো","Abre Camera","Ouvre Camera","Öffne Camera"})
             assertEquals("camera",CommandParser.target(task));

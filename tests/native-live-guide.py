@@ -3,7 +3,10 @@ import os,sys,threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from core_live_overlay import steps_for,observed
+from core_live_overlay import steps_for,observed,local_phrase
+assert local_phrase("CORE, please open Notepad.")=="open Notepad"
+assert local_phrase("Hey CORE, follow my screen!")=="follow my screen"
+assert local_phrase("Write This is CORE.")=="Write This is CORE."
 from native_live_browser import Browser,Rejected,parse
 
 assert steps_for('Open browser then open Notepad then write Blue whale')==['Open browser','open Notepad','write Blue whale']
@@ -108,18 +111,22 @@ with sync_playwright() as pw:
     assert len(ctx.pages)==1 and not steps_for("build a shop then click Start plan")
     assert parse("Create a shop and publish it") is None
     live.approve=lambda prompt:True
-    assert 'ready for review' in do('CORE, create an e-commerce website for my mobile shop.')
+    assert 'Projects opened and verified' in do('Hey CORE, please open projects.')
     page=live.page
-    assert page.url==CORE_PAGE and not page.locator('#taskList').inner_text()
-    reject("Learn Apex","existing guest task")
-    page.locator('#liveProceed').click()
-    page.wait_for_function("coreLiveDialog.dataset.planning==='done'",timeout=30000)
-    assert 'ready for review' in do('Wait, change the background to dark blue and make the logo smaller.')
-    assert page.locator("#coreLiveTask").input_value()==EXAMPLES['revision']
+    assert page.url==CORE_PAGE and page.locator('#page-projects').is_visible()
+    assert page.locator("#coreLiveDetails").is_hidden()
+    assert 'Verified in Core Code' in do('CORE, create an e-commerce website for my mobile shop.')
     assert page.locator("#taskList button").count()==1
+    assert page.locator("#coreLiveTask").input_value()=="" and page.locator("#coreLiveTask").is_hidden()
+    assert 'Verified in Core Code' in do('Wait, change the background to dark blue and make the logo smaller.')
+    assert page.locator("#coreLiveTask").input_value()==""
+    assert page.locator("#taskList button").count()==2
+    assert "--bg:#091d38" in page.locator(".task-output:visible .site-code code").text_content()
+    page.locator("#coreLiveTaskToggle").click()
     page.locator("#coreLiveTask").fill("My manual edit")
+    page.locator("#coreLiveTaskToggle").click()
     reject("Learn Apex","existing guest task")
     assert page.locator("#coreLiveTask").input_value()=="My manual edit"
     assert not calls,calls
     b.close()
-print("PASS Windows guest handoff, decline, real web plan, approved shop, revision review, manual takeover")
+print("PASS Windows guest handoff, decline, direct Projects, checked shop and revision, no task box, manual takeover")

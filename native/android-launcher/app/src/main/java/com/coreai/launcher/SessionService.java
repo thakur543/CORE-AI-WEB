@@ -144,7 +144,7 @@ public final class SessionService extends Service {
     String takeTranscript(int seen){
         if(!valid()||transcriptRevision==seen)return null;
         String t=transcript;transcript=null;
-        if(t!=null)publish("Transcript ready. Review the exact installed app; no action taken.");
+        if(t!=null)publish("Voice command ready. Open CORE Live to check the app.");
         return t;
     }
     boolean microphoneEnabled(){return micEnabled;}
@@ -175,16 +175,16 @@ public final class SessionService extends Service {
                 }public void onEvent(int t,Bundle b){}
                 public void onError(int e){if(current()){
                     stopSpeech();
-                    if(valid())publish("Local recognition unavailable or failed. Type your task.");
+                    if(valid())publish("Could not hear a command. Check the local speech language and retry.");
                 }}
                 public void onResults(Bundle results){if(current()){
                     ArrayList<String> values=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     String text=speechTurn.finish(epoch,values==null||values.isEmpty()?null:values.get(0),SystemClock.elapsedRealtime(),deadline);
                     stopSpeech();
                     if(!valid())return;
-                    if(text==null){publish("No final local task. Type your task.");return;}
-                    if(CommandParser.stop(text)){end("Voice stopped the session. No app opened.");return;}
-                    transcript=text;transcriptRevision++;publish("Transcript ready. Review the exact installed app; no action taken.");
+                    if(text==null){publish("No final command. Tap Speak to retry.");return;}
+                    if(CommandParser.stop(CommandParser.spoken(text))){end("Voice stopped the session. No app opened.");return;}
+                    transcript=text;transcriptRevision++;publish("Voice command ready. Open CORE Live to check the app.");
                 }}
             });
             Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)

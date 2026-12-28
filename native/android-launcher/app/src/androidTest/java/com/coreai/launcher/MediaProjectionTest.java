@@ -49,6 +49,7 @@ public class MediaProjectionTest {
         }
         UiObject2 start=match("Start now|Start recording|Start sharing|Share screen|Share");assertNotNull("OS consent confirmation / "+visible(),start);start.click();waitArmed(true);assertNull(frame());
         android.util.Log.i("COREProjectionTest","PASS actual OS screen capture consent; no frame before request");
+        click("Type instead");
         dev.wait(Until.findObject(By.desc("CORE Live launch task").enabled(true)),8000).setText("Open Sunflower Workbench");
         click("Review installed app");click("Approve opening this app");find("Sunflower fixture is open");
         notification();UiObject2 capture=dev.wait(Until.findObject(By.text("Capture one frame")),2000);if(capture==null){expand();capture=dev.wait(Until.findObject(By.text("Capture one frame")),5000);}
