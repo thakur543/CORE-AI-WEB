@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.17.0-r11';
+const CACHE = CACHE_PREFIX + '0.18.0-r1';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -21,8 +21,8 @@ const SHELL = [
   "./assets/app-icon.svg",
   "./app-install.js?v=1",
   "./app-install.css?v=1",
-  "./lm-worker.js?v=0.17.0-3",
-  "./core-lm.json?v=2751db1ee3a0",
+  "./lm-worker.js?v=0.18.0",
+  "./core-lm.json?v=bf04060d836d",
   "./styles.css?v=0.17.0",
   "./workspace-modules.css?v=0.17.0",
   "./learning.css?v=0.17.0",
@@ -38,6 +38,7 @@ const SHELL = [
   "./memory-ui.js?v=0.17.0-device-session1",
   "./reason.js?v=0.17.0-2",
   "./study.js?v=0.17.0-2",
+  "./study.js?v=0.18.0",
   "./workbench.js?v=0.17.0",
   "./context.js?v=0.17.0",
   "./browser-runtime.js?v=0.17.0-3",
@@ -69,7 +70,7 @@ const SHELL = [
   "./account-ui.js?v=0.17.0-device-session1",
   "./decoder.js?v=0.17.0",
   "./programs.js?v=0.17.0",
-  "./engine.js?v=0.17.0-3"
+  "./engine.js?v=0.18.0"
 ];
 const assets = new Set(SHELL.map(path => new URL(path, SCOPE).href));
 const index = new URL('./index.html', SCOPE).href;

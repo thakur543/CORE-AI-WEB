@@ -1,8 +1,8 @@
 {
-  "version": "0.17.0",
-  "candidate_sha256": "2751db1ee3a03d2cedd9aeb308b6285e3a7e675bd7e07d456904d376d18ed80c",
+  "version": "0.18.0",
+  "candidate_sha256": "bf04060d836da1d8882a4e50d3b5adc7229fae83fdd4a044814f2e77b693377e",
   "base_sha256": "9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd",
-  "learned_parameters": 3633280,
+  "learned_parameters": 3641472,
   "unchanged_tensors": [
     "prompt",
     "tok",
@@ -16,11 +16,16 @@
     "action"
   ],
   "course_training": {
-    "steps": 4806,
+    "steps": 5814,
     "selected_epoch": 12,
-    "examples": 204542,
-    "topics": 431,
-    "width": 128
+    "examples": 247947,
+    "topics": 495,
+    "width": 128,
+    "held_out_topic_correct": [
+      2918,
+      2970
+    ],
+    "parent_sha256": "2751db1ee3a03d2cedd9aeb308b6285e3a7e675bd7e07d456904d376d18ed80c"
   },
   "training_data": "Authored lessons and synthetic topic prompts. No user chats."
 }

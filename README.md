@@ -1,10 +1,12 @@
-# CORE AI Web 0.17.0 · Action planner preview
+# CORE AI Web · CORE-LM 0.18.0 · Action planner preview
 
 **Thakur Rajveer founded CORE AI.**
 
 [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/). Choose a guest tab or unlock a private account. Wait for **BROWSER · READY**. If the older release is cached, save any guest work before refreshing.
 
 ## CORE Live glass panel
+
+**Start Live** opens the floating microphone bar directly on supported desktop browsers. Select **Return Live bar here** to dock it. To click a label in an already open Chrome tab, use the [selected-tab instructions](docs/architecture/CORE-LIVE-GUIDE.md#click-a-visible-button). An ordinary page cannot click in other sites by itself.
 
 Open **Task** for a shop preview, an Apex class with tests, or a local photo edit. Confirm the plan, then choose **View in Core Code**. For screen guidance, choose **Screen** and use the local text reader, or try **Follow** in the Windows overlay with the optional local vision runtime. [Examples, platform coverage and limitations](docs/architecture/CORE-LIVE-CAPABILITIES.md).
 
@@ -26,7 +28,7 @@ Run `node tests/coach.cjs` and `node tests/installable-apps-test.cjs` with Node 
 
 ## One shared CORE-LM
 
-The web release and local launcher use the same `core-lm.json` (5,496,779 bytes, SHA-256 prefix `2751db1ee3a0`). The worker checks the digest and loads **3,633,280 learned parameters**. The study layers increased from 64 to 128 features per row and now cover 431 subjects. The shared decoder, existing prompt table, intent weights and action weights match the action preview released before this training run. Available controls vary between the hosted site and local launcher.
+The web release and local launcher use the same `core-lm.json` (5,529,447 bytes, SHA-256 prefix `bf04060d836d`). The worker checks the digest and loads **3,641,472 learned parameters**. The 128-wide topic layers now cover 495 subjects. The 0.17.0 label in older launcher screens may still appear. The worker checks the new checkpoint at load. The shared decoder, existing prompt table, intent weights and action weights match the action preview released before this training run. Available controls vary between the hosted site and local launcher.
 
 ### Answers for unfamiliar public questions
 
@@ -48,7 +50,7 @@ Start a new chat, select **Action planner · preview** from the assistant mode m
 
 Ask “Who created CORE AI?” to see the project credit even offline. Try “Who founded Google?”, then “And its CEO?” or “What about Microsoft?” CORE AI shows the answer in chat and links to the supporting record. For public facts it looks for a matching subject and relationship. An unrelated award, biography or past appointment is insufficient evidence. When sources conflict, the app flags the uncertainty. A small set of leadership records last checked on 23 December 2026 provides a dated fallback.
 
-Training used 204,542 synthetic study prompts across 431 subjects. Practice questions include “What is causal inference?”, “What is an escalation rule?” and “Explain FlashAttention”. Classification is separate from composing a long answer. The app can still make mistakes.
+Training used 247,947 synthetic study prompts across 495 subjects. Practice questions include “What is causal inference?”, “What is an escalation rule?” and “Explain FlashAttention”. Classification is separate from composing a long answer. The app can still make mistakes.
 
 ### Things to try
 

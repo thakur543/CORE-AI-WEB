@@ -9,7 +9,7 @@ Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser ta
 1. Tap **Start Live** and grant microphone access. If prompted, choose a local browser speech pack or **Enable English · 47 MB**. The optional English download uses verified speech files and no microphone. Tap Start Live again after setup.
 2. Say **Open Projects**, **Calculate 25 plus 37** or **Build a mobile shop**. Wait for Listening before the next command. Try **Change the background to dark blue and make the logo smaller** after building a shop. Only a final command can act. Results appear in the controller or Core Code. The editor stays closed.
 3. On desktop, select **Follow screen**, choose a window and approve the 7 MB English reader if prompted. On a phone choose **Screenshot**. Ask **What do you see?**, **Where is Developer Console?** or **What changed on my screen?** Changes require two readings of a shared window. OCR reads text. It can miss or misread controls.
-4. On supported desktop browsers, open **Float** before switching tabs. The microphone and shared view remain active only while the controller is visible, for up to five minutes. Go to CORE to run workspace commands. Closing the floating window stops the session.
+4. On a supported desktop browser, **Start Live** opens the same microphone bar in an always-on-top window. Drag the window by its title area. Use the return icon to dock it, or **Float across apps** to detach it again. Keep the original tab open. If the browser declines the window, use the bar inside CORE. The microphone and shared view remain active only while the controller is visible, for up to five minutes. Go to CORE to run workspace commands. Closing the floating window stops the session.
 5. **Mute** interrupts listening or a spoken reply. **Stop** clears Live. A site or generated example already created in Core Code stays in the workspace.
 
 The microphone icon handles one turn or pauses listening. Tap **CORE Live** in the middle to start a hands-free session. Drag the name to reposition the bar. The display icon selects a screen or screenshot. The logo opens options. Tap the keyboard icon only to type or edit a plan. Enable **Confirm each step** under personal rules to review each command. Drafts and interactive tours require confirmation. Live never sends or publishes your work.
@@ -20,7 +20,15 @@ Try “What time is it in Tokyo?” followed by “And in Sydney?”, “What is
 
 When web sources are enabled in Settings, say “Look up define resilient” to send a public topic. Under **More settings → Public reference**, you can allow eligible questions to be checked online when needed for the current session. This is off by default. Keep private details out of public requests. Live keeps screen text and audio local and suspends voice lookups during screen sharing or while a screenshot is attached.
 
-On Windows, the separate native app can answer from local Qwen with the screen off. Enable the visible mini bar in the consent prompt or say “Mini mode”. On Android, the [security-review launcher source](../../native/android-launcher/README.md) includes an optional five-minute foreground screen reader. It remains separate from the phone website and has no general tap service.
+On Windows, the separate native app can answer from local Qwen with the screen off. The same topmost bar stays visible as you change applications. Closing it or minimizing it ends the session. On Android, the [security-review launcher source](../../native/android-launcher/README.md) includes an optional five-minute foreground screen reader. It remains separate from the phone website and has no general tap service.
+
+## Click a visible button
+
+In CORE say “Click Plugins” while the navigation is visible. A moving pointer shows the target. Selecting another application never gives CORE permission to operate it.
+
+For an existing desktop Chrome tab, enable [CORE Live Browser Control](../../core-live-extension/README.md) once. Refresh CORE after updating the extension, press **Start Live**, then switch to the website in the same window. Select the extension on the website or press **Alt+Shift+L**. Its ON badge marks the selected tab. Say “Click Details”, “Tap the Help link” or “Press Show more”. Use the exact label. Do not enable direct clicks on untrusted pages. A site determines the effect of its controls.
+
+Navigation controls need a single visible match. A moving target, a duplicate label, manual input or a changed page stops the click. Move the mouse, press Escape or use Stop to interrupt. Tab switches, navigation, closing the bar or expiry end the grant. Refresh the grant with the toolbar button. Personal review or blocking rules leave external clicks manual. Use the side panel with the floating bar closed for reviewed text entry.
 
 ## Manual plans and drawing
 

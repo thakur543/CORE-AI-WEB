@@ -27,11 +27,18 @@ public class SecuritySurfaceTest {
             "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
         )),new HashSet<>(Arrays.asList(info.requestedPermissions)));
         UiDevice dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        dev.wakeUp();
+        dev.waitForIdle(3000);
         Intent launch=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());assertNotNull(launch);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(launch);
-        assertNotNull(dev.wait(Until.findObject(By.text("CORE Live — Android app launcher")),10000));
+        assertNotNull(dev.wait(Until.findObject(By.text("CORE Live — Android app launcher")),25000));
         assertFalse(dev.hasObject(By.text("Open Android fixture permissions")));
         assertFalse(dev.hasObject(By.text("Approve open + fixture tasks")));
+        LiveAnswers live=new LiveAnswers();
+        assertTrue(live.lookup(ctx,"what causes tides").contains("Moon"));
+        assertTrue(live.lookup(ctx,"explain Charminar").contains("Hyderabad"));
+        assertEquals("Ottawa.",live.lookup(ctx,"what is the capital of Canada?"));
+        assertNull(live.lookup(ctx,"click the button to buy an annual plan"));
         android.util.Log.i("CORELeastPrivilege","PASS actual installed APK: only unexported SessionService; exact permission allowlist, no fixture Settings/action UI");
     }
 }

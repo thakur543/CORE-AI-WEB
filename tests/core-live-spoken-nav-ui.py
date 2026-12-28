@@ -140,7 +140,7 @@ try:
     assert page.evaluate('() => window.calls.voice')==0
     page.locator('#coreLiveQuickVoice').click()
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('public website address')
-    expect(page.locator('#coreLiveCompanionFallback')).to_be_visible()
+    expect(page.get_by_text('Native setup',exact=True)).to_have_count(0)
     expect(page.locator('#coreLiveDetails')).to_be_hidden()
     assert page.evaluate('() => window.calls.popup')==0 and seen==[]
     page.locator('#coreLiveClose').click()

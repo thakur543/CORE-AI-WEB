@@ -9,7 +9,7 @@ from native_live_capture import NativeCapture
 from core_live_overlay import Overlay
 from native_live_browser import Browser,parse,url_candidate,public_url,consent
 spec=importlib.util.spec_from_file_location("fixture",ROOT/"tests/native-live-overlay-ui.py");mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
-BODY="""<!doctype html><title>CORE browser fixture</title><button type=button onclick="document.getElementById('result').textContent='Expanded';this.setAttribute('aria-expanded','true')" aria-expanded=false>Explore Colors</button><div id=result>Waiting</div><label for=notes>Scratch Notes</label><textarea id=notes autocomplete=off></textarea><button type=button>Delete account</button><button hidden type=button>Hidden</button><button id=stale type=button>Stale target</button><div style="height:4000px"></div>"""
+BODY="""<!doctype html><title>CORE browser fixture</title><button type=button onclick="document.getElementById('result').textContent='Expanded';this.setAttribute('aria-expanded','true')" aria-expanded=false>Explore Colors</button><button type=button onclick="document.getElementById('result').textContent='Details revealed'">Details</button><div id=result>Waiting</div><label for=notes>Scratch Notes</label><textarea id=notes autocomplete=off></textarea><button type=button>Delete account</button><button hidden type=button>Hidden</button><button id=stale type=button>Stale target</button><div style="height:4000px"></div>"""
 class FixtureBrowser(Browser):
     def __init__(self):
         self.data=[];super().__init__(approve=self.review,validator=lambda url:url.startswith("https://example.com/"),dependency=lambda a,c:True)
@@ -39,9 +39,10 @@ def confirm(yes=True):
     d.child_window(title="Yes" if yes else "No",control_type="Button").invoke()
 def task(text,result,review=False,yes=True):
     mod.spin(root,lambda:voice.final is not None and not app.busy)
+    turn=voice.final
     voice.emit(text)
     if review:confirm(yes)
-    mod.spin(root,lambda:result in app.summary.get() and not app.busy,timeout=40)
+    mod.spin(root,lambda:voice.final is not turn and result in app.summary.get() and not app.busy,timeout=40)
 try:
     root.update();app.start_button.invoke()
     task("Open https://example.com/","Opened example.com",True)
@@ -61,6 +62,11 @@ try:
     assert b.data[-1][3]=="Waiting"
     task("Click Explore Colors","visible page change observed",True)
     assert b.data[-1][3]=="Expanded"
+    # Explicit session opt-in, then a final voice turn with no per-click dialog.
+    b.auto_click=True
+    task("Click on the Details button","visible page change observed")
+    assert b.data[-1][3]=="Details revealed"
+    print("PASS visible animated direct click on an opted-in navigation button",flush=True)
     task("Type Hello CORE into Scratch Notes","Literal text inserted and verified",True)
     assert b.data[-1][4]=="Hello CORE"
     task("Click Delete account","Sensitive or unsupported target")

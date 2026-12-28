@@ -9,109 +9,113 @@
   const visible=()=>dialog.open&&(!document.hidden||floating());
   const available=()=>!!(window.isSecureContext&&window.top===window&&window.documentPictureInPicture?.requestWindow);
   function detach(){
-    ++epoch;
+    ++epoch;observer?.disconnect();observer=null;delete dialog.dataset.floating;dock.hidden=true;
     const saved=pip;pip=null;
     if(tick!==null){clearInterval(tick);tick=null;}
-    render=null;float.title='Float across tabs';float.setAttribute('aria-pressed','false');float.disabled=false;
+    render=null;float.title='Float across apps';float.setAttribute('aria-pressed','false');float.disabled=false;
     if(saved&&!saved.closed)saved.close();
   }
-  const sheet=`
-    :root{font:14px/1.42 system-ui,sans-serif;color:#f3f8ff;background:radial-gradient(ellipse at 15% 0,#2e4052,#10151f 68%);color-scheme:dark}
-    *{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100dvh;padding:12px;gap:10px}
-    [hidden]{display:none!important}header,footer,form,nav{display:flex;align-items:center;gap:8px}
-    strong{letter-spacing:.015em} header span{color:#aaf6da;font-size:12px;flex:1}
-    main{min-height:0;flex:1;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}
-    p{margin:0 0 8px;white-space:pre-line}small,aside{font-size:12px;color:#c1d3e5;overflow-wrap:anywhere}
-    input,button{color:inherit;font:inherit;border:1px solid #a6e1ff45;border-radius:22px;min-height:36px;padding:6px 12px;background:#ffffff0e}
-    button{font-size:12px;cursor:pointer;white-space:nowrap}button:hover{background-color:#ffffff28}
-    button:focus-visible,input:focus-visible{outline:2px solid #c0f9ff}input{width:0;flex:1;background:#080e17aa}
-    header button{background:#732e43}form button{background:#a3f5df;color:#0a2733;font-weight:700}
-    footer,nav{flex-wrap:wrap}footer button{flex:1} canvas{width:100%;max-height:40vh;object-fit:contain;border-radius:10px}
-    @media(max-height:280px){body{gap:4px;padding:5px}small{display:none}nav{gap:4px}nav button{font-size:11px;padding:3px 6px}input,button{min-height:30px;padding:3px 9px}}
-  `;
+  // One Live session. The browser owns the always-on-top window and its chrome.
+  // The floating controls use the original pill's markup, state and handlers.
+  let observer=null;
+  el('coreLiveCompanionFallback')?.remove();
+  float.title='Float across apps';float.setAttribute('aria-label',float.title);
+  const dock=document.createElement('button');
+  dock.type='button';dock.hidden=true;dock.id='liveDock';dock.textContent='Return Live bar here';
+  dialog.insertBefore(dock,dialog.querySelector('.core-live-session'));
+  function returnToPage(){
+    if(!pip)return;
+    window.focus();
+    detach();
+    if(document.hidden)setTimeout(()=>{if(dialog.open&&!visible())el('coreLiveClose').click();},300);
+  }
+  dock.onclick=returnToPage;
   async function pop(actions){
-    if(!available()||!dialog.open||document.hidden)return;
+    if(!available()||!dialog.open||document.hidden||float.disabled)return;
     if(pip){pip.focus();return;}
     const token=++epoch;
     float.disabled=true;
     try{
-      const win=await window.documentPictureInPicture.requestWindow({width:320,height:245});
+      const win=await window.documentPictureInPicture.requestWindow({width:324,height:150});
       if(token!==epoch||!dialog.open){win.close();return;}
       pip=win;
-      const d=win.document;
+      const d=win.document,session=dialog.querySelector('.core-live-session');
+      const css=document.querySelector('link[href*="core-live-app.css"]');
+      const link=css.cloneNode();link.href=css.href;
       d.title='CORE Live';
-      const add=(root,tag,text='')=>{
-        const child=d.createElement(tag);child.textContent=text;root.append(child);return child;
-      };
-      const button=(root,text,call)=>{
-        const b=add(root,'button',text);b.type='button';b.onclick=call;return b;
-      };
-      add(d.head,'style',sheet);
-      const bar=add(d.body,'header');add(bar,'strong','CORE Live');
-      const status=add(bar,'span');
+      const style=d.createElement('style');
+      style.textContent=`
+        :root{color-scheme:dark;font:13px system-ui;background:#0c1019;color:white}
+        *{box-sizing:border-box}body{margin:0;overflow:auto}
+        #coreLiveDialog[open]{position:static;inset:auto;transform:none;display:flex;width:100%;height:auto;max-height:none;padding:5px;margin:0;background:none;box-shadow:none;border:0;overflow:visible}
+        #coreLiveDialog[open] .core-live-session{width:100%;max-width:none;gap:4px}
+        #coreLiveDialog[open] #liveLaunch{width:100%;max-width:308px;margin:auto;gap:2px;padding:2px}
+        #coreLiveDialog[open] #liveLaunch button:not(#liveStart){min-width:30px;width:36px;height:37px;min-height:36px}
+        #coreLiveDialog[open] #liveLaunch #liveFloat{display:grid}
+        #coreLiveDialog[open] #liveLaunch #liveStart{min-width:61px}
+        #coreLiveDialog[open] #liveAnswer,#coreLiveDialog[open] #coreLiveActionNotice{max-height:none;overflow:visible}
+        #coreLiveDialog[open] [hidden]{display:none!important}
+        #liveLaunch{position:sticky;top:0;z-index:3;background-color:#131b2b!important}
+        @media(max-width:277px){#coreLiveDialog[open] #liveLaunch #coreLiveScreenMode{display:none}}
+        @media(max-width:238px){#coreLiveDialog[open] #liveLaunch #coreLiveTaskToggle{display:none}}
+      `;
+      d.head.append(link,style);
+      const host=d.createElement('div');host.id=dialog.id;host.setAttribute('open','');
+      host.dataset.expanded='false';host.dataset.mobile='false';
+      const mirror=session.cloneNode(true);
+      mirror.querySelector('img').src=session.querySelector('img').src;
+      host.append(mirror);d.body.append(host);
       const close=()=>{if(pip===win)actions.stop();};
-      button(bar,'Stop',close);
-      const main=add(d.body,'main'),text=add(main,'p'),canvas=add(main,'canvas'),hint=add(main,'aside');
-      text.setAttribute('role','status');canvas.hidden=true;canvas.setAttribute('aria-label','Last stable text view');
-      const tools=add(d.body,'nav');
-      const submit=q=>{
-        if(!q.trim()||!visible()||pip!==win)return;
-        actions.ask(q.trim().slice(0,800));
-      };
-      button(tools,'Read screen',()=>submit('What do you see on my screen?'));
-      button(tools,'Changes',()=>submit('What changed on my screen?'));
-      button(tools,'Next step',()=>submit('What should I click next?'));
-      const form=add(d.body,'form'),input=add(form,'input');
-      form.hidden=true;
-      button(tools,'Type',()=>{form.hidden=!form.hidden;if(!form.hidden)input.focus();});
-      input.placeholder='Ask about the screen…';input.maxLength=800;input.autocomplete='off';input.setAttribute('aria-label','Ask CORE Live');
-      add(form,'button','Ask').type='submit';
-      form.onsubmit=e=>{e.preventDefault();submit(input.value);input.value='';};
-      const controls=add(d.body,'footer');
-      const mic=button(controls,'Start Live',actions.voice);
-      const pause=button(controls,'Pause',()=>window.CoreLiveGuide.pause());
-      const stopShare=button(controls,'End screen',actions.endScreen);
-      button(controls,'Go to CORE',()=>window.focus());
-      const time=add(d.body,'small');
-      let stamp='';
-      const paint=(e,v)=>{if(e.textContent!==v)e.textContent=v;};
-      render=()=>{
-        if(pip!==win||win.closed||!dialog.open)return;
-        const plan=dialog.dataset.planning;
-        const seen=sight.watching();
-        const mirror=el('liveMirror');
-        const ready=seen&&!mirror.hidden&&mirror.width&&mirror.height;
-        const state=el('coreLiveSessionStatus').textContent;
-        const note=el('coreLiveActionNotice').hidden?'':el('coreLiveActionMessage').textContent;
-        paint(status,state+(seen&&state!=='Watching'?' · Watching':''));
-        paint(time,el('liveUsage').textContent||'Screen and microphone off');
-        paint(mic,el('liveStartText').textContent);
-        pause.hidden=plan!=='running';stopShare.hidden=!el('coreLiveVideo').srcObject;
-        const result=el('coreLiveReply').hidden?'':el('coreLiveReply').textContent;
-        const description=plan?[el('liveProgress').textContent,el('liveSteps').innerText,
-          ['running','done'].includes(plan)?'':'Use Go to CORE to review this plan.'].join('\n'):
-          result||note||'Ask a question here. For live text, choose Follow screen in the CORE tab.';
-        if(text.textContent!==description){paint(text,description);main.scrollTop=0;}
-        paint(hint, [seen?el('liveWatchState').textContent:'',note&&note!==description?note:''].filter(Boolean).join(' · '));
-        canvas.hidden=!ready;
-        if(!ready){if(stamp){canvas.width=canvas.height=0;stamp='';}return;}
-        const key=el('liveWatchState').textContent+el('liveMarkState').textContent+el('liveWatchLines').textContent;
-        if(stamp!==key){
-          stamp=key;canvas.width=640;canvas.height=Math.max(1,Math.round(640*mirror.height/mirror.width));
-          canvas.getContext('2d').drawImage(mirror,0,0,canvas.width,canvas.height);
+      const sync=(source,copy)=>{
+        for(const key of ['hidden','disabled','class','aria-label','aria-pressed','aria-expanded','title']){
+          const value=source.getAttribute(key);
+          if(value==null)copy.removeAttribute(key);else if(copy.getAttribute(key)!==value)copy.setAttribute(key,value);
         }
       };
+      const controls=[...session.querySelectorAll('#liveLaunch [id],#liveMore')];
+      let answerVersion='',noticeVersion='';
+      render=()=>{
+        if(pip!==win||win.closed||!dialog.open)return;
+        host.dataset.sessionState=dialog.dataset.sessionState;
+        for(const node of controls){
+          const copy=d.getElementById(node.id);if(!copy)continue;
+          sync(node,copy);
+          if(!node.children.length&&copy.textContent!==node.textContent)copy.textContent=node.textContent;
+        }
+        const back=d.getElementById('liveFloat');
+        back.title='Return bar to CORE';back.setAttribute('aria-label',back.title);
+        const answer=el('liveAnswer'),out=d.getElementById('liveAnswer');
+        sync(answer,out);
+        if(answerVersion!==answer.innerHTML){answerVersion=answer.innerHTML;out.replaceChildren(...[...answer.childNodes].map(n=>n.cloneNode(true)));d.documentElement.scrollTop=0;}
+        const notice=el('coreLiveActionNotice');
+        if(noticeVersion!==notice.outerHTML){
+          noticeVersion=notice.outerHTML;d.getElementById(notice.id).replaceWith(notice.cloneNode(true));
+        }
+      };
+      host.addEventListener('click',e=>{
+        const control=e.target.closest('button,a');if(!control)return;
+        if(control.closest('#liveAnswer')&&control.tagName==='A')return;
+        e.preventDefault();
+        if(!visible()||pip!==win||!control.id)return;
+        const node=el(control.id);
+        if(!node||node.hidden||node.disabled||!session.contains(node))return;
+        if(node===float){returnToPage();return;}
+        if(['coreLiveScreenMode','coreLiveTaskToggle'].includes(node.id)){returnToPage();node.click();return;}
+        node.click();render?.();
+      });
       win.addEventListener('pagehide',close,{once:true});
       d.addEventListener('visibilitychange',()=>{if(d.hidden)close();});
       d.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}});
-      float.title='Show floating controller';float.setAttribute('aria-pressed','true');
-      tick=setInterval(()=>{if(pip!==win)return;if(win.closed||d.hidden||!dialog.open){close();return;}render();},300);
+      dialog.dataset.floating='true';dock.hidden=false;
+      float.setAttribute('aria-pressed','true');
+      observer=new MutationObserver(render);
+      observer.observe(session,{attributes:true,childList:true,subtree:true,characterData:true});
+      tick=setInterval(()=>{if(pip===win&&(win.closed||d.hidden||!dialog.open))close();},300);
       render();
     }catch{
-      if(epoch===token){detach();actions.notice('Floating view unavailable. Keep CORE Live visible or use the Windows companion.');}
+      if(epoch===token){detach();if(!actions.automatic)actions.notice('This browser kept the bar in CORE. Keep this tab visible.');}
     }finally{if(epoch===token)float.disabled=false;}
   }
-
   function screenIntent(input,direct=false){
     const q=window.CoreLiveWorkflows.normalize(input).replace(/[.!?।]+$/,'').replace(/’/g,"'").trim();
     const context=sight.watching()||!el('liveReaderBox').hidden||!!el('coreLiveVideo').srcObject;

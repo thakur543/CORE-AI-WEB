@@ -3,59 +3,185 @@ const sessions=new Map();
 const allowed=(url)=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&!/^(chromewebstore\.google\.com|chrome\.google\.com)$/.test(u.hostname)}catch{return false}};
 const exact=(s)=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 const sensitive=/password|passcode|secret|credential|token|login|sign[ -]?in|sign[ -]?up|account|payment|credit|debit|bank|checkout|purchase|buy|order|send|submit|publish|post|delete|remove|erase|reset|security|permission|download|upload|install|share|transfer|confirm|authorize|otp|verification|wallet|message|email|phone|address|search|chat|comment|save/i;
+// A toolbar action in the same browser window grants this one tab for five
+// minutes at most. Selecting a different tab or document cancels the grant.
+const bars=new Map();
+function cancelPoint(s){
+ const p=s.pending;s.pending=null;
+ if(p?.point)void onPage({id:s.tabId},'cancel',{id:p.point.id},p.point.documentId).catch(()=>{});
+}
+function revoke(w){
+ const s=sessions.get(w);
+ if(s?.bar){
+   sessions.delete(w);cancelPoint(s);
+   chrome.action.setBadgeText({tabId:s.tabId,text:''}).catch(()=>{});
+   try{s.bar.postMessage({state:'ready'})}catch{}
+ }
+}
 chrome.action.onClicked.addListener(tab=>{
- if(tab.incognito)return;
- sessions.set(tab.windowId,{tabId:tab.id,url:tab.url||'',pending:null,created:new Set(),epoch:crypto.randomUUID()});
- chrome.sidePanel.open({windowId:tab.windowId}).catch(()=>{});
+ if(tab.incognito||!allowed(tab.url))return;
+ const w=tab.windowId,bar=bars.get(w);
+ if(bar?.sender.tab.id===tab.id)return;
+ if(bar&&sessions.get(w)?.bar===bar&&sessions.get(w).tabId===tab.id){revoke(w);return;}
+ revoke(w);
+ const s={tabId:tab.id,url:tab.url||'',pending:null,created:new Set(),epoch:crypto.randomUUID(),bar,expires:Date.now()+300000};
+ sessions.set(w,s);
+ if(!bar){chrome.sidePanel.open({windowId:w}).catch(()=>{});return;}
+ chrome.action.setBadgeText({tabId:tab.id,text:'ON'}).catch(()=>{});
+ bar.postMessage({state:'armed'});
+ setTimeout(()=>{if(sessions.get(w)===s)revoke(w)},300000);
+});
+chrome.tabs.onActivated.addListener(({windowId,tabId})=>{if(sessions.get(windowId)?.tabId!==tabId)revoke(windowId)});
+chrome.tabs.onUpdated.addListener((id,changes)=>{if(changes.status==='loading'||changes.url)for(const [w,s] of sessions)if(s.tabId===id)revoke(w)});
+chrome.tabs.onRemoved.addListener(id=>{for(const [w,s] of sessions)if(s.tabId===id)revoke(w)});
+chrome.runtime.onConnect.addListener(bar=>{
+ const sender=bar.sender;
+ if(bar.name!=='live-bar'||sender.id!==chrome.runtime.id||!sender.tab||sender.tab.incognito||sender.frameId!==0||
+   !/^https:\/\/thakur543\.github\.io\/CORE-AI-WEB\/(?:index\.html)?(?:[?#].*)?$/.test(sender.url))return bar.disconnect();
+ const w=sender.tab.windowId;
+ revoke(w);bars.get(w)?.disconnect();bars.set(w,bar);bar.postMessage({state:'ready'});
+ bar.onDisconnect.addListener(()=>{if(bars.get(w)===bar){revoke(w);bars.delete(w)}});
+ bar.onMessage.addListener(async msg=>{
+   const s=sessions.get(w);
+   if(msg?.kind==='ping'){if(s?.bar===bar&&Date.now()>=s.expires)revoke(w);return}
+   if(msg?.kind==='cancel'){if(s?.bar===bar)cancelPoint(s);return}
+   if(msg?.kind!=='click'||!s||s.bar!==bar||bars.get(w)!==bar||s.pending||Date.now()>=s.expires)return;
+   const {id,label}=msg;
+   const send=code=>{try{bar.postMessage({id,code})}catch{}};
+   if(typeof label!=='string'||label.length>72||sensitive.test(label)||!/^[-a-f0-9]{36}$/.test(id))return send('unsafe');
+   if(s.last===id||Date.now()-(s.lastAt||0)<850)return send('busy');
+   s.last=id;s.lastAt=Date.now();s.pending={id};
+   const current=async()=>{
+     const [tab,win]=await Promise.all([active(w),chrome.windows.get(w)]);
+     if(!win.focused||s.pending?.id!==id||bars.get(w)!==bar||sessions.get(w)!==s||Date.now()>=s.expires||
+       tab.id!==s.tabId||tab.url!==s.url||!allowed(tab.url))throw Error('Cancelled');
+     return tab;
+   };
+   try{
+     const tab=await current();
+     const point=await onPage(tab,'prepare',{label,kind:'click',direct:true});
+     if(s.pending?.id!==id)throw Error('Cancelled');
+     s.pending.point=point;
+     await onPage(await current(),'point',{id:point.id},point.documentId);
+     const res=await onPage(await current(),'execute',{id:point.id,direct:true},point.documentId);
+     send(res.changed?'changed':'clicked');
+   }catch(err){
+     send(/unique|supported/.test(err.message)?'missing':'cancelled');
+   }finally{if(s.pending?.id===id)cancelPoint(s);}
+ });
 });
 for(const ev of [chrome.tabs.onActivated,chrome.tabs.onUpdated,chrome.tabs.onRemoved]){
- ev.addListener((a,b,c)=>{for(const s of sessions.values()){if(ev===chrome.tabs.onActivated&&a.tabId!==s.tabId)s.pending=null;
+ ev.addListener((a,b,c)=>{for(const s of sessions.values()){if(s.bar)continue;if(ev===chrome.tabs.onActivated&&a.tabId!==s.tabId)s.pending=null;
  if(ev===chrome.tabs.onUpdated&&(b.status==='loading'||b.url)){if(a===s.pending?.tabId)s.pending=null;if(a===s.tabId)s.url='';}
  if(ev===chrome.tabs.onRemoved){s.created.delete(a);if(a===s.pending?.tabId)s.pending=null;if(a===s.tabId)s.url='';}}});
 }
-function pageOp(mode,arg){
- const norm=s=>String(s||'').trim().replace(/\s+/g,' ');
- const bad=/password|passcode|secret|credential|token|login|sign[ -]?in|sign[ -]?up|account|payment|credit|debit|bank|checkout|purchase|buy|order|send|submit|publish|post|delete|remove|erase|reset|security|permission|download|upload|install|share|transfer|confirm|authorize|otp|verification|wallet|message|email|phone|address|search|chat|comment|save/i;
- const label=e=>norm(e.getAttribute('aria-label')||Array.from(e.labels||[]).map(l=>l.innerText).join(' ')||e.innerText||e.getAttribute('title')||'').slice(0,100);
- function visible(e){if(document.visibilityState!=='visible')return false;const r=e.getBoundingClientRect(),cs=getComputedStyle(e);return e.isConnected&&!e.disabled&&!e.closest('[inert],[aria-hidden=true],[aria-disabled=true]')&&cs.visibility==='visible'&&cs.display!=='none'&&Number(cs.opacity)>0&&r.width>0&&r.height>0&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}
- function permitted(e){
-  const l=label(e),meta=[l,e.name,e.id,e.autocomplete,e.placeholder,e.getAttribute('data-action')].join(' ');
-  if(!l||bad.test(meta)||!visible(e)||e.closest('form,[contenteditable=true]'))return '';
-  if(e.tagName==='BUTTON'&&e.type==='button'&&/^(show|hide|expand|collapse|open|close|toggle|details|menu|next|previous|back|more|less|tab|view)\b/i.test(l))return 'click';
-  if((e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&e.type==='text'))&&!e.readOnly&&e.getAttribute('autocomplete')==='off'&&/^(notes?|draft|scratch|text|description)\b/i.test(l))return 'type';
-  return '';
+async function pageOp(mode,arg){
+ const norm=s=>String(s||'').normalize('NFKC').trim().replace(/\s+/g,' ');
+ const bad=/password|passcode|secret|credential|token|login|logout|sign[ -]?(in|up|out)|account|payment|credit|debit|bank|checkout|purchase|buy|order|send|submit|publish|post|delete|remove|erase|reset|security|permission|download|upload|install|share|transfer|confirm|authorize|otp|verification|wallet|message|email|phone|address|search|chat|comment|save|subscribe|unsubscribe|accept|agree|reject|allow|revoke|grant|approve|update|cancel|captcha|billing|cart|pay\b|store|create|follow|vote|report|block|donate|join|book now|connect/i;
+ const label=e=>norm(e.getAttribute('aria-label')||Array.from(e.labels||[]).map(l=>l.innerText).join(' ')||e.innerText||e.getAttribute('title')||'');
+ const navigation=/^(?:(?:show|hide|open|close|expand|collapse|toggle) (?:the )?(?:list|details|menu|navigation|filters|contents|sidebar|panel|section|description|summary|chapters|categories|more|less|answers|options|preview|[a-z ]{1,18} menu)|(?:previous|next)(?: page| slide| image| chapter| article)?|home|more|less|menu|details|overview|description|resources|docs|documentation|help|about(?: us)?|contact|contents|faq|features|pricing|products|services|blog|news|categories|back|preview|examples|guide|read more|learn more|page \d{1,3})$/i;
+ function visible(e){
+   if(document.visibilityState!=='visible'||!e.isConnected||e.disabled||e.matches(':disabled')||e.closest('[inert],[hidden],[aria-hidden=true],[aria-disabled=true]'))return false;
+   const r=e.getBoundingClientRect();
+   for(let el=e;el;el=el.parentElement){
+     const cs=getComputedStyle(el);
+     if(cs.visibility!=='visible'||cs.display==='none'||Number(cs.opacity)<0.4||cs.pointerEvents==='none')return false;
+   }
+   return r.width>2&&r.height>2&&r.top>=0&&r.left>=0&&r.bottom<=innerHeight&&r.right<=innerWidth&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
  }
- const candidates=()=>Array.from(document.querySelectorAll('button,input,textarea')).map(e=>({e,kind:permitted(e),label:label(e)})).filter(x=>x.kind).slice(0,80);
- if(mode==='list')return {controls:candidates().map(({kind,label})=>({kind,label}))};
+ const meta=e=>[label(e),e.innerText,e.name,e.id,e.title,e.autocomplete,e.placeholder,e.getAttribute('data-action'),e.getAttribute('href'),e.getAttribute('aria-expanded'),e.getAttribute('role')].join(' ');
+ function permitted(e,direct=false){
+   const l=label(e);
+   if(!l||l.length>72||bad.test(meta(e))||e.form||e.isContentEditable||e.closest('form,dialog,[role=dialog],[role=alertdialog],[contenteditable=true]')||!visible(e))return '';
+   if(e.tagName==='A'){
+     let url;try{url=new URL(e.href,location.href)}catch{return ''}
+     if(document.querySelector('base[target]')||e.innerText.trim()&&norm(e.innerText).toLowerCase()!==l.toLowerCase())return '';
+     const article=/^\/(?:wiki|docs|guide|articles|help|learn|reference|topics|blog|tutorials)\/[A-Za-z0-9_./-]+$/i.test(url.pathname);
+     const fragment=url.pathname===location.pathname&&url.hash.length>1&&!!document.getElementById(url.hash.slice(1));
+     if(!(navigation.test(l)||article||fragment)||!e.getAttribute('href')||url.origin!==location.origin||url.username||url.password||url.search||
+       e.target&&!/^_self$/i.test(e.target)||e.hasAttribute('download')||e.hasAttribute('ping')||e.hasAttribute('onclick')||
+       /%|=|;/.test(url.pathname+url.hash)||bad.test(url.pathname+url.hash))return '';
+     return 'click';
+   }
+   if(direct&&(!navigation.test(l)||e.innerText.trim()&&norm(e.innerText).toLowerCase()!==l.toLowerCase()))return '';
+   if((e.tagName==='BUTTON'&&(e.type==='button'||direct&&!e.hasAttribute('type')&&!e.hasAttribute('form'))||e.tagName==='SUMMARY'||e.getAttribute('role')==='tab')&&
+     (navigation.test(l)||!direct&&/^(show|hide|expand|collapse|open|close|toggle|details|menu|next|previous|back|more|less|tab|view)\b/i.test(l)))return 'click';
+   if(!direct&&(e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&e.type==='text'))&&!e.readOnly&&e.getAttribute('autocomplete')==='off'&&/^(notes?|draft|scratch|text|description)\b/i.test(l))return 'type';
+   return '';
+ }
+ function controls(){return Array.from(document.querySelectorAll('button,summary,a[href],[role=tab],input,textarea'))}
+ function matches(l,kind){
+   const group=controls().filter(e=>label(e).toLowerCase()===l.toLowerCase()&&visible(e));
+   return group.length===1&&permitted(group[0],kind.direct)===kind.kind?group[0]:null;
+ }
+ if(mode==='list')return {controls:controls().map(e=>({kind:permitted(e),label:label(e)})).filter(x=>x.kind).slice(0,80)};
  if(mode==='prepare'){
-  const hits=candidates().filter(x=>x.kind===arg.kind&&x.label.toLowerCase()===arg.label.toLowerCase());
-  if(hits.length!==1)return {error:'No unique supported visible control with that exact label.'};
-  const {e,kind,label}=hits[0];const id=crypto.randomUUID();
-  const r=e.getBoundingClientRect();
-  globalThis.__coreLivePending={id,e,kind,label,href:location.href,rect:[r.x,r.y,r.width,r.height],value:kind==='type'?e.value:null};
-  if(kind==='type'&&e.value)return {error:'Only empty text fields are supported; existing work is preserved.'};
-  return {id,kind,label};
+   const e=matches(arg.label,arg);
+   if(!e)return {error:'No unique supported visible control with that exact label.'};
+   const {kind,direct=false}=arg,id=crypto.randomUUID(),l=label(e);
+   if(kind==='type'&&e.value)return {error:'Only empty text fields are supported; existing work is preserved.'};
+   const r=e.getBoundingClientRect();
+   globalThis.__coreLivePending?.cleanup?.();
+   globalThis.__coreLivePending={id,e,kind,direct,label:l,href:location.href,signature:meta(e),rect:[r.x,r.y,r.width,r.height],value:kind==='type'?e.value:null,expires:performance.now()+(direct?4000:30000)};
+   return {id,kind,label:l};
  }
- if(mode==='execute'){
-  const p=globalThis.__coreLivePending;globalThis.__coreLivePending=null;
-  if(!p||p.id!==arg.id||location.href!==p.href||permitted(p.e)!==p.kind||label(p.e)!==p.label)return {error:'Control changed; prepare again.'};
-  const r=p.e.getBoundingClientRect();if([r.x,r.y,r.width,r.height].some((n,i)=>n!==p.rect[i]))return {error:'Control moved; prepare again.'};
-  if(p.kind==='click'){p.e.click();return {result:'Click dispatched to selected visible control. Check page outcome.'};}
-  if(p.e.value!==p.value||p.e.value)return {error:'Field changed; existing text preserved.'};
-  const setter=Object.getOwnPropertyDescriptor(p.e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;
-  setter.call(p.e,arg.text);p.e.dispatchEvent(new Event('input',{bubbles:true}));p.e.dispatchEvent(new Event('change',{bubbles:true}));
-  return p.e.value===arg.text?{result:'Literal text inserted and verified.'}:{error:'Page did not retain text.'};
+ const p=globalThis.__coreLivePending;
+ if(!p||p.id!==arg.id)return {error:'Control changed; prepare again.'};
+ if(mode==='cancel'){
+   p.interrupted=true;p.cleanup?.();globalThis.__coreLivePending=null;
+   return {cancelled:true};
  }
- return {error:'Unknown page operation'};
+ const stable=()=>{
+   if(globalThis.__coreLivePending!==p||p.interrupted||performance.now()>p.expires||location.href!==p.href||
+      (p.direct&&!document.hasFocus())||matches(p.label,p)!==p.e||meta(p.e)!==p.signature)return 'Control changed; prepare again.';
+   const r=p.e.getBoundingClientRect();
+   if([r.x,r.y,r.width,r.height].some((n,i)=>n!==p.rect[i]))return 'Control moved; prepare again.';
+ };
+ let error=stable();
+ if(error){p.cleanup?.();globalThis.__coreLivePending=null;return {error}}
+ if(mode==='point'&&p.kind==='click'&&p.direct){
+   const [x,y,w,h]=p.rect,mark=document.createElement('div');
+   mark.setAttribute('aria-hidden','true');mark.dataset.coreLiveArrow='';
+   mark.style.cssText='position:fixed!important;top:0!important;left:0!important;pointer-events:none!important;z-index:2147483647!important;width:25px!important;height:31px!important;background:#47fadb!important;clip-path:polygon(0 0,99% 62%,57% 62%,82% 91%,60% 100%,36% 67%,5% 96%)!important';
+   // Explicit style properties only. Never execute or render a spoken string.
+   const abort=new AbortController();
+   p.cleanup=()=>{abort.abort();mark.remove()};
+   const interrupt=()=>{p.interrupted=true;p.cleanup()};
+   for(const name of ['wheel','keydown','pointerdown','pointermove','visibilitychange','scroll','blur']){
+     window.addEventListener(name,interrupt,{capture:true,signal:abort.signal});
+   }
+   document.documentElement.append(mark);
+   const end='translate('+(x+w/2)+'px,'+(y+h/2)+'px)';
+   const move=mark.animate([{transform:'translate('+innerWidth*.56+'px,'+innerHeight*.68+'px)'},{transform:end}],
+     {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:420,fill:'forwards',easing:'ease-out'});
+   const limit=setTimeout(interrupt,2000);abort.signal.addEventListener('abort',()=>clearTimeout(limit),{once:true});
+   await Promise.race([move.finished.catch(()=>{}),new Promise(done=>abort.signal.addEventListener('abort',done,{once:true}))]);
+   if(move.playState!=='finished'||stable()){interrupt();return {error:'Control changed before click.'}}
+   mark.remove();p.pointed=true;return {ready:true};
+ }
+ if(mode!=='execute'||p.direct!==!!arg.direct||p.direct&&!p.pointed)return {error:'Control changed; prepare again.'};
+ p.cleanup?.();error=stable();globalThis.__coreLivePending=null;
+ if(error)return {error};
+ if(p.kind==='click'){
+   const changes=new MutationObserver(()=>{});changes.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
+   p.e.click();
+   const changed=changes.takeRecords().length>0||!p.e.isConnected||location.href!==p.href;changes.disconnect();
+   return {changed,result:'Click dispatched to selected visible control. Check page outcome.'};
+ }
+ if(p.e.value!==p.value||p.e.value)return {error:'Field changed; existing text preserved.'};
+ const setter=Object.getOwnPropertyDescriptor(p.e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;
+ setter.call(p.e,arg.text);p.e.dispatchEvent(new Event('input',{bubbles:true}));p.e.dispatchEvent(new Event('change',{bubbles:true}));
+ return p.e.value===arg.text?{result:'Literal text inserted and verified.'}:{error:'Page did not retain text.'};
 }
 async function active(windowId){const [t]=await chrome.tabs.query({windowId,active:true});if(!t||t.incognito)throw Error('Select an ordinary browser tab.');return t}
 async function onPage(t,mode,arg,documentId){const target=documentId?{tabId:t.id,documentIds:[documentId]}:{tabId:t.id,frameIds:[0]};const [r]=await chrome.scripting.executeScript({target,func:pageOp,args:[mode,arg||{}]});if(!r||!r.result)throw Error('Page unavailable.');if(r.result.error)throw Error(r.result.error);return {...r.result,documentId:r.documentId}}
 async function request(m){
  const w=m.windowId;let s=sessions.get(w);
- if(m.kind==='stop'){sessions.delete(w);return {status:'Stopped. Click toolbar to start again.'}}
+ if(m.kind==='stop'){revoke(w);sessions.delete(w);return {status:'Stopped. Click toolbar to start again.'}}
  if(!s)throw Error('Click CORE Live toolbar icon on the selected tab first.');
  const t=await active(w);
  if(sessions.get(w)!==s)throw Error('Session changed.');
+ if(s.bar)throw Error('Use the floating CORE Live microphone for this tab.');
  const armed=t.id===s.tabId&&t.url===s.url&&allowed(t.url);
  if(m.kind==='state')return {status:armed?'Ready: selected page armed.':'Ready: browser tabs only. Re-arm selected page for controls.'};
  if(m.kind==='reject'){s.pending=null;return {status:'Cancelled.'}}

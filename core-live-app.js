@@ -31,6 +31,7 @@
     else if(!usageTick)usageTick=setInterval(showUsage,1000);
   }
   function disarm(){
+    cancelClick();
     clearTimeout(talkTimer);clearTimeout(talkLimit);talkUntil=0;handsFree=false;
     interim.hidden=true;interim.textContent='';
   }
@@ -67,7 +68,7 @@
   let listening=false, working=false, choosingScreen=false, checkingVoice=false, pickingFile=false, pickGeneration=0, deferredFile=null;
   const mobileExperience=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1) || matchMedia('(max-width:760px) and (pointer:coarse)').matches;
   const localSpeechCapable=()=>{const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;return !!(Speech&&typeof Speech.available==='function'&&Speech.prototype&&('processLocally' in Speech.prototype));};
-  const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), quickSetup=by('coreLiveVoiceSetup'), companionFallback=by('coreLiveCompanionFallback');
+  const notice=by('coreLiveActionNotice'), noticeMessage=by('coreLiveActionMessage'), fallback=by('coreLiveOpenFallback'), retryScreen=by('coreLiveRetryScreen'), quickPack=by('coreLiveQuickPack'), quickSetup=by('coreLiveVoiceSetup');
   let fallbackArmed=false;
   function showNotice(message='', options={}){
     fallbackArmed=!!options.popup;
@@ -78,7 +79,7 @@
     else if(navigateButton.parentNode!==navigationHome)navigationHome.append(navigateButton);
     notice.scrollTop=0;
     if(options.popup){fallback.href=options.popup;fallback.textContent='Open '+new URL(options.popup).hostname;}else fallback.removeAttribute('href');
-    noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;quickSetup.hidden=!options.setup;companionFallback.hidden=!options.companion||mobileExperience();
+    noticeMessage.textContent=message;notice.hidden=!message;fallback.hidden=!options.popup;retryScreen.hidden=!options.retry;quickPack.hidden=!options.pack;quickSetup.hidden=!options.setup;
   }
   const details=by('coreLiveDetails'), advanced=by('coreLiveAdvanced'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
   function sessionState(){
@@ -283,7 +284,10 @@
     if(supported()){void requestShare(true);return;}
     screenPick=true;setDetails(false);beginFilePick();file.click();
   };
-  float.onclick=()=>view.pop({voice:toggleLive,ask:q=>respondTo(q,true),stop:()=>closeSession(true),endScreen,notice:showNotice});
+  function floatBar(automatic=false){
+    if(!mobileExperience()&&view.available()&&!view.floating())void view.pop({automatic,stop:()=>closeSession(true),notice:showNotice});
+  }
+  float.onclick=()=>floatBar();
   share.addEventListener('click',()=>void requestShare(false));retryScreen.addEventListener('click',()=>void requestShare(false));
   freeze.addEventListener('click', () => {
     if (!stream || !video.videoWidth || !video.videoHeight) { announce('Wait for the screen preview to be ready.'); return; }
@@ -405,7 +409,7 @@
   function openDestination(url){
     if(!dialog.open||document.hidden||!url)return;
     if(guide.blocked(new URL(url).hostname)){showNotice('Your Live rules block this destination.');return;}
-    disarm();stopVoice();stopSpeaking();guide.resetPlan();
+    if(!view.floating())disarm();stopVoice();stopSpeaking();guide.resetPlan();
     setDetails(false);
     let child=null;
     try{
@@ -415,7 +419,8 @@
       child.location.replace(url);
       if(child.closed)throw Error('Tab closed');
       navigateButton.disabled=true;navigationHint.textContent='Tab requested. Check the destination in your browser.';
-      if(dialog.open)showNotice(mobileExperience()?'Opening '+new URL(url).hostname+'.':'Opening '+new URL(url).hostname+'. For a cross-tab microphone, use CORE Live Native.',{companion:true});
+      if(dialog.open)showNotice('Opening '+new URL(url).hostname+'.');
+      if(view.floating())nextQuestion();
     }catch(_){
       try{child?.close();}catch(__){}
       if(dialog.open)showNotice('Browser blocked the new tab. Open explicitly.',{popup:url});
@@ -423,6 +428,46 @@
   }
   task.addEventListener('input',()=>{disarm();stopVoice();clearReply();showNotice();updateTaskActions();});
   navigateButton.addEventListener('click',()=>openDestination(destination(task.value)));
+  let pendingClick=null;
+  function cancelClick(){
+    if(!pendingClick)return;
+    clearTimeout(pendingClick.timer);pendingClick=null;
+    window.postMessage({kind:'core-live-cancel'},location.origin);
+  }
+  function clickByVoice(label){
+    const blocked=guide.rules();
+    if(blocked.review||blocked.unknown.length||blocked.blocked.size){
+      showNotice('Your Live rules require manual website clicks.');nextQuestion();return;
+    }
+    if(!view.floating()||dialog.dataset.pageControl!=='armed'){
+      showNotice(mobileExperience()?'Use “Open Projects” inside CORE. Other apps stay under your control.':
+        !view.floating()?'Tap Float across apps and keep the bar open.':
+        !dialog.dataset.pageControl?'For other tabs, enable CORE Live Browser Control in Chrome.':
+        'On the website, press Alt+Shift+L or select CORE Live Browser Control, then repeat your command.');
+      nextQuestion();return;
+    }
+    const id=crypto.randomUUID();
+    cancelClick();
+    pendingClick={id,timer:setTimeout(()=>{
+      if(pendingClick?.id!==id)return;
+      cancelClick();showNotice('No click confirmation. Check the page before trying again.');nextQuestion();
+    },4500)};
+    showNotice('Checking “'+label+'”…');
+    window.postMessage({kind:'core-live-click',label,id},location.origin);
+  }
+  window.addEventListener('message',e=>{
+    if(!pendingClick||e.origin!==location.origin||e.source!==window||e.data?.kind!=='core-live-click-result'||pendingClick.id!==e.data.id)return;
+    clearTimeout(pendingClick.timer);pendingClick=null;
+    if(!view.visible())return;
+    const messages=new Map([
+      ['changed','Clicked. The page changed.'],['clicked','Clicked. I couldn’t verify a visible change.'],
+      ['missing','I need a single visible navigation control with that exact label.'],
+      ['busy','One click at a time.'],['unsafe','This action needs your review on the website.']
+    ]);
+    showNotice(messages.get(e.data.code)||'Interrupted. Check the selected page before trying again.');
+    nextQuestion();
+  });
+
   function finishUtterance(transcript,token){
     if(token!==voiceGeneration||!view.visible())return;
     partial('');
@@ -439,6 +484,15 @@
       guide.pause();disarm();sessionState();
       showNotice(active?'Paused. Completed steps are saved.':'Microphone paused.',{review:active&&details.hidden,action:'Resume'});
       return;
+    }
+    const press=phrase.replace(/[.!?।]+$/u,'').match(/^(?:click|tap|press)\s+(?:on\s+)?(?:the\s+)?(.{1,72}?)(?:\s+(?:button|link|tab))?$/i);
+    if(press&&!correcting&&(!guide.active()||dialog.dataset.planning==='done')){
+      guide.resetPlan();
+      const label=press[1].trim().normalize('NFKC');
+      if(dialog.dataset.pageControl!=='armed'&&!document.hidden&&label&&guide.inspect('Open '+label)&&/^(?:projects|core code|plugins|settings|memory|recent chats|assistant|agents)$/i.test(label)){
+        void respondTo('Click '+label,true);return;
+      }
+      clearReply();clickByVoice(label);return;
     }
     const command=spokenCommand(phrase.replace(/^(?:wait|instead|actually|correction)[, ]+/i,'').slice(0,800));
     if(correcting&&guide.active()){
@@ -464,7 +518,7 @@
     }
     if(/^(?:stop sharing|end screen|stop watching)$/.test(word)){endScreen();nextQuestion();return;}
     if(!guide.inspect(command)&&/^(?:open|launch|start|click|type|control|run|close)\b/i.test(command)){
-      showNotice('Say Open plus a public website address.',{companion:true});
+      showNotice('I can’t start that app from this page. Say Open plus a public website address.');
       nextQuestion();return;
     }
     void respondTo(command,true,correcting);
@@ -660,7 +714,7 @@
     if(listenPlans.checked&&dialog.dataset.planning==='running'&&!monitoring&&!listening)void startVoice(true);
   });
   function toggleLive(){
-    if(handsFree||talkUntil||listening||checkingVoice){
+    if(handsFree||talkUntil||listening||checkingVoice||pendingClick){
       disarm();talk.checked=false;stopVoice();stopSpeaking();showNotice('Microphone muted.');return;
     }
     if(offlineSetup||!view.visible())return;
@@ -669,17 +723,22 @@
     talk.checked=autoSpeak.checked=listenPlans.checked=handsFree=true;
     void startVoice();
   }
-  liveStart.onclick=toggleLive;
+  function startFloating(){
+    if(!handsFree&&!talkUntil&&!listening&&!checkingVoice)floatBar(true);
+    toggleLive();
+  }
+  liveStart.onclick=startFloating;
   by('startLiveNow').onclick=()=>{
     if(dialog.open||document.hidden||document.querySelector('dialog[open]'))return;
     open.click();
-    if(dialog.open)toggleLive();
+    if(dialog.open)startFloating();
   };
   // Keep chat dictation and local Live recognition mutually exclusive.
   document.addEventListener('click',e=>{
     if(dialog.open&&e.target.closest?.('[data-voice]'))closeSession(false);
   },true);
   function micButton(){
+    if(pendingClick){disarm();showNotice("Interrupted. Check the page.");return;}
     if(listening||checkingVoice){if(monitoring)guide.pause();disarm();stopVoice();showNotice('Microphone paused.');return;}
     if(working)clearReply();
     window.CoreLiveInk.close();guide.pause();disarm();void startVoice();

@@ -62,6 +62,8 @@
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function split(text){return text.split(/\s*(?:→|->|\n|(?:,?\s+(?:and\s+)?(?:then|फिर|phir|తర్వాత|luego|ensuite)\s+))\s*/iu).map(t=>t.trim()).filter(Boolean);}
   function classify(raw){
+    const click=tidy(raw).match(/^click (.+)$/);
+    if(click&&pages.has(click[1]))return {kind:'page',arg:pages.get(click[1]),point:true};
     const workflow=workflows.classify(raw);
     if(workflow?.kind==='navigate')return {kind:'page',arg:pages.get(tidy(workflow.arg))};
     if(workflow)return workflow;
@@ -161,6 +163,25 @@
       if(blocked(s.arg))return fail('Your personal rules block this page.');
       const b=document.querySelector('[data-page="'+s.arg+'"]:not(#navProfile)');
       if(!b||b.disabled)return fail('Workspace unavailable.');
+      if(s.point){
+        const rect=()=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+        const box=rect(),[x,y,w,h]=box;
+        const valid=()=>current(n)&&b.isConnected&&!b.disabled&&!blocked(s.arg)&&w&&h&&
+          !rect().some((v,i)=>v!==box[i])&&b.contains(document.elementFromPoint(x+w/2,y+h/2));
+        if(!valid())return fail('Show that navigation item first.');
+        const cursor=document.createElement('div');
+        cursor.setAttribute('aria-hidden','true');cursor.dataset.coreLiveArrow='';
+        cursor.style.cssText='position:fixed;top:0;left:0;pointer-events:none;z-index:2147483647;width:23px;height:29px;background:#37f8c1;clip-path:polygon(0 0,98% 61%,57% 61%,82% 92%,60% 100%,36% 66%,5% 96%)';
+        document.body.append(cursor);
+        const stop=()=>pause();
+        document.addEventListener('pointermove',stop,true);
+        try{
+          const move=cursor.animate([{transform:'translate('+innerWidth/2+'px,'+innerHeight*.75+'px)'},{transform:'translate('+(x+w/2)+'px,'+(y+h/2)+'px)'}],
+            {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:420,easing:'ease-out',fill:'forwards'});
+          await move.finished.catch(()=>{});
+          if(move.playState!=='finished'||!valid())return fail('Click interrupted.');
+        }finally{cursor.remove();document.removeEventListener('pointermove',stop,true)}
+      }
       b.click();await sleep(150);
       if(!current(n))return;
       if(rules().focus&&!plan.direct)field.focus({preventScroll:true});
