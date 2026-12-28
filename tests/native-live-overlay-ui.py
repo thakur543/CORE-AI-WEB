@@ -33,6 +33,10 @@ class Voice:
         f=self.final;f(text);f(text)
 class Brain:
     def __init__(self):self.enter=threading.Event();self.stopped=0;self.calls=0
+    def answer_text(self,task,flag,context=None):
+        assert task=="Why is ice less dense than water?"
+        assert context==("calculate 72 divided by 8","9")
+        return "Ice has an open crystal lattice."
     def propose(self,task,frame,flag):
         self.calls+=1;self.enter.set();flag.wait(8)
         return {"action":"guide","summary":"Blue Open","x":250,"y":350}
@@ -101,6 +105,13 @@ def main():
         root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
         assert app.session and app.session["deadline"]-clock[0]==SESSION_SECONDS==300
         spin(root,lambda:voice.final is not None);assert cap.calls==0
+        for words,result in (("what time is it in Tokyo","Tokyo"),("what is 18 percent of 250","45"),
+                ("calculate twenty seven plus eight","35"),("calculate 72 divided by 8","9"),
+                ("Why is ice less dense than water?","lattice"),("repeat that","lattice")):
+            old=voice.final;voice.emit(words)
+            spin(root,lambda:voice.final is not old and result in app.summary.get())
+            assert not app.frame and not app.type_dialog and cap.calls==0 and brain.calls==0
+        print("PASS native spoken local answers, follow-up and repeat with display permission but zero frames",flush=True)
         clock[0]+=299;root.update();assert app.session
         clock[0]+=1;spin(root,lambda:app.session is None and not app.stopping)
         assert cap.calls==0 and app.frame is None and voice.stops
@@ -122,6 +133,22 @@ def main():
         print("PASS actual minimized/hidden overlay stops screen and mic session",flush=True)
         win.deiconify()
         spin(root,app.visible)
+        def allow_mini():
+            choice=next(c for c in descendants(win) if isinstance(c,tk.Checkbutton) and "mini bar" in c.cget("text"))
+            choice.invoke();click_dialog(win,"Mic + typing only")
+        root.after(200,allow_mini);app.start_button.invoke()
+        assert app.keep_mini and not app.allow_screen
+        win.iconify()
+        spin(root,lambda:app.mini and app.visible() and app.mini_stop.winfo_viewable())
+        assert app.session and win.winfo_height()<=104 and win.winfo_width()<=274
+        voice.emit("what is 34 times 3")
+        spin(root,lambda:app.summary.get()=="102")
+        assert not app.type_dialog and cap.calls==1
+        app.set_mini(False);app.window_close();root.update()
+        assert app.session and app.mini and app.mini_stop.winfo_viewable()
+        app.mini_stop.invoke();spin(root,lambda:not app.stopping)
+        assert app.text_turn is None and not app.keep_mini and not app.mini and app.session is None
+        print("PASS mini opt-in, minimize and close to visible Stop, mic-only math without a capture",flush=True)
         root.after(200,lambda:click_dialog(win,"Screen + typing only"));app.start_button.invoke()
         assert app.muted and app.session and app.allow_screen
         class LocalGuide:
@@ -142,7 +169,9 @@ def main():
         assert app.previous is None
         print("PASS typed screen-only mode, opt-in Follow on real display, Pause, Stop clears context",flush=True)
         root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
-        app.follow_mic=True;app.begin_follow("Where is Open?")
+        voice.emit("Follow my screen")
+        spin(root,lambda:app.following is not None and app.follow_mic)
+        assert app.type_dialog is None
         voice.emit("Open Notepad")
         spin(root,lambda:app.type_dialog is not None)
         assert not app.action_pending and app.visual_prompt=="Open Notepad" and not app.following

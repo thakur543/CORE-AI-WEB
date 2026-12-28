@@ -9,6 +9,14 @@ rules. It cannot overlay the secure desktop, logon UI or every full-screen
 exclusive application. This is a Windows laptop milestone, not a phone or
 hosted cross-origin overlay.
 
+## Voice answers and mini bar
+
+Say “What time is it in Tokyo?”, “What is 18 percent of 250?” or “Explain evaporation”. Arithmetic and common clock requests use the device directly. General questions go to the installed local Qwen model without a screenshot, even in a microphone-only session. “Repeat that” repeats the last text answer. **Details** shows a longer reply. The text route uses one recent text question and answer, cleared on Stop. It has no web search and cannot run model-generated actions.
+
+Select **Keep a visible mini bar when I minimize or close this window** during consent or say “Mini mode”. The timer, mic, Stop and plain reply stay on a smaller topmost window. Press **CORE Live ↗** to expand. Closing the mini bar ends the session. Without this opt-in, hiding or minimizing ends access. Stop, locking the PC and expiry still end the session.
+
+After allowing screen and microphone, say “Follow my screen” to begin watching the selected display directly. Use **Follow** to choose a custom prompt or pace. Say “Pause” to leave this read-only mode before giving new app commands.
+
 ## Follow a changing display
 
 In **Start Live**, select **Screen + typing only** for silent visual guidance or allow the screen and mic together. The two options without display access support typed or spoken app and dedicated browser commands. Each device session has a five-minute deadline. Say **Follow my screen** or press **Follow**. Check the display and microphone choices, then select **Allow Follow**. Use **Edit question** to type if desired. Spoken visual follow-ups stay in read-only Follow. Other phrases pause for review and cannot launch a program. Press Pause to change the question or stop reading. Stop clears the prior visual exchange.
@@ -61,10 +69,10 @@ Use the latest source on Windows. With the panel focused, Ctrl+Shift+Space opens
    tabs/apps. Details shows the exact last captured still and suggested marker.
    The model can give guidance, not click arbitrary windows or execute model-generated commands. The exact user-spoken/typed command Open Notepad prepares a fixed Windows launch, asks a separate default-No native approval and launches only after Yes. No screen frame is needed for that literal action. Stop before approval cancels it, and if a native dialog remains choose No. No arbitrary command/URL or model-generated action. The native browser action adapter is separate
    and requires independent verification/consent before integration.
-6. Stop or close ends the session, clears the image, invalidates speech and
+6. Stop or closing the last controller ends the session, clears the image, invalidates speech and
    kills the locally owned Qwen child. The automatic 5-minute limit ends
    screen/mic access; lock, disconnect, inaccessible/secure input desktop
-   changed monitor or minimized/hidden overlay also fail closed. Use the native setup uninstall script
+   changed monitor or loss of the visible controller also end access. Use the native setup uninstall script
    to remove only its shortcuts, not model/source data.
 
 The native app consent dialog selects a monitor explicitly; Windows GDI has

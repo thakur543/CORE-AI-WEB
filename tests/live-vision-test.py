@@ -9,6 +9,28 @@ from live_preview_server import make_server
 FRAME="data:image/png;base64,"+base64.b64encode(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"+struct.pack(">II",40,40)+b"\x08\x02\x00\x00\x00"+b"\x00"*4).decode()
 VALID={"action":"guide","summary":"Click the visible button.","x":245,"y":600}
 class VisionTests(unittest.TestCase):
+    def test_answer_text_isolated_and_bounded(self):
+        brain=object.__new__(v.VisionBrain)
+        brain.start=lambda stop:None
+        cancelled=threading.Event()
+        messages=[]
+        def answer(data):
+            def http(path,payload):
+                self.assertEqual(path,"/v1/chat/completions")
+                self.assertNotIn("image_url",json.dumps(payload))
+                self.assertEqual(payload["response_format"]["schema"]["required"],["answer"])
+                messages.extend(payload["messages"])
+                return {"choices":[{"message":{"content":json.dumps(data)}}]}
+            brain._http=http
+        answer({"answer":"New   Delhi"})
+        self.assertEqual(brain.answer_text("And India?",cancelled,("Capital of Spain?","Madrid")),"New Delhi")
+        self.assertEqual([m["role"] for m in messages],["system","user","assistant","user"])
+        for invalid in ({"action":"click","answer":"okay"},{"answer":""},{"answer":5},[]):
+            answer(invalid)
+            with self.assertRaises(ValueError):brain.answer_text("Question",cancelled)
+        with self.assertRaises(ValueError):brain.answer_text("Question",cancelled,("x"*501,"y"))
+        cancelled.set()
+        with self.assertRaises(OSError):brain.answer_text("Question",cancelled)
     def test_request_no_external_image(self):
         payload=v.build_payload("Where is Start?",FRAME)
         self.assertEqual(payload["model"],v.MODEL_ALIAS)

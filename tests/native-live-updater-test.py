@@ -4,6 +4,10 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/"tools"));sys.path.insert(0,str(ROOT/"tests"))
 from native_live_updater import *
 from native_updater_fixture import Client,make
+# An update must keep both ends of local voice Q&A in the verified archive.
+release=json.loads((ROOT/"native-live-release.json").read_text(encoding="utf-8"))
+for source in ("tools/core_live_overlay.py","tools/live_vision.py","tools/native_live_voice.py"):
+    assert source in REQUIRED and source in release["files"] and (ROOT/source).is_file()
 ONE="1"*40;TWO="2"*40;BAD="3"*40;FAIL="4"*40
 with tempfile.TemporaryDirectory() as d:
     f=Path(d)/"fixture";root=Path(d)/"runtime";make(f,ONE,"one");make(f,TWO,"two");make(f,BAD,"bad",corrupt=True);make(f,FAIL,"fail",fail=True)
