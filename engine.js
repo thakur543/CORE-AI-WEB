@@ -91,8 +91,8 @@ const CoreEngine=(()=>{
     for(const raw of history.slice(-16)){
       if(typeof raw!=='string'||raw.length>300||privateLine.test(raw))continue;
       if(actionLine.test(raw)&&!/^forget that[.!?]*$/i.test(raw))continue;
-      const normalized=normTalk(study.correct(raw,qa));
-      const q=/^(?:and|what about|how about) /.test(normalized)?normalized:stripped(normalized);
+      const normalized=normTalk(study.correct(raw,qa)).replace(/^(?:now|next|okay|ok|then|also)[ ,]+(?=(?:what|explain|tell|define|how)\b)/,'');
+      const q=study.slangAsk(normalized)||/^(?:and|what about|how about) /.test(normalized)?normalized:stripped(normalized);
       if(/^(?:new topic|change the subject|start over|forget that|reset context)$/.test(q)){
         facts.length=goals.length=terms.length=topics.length=mentions.length=0;last=previous=kind='';amount=undefined;continue;
       }

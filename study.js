@@ -57,7 +57,7 @@ const CoreStudy=(()=>{
     return [...new Set((abbreviations(raw).match(/[a-z_]+/g)||[]).map(k=>k.replace('_',' ')).filter(k=>chatWords.has(k)))];
   }
   function slangAsk(raw){
-    const s=abbreviations(raw).trim().replace(/[.!?]+$/,'').replace(/^what in the world /,'what ').replace(/\bdiff\b/,'difference');
+    const s=abbreviations(raw).trim().replace(/[.!?]+$/,'').replace(/^(?:now|next|okay|ok|then|also)[ ,]+(?=(?:what|explain|tell|define|how)\b)/,'').replace(/^what in the world /,'what ').replace(/\bdiff\b/,'difference');
     const terms=slangTerms(raw);
     if(!terms.length||s.length>220||/[0-9%+*]/.test(s)||/\b(?:file|identifier|country code|language code|function|domain|variable|html|css|url|extension|currency|abbreviation for france)\b|[\/@=`]/.test(s))return false;
     const left=(s.match(/[a-z_]+/g)||[]).filter(w=>!terms.includes(w.replace('_',' ')));
@@ -75,8 +75,8 @@ const CoreStudy=(()=>{
       .replace(/^honestly\s+/i,'Honestly, ').replace(/\breally really\b/ig,'really').replace(/\s+/g,' ').trim();
     return s.charAt(0).toUpperCase()+s.slice(1)+(/[.?!]$/.test(s)?'':'.');
   }
-  const conversational=new Set(('hello hey howdy how are you doing today feeling thanks thank appreciate really awesome excited frustrated annoying worried sad bored anxious stressed nervous tomorrow studying interview stressed explain please question meaning understand confused example simpler shorter clarify what about another previous before earlier remember answer actually different meaning conversation continue again which compare between why where country capital spell calculate percent gravity physics chemistry mathematics language science history motivation joke help learning repeat photosynthesis').split(' '));
-  const chatFix=new Map(Object.entries({wt:'what',helo:'hello',hlo:'hello',heyy:'hey',hw:'how',thnx:'thanks',thanx:'thanks',tysm:'thanks',wats:'what is',whts:'what is',whos:'who is',wheres:'where is',abt:'about',pls:'please',plz:'please',doin:'doing',hv:'have',giv:'give',whr:'where',exmp:'example',exmpl:'example',mng:'meaning',becoz:'because',wud:'would',cud:'could',somethin:'something',tmrw:'tomorrow',tmr:'tomorrow',srry:'sorry',dont:'don’t',cant:'can’t'}));
+  const conversational=new Set(('hello hey howdy how are you doing today feeling thanks thank appreciate really awesome excited frustrated annoying worried sad bored anxious stressed nervous tomorrow studying interview stressed explain please question meaning understand confused example simpler shorter clarify what about another previous before earlier remember answer actually different meaning conversation continue again which compare between why where located situated country capital spell calculate percent gravity physics chemistry mathematics language science history motivation joke help learning repeat photosynthesis').split(' '));
+  const chatFix=new Map(Object.entries({wt:'what',whre:'where',helo:'hello',hlo:'hello',heyy:'hey',hw:'how',thnx:'thanks',thanx:'thanks',tysm:'thanks',wats:'what is',whts:'what is',whos:'who is',wheres:'where is',abt:'about',pls:'please',plz:'please',doin:'doing',hv:'have',giv:'give',whr:'where',exmp:'example',exmpl:'example',mng:'meaning',becoz:'because',wud:'would',cud:'could',somethin:'something',tmrw:'tomorrow',tmr:'tomorrow',srry:'sorry',dont:'don’t',cant:'can’t'}));
   function chatClean(input,qa){
     if(input.length>300||/[\n`{}<>=@_/:]|\w\.\w|\b(?:named|brand|called|identifier|variable|password|passcode|secret|otp|file|url|credentials|execute|open|delete|click|type|send|code|function|write|translate|search|lookup|remember|my name|ignore previous|copy|exactly as)\b/i.test(input))return input;
     const {valid}=index(qa);
