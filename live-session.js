@@ -119,6 +119,8 @@
   function screenIntent(input,direct=false){
     const q=window.CoreLiveWorkflows.normalize(input).replace(/[.!?।]+$/,'').replace(/’/g,"'").trim();
     const context=sight.watching()||!el('liveReaderBox').hidden||!!el('coreLiveVideo').srcObject;
+    const metric=window.CoreScreenQuestions.parse(q,context||sight.hasStill());
+    if(metric)return {kind:'screenQuestion',metric};
     if(/^(?:what (?:can|do) you see(?: (?:here|on (?:my |the )?screen))?|can you (?:see|read) (?:my |the )?screen|what(?:'s| is) (?:on|showing on) (?:my |the )?screen(?: now)?|what am i looking at|tell me what(?:'s| is) on (?:my |the )?screen|read (?:this|the) screen|screen par kya hai)$/iu.test(q))return {kind:'overview'};
     if(/^(?:what (?:has )?changed (?:on (?:my |the )?screen|since (?:then|last time))|what just changed)$/i.test(q))return {kind:'changes'};
     if(/^(?:what (?:should|do) i (?:click|press|tap|do) next|where (?:should|do) i (?:click|tap)(?: next)?|guide me (?:on this screen|through this screen)|what is the next step on (?:my |the )?screen)$/i.test(q))return {kind:'next'};
@@ -136,6 +138,7 @@
   }
   function respond(intent){
     if(!sight.current())return 'The view changed. Ask again when it settles.';
+    if(intent.kind==='screenQuestion')return sight.answerQuestion(intent.metric);
     const rows=sight.visibleLines().filter(l=>l.confidence>=60).map(l=>desk.mask(l.text.trim())).filter(Boolean);
     if(!rows.length)return 'I couldn’t read clear English text. Enlarge it or choose a closer screenshot.';
     if(intent.kind==='find')return sight.find(intent.label).text;

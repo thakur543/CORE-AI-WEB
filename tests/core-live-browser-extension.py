@@ -253,6 +253,7 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     assert fixture.evaluate('ops')==actions+['summary']
     assert not site.evaluate('window.editorsOpened')
     print('PASS speech interruption with no replay or task editor',flush=True)
+    fixture.evaluate("document.getElementById('charts').parentElement.remove()")
     # Resume via the mic toggle after a deliberate pause.
     site.evaluate("documentPictureInPicture.window.document.getElementById('liveStart').click()")
     time.sleep(1)
@@ -271,6 +272,7 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
        const b=document.querySelector('button'),copy=b.cloneNode(true);
        copy.id='duplicate';b.after(copy);
     }""")
+    expect(fixture.get_by_role("button",name="Details",exact=True)).to_have_count(2)
     expect(fixture.locator('#duplicate')).to_be_in_viewport()
     expect(fixture.locator('button').first).to_be_in_viewport()
     speak('click details')
