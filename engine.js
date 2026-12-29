@@ -84,7 +84,7 @@ const CoreEngine=(()=>{
     const practice=/python|code|programming|java|html|apex|sql|coding/.test(subject)?'Write one tiny program from memory and test it with two inputs.':/interview|presentation/.test(subject)?'Rehearse your opening aloud and answer one likely question.':'Answer two practice questions without your notes.';
     return 'For '+subject+', use '+duration+' minutes.\n1. '+a+' min — List what you remember and circle the biggest gap.\n2. '+b+' min — '+practice+'\n3. '+(duration-a-b)+' min — Check the gaps and redo the hardest part.';
   }
-  const followShape=/^(?:please )?(?:can you |could you |would you )?(?:now )?(?:explain (?:it|that|this)(?: (?:again|simply|more|further|in (?:detail|simple words|easy words)|like .{1,20}))?|can you elaborate|easier|easier please|your last answer is confusing|why so|go on|elaborate(?: on (?:that|it|this))?|simpler|shorter|more|tell me more|in short|eli5|why(?: is that| though)?|again|how so|how does (?:it|that|this) work|what does (?:that|it) mean|what do you mean|another(?: one| example)?|one more(?: example)?|give (?:me )?(?:an? )?(?:real.life |real.world |practical )?example(?: of (?:that|it))?|example|example please|say (?:it|that) again|explain more|go deeper|more details?|in one sentence|one line|tldr|use (?:it|that) in a sentence|what about (?:it|that)|(?:make|keep) (?:it|that|this) (?:simpler|shorter|brief)|break (?:it|that) down|summari[sz]e (?:that|it)|idk|fr|for real|are you sure|really|i (?:still )?(?:don't|dont|didn't|didnt) (?:get|understand)(?: it| that)?|aur batao|samajh nahi aaya|yes|yeah|ok|sure|continue)$/;
+  const followShape=/^(?:please )?(?:can you |could you |would you )?(?:now )?(?:explain (?:it|that|this)(?: (?:again|simply|more|further|in (?:detail|simple words|easy words)|like .{1,20}))?|can you elaborate|easier|easier please|your last answer is confusing|why so|go on|elaborate(?: on (?:that|it|this))?|simpler|shorter|more|tell me more|in short|eli5|why(?: is that| though)?|again|how so|how does (?:it|that|this) work|what does (?:that|it) mean|what do you mean|another(?: one| example)?|one more(?: example)?|give (?:me )?(?:an? )?(?:real.life |real.world |practical )?example(?: of (?:that|it))?|example|example please|say (?:it|that) again|explain more|go deeper|more details?|in one sentence|one line|tldr|(?:use|put|show) (?:it|that|this|that word|the word|the term) (?:in|into) (?:a|an example|another) (?:sentence|message|phrase)|what about (?:it|that)|(?:make|keep) (?:it|that|this) (?:simpler|shorter|brief)|break (?:it|that) down|summari[sz]e (?:that|it)|idk|fr|for real|are you sure|really|i (?:still )?(?:don't|dont|didn't|didnt) (?:get|understand)(?: it| that)?|aur batao|samajh nahi aaya|yes|yeah|ok|sure|continue)$/;
   function memoryFrom(history,qa,study){
     const facts=[],goals=[],terms=[],topics=[],mentions=[];
     let last='',previous='',kind='',amount;
@@ -144,6 +144,9 @@ const CoreEngine=(()=>{
         return {mode:'CORE-LM · context',text:'I don’t have your '+field+' in this conversation.'};
       }
     }
+    // A description of a message can be answered locally without seeing its contents.
+    if(!privateLine.test(raw)&&/^(?:(?:ngl|tbh|hey|honestly)[, ]+)?(?:this|that|the|a|my) (?:email|message|link|offer|invite|text|website|deal|notice) (?:looks?|sounds?|seems?|feels?|is) (?:a (?:little|bit) |kinda |really |so |very )?(?:sus|sketchy|suspicious|fishy)(?: (?:to me|ngl|fr|tbh|rn))?$/i.test(normTalk(raw)))
+      return {text:'What made it seem suspicious? You can describe the part that seemed off without sharing names, links or codes.',mode:'CORE-LM · conversation'};
     if(!qa.dialogueLabels||!study?.chatClean||raw.length>300||privateLine.test(raw)||(actionLine.test(raw)&&!/^forget that[.!?]*$/i.test(raw))||
       /[{}\[\]]|\b(?:function|script|json|email|website|code block|command|copy exactly|named|my name|your name|brand|opening|show me my|violence|kill|suicide|harm|die|dying|emergency|chest pain)\b/i.test(raw))return;
     const say=(text,mode='conversation')=>({text,mode:'CORE-LM · '+mode});
@@ -156,6 +159,10 @@ const CoreEngine=(()=>{
       return say('Glad to hear it. I’m here and ready to chat. What’s been keeping you busy?');
     if(/^(?:wbu|hbu|and (?:you|u)|what about you|how about you)$/.test(q))return say('I’m here and listening. What would you like to talk about?');
     if(/^(?:tell me (?:something interesting|a fun fact)|fun fact|surprise me)/.test(q))return say('A day on Venus lasts longer than a year there if you measure a day by one spin. Venus takes about 243 Earth days to rotate and about 225 to orbit the Sun.');
+    if(/^(?:i|we) (?:just |finally )?(?:got|received|landed|earned|made|won) (?:my|our|a|an) (?:first |very first )?(?:payche(?:ck|que)|salary|job|offer|internship|promotion|sale|client|scholarship|award|medal|certificate|degree)(?: today| yesterday| this week| at last)?$/.test(stripped(q)))
+      return say('Congratulations! What part of that moment are you most proud of?');
+    if(/^(?:i(?:'m| am|m| feel) |feeling )?(?:so |really |totally |absolutely )?(?:exhausted|worn out|drained|wiped out|sleepy|tired)(?: (?:after|from) (?:a long day|(?:working|coding|studying|travelling|practicing|revising|debugging)(?: all (?:day|night)| for hours)?))?$/.test(stripped(q)))
+      return say('That sounds tiring. Can you take a break and get some rest, or is something still keeping you up?');
     if(/^i (?:love|like) (?:you|u)$/.test(q))return say('That’s kind of you to say. I’m glad we’re chatting!');
     if(/^(?:yes|yeah|hint|give me a hint|what(?:'s| is) the answer|i give up|idk|(?:a |the )?keyboard|piano)$/.test(q)
         &&history.slice(-2).some(t=>/^(?:im|i'm|i am|so|i feel) (?:so |really )?bored+|^today has been boring/i.test(t))){
@@ -266,7 +273,7 @@ const CoreEngine=(()=>{
       ||label==='simplify'&&score>.82&&/\b(?:it|that|simpler|eli5|simply)\b/.test(clean)&&!/\b(?:in (?:hindi|telugu|english)|translate)\b/.test(clean);
     if(history.length&&(detail||ack||/^(?:fr|frfr|idk|why tho|really|are u sure|wait fr|for real)$/.test(clean))){
       const ctx=past();
-      const sample=label==='example'||/example|sentence|use it/.test(q);
+      const sample=label==='example'||/example|sentence|use it|(?:put|use|show) .+ (?:message|phrase)/.test(q);
       const brief=label==='shorten'||/short|tldr|one line/.test(q);
       const simpler=label==='simplify'||label==='uncertain'||/simpl|easy|easier|confusing|idk|lost/.test(q);
       const check=label==='react'||/^(?:fr|frfr|really|for real|are you sure)$/.test(clean);
@@ -607,7 +614,7 @@ const CoreEngine=(()=>{
       }
       const passage=CoreReason.passage(q,context);
       if(passage)return passage;
-      let task=CoreReason.pattern(q,turns)||CoreReason.calc(q,turns)||CoreReason.logic(q);
+      let task=CoreReason.pattern(q,turns)||CoreReason.calc(q,context?[]:turns)||CoreReason.logic(q);
       if(task)return task;
       const education=study?.respond(q,qa,turns);
       if(live&&!context){

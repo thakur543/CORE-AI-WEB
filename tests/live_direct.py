@@ -80,6 +80,9 @@ def exercise(browser,p,url):
         assert page.evaluate("replies.includes('62')")
         # New prompts use the same recognition event path as incoming final speech.
         for words,fragment in [
+            ('what is seventeen minus eight','9'),('triple that','27'),('now halve it','13.5'),
+            ('how many seconds in an hour','3600'),('and in three minutes','180'),
+            ('we landed our first client','Congratulations'),('why do people type ngl','not gonna lie'),
             ('what does ngl mean','not gonna lie'),('use it in a sentence','Ngl'),
             ('im so boredd rn','guessing game'),('keyboard','space bar'),
             ('I have a history exam tomorrow','history'),('actually I meant chemistry','chemistry'),

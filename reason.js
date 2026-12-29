@@ -42,11 +42,27 @@ const CoreReason=(()=>{
   function calc(text,history=[]){
     const shopping=basket(text,history);
     if(shopping)return shopping;
-    let s=text.trim().toLowerCase().replace(/[?!.]+$/,'').replace(/^(?:please )?(?:(?:how (?:do|can) i |can you |could you )?(?:calculate|solve|evaluate|compute|how much is|what is|what's|find))\s+/,'').trim();
-    const follow=s.match(/^(?:now |then )?(add|subtract|multiply|divide) (?:it |that |the result )?(?:by )?(-?\d+(?:\.\d+)?)(?: (?:to|from) (?:it|that))?$/);
-    if(follow&&history.length){
-      const prev=calc(history.at(-1),[]);
-      if(prev&&Number.isFinite(Number(prev.text)))s=prev.text+({add:'+',subtract:'-',multiply:'*',divide:'/'}[follow[1]])+follow[2];
+    let s=text.trim().toLowerCase().replace(/[?!.]+$/,'')
+      .replace(/^(?:(?:actually|sorry|wait|no)[, ]+)?i (?:meant|mean) (?=[-+(\d])/,'')
+      .replace(/^(?:please )?(?:(?:how (?:do|can) i |can you |could you )?(?:calculate|solve|evaluate|compute|how much is|what is|what's|find))\s+/,'').trim();
+    const follow=s.match(/^(?:(?:now|then|and) )?(add|subtract|multiply|divide) (?:it |that |the result )?(?:by )?(-?\d{1,10}(?:\.\d+)?)(?: (?:to|from) (?:it|that))?$/);
+    const scale=s.match(/^(?:(?:now|then|and) )?(double|triple|halve|square) (?:it|that|this|the (?:last )?(?:answer|result|number))(?: please)?$/);
+    if(scale||follow){
+      const unclear=()=>scale?result('Which number should I '+scale[1]+'?','Clarification'):undefined;
+      // Recompute only a contiguous, bounded chain of numeric user requests.
+      // Never search prose, screen readings or model output for a number.
+      const last=history.at(-1);
+      if(typeof last!=='string'||last.length>240)return unclear();
+      const prev=calc(last,history.slice(-8,-1));
+      if(!prev||!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(prev.text))return unclear();
+      const n=Number(prev.text);
+      if(!Number.isFinite(n))return unclear();
+      if(scale){
+        const value={double:n*2,triple:n*3,halve:n/2,square:n*n}[scale[1]];
+        if(Number.isFinite(value)&&Math.abs(value)<=Number.MAX_SAFE_INTEGER)return result(fmt(value));
+        return;
+      }
+      s=prev.text+({add:'+',subtract:'-',multiply:'*',divide:'/'}[follow[1]])+follow[2];
     }
     const percent=s.match(/^(-?\d{1,10}(?:\.\d+)?)\s*(?:%|percent) (?:of|on) (-?\d{1,10}(?:\.\d+)?)$/);
     if(percent)return result(fmt(Number(percent[1])*Number(percent[2])/100));
