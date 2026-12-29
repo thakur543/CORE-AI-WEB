@@ -30,20 +30,14 @@ desktop="""() => {
  window.SpeechRecognition=LocalSpeech;
 }"""
 def check_entry(page,mobile):
- button=page.locator('#coreLiveApp')
- expect(button).to_have_count(1)
- expect(page.locator('#navDrawer .nav-user #navProfile + #coreLiveApp')).to_have_count(1)
- assert button.get_attribute('title')=='Open CORE Live'
- assert button.get_attribute('aria-label')=='Open CORE Live'
- assert button.get_attribute('aria-controls')=='coreLiveDialog'
+ button=page.locator('.top-actions #startLiveNow')
+ expect(page.locator('button[aria-controls="coreLiveDialog"]')).to_have_count(1)
+ expect(page.locator('#navDrawer #coreLiveApp')).to_have_count(0)
  expect(button).to_be_visible()
+ assert button.get_attribute('aria-label')=='Start CORE Live with microphone'
+ assert button.get_attribute('aria-controls')=='coreLiveDialog'
  assert button.locator('img').evaluate('(img)=>img.complete && img.naturalWidth>0')
  assert button.locator('img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint2'
- b=button.bounding_box();profile=page.locator('#navProfile').bounding_box()
- assert abs(b['width']-b['height'])<1 and b['width'] >= (44 if mobile else 36),b
- assert abs((b['y']+b['height']/2)-(profile['y']+profile['height']/2))<8,(b,profile)
- assert b['x']>=profile['x']+profile['width']-2,(b,profile)
- assert button.evaluate('(e)=>getComputedStyle(e).borderRadius')=='50%'
 def settle(page):
  page.evaluate("() => Promise.all(document.querySelector('#coreLiveDialog').getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))")
 def check_compact(page):
@@ -104,7 +98,7 @@ try:
    else:
     page.evaluate(desktop)
     page.locator('#navCollapse').click()
-    expect(page.locator('#coreLiveApp')).to_be_hidden()
+    expect(page.locator('#startLiveNow')).to_be_visible()
     page.locator('#navExpand').click()
    check_entry(page,mobile)
    expect(page.locator('#navName')).to_have_text('Guest')
@@ -118,9 +112,8 @@ try:
     }});
     window.SpeechSynthesisUtterance=class { constructor(t){this.text=t} };
    }""")
-   if mobile:page.locator('#coreLiveApp').click()
-   else:page.locator('#coreLiveApp').focus();page.locator('#coreLiveApp').press('Enter')
-
+   # The shortcut opens a quiet session without granting microphone permission.
+   page.keyboard.press('Control+Shift+Space')
    check_phone(page) if mobile else check_compact(page)
    page.screenshot(path=out/('core-live-compact-mobile.png' if mobile else 'core-live-compact-desktop.png'))
    assert page.url.startswith(url), 'No automatic navigation'
@@ -198,7 +191,7 @@ try:
    assert page.locator('#coreLiveImage').get_attribute('src') is None
    assert page.locator('#coreLiveTask').input_value()==''
    if mobile:page.locator('#navOpen').click()
-   page.locator('#coreLiveApp').click()
+   page.keyboard.press('Control+Shift+Space')
    if mobile:check_phone(page)
    else:
     check_compact(page)
@@ -232,7 +225,7 @@ try:
    profilePage.evaluate("() => { Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined}); }")
    if mobile:profilePage.locator('#navOpen').click()
    check_entry(profilePage,mobile)
-   profilePage.locator('#coreLiveApp').click()
+   profilePage.keyboard.press('Control+Shift+Space')
    if mobile:check_phone(profilePage)
    else:check_compact(profilePage)
    profilePage.locator('#coreLiveTaskToggle').click()
@@ -251,7 +244,7 @@ try:
    profilePage.wait_for_function("()=>CoreProfile.liveLanguage()==='te-IN'")
    profilePage.locator('#coreLiveClose').click()
    if mobile:profilePage.locator('#navOpen').click()
-   profilePage.locator('#coreLiveApp').click()
+   profilePage.keyboard.press('Control+Shift+Space')
    expect(profilePage.locator('#coreLiveVoiceLang')).to_have_value('te-IN')
    expect(profilePage.locator('#liveRules')).to_have_value('Never open Plugins')
    expect(profilePage.locator('#livePace')).to_have_value('slow')

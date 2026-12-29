@@ -135,12 +135,43 @@ def exercise(browser,p,url):
         page.evaluate("liveAutoLookup.checked=false")
         compact()
         print('PASS spoken questions, follow-ups, fallback, private + public routes and unboxed replies',flush=True)
-        if not mobile:
-            say('click the Plugins button')
+        expect(page.locator('button[aria-controls="coreLiveDialog"]')).to_have_count(1)
+        if not mobile:click('navCollapse')
+        page.evaluate('''()=>{
+          window.openedPlugins=0;
+          document.querySelector('#navDrawer button[data-page="plugins"]').addEventListener('click',()=>++openedPlugins);
+          say('click the Plugins button',false)
+        }''')
+        page.wait_for_timeout(500)
+        assert page.evaluate('openedPlugins===0')
+        for command,target in [
+            ('Hey Core, tap on the Plugins button please.', 'plugins'),
+            ('Click Runtime settings', 'settings'),
+            ('Recents pe click karo', 'sessions'),
+            ('प्रोजेक्ट्स पर क्लिक करो', 'projects'),
+            ('సెట్టింగ్స్ పై క్లిక్ చేయండి', 'settings'),
+            ('Press Starred', 'starred'),
+            ('Click the Agent Studio icon', 'agents'),
+        ]:
+            say(command)
             expect(page.locator('[data-core-live-arrow]')).to_be_attached()
-            expect(el('page-plugins')).to_be_visible()
+            expect(el('page-'+target)).to_be_visible()
             expect(page.locator('[data-core-live-arrow]')).to_have_count(0)
+            expect(el('liveAnswer')).to_contain_text('Workspace opened')
             compact()
+        assert page.evaluate('openedPlugins===1')
+        say('click More')
+        expect(el('morePanel')).to_be_visible()
+        say('click Knowledge and Memory')
+        expect(el('page-memory')).to_be_visible()
+        say('click Plugins then delete everything')
+        expect(el('liveAnswer')).to_contain_text('Unsupported')
+        assert page.evaluate('openedPlugins===1')
+        say('click the unknown control')
+        page.wait_for_function("()=>coreLiveDialog.dataset.sessionState==='listening'&&!mic.stopped")
+        expect(el('coreLiveActionNotice')).to_be_visible()
+        compact()
+        print('PASS one launcher, no interim click, exact named controls, hidden menus, multilingual and replay safety',flush=True)
         say('Build a mobile shop')
         expect(el('liveSteps')).to_contain_text('checks passed',timeout=30000)
         expect(el('taskList').locator('button')).to_have_count(1)

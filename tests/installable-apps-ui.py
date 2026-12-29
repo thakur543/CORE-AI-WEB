@@ -50,9 +50,9 @@ try:
             assert '62' in page.locator('#messages .message.assistant').last.inner_text()
             page.evaluate("() => { Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined}); }")
             if device=='mobile':page.locator('#navOpen').click()
-            expect(page.locator('#coreLiveApp')).to_have_count(1)
-            assert page.locator('#coreLiveApp img').evaluate('(img)=>img.complete && img.naturalWidth>0')
-            page.locator('#coreLiveApp').click()
+            expect(page.locator('#startLiveNow')).to_have_count(1)
+            assert page.locator('#startLiveNow img').evaluate('(img)=>img.complete && img.naturalWidth>0')
+            page.keyboard.press('Control+Shift+Space')
             expect(page.locator('#coreLiveDialog')).to_be_visible()
             expect(page.locator('#coreLiveDetails')).to_be_hidden()
             page.locator('#coreLiveTaskToggle').click()
@@ -63,7 +63,7 @@ try:
                 page.locator('#coreLiveAdvanced > summary').click()
                 expect(page.locator('#coreLiveQuickScreenshot')).to_be_visible()
                 page.locator('#coreLiveAdvanced > summary').click()
-            assert page.locator('#coreLiveApp img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint2'
+            assert page.locator('#startLiveNow img').get_attribute('src')=='./assets/core-live-mark.svg?v=glint2'
             page.locator('#coreLiveTask').fill('Calculate 25 plus 37')
             page.locator('#coreLiveAsk').click()
             expect(page.locator('#coreLiveReply')).to_contain_text('62',timeout=30000)

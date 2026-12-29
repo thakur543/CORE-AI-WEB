@@ -42,7 +42,7 @@ try:
             expect(send('Now in JavaScript').locator('pre code')).to_contain_text('function movingAverage')
             expect(send('Why does a straw look bent in water?')).to_contain_text('Refraction')
             if name=='phone':page.locator('#navOpen').click()
-            page.locator('#coreLiveApp').click()
+            page.keyboard.press('Control+Shift+Space')
             grip=page.locator('.core-live-pill-status')
             if name=='phone':
                 assert page.locator('.core-live-pill').evaluate('(e)=>getComputedStyle(e).animationName')=='none'
