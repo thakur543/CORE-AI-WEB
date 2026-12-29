@@ -11,7 +11,11 @@ hosted cross-origin overlay.
 
 ## Voice answers and the microphone bar
 
-Say “What time is it in Tokyo?”, “What is 18 percent of 250?” or “Explain evaporation”. Arithmetic and common clock requests use the device directly. General questions go to the installed local Qwen model without a screenshot, even in a microphone-only session. “Repeat that” repeats the last text answer. **Details** shows a longer reply. The text route uses one recent text question and answer, cleared on Stop. It has no web search and cannot run model-generated actions.
+Say “What time is it in Tokyo?”, “What is 18 percent of 250?” or “Explain evaporation”. Arithmetic and common clock requests use the device directly. General questions go to the installed local Qwen model without a screenshot, even in a microphone-only session. “Repeat that” repeats the last text answer. **Details** shows a longer reply. The local model uses up to six recent text turns. Visual questions can reference up to four earlier screen summaries separately. Long turns consume more of the context budget. Say **Clear Live memory** to clear this conversation and the last view. Stop also clears both histories. It has no web search and cannot run model-generated actions.
+
+With the microphone on, say **Wait** to cancel an answer while the local model is thinking. Say **Actually, what is sixteen plus twenty-nine?** to replace a pending answer with a text question. This correction route cannot click, launch a program or capture another frame. Say **Stop** to end the session.
+
+**Local model CPU** applies when starting a session. **Auto** uses the runtime default. **Light** allocates one or two threads. **Performance** permits up to twelve available logical processors. These settings apply to local prompt processing and generation. Speed depends on the machine. Pointer timing and Follow sampling are independent.
 
 The main microphone bar stays on top while you change ordinary Windows applications. No second view or special voice command is needed. Stop, minimizing or closing the bar, locking the computer and the five-minute deadline end access.
 
@@ -23,6 +27,8 @@ After allowing screen and microphone, say “Follow my screen” to begin watchi
 2. Focus a trusted ordinary window on that display. Say **Click Details**, **Tap Next page**, **Press Back** or **Click Zoom in**. This works for a single final spoken command and requires the Windows UI Automation components from the native setup. The window must expose a unique accessible button with the requested supported name and the Invoke pattern.
 3. The Windows pointer moves toward the target. The companion checks focus, identity, enabled state, bounds, coverage and user input again before invoking the button. Move the pointer or press a key to interrupt. A dispatched click is reported separately from a verified task outcome. No coordinates from an AI model are used.
 4. If a website does not expose a supported Windows button, use [Browser Control](../../core-live-extension/README.md) for a selected tab in the web version. When native foreground clicks are allowed, a failed match cannot fall through and click a different page in the dedicated browser.
+
+You can also ask **Which button makes the text bigger?** The local model receives the question and the names of eligible, visible navigation buttons. It can suggest one or abstain. The suggestion itself sends no click. If you agree, say **Click that** within 15 seconds. Any other question discards the suggestion. The app checks the original button, process, bounds, foreground window and input again before invoking it. A suggestion can be wrong, so check its name first.
 
 The read-only Follow mode accepts visual questions. Pause it before issuing a foreground click. Reviewed chains and typed commands retain their own adapters. Browser and OS applications can give misleading names to their controls. Keep sensitive forms and private windows out of scope.
 
@@ -125,7 +131,7 @@ Unknown labels are manual. Literal typing only into empty fields; no overwrite.
 Clicks may vary by website: results distinguish observed change from unverified
 dispatch. Direct destinations must have public DNS names and public resolved
 addresses when checked; no IP literals, local hosts or non-web schemes.
-No general Qwen action plans; text and voice trigger deterministic operations.
+Qwen can suggest a navigation control. A separate user command and deterministic checks are required to activate it.
 Stop or 5-minute expiry closes the temporary dedicated browser, so save work
 elsewhere first. Your existing browser and CORE Live overlay remain separate.
 The verified updater can carry the added source module in its existing manifest;

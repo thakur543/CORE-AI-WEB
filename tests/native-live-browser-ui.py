@@ -29,6 +29,13 @@ for value in ("http://127.0.0.1","https://a.local","https://x:y@example.com","fi
 assert parse("Open YouTube")[1]=="https://www.youtube.com/"
 assert parse("Open example.com")[1]=="https://example.com"
 assert parse("tap on the Next page button please.")==("click","Next page",None)
+for name in ("Next page","More","Details","Zoom in","Help","Contents"):
+    for template in ("press the button labeled {}","click the button that says {}",
+                     "tap the icon called {}","tap on the button named {}",
+                     "press the tab marked “{}”.",'click the link for "{}"',"tap this button named {}",
+                     "click on the one called {}","go ahead and click on {}","click on the button with the text {}"):
+        assert parse(template.format(name))==("click",name,None)
+assert parse("click the button named that") is None
 assert parse("Details pe click karo")==("click","Details",None)
 assert parse("Details पर क्लिक करो")==("click","Details",None)
 assert parse("Details పై క్లిక్ చేయండి")==("click","Details",None)
@@ -79,7 +86,7 @@ try:
         gui.DestroyWindow(second)
         assert not hits and not holder
         api.SetCursorPos((monitor.left+50,monitor.top+190))
-        task("Please click on the Details button.","Click dispatched")
+        task("Please click on the button that says Details.","Click dispatched")
         mod.spin(root,lambda:hits==[110])
         x,y=api.GetCursorPos()
         left,top,right,bottom=gui.GetWindowRect(first)
@@ -94,6 +101,27 @@ try:
         mod.spin(root,lambda:not app.busy and 'interrupted' in app.summary.get())
         assert hits==[110] and not holder and not cap.calls
         print("PASS real foreground UIA, cursor, one replay-safe click, duplicate, takeover and sensitive refusal",flush=True)
+        second=button(1)
+        gui.SetWindowText(second,"Zoom in")
+        class Rank:
+            def suggest_navigation(self,question,names,cancel):
+                assert names==["details","zoom in"],names
+                return "zoom in"
+            def stop(self):pass
+        app.brain=Rank()
+        task("Which button makes the writing bigger?", "Suggested button")
+        assert app.suggestion.name=="zoom in" and hits==[110]
+        gui.MoveWindow(second,32,75,160,45,True)
+        task("click that","changed")
+        assert hits==[110] and not app.suggestion
+        task("Click that","Ask which button first")
+        task("Find the button to enlarge this", "Suggested button")
+        task("Click that", "Click dispatched")
+        mod.spin(root,lambda:hits==[110,111])
+        assert not cap.calls and not app.suggestion and not holder
+        task("Which button would approve a payment?", "No clear navigation")
+        assert not app.suggestion and hits==[110,111]
+        print("PASS actual Windows UIA suggestion, separate confirmation, stale rejection and no screenshot",flush=True)
     except Exception:
         print("Foreground status",app.summary.get(),hits,flush=True)
         raise

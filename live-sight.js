@@ -10,7 +10,7 @@
   const mini=probe.getContext('2d',{willReadFrequently:true});
   const paused='Preview only. Watch reads visible English text locally for up to five minutes. Avoid sensitive windows.';
   const normalize=t=>t.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
-  let session=null,version=0,hasStill=false,items=[],drag=null,lines=[],hit=-1,revision=0,previous=[],fresh=false;
+  let session=null,version=0,hasStill=false,items=[],drag=null,lines=[],hit=-1,revision=0,previous=[],priorValues=[],stableValues=[],fresh=false;
   const watching=()=>!!session?.watch;
   const redraw=()=>{
     if(hasStill)desk.paint();
@@ -110,7 +110,7 @@
     if(session){
       session.ctrl.abort();clearTimeout(session.timer);clearTimeout(session.deadline);session=null;
     }
-    version++;lines=[];previous=[];revision=0;fresh=false;
+    version++;lines=[];previous=[];priorValues=[];stableValues=[];revision=0;fresh=false;
     mini.clearRect(0,0,probe.width,probe.height);
     mirror.width=mirror.height=liveFrame.width=liveFrame.height=0;
     mirror.hidden=$('liveMarks').hidden=$('liveEndWatch').hidden=true;
@@ -189,6 +189,10 @@
             if(changed&&revision){items=[];hit=-1;}
             liveFrame.width=mirror.width=scratch.width;liveFrame.height=mirror.height=scratch.height;raw.drawImage(scratch,0,0);
             const next=result.map(l=>({...l,text:desk.mask(l.text)}));
+            if(!stale){
+              if(stableValues.length!==next.length||next.some((l,i)=>l.text!==stableValues[i].text))priorValues=stableValues;
+              stableValues=next;
+            }
             if(!revision||next.length!==lines.length||next.some((l,i)=>l.text!==lines[i].text)){
               previous=lines.map(l=>l.text);revision++;
               const now=next.map(l=>l.text);
@@ -297,5 +301,7 @@
     return guard()&&job===session&&current();
   }
   window.CoreLiveSight=Object.freeze({share,still,watching,draw,find,describe,layout,visibleLines,
+    answerQuestion:intent=>current()?window.CoreScreenQuestions.answer(intent,visibleLines(),hasStill?[]:priorValues):
+      'The view changed. Ask again when it settles.',
     current,steady,begin,install,hasStill:()=>hasStill});
 })();

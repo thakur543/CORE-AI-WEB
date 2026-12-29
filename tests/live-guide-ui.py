@@ -43,6 +43,11 @@ media="""()=>{
      ctx.font='bold 42px Arial';ctx.fillStyle='#111';ctx.fillText(msg,30,65);
      ctx.fillText('Open github.com',30,140);
    };paint('Draft ready');
+   window.scores=(a,b)=>{
+     ctx.fillStyle='#fff';ctx.fillRect(0,0,980,200);
+     ctx.font='bold 42px Arial';ctx.fillStyle='#111';
+     ctx.fillText('North '+a,30,65);ctx.fillText('South '+b,30,150);
+   };
    window.feed=c.captureStream(10);setTimeout(()=>paint('Draft ready'),100);return feed;
  }});
 }"""
@@ -176,9 +181,27 @@ try:
         page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
         page.evaluate("say('What changed on my screen?')")
         expect(el('liveAnswer')).to_contain_text('Invoice ready')
+        page.evaluate('scores(48, 27)')
+        expect(el('liveWatchLines')).to_contain_text('South 27',timeout=25000)
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('What is the total of North and South on my screen?')")
+        expect(el('liveAnswer')).to_contain_text('= 75')
+        page.evaluate('scores(62, 27)')
+        expect(el('liveWatchLines')).to_contain_text('North 62',timeout=25000)
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('How much did North change?')")
+        expect(el('liveAnswer')).to_contain_text('up 14')
+        print('PASS actual live OCR row arithmetic and spoken comparison between stable frames')
         assert page.evaluate("!opens")
-        click('coreLiveClose')
-        assert page.evaluate("feed.getTracks()[0].readyState==='ended'&&!liveAnswer.textContent")
+        if page.evaluate("CoreLiveSession.floating()"):
+            page.evaluate("""()=>{
+              const stop=documentPictureInPicture.window.document.getElementById('coreLiveClose');
+              if(!stop.checkVisibility()||stop.disabled)throw Error('Stop is unavailable');
+              stop.click();
+            }""")
+        else:click('coreLiveClose')
+        page.wait_for_function("!coreLiveDialog.open&&!CoreLiveSession.floating()")
+        assert page.evaluate("feed.getTracks()[0].readyState==='ended'&&!liveAnswer.textContent&&!CoreLiveSight.current()")
         print('PASS compact follow, two fresh spoken OCR questions, no execution of on-screen commands')
     assert not sent and not errors,(sent,errors)
     browser.close()

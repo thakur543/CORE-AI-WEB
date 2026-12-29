@@ -128,3 +128,39 @@ async function check(){
   console.log('PASS',cases.length,'local Live cases, private input exclusions, isolated screen and cancellation');
 }
 check().catch(error=>{console.error(error);process.exitCode=1;});
+
+vm.runInContext(fs.readFileSync(path.join(root,'live-screen-questions.js'),'utf8'),runtime);
+const screen=runtime.CoreScreenQuestions;
+const row=(text,x=10,y=10,confidence=95)=>({text,confidence,box:{x0:x,y0:y,x1:x+60,y1:y+20}});
+const question=(text,rows,last)=>screen.answer(screen.parse(text,true),rows,last);
+assert.equal(screen.parse('Compare Africa and Asia',false),null);
+assert.equal(screen.parse('Click Recommended',true),null);
+assert.equal(screen.parse('expand Chart options then verify Chart options is expanded',true),null);
+assert.deepEqual(requests,[]);
+for(const seed of [43523,7523,46258,15392]){
+  let x=seed;
+  const roll=()=>{x=(Math.imul(1664525,x)+1013904223)>>>0;return x%200-100;};
+  for(let n=0;n<25;n++){
+    const a=roll(),b=roll(),c=roll();
+    const rows=[row('East '+a),row('West '+b),row('North '+c)];
+    if(n%2)rows.reverse();
+    assert.equal(question('Total of East and West',rows),'East '+a+' + West '+b+' = '+(a+b)+'.');
+    assert.ok(question('What is the difference between West and North on screen?',rows).startsWith('The difference is '+Math.abs(b-c)+' ('));
+    assert.equal(question('How much did East change?',rows,[row('East '+c)]),'East went from '+c+' to '+a+(a===c?'. No change.':', '+(a>c?'up ':'down ')+Math.abs(a-c)+'.'));
+    assert.ok(question('Compare East with West',rows).startsWith(a>=b?'East ':'West '));
+  }
+}
+const labels=[row('Today',100,100),row('Yesterday',100,60),row('Next',220,100),row('Plan',15,100),row('Done',100,140)];
+for(const [direction,label] of [['above','Yesterday'],['to the right of','Next'],['left of','Plan'],['below','Done']]){
+  assert.ok(question('What is directly '+direction+' Today?',labels).includes('“'+label+'”'));
+}
+assert.match(question('What is below Today?',labels.concat(row('Extra',105,141))),/clear neighboring/);
+assert.match(question('Compare alpha with beta',[row('Alpha: 20%'),row('Beta 12%')]),/8 percentage points/);
+assert.match(question('total of cost and tax',[row('Cost ₹0.1'),row('Tax ₹0.20')]),/= ₹0.3\./);
+assert.match(question('compare car and van',[row('Car 90 km'),row('Van 70 kg')]),/different units/);
+for(const rows of [[row('Red 17'),row('Red 16')],[row('Red 20',0,0,39)],[row('Red 15 17')],[row('Red 94'),row('Red 15',10,10,35)]]){
+  assert.match(question('What is the value of Red?',rows),/one clear row/);
+}
+assert.match(question('What is the value of Red?',[row('Red 17'),row('OTP 431')]),/private/);
+assert.match(question('How much did East change?',[row('East 7')]),/two stable/);
+console.log('PASS 400 generated row calculations plus spatial, ambiguity, masking and unit checks');

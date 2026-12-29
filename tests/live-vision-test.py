@@ -31,6 +31,39 @@ class VisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):brain.answer_text("Question",cancelled,("x"*501,"y"))
         cancelled.set()
         with self.assertRaises(OSError):brain.answer_text("Question",cancelled)
+    def test_cpu_budget_is_independent_from_action_speed(self):
+        self.assertEqual(v.cpu_options("Auto",8),[])
+        self.assertEqual(v.cpu_options("Light",8),["--threads","2","--threads-batch","2"])
+        self.assertEqual(v.cpu_options("Performance",64),["--threads","12","--threads-batch","12"])
+        self.assertEqual(v.cpu_options("Light",None)[1],"1")
+        with self.assertRaises(ValueError):v.cpu_options("other",8)
+
+    def test_memory_and_navigation_boundaries(self):
+        ctx=[("one","a"),("two","b"),("three","c")]
+        self.assertEqual([m["content"] for m in v.history_messages(ctx)],list(sum(ctx,())))
+        frames=[{"task":q,"answer":a} for q,a in ctx]
+        self.assertEqual(v.history_messages(ctx),v.history_messages(frames,True))
+        self.assertEqual(len(v.history_messages([("x"*500,"a"*240)]*6)),4)
+        for invalid in [ctx*3,[("ok",42)],[{"role":"system"}],[],[("x","")]]:
+            with self.assertRaises(ValueError):v.history_messages(invalid)
+        brain=object.__new__(v.VisionBrain)
+        brain.start=lambda cancel:None
+        names=["zoom in","zoom out"]
+        stop=threading.Event()
+        def rank(value):
+            def http(path,payload):
+                self.assertEqual(payload["response_format"]["schema"]["properties"]["label"]["enum"],names+["none"])
+                self.assertNotIn("image_url",json.dumps(payload))
+                return {"choices":[{"message":{"content":json.dumps(value)}}]}
+            brain._http=http
+            return brain.suggest_navigation("Which button makes everything larger?",names,stop)
+        self.assertEqual(rank({"label":"zoom in"}),"zoom in")
+        self.assertIsNone(rank({"label":"none"}))
+        for bad in [{"label":"send"},{"label":"zoom in","click":True},{"label":4},[]]:
+            with self.assertRaises(ValueError):rank(bad)
+        stop.set()
+        with self.assertRaises(OSError):rank({"label":"zoom in"})
+
     def test_request_no_external_image(self):
         payload=v.build_payload("Where is Start?",FRAME)
         self.assertEqual(payload["model"],v.MODEL_ALIAS)

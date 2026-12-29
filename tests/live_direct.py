@@ -144,9 +144,52 @@ def exercise(browser,p,url):
         }''')
         page.wait_for_timeout(500)
         assert page.evaluate('openedPlugins===0')
+        # Score the actual shipped parser separately from microphone or target behavior.
+        forms=['Click {}','Select the {} tab','Could you tap on the {} button please?',
+               'Press the button labeled {}.','Click the button that says {}','Tap the icon called {}',
+               'Tap on the button named {}','Click on “{}” please','Click on {}, please.',
+               'Please press the tab marked {}.','Tap the button labelled "{}"','Can you click the link for {}?',
+               '{} button pe click karo','{} पर क्लिक करो','{} పై క్లిక్ చేయండి']
+        cases=[(pattern.format(name),name.lower()) for name in ('Next page','More','Details','Zoom in','Help','Contents') for pattern in forms]
+        cases+=[(text,'') for text in ('Do not click Help','What if I click More?','Tap the tab marked that',
+            'Click the icon called number two','Click the button labeled Help then click Next page')]
+        missed=page.evaluate('cases=>cases.filter(([words,label])=>CoreLiveGuide.clickLabel(words)!==label)',cases)
+        assert not missed,missed
+        print('PASS 90 supported voice phrasings and 5 non-targets',flush=True)
+        transfer=[
+         ['Press the tab that reads Assistant','assistant'],
+         ['Please tap the option marked Recent chats.','recent chats'],
+         ['Tap on the link for Documentation.','documentation'],
+         ['Would you please press the icon labelled “Core Code”?','core code'],
+         ['Click “Next slide”, please','next slide'],
+         ['Press the icon marked Previous slide','previous slide'],
+         ['Could you please select the option named Guide','guide'],
+         ['Could you click on the icon for Preview?','preview'],
+         ['Click the button labelled "News"','news'],
+         ['Tap this button named Help','help'],
+         ['Click the tab that says Projects','projects'],
+         ['Press on “More options”.','more options'],
+         ['Recents par tap karo','recents'],
+         ['Settings బటన్ మీద ట్యాప్ చేయి','settings'],
+         ['मेमोरी बटन पर क्लिक कीजिए','मेमोरी'],
+         ['Please click on the one called Home','home'],
+         ['Would you select the option called Table of contents','table of contents'],
+         ['Select the tab named “Starred”','starred'],
+         ['Please tap on Next slide','next slide'],
+         ['Press the menu icon please','menu'],
+         ['Go ahead and click on Back','back'],
+         ['Click on the button with the text Details','details'],
+         ['Can you tap on the button labeled "Show filters"?','show filters'],
+         ['Please select the button that says Exit full screen','exit full screen']
+        ]
+        missed=page.evaluate('cases=>cases.filter(([words,label])=>CoreLiveGuide.clickLabel(words)!==label)',transfer)
+        assert not missed,missed
+        print('PASS 24 additional spoken label combinations',flush=True)
         for command,target in [
             ('Hey Core, tap on the Plugins button please.', 'plugins'),
             ('Click Runtime settings', 'settings'),
+            ('Could you tap the button that says Projects?', 'projects'),
+            ('Press the icon called “Settings” please.', 'settings'),
             ('Recents pe click karo', 'sessions'),
             ('प्रोजेक्ट्स पर क्लिक करो', 'projects'),
             ('సెట్టింగ్స్ పై క్లిక్ చేయండి', 'settings'),

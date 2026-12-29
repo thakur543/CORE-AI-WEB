@@ -40,6 +40,41 @@ public class CommandParserTest {
         assertNull(LiveAnswers.basic("open photos"));
         assertNull(LiveAnswers.basic("what is 12 plus 3 minus 1"));
     }
+    @Test public void localScreenNumbersAreScopedToAuthorizedViews(){
+        LiveAnswers a=new LiveAnswers();
+        String q="what is the total of north and south on my screen";
+        assertTrue(a.read(q,false,false).contains("approve"));
+        assertNull(a.read("compare north and south",false,false));
+        a.update("North 48\nSouth 27");
+        assertTrue(a.read(q,true,true).contains("changing"));
+        assertTrue(a.read(q,true,false).contains("= 75"));
+        a.update("North 62\nSouth 27");
+        a.update("North 62\nSouth 27");
+        assertTrue(a.read("how much did north change",true,false).contains("up 14"));
+        a.update("North 15%\nSouth 27%");
+        assertTrue(a.read("compare north with south",true,false).contains("12 percentage points"));
+        a.update("North 90 km\nSouth 12 kg");
+        assertTrue(a.read(q,true,false).contains("different units"));
+        a.update("North 9\nNorth 29\nSouth 3");
+        assertTrue(a.read(q,true,false).contains("one clear row"));
+        a.update("North 29\nSouth 3\nPasscode 1285");
+        assertTrue(a.read(q,true,false).contains("Private"));
+        a.update("North 38\nSouth 42");
+        assertTrue(a.read("how did north change",true,false).contains("two stable"));
+        a.update("North 42\nSouth 11\nPhone 9567778990");
+        assertTrue(a.read(q,true,false).contains("private"));
+        a.clear();
+        a.update("North 31\nSouth 12");
+        assertTrue(a.read("how did north change",true,false).contains("two stable"));
+        java.util.Random rng=new java.util.Random(8742026);
+        for(int i=0;i<100;i++){
+            int n=rng.nextInt(180)-90,m=rng.nextInt(180)-90;
+            a.update("North "+n+"\nSouth "+m);
+            assertTrue(a.read(q,true,false).endsWith("= "+(m+n)+"."));
+            assertTrue(a.read("difference between north and south",true,false)
+                .startsWith("The difference is "+Math.abs(n-m)+" ("));
+        }
+    }
     @Test public void screenChangesAreLocalAndExpire(){
         LiveAnswers a=new LiveAnswers();
         assertTrue(a.read("read screen",false,false).contains("approve"));
