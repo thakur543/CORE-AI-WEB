@@ -73,6 +73,11 @@ const cases=[
   ['look up my bank account',/kept local/i],
   ['what causes tides',/Moon/i],['what causes the violet atlas anomaly',/look up/i],
   ['what is my passcode',/private/i],
+  ['wht does idk mean',/don.t know/i],['ngl fr what is 25% of 80',/^20\b/],
+  ['what is the country code FR',/France/],['how was ur day',/ready to chat/i],
+  ['can we chat for a minute',/listening/],['my favorite color is green',/green/],
+  ['actually my favourite colour is dark blue',/dark blue/],['what is my favorite color',/dark blue/],
+  ['explain binary search',/half|halve/],['easier please',/guess|half/],
   ['what does n g l mean',/not gonna lie/i],['use it in a sentence',/ngl.*hard/i],
   ['im so boredd rn',/guessing game/i],['keyboard',/space bar/i],
   ['ngl that looks sus',/suspicious/i],['explaain gravty plzz',/masses|attract/i],
@@ -107,6 +112,10 @@ async function check(){
   }
   assert.match(model.reply({question:'what am I studying',history:['I have a biology exam']}).text,/biology/i);
   assert.doesNotMatch(model.reply({question:'what am I studying'}).text,/biology/i);
+  assert.match(model.reply({question:'what was my second question',history:['What is a black hole?','What is gravity?','What is evaporation?']}).text,/gravity/i);
+  assert.match(model.reply({question:'what is my name',history:['My name is Sasha']}).text,/Sasha/);
+  assert.doesNotMatch(model.reply({question:'what is my name',history:['My name is Sasha','new topic']}).text,/Sasha|DNS/);
+  assert.doesNotMatch(model.reply({question:'what is my name',history:[]}).text,/Sasha|DNS/);
   const blocked=await ask({raw:'look up define resilient',online:true,auto:true,isolated:true});
   assert.match(blocked.text,/Kept local/);
   const ctrl=new AbortController();

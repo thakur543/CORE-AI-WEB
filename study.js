@@ -57,14 +57,14 @@ const CoreStudy=(()=>{
     return [...new Set((abbreviations(raw).match(/[a-z_]+/g)||[]).map(k=>k.replace('_',' ')).filter(k=>chatWords.has(k)))];
   }
   function slangAsk(raw){
-    const s=abbreviations(raw).trim().replace(/[.!?]+$/,'').replace(/^what in the world /,'what ');
+    const s=abbreviations(raw).trim().replace(/[.!?]+$/,'').replace(/^what in the world /,'what ').replace(/\bdiff\b/,'difference');
     const terms=slangTerms(raw);
-    if(!terms.length||s.length>220||/\b(?:file|identifier|country code|language code|function|domain|variable|html|css|url|extension|currency|abbreviation for france)\b|[\/@=`]/.test(s))return false;
+    if(!terms.length||s.length>220||/[0-9%+*]/.test(s)||/\b(?:file|identifier|country code|language code|function|domain|variable|html|css|url|extension|currency|abbreviation for france)\b|[\/@=`]/.test(s))return false;
     const left=(s.match(/[a-z_]+/g)||[]).filter(w=>!terms.includes(w.replace('_',' ')));
     if(!left.length)return terms.length>1;
     if(!/\b(?:meaning|means?|m[e]+an|define|explain|stand(?:s)? for|short for|full form|matlab|slang|abbreviation|what(?:'s| is| are)|difference|vs)\b/.test(s))return false;
     if(terms.some(t=>/^(?:cap|bet|goat|vibe|mid|slay)$/.test(t))&&!/\b(slang|text|chat|texting|gen z|stand for|abbreviation|online)\b/.test(s))return false;
-    return left.every(w=>/^(?:what|whats|s|is|are|the|a|an|do|does|did|mean|means|meaning|of|by|full|form|in|chat|online|slang|messages?|texts?|texting|english|gen|z|and|or|vs|define|explain|stand|stands|for|short|when|someone|people|you|it|say|says|please|can|could|tell|me|to|word|terms?|difference|between|matlab|kya|hai|exactly|actually|on|social|media|abbreviation|compare|also|btw|whats|whatsap{1,2})$/.test(w));
+    return left.every(w=>/^(?:what|whats|s|is|are|the|this|a|an|do|does|did|mean|means|meaning|of|by|full|form|in|chat|online|slang|messages?|texts?|texting|english|gen|z|and|or|vs|define|explain|stand|stands|for|short|when|someone|people|you|it|say|says|please|can|could|tell|me|to|word|terms?|difference|between|matlab|kya|hai|exactly|actually|on|social|media|abbreviation|compare|also|btw|whats|whatsap{1,2})$/.test(w));
   }
   // Only the reply layer sees this interpretation. Never pass it to the
   // application launcher, web lookup, clipboard or a typing adapter.
@@ -76,7 +76,7 @@ const CoreStudy=(()=>{
     return s.charAt(0).toUpperCase()+s.slice(1)+(/[.?!]$/.test(s)?'':'.');
   }
   const conversational=new Set(('hello hey howdy how are you doing today feeling thanks thank appreciate really awesome excited frustrated annoying worried sad bored anxious stressed nervous tomorrow studying interview stressed explain please question meaning understand confused example simpler shorter clarify what about another previous before earlier remember answer actually different meaning conversation continue again which compare between why where country capital spell calculate percent gravity physics chemistry mathematics language science history motivation joke help learning repeat photosynthesis').split(' '));
-  const chatFix=new Map(Object.entries({helo:'hello',hlo:'hello',heyy:'hey',hw:'how',thnx:'thanks',thanx:'thanks',tysm:'thanks',wats:'what is',whts:'what is',whos:'who is',wheres:'where is',abt:'about',pls:'please',plz:'please',doin:'doing',hv:'have',giv:'give',whr:'where',exmp:'example',exmpl:'example',mng:'meaning',becoz:'because',wud:'would',cud:'could',somethin:'something',tmrw:'tomorrow',tmr:'tomorrow',srry:'sorry',dont:'don’t',cant:'can’t'}));
+  const chatFix=new Map(Object.entries({wt:'what',helo:'hello',hlo:'hello',heyy:'hey',hw:'how',thnx:'thanks',thanx:'thanks',tysm:'thanks',wats:'what is',whts:'what is',whos:'who is',wheres:'where is',abt:'about',pls:'please',plz:'please',doin:'doing',hv:'have',giv:'give',whr:'where',exmp:'example',exmpl:'example',mng:'meaning',becoz:'because',wud:'would',cud:'could',somethin:'something',tmrw:'tomorrow',tmr:'tomorrow',srry:'sorry',dont:'don’t',cant:'can’t'}));
   function chatClean(input,qa){
     if(input.length>300||/[\n`{}<>=@_/:]|\w\.\w|\b(?:named|brand|called|identifier|variable|password|passcode|secret|otp|file|url|credentials|execute|open|delete|click|type|send|code|function|write|translate|search|lookup|remember|my name|ignore previous|copy|exactly as)\b/i.test(input))return input;
     const {valid}=index(qa);

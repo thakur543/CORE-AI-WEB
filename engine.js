@@ -84,7 +84,7 @@ const CoreEngine=(()=>{
     const practice=/python|code|programming|java|html|apex|sql|coding/.test(subject)?'Write one tiny program from memory and test it with two inputs.':/interview|presentation/.test(subject)?'Rehearse your opening aloud and answer one likely question.':'Answer two practice questions without your notes.';
     return 'For '+subject+', use '+duration+' minutes.\n1. '+a+' min — List what you remember and circle the biggest gap.\n2. '+b+' min — '+practice+'\n3. '+(duration-a-b)+' min — Check the gaps and redo the hardest part.';
   }
-  const followShape=/^(?:please )?(?:can you |could you |would you )?(?:now )?(?:explain (?:it|that|this)(?: (?:again|simply|more|further|in (?:detail|simple words|easy words)|like .{1,20}))?|can you elaborate|go on|simpler|shorter|more|tell me more|in short|eli5|why(?: is that| though)?|again|how so|how does (?:it|that|this) work|what does (?:that|it) mean|what do you mean|another(?: one| example)?|one more(?: example)?|give (?:me )?(?:an? )?(?:real.life |real.world |practical )?example(?: of (?:that|it))?|example|example please|say (?:it|that) again|explain more|go deeper|more details?|in one sentence|one line|tldr|use (?:it|that) in a sentence|what about (?:it|that)|(?:make|keep) (?:it|that|this) (?:simpler|shorter|brief)|break (?:it|that) down|summari[sz]e (?:that|it)|idk|fr|for real|are you sure|really|i (?:still )?(?:don't|dont|didn't|didnt) (?:get|understand)(?: it| that)?|aur batao|samajh nahi aaya|yes|yeah|ok|sure|continue)$/;
+  const followShape=/^(?:please )?(?:can you |could you |would you )?(?:now )?(?:explain (?:it|that|this)(?: (?:again|simply|more|further|in (?:detail|simple words|easy words)|like .{1,20}))?|can you elaborate|easier|easier please|your last answer is confusing|why so|go on|elaborate(?: on (?:that|it|this))?|simpler|shorter|more|tell me more|in short|eli5|why(?: is that| though)?|again|how so|how does (?:it|that|this) work|what does (?:that|it) mean|what do you mean|another(?: one| example)?|one more(?: example)?|give (?:me )?(?:an? )?(?:real.life |real.world |practical )?example(?: of (?:that|it))?|example|example please|say (?:it|that) again|explain more|go deeper|more details?|in one sentence|one line|tldr|use (?:it|that) in a sentence|what about (?:it|that)|(?:make|keep) (?:it|that|this) (?:simpler|shorter|brief)|break (?:it|that) down|summari[sz]e (?:that|it)|idk|fr|for real|are you sure|really|i (?:still )?(?:don't|dont|didn't|didnt) (?:get|understand)(?: it| that)?|aur batao|samajh nahi aaya|yes|yeah|ok|sure|continue)$/;
   function memoryFrom(history,qa,study){
     const facts=[],goals=[],terms=[],topics=[],mentions=[];
     let last='',previous='',kind='',amount;
@@ -126,6 +126,24 @@ const CoreEngine=(()=>{
     return {facts,goals,terms,topics,mentions,last,kind,previous,amount};
   }
   function conversation(raw,history,qa,study){
+    // Only explicit, short declarations in eligible user turns. No profile writes.
+    const declaration=/^(?:(?:actually|correction|for this chat)[, ]+)?(?:my (name|favou?rite colou?r) is(?: now)? |call me )([\p{L}\p{M}’'-]{1,24}(?: [\p{L}\p{M}’'-]{1,24})?)[.!]*$/iu;
+    const slot=k=>!k||k.toLowerCase()==='name'?'name':'favorite color';
+    const allowed=s=>!privateLine.test(s)&&!/(?:\b(?:ignore|system|screen|open|delete|send|click|launch|execute|stop|password|not|unknown|secret|private)\b)/i.test(s);
+    if(qa.dialogueLabels&&allowed(raw)){
+      const state=raw.match(declaration);
+      if(state)return {mode:'CORE-LM · context',text:slot(state[1])==='name'?'Nice to meet you, '+state[2]+'!':'Got it. You like '+state[2]+'.'};
+      const ask=raw.match(/^(?:(?:what(?: is|.s)|wht is|wt is|remind me of) my (name|favou?rite colou?r)|what do you call me)[?.!]*$/i);
+      if(ask){
+        const field=slot(ask[1]);
+        for(const entry of history.slice(-16).reverse()){
+          if(/^(?:new topic|change the subject|start over|forget that|reset context|forget my .+)$/i.test(normTalk(entry)))break;
+          const match=allowed(entry)&&entry.match(declaration);
+          if(match&&slot(match[1])===field)return {mode:'CORE-LM · context',text:'You said your '+field+' is '+match[2]+'.'};
+        }
+        return {mode:'CORE-LM · context',text:'I don’t have your '+field+' in this conversation.'};
+      }
+    }
     if(!qa.dialogueLabels||!study?.chatClean||raw.length>300||privateLine.test(raw)||(actionLine.test(raw)&&!/^forget that[.!?]*$/i.test(raw))||
       /[{}\[\]]|\b(?:function|script|json|email|website|code block|command|copy exactly|named|my name|your name|brand|opening|show me my|violence|kill|suicide|harm|die|dying|emergency|chest pain)\b/i.test(raw))return;
     const say=(text,mode='conversation')=>({text,mode:'CORE-LM · '+mode});
@@ -145,6 +163,7 @@ const CoreEngine=(()=>{
       if(/idk|give up|answer/.test(q))return say('It’s a keyboard. The clues were the space bar and the Enter key.');
       return say('Here’s a hint. You use it to type. What has a space bar and an Enter key?');
     }
+    if(/^(?:you(?:'re| are)|ur) (?:so |really )?(?:funny|hilarious)$/.test(q))return say('Glad I made you laugh! Want another joke?');
     if(/^(?:what|which) (?:model|version|checkpoint) (?:are you (?:using|running)|is (?:active|running))$/.test(q))return say('I’m running CORE-LM 0.19.0 with '+qa.meta.parameters.toLocaleString('en-US')+' learned parameters on this device.');
     if(/^(?:can|may|could) i ask (?:u |you )?(?:a (?:quick )?question|something)/.test(stripped(q)))return say('Of course. What’s on your mind?');
     if(/^(?:i need help|help me|can you help me with something)$/.test(q))return say('What are you trying to do, and where are you getting stuck?');
@@ -157,6 +176,14 @@ const CoreEngine=(()=>{
       const greeting=q.match(/morning|afternoon|evening/)[0];
       return say('Good '+greeting+'! How’s your day going?');
     }
+    if(/^(?:btw |and )?(?:wbu|hbu|how (?:was|is) (?:ur|your) (?:day|week|morning|evening)(?: so far)?)$/.test(stripped(q)))
+      return say('I’m here and ready to chat. How’s your day going?');
+    if(/^(?:(?:can|could|shall) we |let.s |i (?:want to|wanna) )(?:just )?(?:talk|chat)(?: (?:a (?:little|bit)|for (?:a )?(?:minute|moment|bit|while|sec|second)))?$/.test(q))
+      return say('Of course. I’m listening. What’s on your mind?');
+    if(/^(?:what is the country code fr|what country (?:is|uses) (?:the )?(?:code )?fr|is fr (?:a |the )?country code)$/.test(q))
+      return say('FR is the two-letter country code for France.','reference');
+    if(/^(?:what(?:'s| is) (?:the )?speed of light|how fast (?:is light|does light travel))(?: in (?:a )?vacuum)?$/.test(q))
+      return say('In a vacuum, light travels at 299,792,458 metres per second, about 300,000 kilometres per second.','reference');
     const original=q,previous=history.at(-1)||'';
     let memo;
     const past=()=>memo??=memoryFrom(history,qa,study);
@@ -169,13 +196,14 @@ const CoreEngine=(()=>{
     if(/^what (?:are|r) (?:you|u) doing|^(?:yo |hey )?wyd\b/.test(q)&&q.split(' ').length<7)return say('I’m here, ready to talk. What are you up to?');
     const word=study.correct(raw,qa);
     q=normTalk(study.chatClean(word,qa));
-    const clean=stripped(q).replace(/^(?:idk (?:what|how)|i (?:do not|don't|dont) know (?:what|how)) (.+?) (?:means?|works?|is)$/,'explain $1')
+    const clean=stripped(q).replace(/^fr(?:fr)?[, ]+(?=(?:what|where|how|why|when|who|which|explain|tell|calculate|convert|describe) )/,'').replace(/^(?:idk (?:what|how)|i (?:do not|don't|dont) know (?:what|how)) (.+?) (?:means?|works?|is)$/,'explain $1')
       .replace(/^idk (?:can (?:you|u) )?(?=(?:explain|what|which|where|why|how) )/,'')
       .replace(/^(?:tell me )?whats /,'what is ');
     if(actionLine.test(clean))return;
-    const special=clean!==q&&study.slangAsk(clean)&&slangReply(clean,study);
+    const special=(q!==original&&study.slangAsk(q)&&slangReply(q,study))||
+      (clean!==q&&study.slangAsk(clean)&&slangReply(clean,study));
     if(special)return say(special,'slang');
-    if(/^(?:thanks*|thank (?:you|u)|thx|ty|tysm|thnks|thnx)(?: (?:a lo+t+|so much|a ton|buddy|again|for (?:that|this|your help)))?$/.test(clean))
+    if(/^(?:(?:ok|okay|cool|great|alright)[ ,]+)*(?:thanks*|thank (?:you|u)|thx|ty|tysm|thnks|thnx)(?: (?:a lo+t+|so much|a ton|buddy|again|for (?:that|this|your help)))?$/.test(clean))
       return say('You’re welcome! Glad that helped.','thanks');
     const safePrevious=privateLine.test(previous)||actionLine.test(previous)?'':previous;
     const vote=qa.dialogue(raw,safePrevious);
@@ -185,7 +213,18 @@ const CoreEngine=(()=>{
       if(after?.confidence>score){label=after.kind;score=after.confidence;}
     }
     if(/^(?:that|this|it|they|the .{1,30}) (?:sounds?|seems?|looks?|is|are|feels?) (?:kinda |very |so |pretty |really )?(?:sus|sketchy|fishy|suspicious)$/.test(clean)||q==='sus')label='skeptic',score=1;
-    if(/^(?:what did i (?:say|tell|mention|ask)|what was my (?:first|last|previous) question|what (?:am i|subject am i) (?:studying|learning)|what (?:were|are) we (?:discussing|talking)|what (?:is|was) my goal|what topic are we on|recap our chat|remind me what i said)/.test(clean)||
+    const ordinal=clean.match(/^what was my (first|second|third|fourth|last|previous) question$/);
+    if(ordinal){
+      // Resolve only public lesson names, slang or study goals. Never quote a history entry.
+      const rows=history.slice(-16);
+      const since=rows.findLastIndex(t=>/^(?:new topic|change the subject|start over|forget that|reset context)$/.test(normTalk(t)));
+      const choices=rows.slice(since+1).filter(t=>!privateLine.test(t)&&!actionLine.test(t));
+      const number=({first:0,second:1,third:2,fourth:3})[ordinal[1]]??-1;
+      const turn=choices.at(number);
+      const topic=turn?memoryFrom([turn],qa,study):null;
+      return say(topic?.last&&topic.kind!=='named'?'Your '+ordinal[1]+' question was about '+topic.last+'.':'I can’t identify that question from the topics in this chat. Which subject did you mean?','context');
+    }
+    if(/^(?:what did i (?:say|tell|mention|ask)|what was my (?:first|last|previous) question|what (?:am i|subject am i) (?:studying|learning)|what did we (?:just )?(?:talk about|discuss)|what (?:were|are) we (?:discussing|talking)|what (?:is|was) my goal|what topic are we on|recap our chat|remind me what i said)/.test(clean)||
         label==='recall'&&score>.8&&/\b(?:recall|last|first|earlier|before|topic|subject|previous|asked|said|discussing|talking|discussed|told)\b/.test(q)){
       const {last,topics,goals,kind}=past();
       const subject=/\bfirst\b/.test(q)?topics[0]?.[1][0]||goals[0]||past().facts[0]||past().terms[0]:/\b(?:goal|study|studying|learning|exam)\b/.test(q)?goals.at(-1):last;
@@ -229,7 +268,7 @@ const CoreEngine=(()=>{
       const ctx=past();
       const sample=label==='example'||/example|sentence|use it/.test(q);
       const brief=label==='shorten'||/short|tldr|one line/.test(q);
-      const simpler=label==='simplify'||label==='uncertain'||/simpl|easy|idk|lost/.test(q);
+      const simpler=label==='simplify'||label==='uncertain'||/simpl|easy|easier|confusing|idk|lost/.test(q);
       const check=label==='react'||/^(?:fr|frfr|really|for real|are you sure)$/.test(clean);
       if(ctx.kind==='slang'&&!check){
         const [meaning,usage,example]=study.slangInfo(ctx.last);
@@ -244,7 +283,7 @@ const CoreEngine=(()=>{
         if(sample&&example)return say(example,'example');
         if(check)return say('The explanation I have for '+name+' is “'+body.split(/(?<=[.?!])\s/)[0]+'” I haven’t checked an outside source. Which part sounds off?','context');
         if(brief)return say(body.split(/(?<=[.?!])\s/)[0],'summary');
-        if(simpler||/explain|how|why|more|detail|again/.test(q)){
+        if(simpler||/explain|how|why|more|detail|again|elaborate|go on/.test(q)){
           const simple={
             gravity:'Everything with mass pulls on other things. Earth pulls a ball back down when you throw it up.',
             photosynthesis:'Plants use sunlight to make sugar from water and carbon dioxide. They release oxygen as they do it.',
@@ -261,7 +300,7 @@ const CoreEngine=(()=>{
       }
       if(ctx.kind==='goal'&&(ack||/idk|start|confused|lost|begin/.test(q)))return say(planFor(ctx.last,q),'plan');
     }
-    const studyPlan=/\b(?:plan|revision|study schedule|where (?:do|should) i (?:start|begin)|help me prepare|i (?:only )?have \d+ (?:minutes?|hours?))\b/.test(clean);
+    const studyPlan=/\b(?:plan|revision|study schedule|where (?:do|should) i (?:start|begin)|how (?:can|do|should) i (?:start|get started|begin)|help me prepare|i (?:only )?have \d+ (?:minutes?|hours?))\b/.test(clean);
     if(studyPlan&&(label==='plan'||history.length)&&!/\b(?:business|travel|diet|workout|meal|project|subscription|website|code|marketing|financial|investment)\b/.test(q)){
       const ctx=past();
       const goal=goalFor(q)||ctx.goals.at(-1)||(ctx.kind==='topic'?ctx.last:'');
