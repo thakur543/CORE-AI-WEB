@@ -1,4 +1,10 @@
-# CORE AI Web · CORE-LM 0.18.0 · Action planner preview
+# CORE AI Web · CORE-LM 0.19.0 · Action planner preview
+
+### Conversation training
+
+CORE AI and the browser version of CORE Live share the same local CORE-LM. Version 0.19.0 adds a 26-class dialogue projection trained on 78,628 synthetic turns. It reuses the prompt embeddings and adds 214,682 weights. The previous 12 tensors are unchanged. The new projection identified the intended reply type on 2,917 of 3,251 held-out synthetic turns, including 1,085 of 1,274 with simulated typing errors. These scores measure intent classification only.
+
+Replies combine those predictions with curated responses, spelling correction, local lessons, maths and recent conversation context. Try “What does sus mean in chat?” followed by “Use it in a sentence”, or “I have a chemistry exam” followed by “Can we make a plan for 20 minutes?” Short follow-ups can still fail after a topic change. Use an explicit subject if the meaning is ambiguous. Conversation predictions never authorize device actions.
 
 **Thakur Rajveer founded CORE AI.**
 
@@ -28,7 +34,7 @@ Run `node tests/coach.cjs` and `node tests/installable-apps-test.cjs` with Node 
 
 ## One shared CORE-LM
 
-The web release and local launcher use the same `core-lm.json` (5,529,447 bytes, SHA-256 prefix `bf04060d836d`). The worker checks the digest and loads **3,641,472 learned parameters**. The 128-wide topic layers now cover 495 subjects. The 0.17.0 label in older launcher screens may still appear. The worker checks the new checkpoint at load. The shared decoder, existing prompt table, intent weights and action weights match the action preview released before this training run. Available controls vary between the hosted site and local launcher.
+The web release and local launcher use the same `core-lm.json` (5,793,542 bytes, SHA-256 prefix `8511d78d62ed`). The worker checks the digest and loads **3,856,154 learned parameters**. The 128-wide topic layers now cover 495 subjects. The 0.17.0 label in older launcher screens may still appear. The worker checks the new checkpoint at load. The shared decoder, existing prompt table, intent weights and action weights match the action preview released before this training run. Available controls vary between the hosted site and local launcher.
 
 ### Answers for unfamiliar public questions
 

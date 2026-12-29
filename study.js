@@ -20,6 +20,82 @@ const CoreStudy=(()=>{
     }
     return prev.at(-1);
   }
+  const chatWords=new Map(Object.entries({
+    fr:['for real','It can stress that you mean something or ask if it is true.','“You finished already? Fr?” asks if that really happened.'],
+    frfr:['for real, for real','The repetition adds emphasis.','“I need a break frfr” means I really need a break.'],
+    ngl:['not gonna lie','It introduces an honest opinion, like “honestly”.','“Ngl, that was hard” means “Honestly, that was hard.”'],
+    idk:['I don’t know','It expresses uncertainty.','“Idk yet” means the speaker hasn’t decided or doesn’t know yet.'],
+    sus:['suspicious','It means something seems off. Friends can also use it jokingly.','“That link looks sus” means the link seems suspicious.'],
+    tbh:['to be honest','It signals a candid opinion.','“Tbh, I prefer the first one.”'],
+    rn:['right now','It refers to the present moment.','“Busy rn” means “I’m busy right now.”'],
+    wdym:['what do you mean','It asks for clarification.','“Wdym by light?” asks which sense of “light” you mean.'],
+    wyd:['what are you doing','It is a casual way to check in.','“Wyd later?” asks what your plans are.'],
+    brb:['be right back','It signals a short break.','“Brb, someone’s at the door.”'],
+    btw:['by the way','It introduces a side note.','“Btw, the meeting moved.”'],
+    imo:['in my opinion','It marks a personal view.','“It’s the better design imo.”'],
+    ikr:['I know, right','It expresses agreement.','“That ending was wild.” “Ikr!”'],
+    smh:['shaking my head','It shows disapproval or disbelief.','“Missed the bus again, smh.”'],
+    lmk:['let me know','It asks someone to send an update.','“Lmk when you arrive.”'],
+    nvm:['never mind','It drops the previous point.','“Nvm, I found it.”'],
+    ofc:['of course','It expresses agreement.','“Can I join?” “Ofc.”'],
+    omw:['on my way','It indicates travel has started.','“Omw, see you soon.”'],
+    afk:['away from keyboard','It means briefly unavailable.','“Going afk for lunch.”'],
+    iykyk:['if you know, you know','It hints at a shared experience.','“That last class on Friday, iykyk.”'],
+    'no cap':['no exaggeration','It stresses that a statement is genuine.','“Best show ever, no cap.”'],
+    cap:['a lie or exaggeration','In slang it questions the truth of a claim.','“That’s cap” means the speaker doubts it.'],
+    lowkey:['quietly or somewhat','It softens an admission.','“I lowkey love this” means the speaker likes it more than they let on.'],
+    bet:['okay, agreed','It can signal that someone accepts a suggestion.','“Meet at six?” “Bet.”'],
+    mid:['mediocre','It describes something unimpressive.','“The movie was mid” means it was just okay.'],
+    rizz:['charm','It usually means charisma when flirting.','“He has rizz” means he’s charming.'],
+    goat:['greatest of all time','It praises someone as the best in their field.','“She’s the GOAT at chess.”'],
+    vibe:['mood or atmosphere','It describes how a place or person feels.','“This café has a cozy vibe.”'],
+    slay:['do something exceptionally well','It is a compliment or encouragement.','“You slayed that presentation.”']
+  }));
+  const abbreviations=s=>s.toLowerCase().replace(/\bf[. ]+r\b/g,'fr').replace(/\bn[. ]+g[. ]+l\b/g,'ngl')
+    .replace(/\bi[. ]+d[. ]+k\b/g,'idk').replace(/\bs[. ]+u[. ]+s\b/g,'sus').replace(/\bno cap\b/g,'no_cap');
+  function slangTerms(raw){
+    return [...new Set((abbreviations(raw).match(/[a-z_]+/g)||[]).map(k=>k.replace('_',' ')).filter(k=>chatWords.has(k)))];
+  }
+  function slangAsk(raw){
+    const s=abbreviations(raw).trim().replace(/[.!?]+$/,'').replace(/^(?:now|next|okay|ok|then|also)[ ,]+(?=(?:what|explain|tell|define|how)\b)/,'').replace(/^what in the world /,'what ').replace(/\bdiff\b/,'difference');
+    const terms=slangTerms(raw);
+    if(!terms.length||s.length>220||/[0-9%+*]/.test(s)||/\b(?:file|identifier|country code|language code|function|domain|variable|html|css|url|extension|currency|abbreviation for france)\b|[\/@=`]/.test(s))return false;
+    const left=(s.match(/[a-z_]+/g)||[]).filter(w=>!terms.includes(w.replace('_',' ')));
+    if(!left.length)return terms.length>1;
+    if(!/\b(?:meaning|means?|m[e]+an|define|explain|stand(?:s)? for|short for|full form|matlab|slang|abbreviation|what(?:'s| is| are)|difference|vs)\b/.test(s))return false;
+    if(terms.some(t=>/^(?:cap|bet|goat|vibe|mid|slay)$/.test(t))&&!/\b(slang|text|chat|texting|gen z|stand for|abbreviation|online)\b/.test(s))return false;
+    return left.every(w=>/^(?:what|whats|s|is|are|the|this|a|an|do|does|did|mean|means|meaning|of|by|full|form|in|chat|online|slang|messages?|texts?|texting|english|gen|z|and|or|vs|define|explain|stand|stands|for|short|when|someone|people|you|it|say|says|please|can|could|tell|me|to|word|terms?|difference|between|matlab|kya|hai|exactly|actually|on|social|media|abbreviation|compare|also|btw|whats|whatsap{1,2})$/.test(w));
+  }
+  // Only the reply layer sees this interpretation. Never pass it to the
+  // application launcher, web lookup, clipboard or a typing adapter.
+  function formalize(line){
+    const words={ngl:'honestly',idk:'I don’t know',fr:'really',frfr:'really',sus:'suspicious',rn:'right now',tbh:'to be honest',brb:'I’ll be right back',u:'you',ur:'your',im:'I’m',r:'are',abt:'about',wanna:'want to',gonna:'going to',lmk:'let me know',ofc:'of course',btw:'by the way',nvm:'never mind',omw:'on my way',wyd:'what are you doing',wdym:'what do you mean',imo:'in my opinion',lowkey:'somewhat'};
+    let s=line.trim().replace(/^["'“‘]|["'”’]$/g,'').replace(/\bno cap\b/ig,'honestly')
+      .replace(/\b[a-z]+\b/gi,w=>Object.hasOwn(words,w.toLowerCase())?words[w.toLowerCase()]:w)
+      .replace(/^honestly\s+/i,'Honestly, ').replace(/\breally really\b/ig,'really').replace(/\s+/g,' ').trim();
+    return s.charAt(0).toUpperCase()+s.slice(1)+(/[.?!]$/.test(s)?'':'.');
+  }
+  const conversational=new Set(('hello hey howdy how are you doing today feeling thanks thank appreciate really awesome excited frustrated annoying worried sad bored anxious stressed nervous tomorrow studying interview stressed explain please question meaning understand confused example simpler shorter clarify what about another previous before earlier remember answer actually different meaning conversation continue again which compare between why where located situated country capital spell calculate percent gravity physics chemistry mathematics language science history motivation joke help learning repeat photosynthesis').split(' '));
+  const chatFix=new Map(Object.entries({wt:'what',whre:'where',helo:'hello',hlo:'hello',heyy:'hey',hw:'how',thnx:'thanks',thanx:'thanks',tysm:'thanks',wats:'what is',whts:'what is',whos:'who is',wheres:'where is',abt:'about',pls:'please',plz:'please',doin:'doing',hv:'have',giv:'give',whr:'where',exmp:'example',exmpl:'example',mng:'meaning',becoz:'because',wud:'would',cud:'could',somethin:'something',tmrw:'tomorrow',tmr:'tomorrow',srry:'sorry',dont:'don’t',cant:'can’t'}));
+  function chatClean(input,qa){
+    if(input.length>300||/[\n`{}<>=@_/:]|\w\.\w|\b(?:named|brand|called|identifier|variable|password|passcode|secret|otp|file|url|credentials|execute|open|delete|click|type|send|code|function|write|translate|search|lookup|remember|my name|ignore previous|copy|exactly as)\b/i.test(input))return input;
+    const {valid}=index(qa);
+    return input.replace(/[A-Za-z]+/g,(token,pos)=>{
+      let w=token.toLowerCase();
+      if(chatWords.has(w)||w.length>23||/^[A-Z]{2}/.test(token)||/^(?:my|named|called|label|name|in|from) $/.test(input.slice(0,pos).split(' ').slice(-2).join(' ').toLowerCase()))return token;
+      if(chatFix.has(w))return chatFix.get(w);
+      if(valid.has(w)||conversational.has(w)||w.length<4)return token;
+      w=w.replace(/([a-z])\1{2,}/g,'$1$1');
+      let picked,limit=w.length>=9?2:1;
+      for(const candidate of conversational){
+        if(Math.abs(w.length-candidate.length)>limit)continue;
+        const d=distance(w,candidate);
+        if(d===limit&&picked)picked=null;
+        else if(d<limit||d===limit&&picked===undefined){limit=d;picked=candidate;}
+      }
+      return picked||token;
+    });
+  }
   const caches=new WeakMap();
   let basicCache;
   // Score distinctive concepts across complete explanations, even if a user
@@ -93,7 +169,7 @@ const CoreStudy=(()=>{
         if((pos>0&&/[A-Z]/.test(word)&&!fixes.has(w))||/[.\w:/#-]$/.test(before)||/^[\d_/-]|\.\w|\(/.test(after)||
            /\b(?:named?|name is|brand|called|title|identifier|variable|function named|under the name|my|for user)\s+$/i.test(before)||
            /\b(?:named|called|brand name is|title is)\b[^,;.]*$/i.test(before)&&!/\b(?:with|and|that|which)\b[^,;.]*$/i.test(before))return word;
-        if(known.has(w)||/\b(?:called|named|title|variable|value|user|label|id|project|city|street|country)\s+$/i.test(before))return word;
+        if(chatWords.has(w)||conversational.has(w)||chatFix.has(w)&&!fixes.has(w)||known.has(w)||/\b(?:called|named|title|variable|value|user|label|id|project|city|street|country)\s+$/i.test(before))return word;
         let replacement=fixes.get(w);
         if(!replacement){
           if(valid.has(w)||w.length<5)return word;
@@ -373,5 +449,5 @@ const CoreStudy=(()=>{
     }
     return response;
   }
-  return Object.freeze({correct,respond,predict,resolve,related,distance,atlas});
+  return Object.freeze({correct,respond,predict,resolve,related,distance,atlas,chatClean,slangAsk,slangTerms,formalize,slangInfo:k=>chatWords.get(k)});
 })();

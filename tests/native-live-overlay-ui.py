@@ -107,7 +107,9 @@ def main():
         spin(root,lambda:voice.final is not None);assert cap.calls==0
         for words,result in (("what time is it in Tokyo","Tokyo"),("what is 18 percent of 250","45"),
                 ("calculate twenty seven plus eight","35"),("calculate 72 divided by 8","9"),
-                ("Why is ice less dense than water?","lattice"),("repeat that","lattice")):
+                ("Why is ice less dense than water?","lattice"),("repeat that","lattice"),
+                ("what does ngl mean","not gonna lie"),("use it in a sentence","Ngl"),
+                ("im so boredd rn","riddle"),("I have a chemistry exam","chemistry"),("yes please","practice")):
             old=voice.final;voice.emit(words)
             spin(root,lambda:voice.final is not old and result in app.summary.get())
             assert not app.frame and not app.type_dialog and cap.calls==0 and brain.calls==0

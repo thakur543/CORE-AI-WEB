@@ -11,6 +11,9 @@ import org.json.JSONObject;
 /** No network. Only user commands reach the parser. OCR is never executable input. */
 final class LiveAnswers {
     private JSONObject bank;
+    private LiveDialogue dialogue;
+    private String topic="";
+    private boolean capital;
     private String lines="",change="";
     private boolean observed;
     private static final Pattern PRIVATE=Pattern.compile("(?i)password|passcode|one.time|\\botp\\b|verification code|credit card|bank account|api key|secret|recovery phrase|\\bpin\\b|cvv|authorization|private key");
@@ -37,7 +40,7 @@ final class LiveAnswers {
         }
         observed=true;lines=fresh;
     }
-    void clear(){lines=change="";observed=false;}
+    void clear(){lines=change=topic="";observed=capital=false;if(dialogue!=null)dialogue.clear();}
     String read(String words,boolean watching,boolean updating){
         boolean locate=words.startsWith("where is ")||words.startsWith("find ")||words.startsWith("highlight ");
         boolean changes=words.matches("what (?:has )?changed(?: on (?:my |the )?screen)?|show changes");
@@ -111,14 +114,35 @@ final class LiveAnswers {
             bank=new JSONObject(buffer.toString(StandardCharsets.UTF_8.name()));
         }catch(Exception e){return null;}
         String name=q.toLowerCase(Locale.ROOT).trim().replaceFirst("[?.!]+$","").replaceAll("\\s+"," ");
-        String subject=name.replaceFirst("^(?:what (?:is|are)|who (?:is|was)|tell me about|explain|describe|define|which is) (?:the |an? )?","");
+        if(name.length()>180||PRIVATE.matcher(name).find()||name.matches(".*(?:[@/={}\\\\]|\\d{4}|\\b(?:tap|click|press|open|launch|scroll|delete|type|buy|send|run|install|window|screen|email|address|token|emergency|suicide|kill|harm|die)\\b).*"))return null;
+        if(name.matches("new topic|forget that|reset context")){
+            topic="";capital=false;if(dialogue!=null)dialogue.clear();
+            return "What would you like to discuss next?";
+        }
+        if(!topic.isEmpty()&&name.matches("give me an example|example|explain that|tell me more|make it shorter|in one sentence")){
+            if(name.matches("make it shorter|in one sentence"))return bank.optString(topic).split("(?<=[.!?])\\s+",2)[0];
+            return bank.optString(topic.replace("topic","example"),bank.optString(topic));
+        }
+        if(capital&&name.matches("(?:and|what about|how about) [a-z ]+"))
+            name="capital of "+name.replaceFirst("^(?:and|what about|how about) ","");
+        String subject=name.replaceFirst("^(?:ngl |hey |idk what )","").replaceFirst(" (?:means|fr|please|pls)$","")
+            .replaceFirst("^(?:what (?:is|are)|wht is|wat is|who (?:is|was)|tell me about|explain|explane|describe|define|which is) (?:the |an? )?","")
+            .replaceFirst("^captial of ","capital of ");
         if(subject.startsWith("capital of ")){
             String city=bank.optString("capital:"+subject.substring(11),null);
-            if(city!=null)return city+".";
+            if(city!=null){capital=true;topic="";if(dialogue!=null)dialogue.clear();return city+".";}
         }
         String entry=bank.optString("subject:"+name,bank.optString("subject:"+subject,null));
-        if(entry!=null&&entry.startsWith("topic"))return bank.optString(entry,null);
-        Set<String> words=new TreeSet<>(Arrays.asList(q.replaceAll("[^a-z0-9'+# ]"," ").trim().split("\\s+")));
-        return bank.optString(String.join(" ",words),null);
+        if(entry!=null&&entry.startsWith("topic")){
+            capital=false;topic=entry;if(dialogue!=null)dialogue.clear();return bank.optString(entry,null);
+        }
+        Set<String> words=new TreeSet<>(Arrays.asList(name.replaceAll("[^a-z0-9'+# ]"," ").trim().split("\\s+")));
+        String exact=bank.optString(String.join(" ",words),null);
+        if(dialogue==null)try{dialogue=new LiveDialogue(ctx);}catch(Exception unavailable){return exact;}
+        String chat=dialogue.reply(name);
+        if(chat!=null||exact!=null){capital=false;topic="";}
+        if(chat!=null)return chat;
+        if(exact!=null)dialogue.clear();
+        return exact;
     }
 }

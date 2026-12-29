@@ -1,8 +1,8 @@
 {
-  "version": "0.18.0",
-  "candidate_sha256": "bf04060d836da1d8882a4e50d3b5adc7229fae83fdd4a044814f2e77b693377e",
+  "version": "0.19.0",
+  "candidate_sha256": "8511d78d62ede90a550575dfae0f9f6fb9df4810eb0bd8c7c14a071f3481f5df",
   "base_sha256": "9f8c495ef7573cfe7a277e01034127994ca38dbf058a5ae8dc94751fab7c32bd",
-  "learned_parameters": 3641472,
+  "learned_parameters": 3856154,
   "unchanged_tensors": [
     "prompt",
     "tok",
@@ -13,6 +13,8 @@
     "down",
     "out",
     "intent",
+    "study",
+    "subword",
     "action"
   ],
   "course_training": {
@@ -27,5 +29,26 @@
     ],
     "parent_sha256": "2751db1ee3a03d2cedd9aeb308b6285e3a7e675bd7e07d456904d376d18ed80c"
   },
-  "training_data": "Authored lessons and synthetic topic prompts. No user chats."
+  "training_data": "Authored lessons, dialogue families and synthetic prompts. No user chats.",
+  "dialogue_training": {
+    "parent": "bf04060d836da1d8882a4e50d3b5adc7229fae83fdd4a044814f2e77b693377e",
+    "trained": 214682,
+    "steps": 1648,
+    "selected_epoch": 16,
+    "samples": {
+      "test": 3251,
+      "valid": 2409,
+      "train": 78628
+    },
+    "heldout": [
+      2917,
+      3251
+    ],
+    "noisy": [
+      1085,
+      1274
+    ],
+    "normalized_overlap": 0,
+    "note": "Turn purpose classification on authored families and synthetic variants only. No personal conversations. No assessment of factual accuracy or open-ended fluency."
+  }
 }

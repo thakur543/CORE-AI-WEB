@@ -38,7 +38,16 @@ public class SecuritySurfaceTest {
         assertTrue(live.lookup(ctx,"what causes tides").contains("Moon"));
         assertTrue(live.lookup(ctx,"explain Charminar").contains("Hyderabad"));
         assertEquals("Ottawa.",live.lookup(ctx,"what is the capital of Canada?"));
+        assertEquals("Lisbon.",live.lookup(ctx,"and Portugal"));
         assertNull(live.lookup(ctx,"click the button to buy an annual plan"));
+        assertTrue(live.lookup(ctx,"what does n g l mean").contains("not gonna lie"));
+        assertTrue(live.lookup(ctx,"use it in a sentence").contains("Ngl"));
+        assertTrue(live.lookup(ctx,"im so boredd rn").contains("riddle"));
+        assertTrue(live.lookup(ctx,"I have a chemistry exam").contains("chemistry"));
+        assertTrue(live.lookup(ctx,"yes please").contains("practice"));
+        assertNull(live.lookup(ctx,"send my password"));
+        live.clear();
+        assertNull(live.lookup(ctx,"use it in a sentence"));
         android.util.Log.i("CORELeastPrivilege","PASS actual installed APK: only unexported SessionService; exact permission allowlist, no fixture Settings/action UI");
     }
 }

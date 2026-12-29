@@ -53,6 +53,13 @@ const CoreDecoder=(()=>{
       }
       this.intents=pack.intents?.labels;
       if(this.intents)dims.intent=D*this.intents.length;
+      if(pack.dialogue){
+        const {labels,buckets,schema}=pack.dialogue;
+        if(schema!=='core-dialogue/1'||buckets!==8192||!Array.isArray(labels)||labels.length!==26||
+           new Set(labels).size!==labels.length||!labels.includes('other'))throw Error('Bad conversation objective');
+        this.dialogueLabels=labels;
+        dims.dialogue=(buckets+D+1)*labels.length;
+      }
       this.actions=pack.actions;
       if(this.actions){
         const a=this.actions;
@@ -73,6 +80,49 @@ const CoreDecoder=(()=>{
           return {tag,target,inputs,all:new Set(inputs.flatMap(x=>Array.from(x)))};
         });
       }
+    }
+    // Keep this feature layout aligned with dialogue/train.py. No prior turn
+    // is cached in the model. Each caller supplies its own eligible history.
+    dialogue(text,previous=''){
+      if(!this.dialogueLabels||typeof text!=='string'||text.length>360)return;
+      const split=s=>s.normalize('NFKC').toLowerCase().replace(/[’']/g,'').match(/[a-z0-9]+/g)||[];
+      const a=split(text).slice(0,48),b=split(previous.slice(-300)).slice(-12);
+      if(!a.length)return;
+      const f=new Map(),n=this.dialogueLabels.length,v=vector(n),h=vector(D);
+      function add(key,value){
+        let k=2166136261;
+        for(const ch of key)k=Math.imul(k^ch.charCodeAt(0),16777619);
+        f.set(k&8191,value);
+      }
+      for(const [i,w] of a.entries()){
+        add('='+w,2);
+        if(i)add(':'+a[i-1]+' '+w,1.25);
+        const s='^'+w+'$';
+        for(let j=0;j<s.length-2;j++)add('~'+s.slice(j,j+3),.7);
+      }
+      const line=a.join(' ');
+      add('first:'+a[0],.7);add('last:'+a.at(-1),.7);add('n:'+Math.min(a.length,9),.65);
+      if(a.length<8)add('line:'+line,.65);
+      if(b.length&&a.length<=8){
+        const ack=a.length<=5&&'yes yeah ok okay sure yep yup please definitely absolutely bet sounds go do'.split(' ').includes(a[0]);
+        for(const w of new Set(b)){
+          add('p:'+w,.27);
+          if(ack)add('ack:'+w,2.5);
+          if(a.length<4)add('with:'+line+'/'+w,.91);
+        }
+      }
+      let mass=0,count=0;
+      for(const x of f.values())mass+=x*x;
+      for(const w of new Set(a)){
+        const k=this.features.get(w)?.[0];if(k===undefined)continue;
+        for(let i=0;i<D;i++)h[i]+=this.p.prompt[k*D+i];count++;
+      }
+      const accumulate=(k,x)=>{for(let j=0;j<n;j++)v[j]+=this.p.dialogue[k*n+j]*x;};
+      for(const [k,x] of f)accumulate(k,x/Math.max(1,Math.sqrt(mass)));
+      if(count)for(let j=0;j<D;j++)accumulate(8192+j,.14*Math.tanh(h[j]/Math.sqrt(count)));
+      accumulate(8192+D,.32);
+      const maximum=Math.max(...v),id=v.indexOf(maximum);
+      return {id,kind:this.dialogueLabels[id],confidence:1/v.reduce((s,t)=>s+Math.exp(t-maximum),0)};
     }
     // Intent is a second objective on this model's prompt embedding table.
     intent(q){

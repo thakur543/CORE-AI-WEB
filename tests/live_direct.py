@@ -80,6 +80,10 @@ def exercise(browser,p,url):
         assert page.evaluate("replies.includes('62')")
         # New prompts use the same recognition event path as incoming final speech.
         for words,fragment in [
+            ('what does ngl mean','not gonna lie'),('use it in a sentence','Ngl'),
+            ('im so boredd rn','guessing game'),('keyboard','space bar'),
+            ('I have a history exam tomorrow','history'),('actually I meant chemistry','chemistry'),
+            ('can we make a plan for 20 minutes','20 minutes'),('thnks a looot','welcome'),
             ('what time is it in Tokyo','Asia/Tokyo'),('and in Sydney','Australia/Sydney'),
             ('what is the capital of Canada','Ottawa'),('what about Portugal','Lisbon'),
             ('why is Venus so hot','carbon dioxide'),('in which city is Charminar located','Hyderabad'),

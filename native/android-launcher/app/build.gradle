@@ -26,6 +26,8 @@ def generated = layout.buildDirectory.dir("generated/live/assets")
 android.sourceSets.main.assets.srcDir(generated)
 tasks.register("prepareLiveAssets") {
     def checkpoint = rootProject.file("../../core-lm.json")
+    def dialogueFile = rootProject.file("../../tools/native_live_dialogue_data.py")
+    inputs.file(dialogueFile)
     inputs.file(checkpoint)
     outputs.dir(generated)
     doLast {
@@ -49,9 +51,22 @@ tasks.register("prepareLiveAssets") {
                 output.withOutputStream { dest -> dest << data }
             }
         }
-        if (digest(checkpoint.bytes)!="bf04060d836da1d8882a4e50d3b5adc7229fae83fdd4a044814f2e77b693377e")
+        if (digest(checkpoint.bytes)!="8511d78d62ede90a550575dfae0f9f6fb9df4810eb0bd8c7c14a071f3481f5df")
             throw new GradleException("Check the updated CORE-LM before repackaging answers")
         def model = new groovy.json.JsonSlurper().parse(checkpoint)
+        def payload = dialogueFile.getText("UTF-8").substring("PACK = ".length()).trim()
+        def projection = new groovy.json.JsonSlurper().parseText(payload)
+        if (projection.source != digest(checkpoint.bytes) || projection.labels != model.dialogue.labels ||
+                projection.dialogue != model.weights.dialogue || projection.prompt[0] != model.weights.prompt[0])
+            throw new GradleException("Mismatched dialogue export")
+        def indices = [:]
+        model.features.eachWithIndex { row, i -> if (row[0] ==~ /[a-z0-9]+/) indices[row[0]] = i }
+        byte[] fullPrompt = model.weights.prompt[1].decodeBase64()
+        def rows = new ByteArrayOutputStream()
+        indices.values().each { i -> rows.write(fullPrompt,64*i,64) }
+        if (projection.words != indices.keySet().toList() || rows.toByteArray().encodeBase64().toString() != projection.prompt[1])
+            throw new GradleException("Prompt rows differ from CORE-LM")
+        new File(dir,"dialogue.json").setText(payload,"UTF-8")
         def answers=[:]
         [model.topics, model.technical].each { bank ->
             bank.each { name, entry ->
@@ -71,6 +86,7 @@ tasks.register("prepareLiveAssets") {
         def lessons=[:]
         model.course.topics.eachWithIndex { row, index ->
             answers["topic"+index+":"]=row[2]
+            if(row.size()>3 && row[3]) answers["example"+index+":"]=row[3]
             row[1].each { name ->
                 def key="subject:"+name.toLowerCase(Locale.ROOT).trim()
                 def ref="topic"+index+":"

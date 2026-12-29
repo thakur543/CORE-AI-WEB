@@ -220,7 +220,7 @@ try:
    assert page.locator('#coreLiveImage').get_attribute('src') is None
    assert page.locator('#coreLiveTask').input_value()==''
    health=page.evaluate('async () => await window.BrowserLM.start()')
-   assert health['chat_parameters']==3641472
+   assert health['chat_parameters']==3856154
    assert not errors,errors
    print('PASS', ('mobile' if mobile else 'desktop'), 'local-only preview/stop, actual local model answer 62, local TTS mock, task draft, original model',flush=True)
    ctx.close()
@@ -273,6 +273,30 @@ try:
    assert profilePage.locator('#coreLiveTask').input_value()==''
    print('PASS', ('mobile' if mobile else 'desktop'), 'profile icon beside signed-in username, same local answer 62',flush=True)
    profileCtx.close()
+  # Check the complete Assistant input pipeline separately from Live speech.
+  dialogue=browser.new_context(service_workers='block')
+  chat=dialogue.new_page()
+  external=[]
+  def local_only(route):
+   if route.request.url.startswith(url):return route.continue_()
+   external.append(route.request.url);route.abort()
+  chat.route('**/*',local_only)
+  chat.goto(url)
+  chat.get_by_role('button',name='Use as guest',exact=True).click()
+  for i,(text,expected) in enumerate([
+    ('What does sus mean in chat?', 'suspicious'),
+    ('Use it in a sentence', 'link looks sus'),
+    ('I have a chemistry exam tomorrow','chemistry'),
+    ('Can we make a plan for 30 minutes?', '30 minutes'),
+    ('Whta is photosyntheis in simpel words?', 'sunlight'),
+    ('im so boredd rn','guessing game')]):
+   chat.locator('#followupInput' if i else '#promptInput').fill(text)
+   chat.locator('#followupSend' if i else '#sendButton').click()
+   expect(chat.locator('.message.assistant').last).to_contain_text(expected,timeout=30000)
+   expect(chat.locator('#followupSend')).to_be_enabled(timeout=30000)
+  assert not external,external
+  dialogue.close()
+  print('PASS offline CORE AI guest conversation through the actual worker and chat input',flush=True)
   from live_direct import exercise
   exercise(browser,p,url)
   browser.close()
