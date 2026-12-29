@@ -200,6 +200,62 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     speak('Click Game rules tab')
     expect(fixture.locator('#rules')).to_be_visible()
     time.sleep(1)
+    # Explicit postconditions on an already-open summary, an asynchronously
+    # loaded panel and a tab which only becomes visible after the first action.
+    fixture.evaluate("""()=>{
+      window.ops=[];
+      const surface=document.createElement('section');
+      surface.innerHTML='<button id="charts" type="button" aria-controls="figures" aria-expanded="false">Chart options</button>'+
+        '<div hidden id="figures"><div role="tablist"><button id="year" type="button" role="tab" aria-controls="chart" aria-selected="false">Yearly</button></div>'+
+        '<div id="chart" role="tabpanel" aria-labelledby="year" hidden>Results</div></div>'+
+        '<button type="button" id="nochange" aria-expanded="false" aria-controls="helpview">Footnotes</button>'+
+        '<div id="helpview" hidden>Reference</div>';
+      document.body.prepend(surface);
+      charts.addEventListener('click',()=>{
+        ops.push('charts');
+        setTimeout(()=>{figures.hidden=!figures.hidden;charts.setAttribute('aria-expanded',String(!figures.hidden))},340);
+      });
+      year.addEventListener('click',()=>{
+        ops.push('year');chart.hidden=false;year.setAttribute('aria-selected','true');
+      });
+      nochange.addEventListener('click',()=>{ops.push('noise');result.textContent='Unrelated update'});
+      extra.querySelector('summary').addEventListener('click',()=>ops.push('summary'));
+    }""")
+    assert site.evaluate("coreLiveDialog.dataset.pageActions==='4'")
+    def verify_command(command,expected,ops):
+        time.sleep(1)
+        speak(command)
+        until("coreLiveActionMessage.textContent.includes("+json.dumps(expected)+")")
+        assert fixture.evaluate('ops')==ops,(command,fixture.evaluate('ops'))
+    actions=['charts','year']
+    verify_command('Expand Chart options then select the Yearly tab then verify Yearly is selected then expand Dimensions',
+                   'Verified all 4 steps',actions)
+    expect(fixture.locator('#chart')).to_be_visible()
+    verify_command('Is Chart options expanded?', 'It’s expanded',actions)
+    verify_command('Select the Yearly tab then expand Chart options','Verified all 2 steps',actions)
+    verify_command('Collapse Dimensions then expand Payment options','review',actions)
+    verify_command('Collapse Dimensions then click Delete account', 'up to four',actions)
+    verify_command('Check that Chart options is collapsed then collapse Dimensions','0 of 2 verified',actions)
+    actions+=['noise']
+    verify_command('Expand Footnotes then collapse Dimensions','couldn’t verify',actions)
+    assert fixture.evaluate('extra.open')
+    verify_command('Collapse Dimensions then verify Dimensions is collapsed','Verified all 2 steps',actions+['summary'])
+    assert not fixture.evaluate('extra.open')
+    print('PASS actual 4-step voice plan with delayed update, selected state, no duplicate toggle, unsafe suffix, failed verification and no retry',flush=True)
+    time.sleep(1)
+    speak('Expand Footnotes then expand Dimensions')
+    fixture.wait_for_selector('[data-core-live-arrow]',state='attached')
+    until("!!window.mic && !mic.stopped && mic.continuous")
+    site.evaluate("say('wait',false)")
+    site.evaluate("say('wait')")
+    fixture.wait_for_timeout(950)
+    assert not fixture.evaluate('extra.open')
+    assert fixture.evaluate('ops')==actions+['summary']
+    assert not site.evaluate('window.editorsOpened')
+    print('PASS speech interruption with no replay or task editor',flush=True)
+    # Resume via the mic toggle after a deliberate pause.
+    site.evaluate("documentPictureInPicture.window.document.getElementById('liveStart').click()")
+    time.sleep(1)
     speak('Click Unrelated')
     until("coreLiveActionMessage.textContent.includes('single visible')")
     assert fixture.evaluate('hits===1')

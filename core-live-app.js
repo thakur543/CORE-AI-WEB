@@ -54,7 +54,10 @@
   function partial(text){
     if(!view.visible())return;
     const words=text.trim().toLowerCase().replace(/[.!?।]+$/,'');
-    if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction)[, ]/.test(words)))guide.pause();
+    if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction|stop|cancel)[, ]/.test(words))){
+      if(pendingClick?.steps)cancelClick();
+      else guide.pause();
+    }
     let hint='';
     try{if(text)hint=window.CoreLiveWorkflows.preview(text.slice(0,800));}catch{ /* wait for the final transcript */ }
     interim.textContent=text?'Hearing · '+text.slice(0,150)+(hint?' · '+hint:''):'';interim.hidden=!text;
@@ -435,7 +438,7 @@
   function actionNotice(message){
     showNotice(message,{keep:true});
   }
-  function clickByVoice(label,op='click'){
+  function clickByVoice(label,op='click',steps=null){
     const blocked=guide.rules();
     if(blocked.review||blocked.unknown.length||blocked.blocked.size){
       actionNotice('Your Live rules require manual website clicks.');nextQuestion();return;
@@ -447,23 +450,37 @@
         'On the website, press Alt+Shift+L or select CORE Live Browser Control, then repeat your command.');
       nextQuestion();return;
     }
-    if(op!=='click'&&dialog.dataset.pageActions!=='3'){
-      actionNotice('Update CORE Live Browser Control to version 0.3 and refresh CORE AI.');nextQuestion();return;
+    if(op!=='click'&&dialog.dataset.pageActions!=='4'&&(steps||dialog.dataset.pageActions!=='3')){
+      actionNotice('Update CORE Live Browser Control to version 0.4 and refresh CORE AI.');nextQuestion();return;
     }
     const id=crypto.randomUUID();
     cancelClick();
-    pendingClick={id,timer:setTimeout(()=>{
+    pendingClick={id,steps,timer:setTimeout(()=>{
       if(pendingClick?.id!==id)return;
-      cancelClick();actionNotice('No click confirmation. Check the page before trying again.');nextQuestion();
-    },4500)};
-    showNotice('Checking “'+label+'”…');
-    window.postMessage({kind:op==='click'?'core-live-click':'core-live-action',label,id,op},location.origin);
+      cancelClick();if(monitoring)stopVoice();
+      actionNotice('No click confirmation. Check the page before trying again.');nextQuestion();
+    },steps?15000:4500)};
+    showNotice('Checking “'+(steps?steps[0].label:label)+'”…');
+    window.postMessage({kind:op==='click'?'core-live-click':'core-live-action',label,id,op,steps},location.origin);
+    if(steps?.length>1&&handsFree&&listenPlans.checked&&localSpeechCapable())void startVoice(true);
   }
   window.addEventListener('message',e=>{
     if(!pendingClick||e.origin!==location.origin||e.source!==window||e.data?.kind!=='core-live-click-result'||pendingClick.id!==e.data.id)return;
+    const plan=pendingClick.steps;
     clearTimeout(pendingClick.timer);pendingClick=null;
+    if(plan&&monitoring)stopVoice();
     if(!view.visible())return;
+    const count=plan&&Number.isInteger(e.data.completed)?Math.max(0,Math.min(plan.length,e.data.completed)):0;
+    const prefix=plan?.length>1&&e.data.code!=='verified'?count+' of '+plan.length+' verified. ':'';
     const messages=new Map([
+      ['verified',count===1?'Verified the requested state.':'Verified all '+count+' steps.'],
+      ['confirmed','Clicked. Verified the panel state.'],
+      ['unverified','Click sent. I couldn’t verify the result. No further steps taken.'],
+      ['unsupported','That control does not support the requested state.'],
+      ['uncertain','The control and its panel disagree. Check the page.'],
+      ['mismatch','That state is not visible. No further steps taken.'],
+      ['expanded','It’s expanded.'],['collapsed','It’s collapsed.'],
+      ['selected','That tab is selected.'],['inactive','That tab is not selected.'],
       ['changed','Clicked. The page changed.'],['clicked','Clicked. I couldn’t verify a visible change.'],
       ['missing','I need a single visible navigation control. Say “Show numbers” for available targets.'],
       ['numbered','Say “Click number 2” using a visible number within 15 seconds.'],
@@ -471,7 +488,7 @@
       ['cleared','Highlights cleared.'],['scrolled','Page moved.'],['edge','No movement. The page may be at the edge.'],
       ['busy','One click at a time.'],['unsafe','This action needs your review on the website.']
     ]);
-    actionNotice(messages.get(e.data.code)||'Interrupted. Check the selected page before trying again.');
+    actionNotice(prefix+(messages.get(e.data.code)||'Interrupted. Check the selected page before trying again.'));
     nextQuestion();
   });
 
@@ -490,9 +507,42 @@
     if(number)return ['number',String(number)];
     return label?['click',label]:null;
   }
+  // Outcomes are explicit. A check never changes a page. Repeating an
+  // expand/select command cannot toggle a previously successful step off.
+  function stateSteps(text){
+    const q=normalizeUtterance(text).replace(/[।]+$/,'').replace(/,? please$/,'');
+    const parts=q.split(/,? (?:and )?(?:then|phir|फिर|తర్వాత) /);
+    if(!/^(?:expand|collapse|switch to|select|verify|check) |^is .+ (?:expanded|collapsed|selected)$/.test(q))return null;
+    if(parts.length>4)return [];
+    const steps=[];
+    for(const part of parts){
+      let action,label;
+      const panel=part.match(/^(expand|collapse) (?:the )?(.+?)(?: (?:panel|section))?$/);
+      const tab=part.match(/^(?:switch to|select) (?:the )?(.+?) tab$/);
+      const check=part.match(/^(?:verify|check) (?:that )?(?:the )?(.+?) is (expanded|collapsed|selected)$/);
+      const inspect=part.match(/^is (?:the )?(.+?) (expanded|collapsed|selected)$/);
+      if(panel){action=panel[1];label=panel[2];}
+      else if(tab){action='select';label=tab[1];}
+      else if(check){
+        action={expanded:'checkOpen',collapsed:'checkClosed',selected:'checkSelected'}[check[2]];
+        label=check[1].replace(/ (?:panel|section|tab)$/,'');
+      }else if(inspect&&parts.length===1){action='inspect';label=inspect[1].replace(/ (?:panel|section|tab)$/,'');}
+      else return parts.length===1&&!/^(expand|collapse) /.test(q)?null:[];
+      if(!label||label.length>72||/\b(?:and|then|instead|actually|except|unless|after|before|without)\b|[;,→]/.test(label))return [];
+      steps.push({action,label});
+    }
+    return steps;
+  }
   function routeClick(text,spoken){
     const label=guide.clickLabel(text);
     if(dialog.dataset.pageControl==='armed'){
+      const steps=stateSteps(text);
+      if(steps){
+        guide.resetPlan();clearReply();stopVoice();
+        if(steps.length)clickByVoice('steps','steps',steps);
+        else{actionNotice('Use up to four steps. Try “Expand Details then select the Guide tab”.');nextQuestion();}
+        return true;
+      }
       const command=tabCommand(text,label);
       if(!command)return false;
       guide.resetPlan();clearReply();stopVoice();clickByVoice(command[1],command[0]);return true;
@@ -515,6 +565,9 @@
     if(!more.hidden&&/^(?:show more|expand answer|show less|collapse answer)$/.test(word)){
       expandAnswer(/^(show more|expand answer)$/.test(word));showNotice();nextQuestion();return;
     }
+    // No second action can ride on the original voice turn. A correction
+    // cancels outstanding website work even if recognition skipped interims.
+    if(monitoring&&pendingClick?.steps)cancelClick();
     const correcting=monitoring||dialog.dataset.planning==='paused';
     monitoring=false;micUntil=0;showUsage();
     if(stopWords.test(word)){stop();showNotice('Stopped. Screen and microphone off.');return;}
@@ -740,7 +793,7 @@
     finally{if(token===voiceGeneration&&!recognition){if(planMic)monitoring=false;checkingVoice=false;listening=false;voiceDisabled(false);sessionState();}}
   }
   dialog.addEventListener('liveplan',()=>{
-    if(monitoring&&(!dialog.dataset.planning||['done','failed','confirm'].includes(dialog.dataset.planning)))stopVoice();
+    if(monitoring&&!pendingClick?.steps&&(!dialog.dataset.planning||['done','failed','confirm'].includes(dialog.dataset.planning)))stopVoice();
   });
   listenPlans.onchange=()=>{if(!listenPlans.checked&&monitoring)stopVoice();};
   by('liveProceed').addEventListener('click',()=>{
@@ -771,7 +824,7 @@
     if(dialog.open&&e.target.closest?.('[data-voice]'))closeSession(false);
   },true);
   function micButton(){
-    if(pendingClick){disarm();showNotice("Interrupted. Check the page.");return;}
+    if(pendingClick){disarm();stopVoice();showNotice("Interrupted. Check the page.");return;}
     if(listening||checkingVoice){if(monitoring)guide.pause();disarm();stopVoice();showNotice('Microphone paused.');return;}
     if(working)clearReply();
     window.CoreLiveInk.close();guide.pause();disarm();void startVoice();

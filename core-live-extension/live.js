@@ -1,5 +1,5 @@
-// Isolated world on CORE's own hosted workspace only. This channel accepts one
-// spoken control label. No URL, code, coordinates, screenshots or text entry.
+// Isolated world on CORE's own hosted workspace only. This channel accepts a bounded list of
+// spoken navigation labels. No URL, code, coordinates, screenshots or text entry.
 (() => {
   'use strict';
   if(top!==self||location.origin!=='https://thakur543.github.io'||!/^\/CORE-AI-WEB\/(?:index\.html)?$/.test(location.pathname))return;
@@ -21,8 +21,8 @@
       active.onDisconnect.addListener(()=>{if(port===active)disconnect();});
       active.onMessage.addListener(response=>{
         if(!visible()||port!==active)return;
-        if(response.state){dialog.dataset.pageControl=response.state;dialog.dataset.pageActions='3';}
-        else window.postMessage({kind:'core-live-click-result',id:response.id,code:response.code},location.origin);
+        if(response.state){dialog.dataset.pageControl=response.state;dialog.dataset.pageActions='4';}
+        else window.postMessage({kind:'core-live-click-result',id:response.id,code:response.code,completed:response.completed},location.origin);
       });
       timer=setInterval(()=>{if(visible())active.postMessage({kind:'ping'});else disconnect();},20000);
     }catch{disconnect();}
@@ -35,6 +35,12 @@
     if(data?.kind==='core-live-cancel'){port.postMessage({kind:'cancel'});return;}
     if(!['core-live-click','core-live-action'].includes(data?.kind)||typeof data.label!=='string'||data.label.length>72||!/^[-a-f0-9]{36}$/.test(data.id))return;
     const op=data.kind==='core-live-click'?'click':data.op;
+    if(op==='steps'){
+      if(!Array.isArray(data.steps)||data.steps.length<1||data.steps.length>4)return;
+      const steps=data.steps.map(step=>({action:step?.action,label:step?.label}));
+      if(steps.some(step=>typeof step.label!=='string'||step.label.length>72||typeof step.action!=='string'||step.action.length>16))return;
+      port.postMessage({kind:'click',op,label:'steps',id:data.id,steps});return;
+    }
     if(!['click','scroll','point','repeatTarget','numbers','number','clear'].includes(op))return;
     port.postMessage({kind:'click',op,label:data.label,id:data.id});
   });

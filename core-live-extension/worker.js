@@ -8,6 +8,7 @@ const sensitive=/password|passcode|secret|credential|token|login|sign[ -]?in|sig
 const bars=new Map();
 function cancelPoint(s){
  const p=s.pending;s.pending=null;
+ if(p?.run)void onPage({id:s.tabId},'endRun',{run:p.id},p.run).catch(()=>{});
  if(p?.point)void onPage({id:s.tabId},'cancel',{id:p.point.id},p.point.documentId).catch(()=>{});
 }
 function revoke(w){
@@ -48,7 +49,8 @@ chrome.runtime.onConnect.addListener(bar=>{
    if(msg?.kind==='cancel'){if(s?.bar===bar)cancelPoint(s);return}
    if(msg?.kind!=='click'||!s||s.bar!==bar||bars.get(w)!==bar||s.pending||Date.now()>=s.expires)return;
    const {id,label,op='click'}=msg;
-   const send=code=>{try{bar.postMessage({id,code})}catch{}};
+   let completed=0;
+   const send=code=>{try{bar.postMessage({id,code,completed})}catch{}};
    if(typeof label!=='string'||label.length>72||sensitive.test(label)||!/^[-a-f0-9]{36}$/.test(id))return send('unsafe');
    if(s.last===id||Date.now()-(s.lastAt||0)<850)return send('busy');
    s.last=id;s.lastAt=Date.now();s.pending={id};
@@ -60,6 +62,37 @@ chrome.runtime.onConnect.addListener(bar=>{
    };
    try{
      const tab=await current();
+     if(op==='steps'){
+       // Only explicit, state-checkable navigation. Never split or infer commands from page content.
+       const steps=msg.steps;
+       if(!Array.isArray(steps)||!steps.length||steps.length>4||steps.some(step=>
+         !step||!['expand','collapse','select','checkOpen','checkClosed','checkSelected','inspect'].includes(step.action)||
+         typeof step.label!=='string'||!step.label.trim()||step.label.length>72||sensitive.test(step.label)||
+         /[\u0000-\u001f]/.test(step.label)||step.action==='inspect'&&steps.length!==1))return send('unsafe');
+       const run=id;
+       const start=await onPage(tab,'beginRun',{run,steps,expires:Math.min(s.expires,Date.now()+14500)});
+       if(!start.ok)return send('unsafe');
+       const doc=start.documentId;
+       if(s.pending?.id!==id){
+         await onPage(tab,'endRun',{run},doc);return send('cancelled');
+       }
+       s.pending.run=doc;
+       for(const step of steps){
+         const point=await onPage(await current(),'prepare',{run,kind:'click',direct:true,
+           label:step.label,goal:step.action},doc);
+         if(point.code)return send(point.code);
+         if(!point.already){
+           if(s.pending?.id!==id)throw Error('Cancelled');
+           s.pending.point=point;
+           await onPage(await current(),'point',{id:point.id,run},doc);
+           const outcome=await onPage(await current(),'execute',{id:point.id,run,direct:true},doc);
+           if(!outcome.verified)return send('unverified');
+         }
+         await current();
+         completed++;
+       }
+       return send('verified');
+     }
      if(['numbers','clear','scroll'].includes(op)){
        const result=await onPage(tab,op,{label});
        if(op==='numbers')s.marked=result.documentId;
@@ -75,7 +108,7 @@ chrome.runtime.onConnect.addListener(bar=>{
        s.marked=point.documentId;await current();return send('pointed');
      }
      const res=await onPage(await current(),'execute',{id:point.id,direct:true},point.documentId);
-     send(res.changed?'changed':'clicked');
+     send(res.verified?'confirmed':res.unverified?'unverified':res.changed?'changed':'clicked');
    }catch(err){
      send(/unique|supported/.test(err.message)?'missing':'cancelled');
    }finally{if(s.pending?.id===id)cancelPoint(s);}
@@ -109,7 +142,7 @@ async function pageOp(mode,arg){
  // Accept custom section names only for a standard disclosure or a tab
  // that identifies one local panel. A generic element with the same text
  // is never enough. Re-evaluate these relationships just before clicking.
- function section(e){
+ function section(e,allowSelected=false){
    if(!label(e)||e.hasAttribute('onclick')||e.hasAttribute('form')||
       e.hasAttribute('aria-haspopup')||e.querySelector('a,button,input,select,textarea,[role=button]'))return false;
    if(e.tagName==='SUMMARY')return e.parentElement?.tagName==='DETAILS'&&
@@ -118,7 +151,7 @@ async function pageOp(mode,arg){
    const disclosure=(e.tagName==='BUTTON'||e.getAttribute('role')==='button')&&
      /^(true|false)$/.test(e.getAttribute('aria-expanded'));
    if(!disclosure&&(e.getAttribute('role')!=='tab'||
-      !e.closest('[role=tablist]')||e.getAttribute('aria-selected')!=='false'))return false;
+      !e.closest('[role=tablist]')||!(e.getAttribute('aria-selected')==='false'||allowSelected&&e.getAttribute('aria-selected')==='true')))return false;
    const id=e.getAttribute('aria-controls');
    if(!id||/\s/.test(id)||document.querySelectorAll('#'+CSS.escape(id)).length!==1)return false;
    const panel=document.getElementById(id);
@@ -128,7 +161,7 @@ async function pageOp(mode,arg){
      !panel.querySelector('form,input,textarea,select,[contenteditable=true]')&&
      (!panel.hasAttribute('aria-labelledby')||!!e.id&&panel.getAttribute('aria-labelledby')===e.id);
  }
- function permitted(e,direct=false){
+ function permitted(e,direct=false,allowSelected=false){
    const l=label(e);
    if(!l||l.length>72||bad.test(meta(e))||e.form||e.isContentEditable||e.closest('form,dialog,[role=dialog],[role=alertdialog],[contenteditable=true]')||!visible(e))return '';
    if(e.tagName==='A'){
@@ -144,7 +177,7 @@ async function pageOp(mode,arg){
    if(direct&&e.innerText.trim()&&norm(e.innerText).toLowerCase()!==l.toLowerCase())return '';
    if(direct&&(!navigation.test(l)||e.getAttribute('role')==='button')){
      if(e.tagName==='BUTTON'&&e.type!=='button')return '';
-     return section(e)?'click':'';
+     return section(e,allowSelected)?'click':'';
    }
    if((e.tagName==='BUTTON'&&(e.type==='button'||direct&&!e.hasAttribute('type')&&!e.hasAttribute('form'))||e.tagName==='SUMMARY'||e.getAttribute('role')==='tab')&&
      (navigation.test(l)||!direct&&/^(show|hide|expand|collapse|open|close|toggle|details|menu|next|previous|back|more|less|tab|view)\b/i.test(l)))return 'click';
@@ -154,7 +187,46 @@ async function pageOp(mode,arg){
  function controls(){return Array.from(document.querySelectorAll('button,summary,a[href],[role=tab],[role=button],input,textarea'))}
  function matches(l,kind){
    const group=controls().filter(e=>label(e).toLowerCase()===l.toLowerCase()&&visible(e));
-   return group.length===1&&permitted(group[0],kind.direct)===kind.kind?group[0]:null;
+   return group.length===1&&permitted(group[0],kind.direct,!!kind.goal)===kind.kind?group[0]:null;
+ }
+ // A plan is tied to one document, its focus and the user's input from
+ // preflight through verification, including the intervals between actions.
+ if(mode==='endRun'){
+   if(globalThis.__coreLiveRun?.id===arg.run)globalThis.__coreLiveRun.end();
+   return {ok:true};
+ }
+ if(mode==='beginRun'){
+   if(!document.hasFocus()||document.hidden||arg.steps.some(step=>bad.test(norm(step.label))))return {ok:false};
+   globalThis.__coreLiveRun?.end();
+   globalThis.__coreLiveHints?.remove();
+   const abort=new AbortController();
+   const run={id:arg.run,href:location.href,expires:arg.expires,end(){
+     abort.abort();clearTimeout(timer);
+     if(globalThis.__coreLiveRun===run)globalThis.__coreLiveRun=null;
+   }};
+   const timer=setTimeout(run.end,Math.max(0,run.expires-Date.now()));
+   globalThis.__coreLiveRun=run;
+   for(const event of ['wheel','keydown','pointerdown','pointermove','visibilitychange','scroll','blur','resize','pagehide'])
+     window.addEventListener(event,run.end,{capture:true,signal:abort.signal});
+   return {ok:true};
+ }
+ const running=()=>{
+   const run=globalThis.__coreLiveRun;
+   return !arg.run||run?.id===arg.run&&run.href===location.href&&Date.now()<run.expires&&document.hasFocus()&&!document.hidden;
+ };
+ if(!running())return {error:'Interrupted.'};
+ function state(e){
+   if(!section(e,true))return null;
+   if(e.tagName==='SUMMARY'){
+     const panel=e.parentElement;
+     return {panel,tab:false,value:panel.open};
+   }
+   const tab=e.getAttribute('role')==='tab';
+   const panel=document.getElementById(e.getAttribute('aria-controls'));
+   const value=e.getAttribute(tab?'aria-selected':'aria-expanded')==='true';
+   const shown=panel.getClientRects().length>0&&panel.getBoundingClientRect().height>0&&
+     !panel.closest('[hidden],[aria-hidden=true],[inert]')&&panel.checkVisibility({checkOpacity:true,checkVisibilityCSS:true});
+   return {panel,tab,value:shown===value?value:null};
  }
  const clear=()=>globalThis.__coreLiveHints?.remove();
  const sameRect=(r,v)=>r.x===v.x&&r.y===v.y&&r.width===v.width&&r.height===v.height;
@@ -215,9 +287,19 @@ async function pageOp(mode,arg){
    if(!e)return {error:'No unique supported visible control with that exact label.'};
    const {kind,direct=false}=arg,id=crypto.randomUUID(),l=label(e);
    if(kind==='type'&&e.value)return {error:'Only empty text fields are supported; existing work is preserved.'};
+   const initial=direct?state(e):null;
+   if(arg.goal){
+     if(!initial||initial.value===null)return {code:'uncertain'};
+     const {tab,value}=initial;
+     if(arg.goal==='inspect')return {code:tab?(value?'selected':'inactive'):(value?'expanded':'collapsed')};
+     if(tab!==['select','checkSelected'].includes(arg.goal))return {code:'unsupported'};
+     const wanted=!['collapse','checkClosed'].includes(arg.goal);
+     if(value===wanted)return {already:true};
+     if(arg.goal.startsWith('check'))return {code:'mismatch'};
+   }
    const r=e.getBoundingClientRect();
    globalThis.__coreLivePending?.cleanup?.();
-   globalThis.__coreLivePending={id,e,kind,direct,byHint,label:l,href:location.href,signature:meta(e),rect:[r.x,r.y,r.width,r.height],value:kind==='type'?e.value:null,expires:performance.now()+(direct?4000:30000)};
+   globalThis.__coreLivePending={id,e,kind,direct,byHint,initial,run:arg.run,goal:arg.goal,label:l,href:location.href,signature:meta(e),rect:[r.x,r.y,r.width,r.height],value:kind==='type'?e.value:null,expires:performance.now()+(direct?4000:30000)};
    return {id,kind,label:l};
  }
  const p=globalThis.__coreLivePending;
@@ -227,8 +309,12 @@ async function pageOp(mode,arg){
    return {cancelled:true};
  }
  const stable=()=>{
-   if(globalThis.__coreLivePending!==p||p.interrupted||performance.now()>p.expires||location.href!==p.href||
+   if(p.run!==arg.run||!running()||globalThis.__coreLivePending!==p||p.interrupted||performance.now()>p.expires||location.href!==p.href||
       (p.direct&&!document.hasFocus())||(p.byHint?permitted(p.e,true)!=="click":matches(p.label,p)!==p.e)||meta(p.e)!==p.signature)return 'Control changed; prepare again.';
+   if(p.initial){
+     const now=state(p.e);
+     if(!now||now.panel!==p.initial.panel||now.tab!==p.initial.tab||now.value!==p.initial.value)return 'Panel changed.';
+   }
    const r=p.e.getBoundingClientRect();
    if([r.x,r.y,r.width,r.height].some((n,i)=>n!==p.rect[i]))return 'Control moved; prepare again.';
  };
@@ -260,6 +346,26 @@ async function pageOp(mode,arg){
  p.cleanup?.();error=stable();globalThis.__coreLivePending=null;
  if(error)return {error};
  if(p.kind==='click'){
+   if(p.direct&&p.initial){
+     // Require the original control and its original linked panel to agree.
+     // An unrelated mutation, a timeout or a replacement cannot count as success.
+     const before=p.initial,target=before.tab||!before.value;
+     p.e.click();
+     const deadline=performance.now()+1900;
+     let since=null;
+     do{
+       if(!running()||!document.hasFocus()||document.hidden||p.href!==location.href||
+          !p.e.isConnected||label(p.e)!==p.label||permitted(p.e,true,true)!=='click')break;
+       const after=state(p.e);
+       if(!after||before.panel!==after.panel||before.tab!==after.tab)break;
+       if(before.value!==null&&after.value===target){
+         since??=performance.now();
+         if(performance.now()-since>=140)return {verified:true};
+       }else since=null;
+       await new Promise(done=>setTimeout(done,55));
+     }while(performance.now()<deadline);
+     return {unverified:true};
+   }
    const changes=new MutationObserver(()=>{});changes.observe(document.body,{subtree:true,childList:true,attributes:true,characterData:true});
    p.e.click();
    const changed=changes.takeRecords().length>0||!p.e.isConnected||location.href!==p.href;changes.disconnect();
