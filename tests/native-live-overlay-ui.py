@@ -201,6 +201,13 @@ def main():
         voice.emit("Follow my screen")
         spin(root,lambda:app.following is not None and app.follow_mic)
         assert app.type_dialog is None
+        spin(root,lambda:app.answer is not None,timeout=15)
+        old_job=app.following
+        voice.emit("Actually, compare the two visible panels")
+        spin(root,lambda:app.following is not None and app.following is not old_job and app.follow_mic,timeout=15)
+        assert old_job.is_set() and app.visual_prompt=="compare the two visible panels"
+        assert not app.type_dialog and not app.action_pending and app.previous
+        print("PASS Follow revised a visual question directly and retired the previous job",flush=True)
         voice.emit("Open Notepad")
         spin(root,lambda:app.type_dialog is not None)
         assert not app.action_pending and app.visual_prompt=="Open Notepad" and not app.following

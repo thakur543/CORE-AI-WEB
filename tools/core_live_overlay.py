@@ -12,7 +12,7 @@ import native_notepad_adapter as note
 import native_live_browser as web
 import native_live_foreground as foreground
 import native_live_marks as marks
-from native_live_follow import follow, StopKeys, INTERVAL
+from native_live_follow import follow, follow_turn, StopKeys, INTERVAL
 
 SESSION_SECONDS=300
 BG="#151515";FG="#f5f5f5";SUB="#d3d3d3";ACC="#696969"
@@ -304,6 +304,9 @@ class Overlay:
                           lambda text:self.events.put(("follow_voice",sid,vg,text)))
     def toggle_mic(self):
         self.suggestion=None
+        if self.following and self.following.is_set() and self.revise_follow:
+            self.muted=True;self.follow_mic=False;self.voice_generation+=1;self.voice.stop()
+            self.status.set("Microphone off");self.paint();return
         if self.following and self.allow_voice and not self.following.is_set():
             self.follow_mic=not self.follow_mic
             self.muted=not self.follow_mic
@@ -354,6 +357,7 @@ class Overlay:
         if self.follow_mic:self.listen_follow()
         self.status.set("Following · "+("mic on" if self.follow_mic else "mic off"))
         self.summary.set("Waiting for a stable view…");self.paint()
+        history=self.visual_history[:]
         def emit(kind,data):
             if not job.is_set():self.events.put((kind,s["id"],job,data))
         def work():
@@ -361,7 +365,7 @@ class Overlay:
             try:
                 brain=self.local_brain()
                 follow(self.capture,s["monitor"],question,brain,job,emit,lambda:self.bounds,
-                       lambda:self.speed,s["deadline"],self.clock,self.previous)
+                       lambda:self.speed,s["deadline"],self.clock,history)
                 result="Follow paused · edit or resume with Follow"
             except Exception:
                 result="Follow paused" if job.is_set() else "Follow unavailable · check display and local vision setup"
@@ -898,13 +902,13 @@ class Overlay:
                 if kind=="follow_voice":
                     if "unavailable" in data:self.follow_mic=False
                     self.status.set("Follow · "+data[:60]);continue
-                words=norm(data).rstrip(".!?।")
-                if words in {"stop","stop live","रुको","ఆపు","ruko"}:
+                intent,question=follow_turn(str(data))
+                if intent=="stop":
                     self.stop();continue
-                if words not in {"wait","pause","hold on","ఆగు","रुको ज़रा"}:
-                    # A correction is a new visual question for review. Even “click”
-                    # or “open” cannot route audio from Follow into the action engine.
-                    self.visual_prompt=str(data).strip()[:500];self.revise_follow=True
+                if intent!="pause":
+                    # Keep the classification tied to this final turn. Neither a
+                    # model response nor a prior screen can request an action.
+                    self.visual_prompt=question;self.revise_follow=intent
                 self.pause_follow();continue
             if kind=="follow_end":
                 if vg is not self.following:continue
@@ -915,11 +919,10 @@ class Overlay:
                 self.follow_mic=False;self.voice_generation+=1;self.voice.stop()
                 if self.detail:continue
                 if self.revise_follow:
-                    self.revise_follow=False
-                    # An already-authorized visual follow-up stays read-only.
-                    # Imperative requests still cannot dispatch commands in Follow.
-                    if re.match(r"^(?:what|where|why|how|describe|explain|read|which|show me)\b",self.visual_prompt,re.I):
-                        self.follow_mic=self.allow_voice;self.begin_follow(self.visual_prompt)
+                    revised=self.revise_follow;self.revise_follow=False
+                    if revised=="read":
+                        self.follow_mic=self.allow_voice and not self.muted
+                        self.begin_follow(self.visual_prompt)
                     else:
                         self.type_task(follow_mode=True)
                         self.status.set("Review your new visual question")

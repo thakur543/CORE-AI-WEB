@@ -25,6 +25,8 @@ public class CommandParserTest {
         assertNull(CommandParser.target("open Ba\u202enk"));
         assertNull(CommandParser.target("open Notes\tand more"));
         assertTrue(CommandParser.stop("Stop Live!"));assertTrue(CommandParser.stop("ఆపు"));
+        for(String phrase:new String[]{"Core, ruko","Bas karo","बस करो","ఆపండి"})
+            assertTrue(CommandParser.stop(CommandParser.spoken(phrase)));
         assertFalse(CommandParser.stop("open Stop"));assertFalse(CommandParser.stop("please do not stop"));
     }
     @Test public void spokenQuestionsAreNotLaunchCommands(){
@@ -74,6 +76,34 @@ public class CommandParserTest {
             assertTrue(a.read("difference between north and south",true,false)
                 .startsWith("The difference is "+Math.abs(n-m)+" ("));
         }
+    }
+    @Test public void screenFollowUpsUseFreshRowsOnly(){
+        LiveAnswers a=new LiveAnswers();
+        a.update("Aster 18 kg\nMaple 29 kg");
+        assertTrue(a.read("compare aster with maple",true,false).startsWith("Maple 29 kg"));
+        assertTrue(a.read("which one is lower",true,false).startsWith("Aster 18 kg"));
+        assertTrue(a.read("and their average",true,false).endsWith("23.5 kg."));
+        assertNull(a.read("what is the capital of egypt",true,false));
+        assertTrue(a.read("what is their average",true,false).contains("Name the two"));
+        a.read("compare maple and aster",true,false);
+        assertTrue(a.read("what's their average",true,false).endsWith("23.5 kg."));
+        a.update("Maple 22 kg\nAster 30 kg");
+        assertTrue(a.read("ఏది ఎక్కువ",true,false).startsWith("Aster 30 kg"));
+        assertTrue(a.read("by how much",true,false).startsWith("The difference is 8 kg"));
+        assertTrue(a.read("dono ka total",true,false).endsWith("= 52 kg."));
+        a.update("Maple 22 kg\nAster 30 kg\nAster 40 kg");
+        a.update("Maple 12 kg\nAster 30 kg");
+        assertTrue(a.read("add them",true,false).contains("Name the two"));
+        a.read("compare maple with aster",true,false);
+        a.update("password: test");
+        a.update("Maple 1 kg\nAster 3 kg");
+        assertTrue(a.read("which one is higher",true,false).contains("Name the two"));
+        a.read("compare aster with maple",true,false);
+        assertTrue(a.read("which is lower",true,true).contains("changing"));
+        assertTrue(a.read("which is lower",true,false).contains("Name the two"));
+        a.clear();
+        assertNull(a.read("add them",false,false));
+        assertNull(a.read("click the higher one",true,false));
     }
     @Test public void screenChangesAreLocalAndExpire(){
         LiveAnswers a=new LiveAnswers();
