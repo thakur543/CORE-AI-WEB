@@ -13,7 +13,7 @@ Separate from the existing CORE AI Runtime Companion and the local Qwen Windows 
 - Say **Expand Chart options then select the Yearly tab then verify Yearly is selected**. Up to four steps can target visible, named disclosures and tabs. A step can reveal the next control. Use **Collapse Chart options** to close it.
 - Ask **Is Chart options expanded?** to check without clicking. Supported checks include **Verify Chart options is collapsed** and **Check that Yearly is selected**.
 - When a control already has the requested state, CORE skips the click. Otherwise it checks the same control and panel for a stable result. A missing, ambiguous or unverified step ends the sequence. Check the page and give a fresh command to continue.
-- When listening for corrections is enabled and local speech is available, say **Wait** during a sequence. Moving the pointer, pressing a key, scrolling or switching tabs also interrupts the sequence. Stopping cannot undo a click already delivered.
+- When listening for corrections is enabled and local speech is available, say **Wait** during a sequence. To replace the remaining steps, try **Actually, collapse Chart options instead**. Only a final correction naming another supported state change or check on the same selected tab can continue the task. Moving the pointer, pressing a key, scrolling or switching tabs also interrupts the sequence. Stopping cannot undo a click already delivered.
 - With an older unpacked copy, replace the extension folder with this version, reload it in the browser’s extensions page, then refresh CORE AI. The permission list is unchanged.
 
 - Say **Show numbers** to label up to 20 supported visible controls. Say **Click number two** within 15 seconds. This also works for duplicate labels.

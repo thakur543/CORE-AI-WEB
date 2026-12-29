@@ -253,9 +253,20 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     assert fixture.evaluate('ops')==actions+['summary']
     assert not site.evaluate('window.editorsOpened')
     print('PASS speech interruption with no replay or task editor',flush=True)
-    fixture.evaluate("document.getElementById('charts').parentElement.remove()")
-    # Resume via the mic toggle after a deliberate pause.
+    # Resume after pausing. Replace the remaining step while a prior click is waiting
+    # for evidence. The unrelated change must never trigger the queued expansion.
     site.evaluate("documentPictureInPicture.window.document.getElementById('liveStart').click()")
+    time.sleep(1)
+    speak('Expand Footnotes then expand Dimensions')
+    fixture.wait_for_function("ops.filter(x=>x==='noise').length===2")
+    until("!!window.mic && !mic.stopped && mic.continuous")
+    fixture.wait_for_timeout(590)
+    site.evaluate("say('actually collapse',false)")
+    site.evaluate("say('Actually, collapse Chart options instead')")
+    until("coreLiveActionMessage.textContent.includes('Verified the requested state')")
+    assert fixture.evaluate("figures.hidden&&!extra.open&&ops.join(',')==='charts,year,noise,summary,noise,charts'")
+    print('PASS final voice correction replaced only the remaining selected-tab work',flush=True)
+    fixture.evaluate("document.getElementById('charts').parentElement.remove()")
     time.sleep(1)
     speak('Click Unrelated')
     until("coreLiveActionMessage.textContent.includes('single visible')")

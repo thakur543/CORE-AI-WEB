@@ -8,7 +8,7 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 
 | Where | Try | What to expect |
 | --- | --- | --- |
-| Inside CORE AI, phone or desktop | “Tap Plugins”, “Click Runtime settings”, “Recents pe click karo” | Live reveals the drawer or More menu when needed, points to a supported control and verifies the destination. |
+| Inside CORE AI, phone or desktop | “Tap Plugins”, “Click the button that says Runtime settings”, “Recents pe click karo” | Live reveals the drawer or More menu when needed, points to a supported control and verifies the destination. |
 | Another desktop Chrome or Edge tab | After enabling Browser Control 0.4, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
 | The selected website | “Point to Details”, then “Click that”, “Scroll down”, or “Clear highlights” | A highlighted control must remain unchanged. Pointing alone never clicks. |
 | Windows companion | At Start Live choose **Voice clicks in the active window** and **Allow selected screen + mic**. Focus the window. Say “Click Details” or “Click Next page”. | The system pointer moves to one supported, exposed navigation button on the selected display. User input interrupts. No fallback to an unrelated window. |
@@ -22,7 +22,7 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | Request | Requirement and result |
 | --- | --- |
 | “Which button makes small text bigger?” then “Click that” | Windows with active-window voice clicks and local Qwen. Review the suggestion before confirming within 15 seconds. A moved, hidden or replaced button fails validation. |
-| “Expand Chart options then select the Yearly tab then verify Yearly is selected” | Browser Control 0.4 on the selected tab. Supported disclosures and linked tabs use their actual state. Each next target must be visible when needed. Unverified results stop the sequence. |
+| “Expand Chart options then select the Yearly tab then verify Yearly is selected” | Browser Control 0.4 on the selected tab. Supported disclosures and linked tabs use their actual state. Each next target must be visible when needed. Unverified results stop the sequence. While listening, say “Actually, collapse Chart options instead” to replace the unfinished steps on this tab. |
 | “What is the total of North and South on screen?” | Local text reading on web or Android review source. For example, two clear rows reading “North 48” and “South 27” give 75. Labels must be unique with one number per line and compatible units. Read the source before relying on OCR. |
 | “How much did North change?” | A second stable reading of “North 62” reports an increase of 14. Use **Follow screen**. A screenshot alone has no timeline. |
 | “What’s directly below Today?” | Web text reader, including mobile screenshots. Uses the nearest unambiguous aligned text box. This is read-only. |
@@ -135,7 +135,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 
 ## Testing boundaries
 
-The browser tests inject final and partial transcripts into real application code on desktop and phone-sized layouts. Recorded audio separately exercises the offline English recognizer. Chrome tests use a real selected-tab permission and a local test page. Windows tests use actual native controls with simulated speech input. The ordinary Android app and unsigned navigation review target have separate test scopes. These checks alone cannot demonstrate physical microphone accuracy, store approval, every website, or a particular phone’s background behavior.
+The web parser suite crosses 15 phrasings with six labels. This measures label extraction, separate from recognizing audio and finding a target in a real app. The browser tests inject final and partial transcripts into real application code on desktop and phone-sized layouts. Recorded audio separately exercises the offline English recognizer. Chrome tests use a real selected-tab permission and a local test page. Windows tests use actual native controls with simulated speech input. The ordinary Android app and unsigned navigation review target have separate test scopes. These checks alone cannot demonstrate physical microphone accuracy, store approval, every website, or a particular phone’s background behavior.
 
 ## Measuring progress
 

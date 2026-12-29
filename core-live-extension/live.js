@@ -39,7 +39,8 @@
       if(!Array.isArray(data.steps)||data.steps.length<1||data.steps.length>4)return;
       const steps=data.steps.map(step=>({action:step?.action,label:step?.label}));
       if(steps.some(step=>typeof step.label!=='string'||step.label.length>72||typeof step.action!=='string'||step.action.length>16))return;
-      port.postMessage({kind:'click',op,label:'steps',id:data.id,steps});return;
+      if(data.replaces!=null&&!/^[-a-f0-9]{36}$/.test(data.replaces))return;
+      port.postMessage({kind:'click',op,label:'steps',id:data.id,steps,replaces:data.replaces});return;
     }
     if(!['click','scroll','point','repeatTarget','numbers','number','clear'].includes(op))return;
     port.postMessage({kind:'click',op,label:data.label,id:data.id});

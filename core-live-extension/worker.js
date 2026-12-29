@@ -52,7 +52,11 @@ chrome.runtime.onConnect.addListener(bar=>{
    let completed=0;
    const send=code=>{try{bar.postMessage({id,code,completed})}catch{}};
    if(typeof label!=='string'||label.length>72||sensitive.test(label)||!/^[-a-f0-9]{36}$/.test(id))return send('unsafe');
+   // A correction belongs to just this grant, this most recent plan and this tab.
+   if(msg.replaces!=null&&(op!=='steps'||s.last!==msg.replaces||s.lastOp!=='steps'||
+      Date.now()-s.lastAt>15000))return send('cancelled');
    if(s.last===id||Date.now()-(s.lastAt||0)<850)return send('busy');
+   s.lastOp=op;
    s.last=id;s.lastAt=Date.now();s.pending={id};
    const current=async()=>{
      const [tab,win]=await Promise.all([active(w),chrome.windows.get(w)]);

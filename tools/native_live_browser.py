@@ -80,7 +80,13 @@ def parse(text):
     m=re.fullmatch(r"(?:click|tap|press|select) (?:on )?(?:the )?(.+?)(?: (?:button|icon|link|tab|option))?(?:,? please)?[.?!।]?",raw,re.I)
     if not m:
         m=re.fullmatch(r"(.+?) (?:button |बटन |బటన్ )?(?:(?:pe|par|पर|पे|మీద|పై) )?(?:click|tap|क्लिक|टैप|క్లిక్|ట్యాప్) (?:karo|kijiye|करो|करें|कीजिए|చేయి|చేయండి)[.?!।]?",raw,re.I)
-    if m:return ("click",m[1].strip(),None)
+    if m:
+        original=m[1].strip()
+        label=re.sub(r"^(?:button|tab|icon|link|option) (?:labelled|labeled|called|named|marked|that (?:says|reads)|for) ","",original,flags=re.I)
+        if len(label)>2 and (label[0],label[-1]) in {('"','"'),("“","”"),("'","'"),("‘","’")}:
+            label=label[1:-1].strip()
+        if not label or (label!=original and label.casefold() in {"that","it","that one","this one"}):return None
+        return ("click",label,None)
     m=re.fullmatch(r"type (.+) into (.+)",raw,re.I)
     if m:return ("type",m[2].strip(),m[1])
     return None

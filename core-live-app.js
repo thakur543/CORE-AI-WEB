@@ -55,8 +55,11 @@
     if(!view.visible())return;
     const words=text.trim().toLowerCase().replace(/[.!?।]+$/,'');
     if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction|stop|cancel)[, ]/.test(words))){
-      if(pendingClick?.steps)cancelClick();
-      else guide.pause();
+      if(pendingClick?.steps){
+        if(!pendingClick.interrupted)window.postMessage({kind:'core-live-cancel'},location.origin);
+        // Retain the turn ID only until a final correction or the original timeout.
+        pendingClick.interrupted=true;
+      }else guide.pause();
     }
     let hint='';
     try{if(text)hint=window.CoreLiveWorkflows.preview(text.slice(0,800));}catch{ /* wait for the final transcript */ }
@@ -438,7 +441,7 @@
   function actionNotice(message){
     showNotice(message,{keep:true});
   }
-  function clickByVoice(label,op='click',steps=null){
+  function clickByVoice(label,op='click',steps=null,replaces=null){
     const blocked=guide.rules();
     if(blocked.review||blocked.unknown.length||blocked.blocked.size){
       actionNotice('Your Live rules require manual website clicks.');nextQuestion();return;
@@ -461,11 +464,12 @@
       actionNotice('No click confirmation. Check the page before trying again.');nextQuestion();
     },steps?15000:4500)};
     showNotice('Checking “'+(steps?steps[0].label:label)+'”…');
-    window.postMessage({kind:op==='click'?'core-live-click':'core-live-action',label,id,op,steps},location.origin);
+    window.postMessage({kind:op==='click'?'core-live-click':'core-live-action',label,id,op,steps,replaces},location.origin);
     if(steps?.length>1&&handsFree&&listenPlans.checked&&localSpeechCapable())void startVoice(true);
   }
   window.addEventListener('message',e=>{
     if(!pendingClick||e.origin!==location.origin||e.source!==window||e.data?.kind!=='core-live-click-result'||pendingClick.id!==e.data.id)return;
+    if(pendingClick.interrupted)return;
     const plan=pendingClick.steps;
     clearTimeout(pendingClick.timer);pendingClick=null;
     if(plan&&monitoring)stopVoice();
@@ -567,7 +571,8 @@
     }
     // No second action can ride on the original voice turn. A correction
     // cancels outstanding website work even if recognition skipped interims.
-    if(monitoring&&pendingClick?.steps)cancelClick();
+    const revising=monitoring&&pendingClick?.steps?pendingClick.id:null;
+    if(revising)cancelClick();
     const correcting=monitoring||dialog.dataset.planning==='paused';
     monitoring=false;micUntil=0;showUsage();
     if(stopWords.test(word)){stop();showNotice('Stopped. Screen and microphone off.');return;}
@@ -575,6 +580,13 @@
       const active=guide.active()&&dialog.dataset.planning!=='done';
       guide.pause();disarm();sessionState();
       showNotice(active?'Paused. Completed steps are saved.':'Microphone paused.',{review:active&&details.hidden,action:'Resume'});
+      return;
+    }
+    if(revising){
+      const replacement=phrase.match(/^(?:wait|instead|actually|correction)[, ]+(.+)$/i);
+      const steps=replacement&&stateSteps(replacement[1].replace(/ instead[.!?]?$/i,''));
+      if(steps?.length)clickByVoice('steps','steps',steps,revising);
+      else{actionNotice('Stopped the sequence. Check the page and give a fresh instruction.');nextQuestion();}
       return;
     }
     if(!correcting&&(!guide.active()||dialog.dataset.planning==='done')&&routeClick(phrase,true))return;

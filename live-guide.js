@@ -71,7 +71,14 @@
     if(split(q).length!==1)return '';
     const m=q.match(/^(?:click|tap|press|select) (?:on )?(?:the )?(.{1,72}?)(?: (?:button|link|tab|icon|option))?$/u)
       ||q.match(/^(.{1,72}?) (?:button |बटन |బటన్ )?(?:(?:par|pe|पर|पे|మీద|పై) )?(?:click|tap|क्लिक|टैप|క్లిక్|ట్యాప్) (?:karo|kijiye|करो|करें|कीजिए|చేయి|చేయండి)$/u);
-    return m?.[1]?.trim()||'';
+    if(!m)return '';
+    const original=m[1].trim();
+    // Strip only a leading spoken description of a label. No fuzzy or
+    // substring matching. Quoted labels cannot become a pointer reference.
+    const label=original.replace(/^(?:button|tab|icon|link|option) (?:labelled|labeled|called|named|marked|that (?:says|reads)|for) /,'')
+      .replace(/^(?:"([^"]+)"|“([^”]+)”|'([^']+)'|‘([^’]+)’)$/u,'$1$2$3$4').trim();
+    if(original!==label&&/^(?:that|it|that one|highlighted one|(?:number )?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty))$/.test(label))return '';
+    return label;
   }
   const menus=new Map([['more','navMore'],['more tools','navMore'],['menu','navMore']]);
   function classify(raw){

@@ -29,6 +29,12 @@ for value in ("http://127.0.0.1","https://a.local","https://x:y@example.com","fi
 assert parse("Open YouTube")[1]=="https://www.youtube.com/"
 assert parse("Open example.com")[1]=="https://example.com"
 assert parse("tap on the Next page button please.")==("click","Next page",None)
+for name in ("Next page","More","Details","Zoom in","Help","Contents"):
+    for template in ("press the button labeled {}","click the button that says {}",
+                     "tap the icon called {}","tap on the button named {}",
+                     "press the tab marked “{}”.",'click the link for "{}"'):
+        assert parse(template.format(name))==("click",name,None)
+assert parse("click the button named that") is None
 assert parse("Details pe click karo")==("click","Details",None)
 assert parse("Details पर क्लिक करो")==("click","Details",None)
 assert parse("Details పై క్లిక్ చేయండి")==("click","Details",None)
@@ -79,7 +85,7 @@ try:
         gui.DestroyWindow(second)
         assert not hits and not holder
         api.SetCursorPos((monitor.left+50,monitor.top+190))
-        task("Please click on the Details button.","Click dispatched")
+        task("Please click on the button that says Details.","Click dispatched")
         mod.spin(root,lambda:hits==[110])
         x,y=api.GetCursorPos()
         left,top,right,bottom=gui.GetWindowRect(first)
