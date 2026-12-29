@@ -7,14 +7,14 @@ const SHELL = [
   "./core-live-app.css?v=17",
   "./live-reader.js?v=2",
   "./live-answers.js?v=1",
-  "./live-workspace.js?v=5",
-  "./live-screen-questions.js?v=1",
-  "./live-sight.js?v=4",
+  "./live-workspace.js?v=6",
+  "./live-screen-questions.js?v=2",
+  "./live-sight.js?v=5",
   "./live-ink.js?v=2",
   "./live-workflows.js?v=2",
   "./live-guide.js?v=5",
   "./live-session.js?v=3",
-  "./core-live-app.js?v=16",
+  "./core-live-app.js?v=17",
   "./core-offline-voice.js?v=3",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
@@ -77,19 +77,21 @@ const SHELL = [
 ];
 const assets = new Set(SHELL.map(path => new URL(path, SCOPE).href));
 const index = new URL('./index.html', SCOPE).href;
+// Live scripts can change between model/worker releases.
+const liveCache = CACHE + ':live-17';
 self.addEventListener('install', event => event.waitUntil((async () => {
-  const cache = await caches.open(CACHE);
+  const cache = await caches.open(liveCache);
   try {
     await cache.addAll(SHELL.map(path => new Request(new URL(path, SCOPE), { cache: 'reload', credentials: 'omit' })));
   } catch (error) {
-    await caches.delete(CACHE);
+    await caches.delete(liveCache);
     throw error;
   }
 })()));
 // Don't force activation while an older workspace tab is open.
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const key of await caches.keys()) {
-    if (key.startsWith(CACHE_PREFIX) && key !== CACHE) await caches.delete(key);
+    if (key.startsWith(CACHE_PREFIX) && key !== liveCache) await caches.delete(key);
   }
   await self.clients.claim();
 })()));
@@ -108,7 +110,7 @@ self.addEventListener('fetch', event => {
   if (!home && !assets.has(url.href)) return;
   event.respondWith((async () => {
     try { return await fetch(req); } catch (error) {
-      const response = await (await caches.open(CACHE)).match(home ? index : req);
+      const response = await (await caches.open(liveCache)).match(home ? index : req);
       if (response) return response;
       throw error;
     }

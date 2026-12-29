@@ -27,6 +27,7 @@
     ctx.restore();
   }
   function clearLines(){
+    window.CoreLiveSight?.forgetQuestion();
     list.replaceChildren();lines=[];active=-1;highlight=null;
     selection.value='';use.disabled=true;
   }
@@ -146,7 +147,7 @@
   let turn=null;
   function interrupt(){turn?.abort();turn=null;}
   automatic.addEventListener('change',interrupt);
-  async function answer(question){
+  async function answer(question,localOnly=false){
     const prev=turns.at(-1);
     const q=question.toLowerCase().replace(/[.!?]+$/,'').trim();
     if(/^(?:what (?:did i|have i) (?:asked|ask)(?: you)?(?: before)?|recap(?: this session)?|summari[sz]e this session|session history|पिछले सवाल|मेरा पिछला सवाल)$/.test(q)){
@@ -192,7 +193,7 @@
     const controller=turn=new AbortController();
     const timer=setTimeout(()=>controller.abort(),18000);
     try{
-      const isolated=!!(attached||source||window.CoreLiveSight?.watching()||el('coreLiveVideo').srcObject||next||detail||mask(question)!==question);
+      const isolated=!!(localOnly||attached||source||window.CoreLiveSight?.watching()||el('coreLiveVideo').srcObject||next||detail||mask(question)!==question);
       return await window.CoreLiveAnswers.reply({raw:question,history:turns.filter(t=>!t.short).map(t=>t.q),
         last:prev?.answer,online:allowed(),auto:automatic.checked,isolated,signal:controller.signal});
     }catch{
