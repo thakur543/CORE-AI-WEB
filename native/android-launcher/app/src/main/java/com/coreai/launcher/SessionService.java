@@ -211,7 +211,7 @@ public final class SessionService extends Service {
                     if("mute".equals(command)||"pause microphone".equals(command)){
                         VoiceNavigation.revoke();followUps=false;publish("Microphone paused.");return;
                     }
-                    if(VoiceNavigation.onFinal(this,command,result->{
+                    if(VoiceNavigation.onFinal(SessionService.this,command,result->{
                         if(valid()){publish(result);say(result);}
                     }))return;
                     if(answer(command,true))return;

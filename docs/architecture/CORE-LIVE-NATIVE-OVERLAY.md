@@ -17,6 +17,15 @@ The main microphone bar stays on top while you change ordinary Windows applicati
 
 After allowing screen and microphone, say “Follow my screen” to begin watching the selected display directly. Use **Follow** to choose a custom prompt or pace. Say “Pause” to leave this read-only mode before giving new app commands.
 
+## Click in the active Windows application
+
+1. In the Windows companion, choose **Start Live**. Check **Voice clicks in the active window on the selected display**. Choose the intended display and **Allow selected screen + mic**. This separate opt-in resets at Stop.
+2. Focus a trusted ordinary window on that display. Say **Click Details**, **Tap Next page**, **Press Back** or **Click Zoom in**. This works for a single final spoken command and requires the Windows UI Automation components from the native setup. The window must expose a unique accessible button with the requested supported name and the Invoke pattern.
+3. The Windows pointer moves toward the target. The companion checks focus, identity, enabled state, bounds, coverage and user input again before invoking the button. Move the pointer or press a key to interrupt. A dispatched click is reported separately from a verified task outcome. No coordinates from an AI model are used.
+4. If a website does not expose a supported Windows button, use [Browser Control](../../core-live-extension/README.md) for a selected tab in the web version. When native foreground clicks are allowed, a failed match cannot fall through and click a different page in the dedicated browser.
+
+The read-only Follow mode accepts visual questions. Pause it before issuing a foreground click. Reviewed chains and typed commands retain their own adapters. Browser and OS applications can give misleading names to their controls. Keep sensitive forms and private windows out of scope.
+
 ## Follow a changing display
 
 In **Start Live**, select **Screen + typing only** for silent visual guidance or allow the screen and mic together. The two options without display access support typed or spoken app and dedicated browser commands. Each device session has a five-minute deadline. Say **Follow my screen** or press **Follow**. Check the display and microphone choices, then select **Allow Follow**. Use **Edit question** to type if desired. Spoken visual follow-ups stay in read-only Follow. Other phrases pause for review and cannot launch a program. Press Pause to change the question or stop reading. Stop clears the prior visual exchange.
