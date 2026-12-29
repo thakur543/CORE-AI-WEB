@@ -16,6 +16,8 @@ final class LiveAnswers {
     private boolean capital;
     private String lines="",change="",previous="";
     private boolean observed;
+    private ScreenValues pair;
+    void forgetPair(){pair=null;}
     private static final Pattern PRIVATE=Pattern.compile("(?i)password|passcode|one.time|\\botp\\b|verification code|credit card|bank account|api key|secret|recovery phrase|\\bpin\\b|cvv|authorization|private key");
     private static final Pattern MATH=Pattern.compile("(?:(?:calculate|what is|what's) )?(-?\\d{1,8}) (plus|minus|times|multiplied by|divided by|percent of|[+*/-]) (-?\\d{1,8})");
     static String redact(String text){
@@ -32,6 +34,7 @@ final class LiveAnswers {
     }
     void update(String text){
         String fresh=redact(text);
+        if(pair!=null && !pair.usable(fresh))forgetPair();
         if(!fresh.equals(lines)){
             previous=fresh.isEmpty()||fresh.startsWith("Private screen.")||lines.startsWith("Private screen.")?"":lines;
         }
@@ -43,18 +46,23 @@ final class LiveAnswers {
         }
         observed=true;lines=fresh;
     }
-    void clear(){lines=previous=change=topic="";observed=capital=false;if(dialogue!=null)dialogue.clear();}
+    void clear(){forgetPair();lines=previous=change=topic="";observed=capital=false;if(dialogue!=null)dialogue.clear();}
     String read(String words,boolean watching,boolean updating){
         boolean locate=words.startsWith("where is ")||words.startsWith("find ")||words.startsWith("highlight ");
         boolean changes=words.matches("what (?:has )?changed(?: on (?:my |the )?screen)?|show changes");
         boolean view=words.matches("(?:what (?:can|do) you see|what(?:'s| is) (?:on |showing on )?(?:my |the )?screen|read (?:my |the )?screen|describe (?:my |the )?screen|what am i looking at|screen par kya hai|स्क्रीन पढ़ो|స్క్రీన్ చదువు)");
         ScreenValues values=ScreenValues.parse(words,watching);
+        if(values==null && watching)values=ScreenValues.follow(words,pair);
+        forgetPair();
         if(values==null&&!view&&!changes&&!(locate&&watching))return null;
         if(!watching)return "Choose Follow screen and approve a window or the entire screen first.";
         if(updating||!observed)return "The view is changing. Ask again when it settles.";
         if(lines.isEmpty())return "I can’t read clear English text on this screen.";
         if(lines.startsWith("Private screen."))return lines;
-        if(values!=null)return values.answer(lines,previous);
+        if(values!=null){
+            if(values.usable(lines))pair=values;
+            return values.answer(lines,previous);
+        }
         if(changes)return change;
         if(locate){
             String label=words.replaceFirst("^(?:where is |find |highlight )(?:the )?","").replaceFirst(" button$","");

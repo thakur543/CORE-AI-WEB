@@ -18,7 +18,7 @@ final class CommandParser {
     static boolean stop(String input){
         if(!safe(input))return false;
         switch(normalized(input).replaceFirst("[.!?।]+$","")){
-            case "stop":case "stop live":case "रुको":case "रुक जाओ":case "ఆపు":case "நிறுத்து":
+            case "stop":case "stop live":case "ruko":case "bas karo":case "बस करो":case "ఆపండి":case "रुको":case "रुक जाओ":case "ఆపు":case "நிறுத்து":
             case "থামো":case "para":case "arrête":case "stopp":return true;
             default:return false;
         }

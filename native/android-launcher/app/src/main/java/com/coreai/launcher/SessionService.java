@@ -213,7 +213,7 @@ public final class SessionService extends Service {
                     }
                     if(VoiceNavigation.onFinal(SessionService.this,command,result->{
                         if(valid()){publish(result);say(result);}
-                    }))return;
+                    })){answers.forgetPair();return;}
                     if(answer(command,true))return;
                     followUps=false;
                     transcript=text;transcriptRevision++;publish("Voice command ready. Open CORE Live to check the app.");
@@ -273,7 +273,9 @@ public final class SessionService extends Service {
         }catch(RuntimeException unavailable){replied(turn,false);}
     }
     boolean answer(String command,boolean speak){
-        if(command==null||!valid()||CommandParser.target(command)!=null)return false;
+        if(command==null||!valid()||CommandParser.target(command)!=null){
+            answers.forgetPair();return false;
+        }
         if(following()&&command.matches("stop sharing|end screen|stop watching")){
             endFollow();return true;
         }
