@@ -146,6 +146,50 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
       });
     }''')
     time.sleep(1)
+    fixture.evaluate('''()=>{
+      document.body.insertAdjacentHTML('beforeend',
+        '<span id="tripLabel">Travel dates</span><div id="trip" role="button" aria-labelledby="tripLabel" aria-expanded="false" aria-controls="schedule"><svg width="20" height="20"></svg></div>'+
+        '<section id="schedule" hidden>Saturday</section><div style="height:2300px"></div>');
+      document.querySelector('#trip').addEventListener('click',e=>{
+        document.querySelector('#schedule').hidden=false;
+        e.currentTarget.setAttribute('aria-expanded','true');
+      });
+    }''')
+    speak('Point to the Travel dates icon')
+    until("coreLiveActionMessage.textContent.includes('Highlighted')")
+    expect(fixture.locator('#schedule')).to_be_hidden()
+    expect(fixture.locator('[data-core-live-hint]')).to_have_count(1)
+    time.sleep(1)
+    speak('click that')
+    expect(fixture.locator('#schedule')).to_be_visible()
+    expect(fixture.locator('[data-core-live-hint]')).to_have_count(0)
+    time.sleep(1)
+    speak('scroll down')
+    until("coreLiveActionMessage.textContent.includes('Page moved')")
+    assert fixture.evaluate('scrollY>0')
+    time.sleep(1)
+    speak('scroll to the top')
+    until("coreLiveActionMessage.textContent.includes('Page moved')")
+    assert fixture.evaluate('scrollY===0')
+    time.sleep(1)
+    speak('show numbers')
+    until("coreLiveActionMessage.textContent.includes('15 seconds')")
+    expect(fixture.locator('[data-core-live-hint="2"]')).to_be_visible()
+    time.sleep(1)
+    speak('Click number two')
+    until("coreLiveActionMessage.textContent.includes('Clicked')")
+    expect(fixture.locator('#result')).to_have_text('Section selected')
+    assert fixture.evaluate('hits===1')
+    time.sleep(1)
+    speak('Show numbers')
+    until("coreLiveActionMessage.textContent.includes('15 seconds')")
+    fixture.evaluate("document.querySelector('button').style.marginLeft='10px'")
+    time.sleep(1)
+    speak('click number one')
+    until("coreLiveActionMessage.textContent.includes('single visible')")
+    assert fixture.evaluate('hits===1')
+    print('PASS point then activate, icon disclosure, numbered choice, stale number and selected-tab scroll',flush=True)
+    time.sleep(1)
     speak('click World geography')
     until("coreLiveActionMessage.textContent.includes('Clicked')")
     expect(fixture.locator('#result')).to_have_text('Section selected')

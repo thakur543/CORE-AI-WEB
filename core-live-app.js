@@ -447,6 +447,9 @@
         'On the website, press Alt+Shift+L or select CORE Live Browser Control, then repeat your command.');
       nextQuestion();return;
     }
+    if(op!=='click'&&dialog.dataset.pageActions!=='3'){
+      actionNotice('Update CORE Live Browser Control to version 0.3 and refresh CORE AI.');nextQuestion();return;
+    }
     const id=crypto.randomUUID();
     cancelClick();
     pendingClick={id,timer:setTimeout(()=>{
@@ -454,7 +457,7 @@
       cancelClick();actionNotice('No click confirmation. Check the page before trying again.');nextQuestion();
     },4500)};
     showNotice('Checking “'+label+'”…');
-    window.postMessage({kind:'core-live-click',label,id,op},location.origin);
+    window.postMessage({kind:op==='click'?'core-live-click':'core-live-action',label,id,op},location.origin);
   }
   window.addEventListener('message',e=>{
     if(!pendingClick||e.origin!==location.origin||e.source!==window||e.data?.kind!=='core-live-click-result'||pendingClick.id!==e.data.id)return;
@@ -462,18 +465,41 @@
     if(!view.visible())return;
     const messages=new Map([
       ['changed','Clicked. The page changed.'],['clicked','Clicked. I couldn’t verify a visible change.'],
-      ['missing','I need a single visible navigation control with that exact label.'],
+      ['missing','I need a single visible navigation control. Say “Show numbers” for available targets.'],
+      ['numbered','Say “Click number 2” using a visible number within 15 seconds.'],
+      ['pointed','Highlighted. Say “Click that” within 15 seconds.'],
+      ['cleared','Highlights cleared.'],['scrolled','Page moved.'],['edge','No movement. The page may be at the edge.'],
       ['busy','One click at a time.'],['unsafe','This action needs your review on the website.']
     ]);
     actionNotice(messages.get(e.data.code)||'Interrupted. Check the selected page before trying again.');
     nextQuestion();
   });
 
+  function tabCommand(text,label){
+    const q=text.normalize('NFKC').trim().toLowerCase().replace(/[.!?।]+$/,'').replace(/\s+/g,' ');
+    if(/^(?:show|display) (?:the )?(?:numbers|clickable controls)$/.test(q))return ['numbers','numbers'];
+    if(/^(?:clear|remove|hide) (?:the )?(?:numbers|highlights)$/.test(q))return ['clear','clear'];
+    const point=q.match(/^(?:point (?:at|to)|highlight) (?:the )?(.{1,72}?)(?: (?:button|tab|link|icon))?$/);
+    if(point)return ['point',point[1]];
+    const scroll=q.match(/^(?:scroll (?:the page )?(?:to (?:the )?)?|go to (?:the )?)(up|down|top|bottom)$/);
+    if(scroll)return ['scroll',scroll[1]];
+    if(/^(that|it|that one|highlighted one)$/.test(label))return ['repeatTarget','highlighted'];
+    const token=label.match(/^(?:number )?([1-9]|1\d|20|[a-z]+)$/)?.[1];
+    const words='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+    const number=Number(token)||words.indexOf(token)+1;
+    if(number)return ['number',String(number)];
+    return label?['click',label]:null;
+  }
   function routeClick(text,spoken){
     const label=guide.clickLabel(text);
+    if(dialog.dataset.pageControl==='armed'){
+      const command=tabCommand(text,label);
+      if(!command)return false;
+      guide.resetPlan();clearReply();stopVoice();clickByVoice(command[1],command[0]);return true;
+    }
     if(!label)return false;
     guide.resetPlan();clearReply();stopVoice();
-    if(dialog.dataset.pageControl!=='armed'&&!document.hidden&&guide.localClick(label)){
+    if(!document.hidden&&guide.localClick(label)){
       const command='Click '+label;
       if(spoken)void runDirect(command);
       else guide.review(command);
