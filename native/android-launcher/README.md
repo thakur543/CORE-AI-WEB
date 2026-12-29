@@ -1,8 +1,24 @@
 # CORE Live Android app launcher — security-review developer source
 
-**Do not install the previous fixture-enabled developer APK.** It was blocked by Google Play Protect on a real phone. The prior APK (SHA-256 9a4ca30c2ae0330155b46ac5e141dffcf9ee565595132b6fa96bb68b363bfeff) is retired for user testing. This least-privilege candidate removes the accessibility service, its implementation, configuration, description, Settings entry point, approval path and all fixture tap/type action code from the app. It does not replace the removed mechanism with any equivalent. The independently built harmless fixtures remain solely as test targets for ordinary app opening and a synthetic screenshot marker; they are not included in the launcher APK.
+**Do not install the previous fixture-enabled developer APK.** It was blocked by Google Play Protect on a real phone. The prior APK (SHA-256 9a4ca30c2ae0330155b46ac5e141dffcf9ee565595132b6fa96bb68b363bfeff) is retired for user testing. The standard debug and release builds remove the accessibility service, its implementation, configuration, description, Settings entry point, approval path and all fixture tap/type action code from the app. Those builds contain no cross-app tap implementation. The independently built harmless fixtures remain solely as test targets for ordinary app opening and a synthetic screenshot marker; they are not included in the launcher APK.
 
 This is **not** a verified resolution of the real-device Play Protect block, not a Play-approved or production-signed APK, and not a user installation release. Keep Play Protect and other OS restrictions enabled. Do not distribute or install a replacement until official security review and approval. If requested, follow Google's official [Play Protect guidance](https://support.google.com/googleplay/answer/2812853) and [application verification appeal](https://support.google.com/googleplay/android-developer/contact/protectappeals); do not upload the APK or submit an appeal without explicit approval. A debug build alone cannot establish Play Protect acceptance.
+
+## Separate, unsigned navigation review target
+
+The optional Gradle build type `navigationReview` is a **source and permission review only**. It uses the same application ID and has no signing configuration. No distribution or device installation is authorized by a successful CI build. The standard launcher APK retains its existing single-service manifest and DEX audit.
+
+This target requests Android accessibility access to visible controls. It is not designated as a disability accessibility tool. It needs a separate disclosure, affirmative user consent, Android settings approval, real-device verification and appropriate store review before release. Keep Android security checks enabled. See [Google Play accessibility policy](https://support.google.com/googleplay/android-developer/answer/10964491) and [Android service documentation](https://developer.android.com/guide/topics/ui/accessibility/service).
+
+The intended flow for reviewers is as follows.
+
+1. Review **Voice navigation permissions**. Enabling Android access alone grants no CORE session or target.
+2. Start Live with the microphone and name an installed app. Review the label, package and activity. The extra per-app voice navigation checkbox starts off. Only one approved app is in scope for that session.
+3. While the chosen app is visible, use **Listen once locally** in the ongoing notification. Dismiss the shade. Say “Click Details” or “Tap Next page”. Only a complete final phrase naming a supported navigation button can request a single semantic action. A temporary arrow appears before the second check. No free-form coordinates, keystrokes, model decisions, web-result instructions or OCR-driven actions are accepted.
+4. The service checks that the approved package, signer, version, foreground window, button identity, name, bounds and session are still valid. Ambiguity, forms, sensitive controls or intervening tracked events interrupt the request. A dispatched action still needs a result check by the user.
+5. Stop, lock, time limit, service disconnect or permission loss ends session authority. Android's service setting is independent and can be disabled in Settings. No action occurs in response to accessibility events.
+
+The following describes the standard build.
 
 ## Remaining local features
 

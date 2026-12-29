@@ -25,6 +25,8 @@ jobs:
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build Android launcher and two real fixtures
         run: gradle -p native/android-launcher :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :fixtureOne:assembleDebug :fixtureTwo:assembleDebug
+      - name: Compile the unsigned opt-in navigation review target and test spoken commands
+        run: gradle -p native/android-launcher :app:testNavigationReviewUnitTest :app:assembleNavigationReview
       - name: Audit actual launcher manifest, permission allowlist and DEX
         run: |
           set -euo pipefail

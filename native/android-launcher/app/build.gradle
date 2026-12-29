@@ -2,6 +2,19 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.coreai.launcher'
     compileSdk 35
+    // Keep normal launcher builds and their single-service audit unchanged.
+    // This additional target is unsigned, for separate permission review only.
+    buildTypes {
+        navigationReview {
+            initWith release
+            matchingFallbacks = ['release']
+            signingConfig null
+        }
+    }
+    sourceSets {
+        debug.java.srcDir 'src/standard/java'
+        release.java.srcDir 'src/standard/java'
+    }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     defaultConfig {
         applicationId 'com.coreai.launcher'

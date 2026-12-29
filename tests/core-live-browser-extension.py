@@ -210,10 +210,17 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     assert fixture.evaluate('hits===1')
     speak('click Delete account')
     until("coreLiveActionMessage.textContent.includes('review')")
-    fixture.evaluate("document.body.append(document.querySelector('button').cloneNode(true))")
+    # Both labels must be in view, even with the tall scroll fixture above.
+    fixture.evaluate("""()=>{
+       const b=document.querySelector('button'),copy=b.cloneNode(true);
+       copy.id='duplicate';b.after(copy);
+    }""")
+    expect(fixture.locator('#duplicate')).to_be_in_viewport()
+    expect(fixture.locator('button').first).to_be_in_viewport()
     speak('click details')
     until("coreLiveActionMessage.textContent.includes('single visible')")
-    fixture.evaluate('document.body.lastElementChild.remove()')
+    fixture.evaluate("document.querySelector('#duplicate').remove()")
+    assert fixture.evaluate('hits===1')
     time.sleep(1)
     speak('tap details')
     fixture.wait_for_selector('[data-core-live-arrow]',state='attached')

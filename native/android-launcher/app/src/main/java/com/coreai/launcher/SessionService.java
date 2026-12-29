@@ -38,8 +38,10 @@ public final class SessionService extends Service {
     String preview(){return speaking?previewText:null;}
     void cancelTurn(){
         if(!active||(!speaking&&!followUps))return;
-        followUps=false;silence();stopSpeech();publish("Listening stopped. No new task.");
+        VoiceNavigation.revoke();followUps=false;silence();stopSpeech();publish("Listening stopped. No new task.");
     }
+    boolean microphoneReady(){return micEnabled;}
+    void showGrant(){if(valid())refreshNotification();}
     boolean handsFree(){return followUps;}
     private static final String MUTE="com.coreai.launcher.MUTE";
     private static final String READ="com.coreai.launcher.READ",END_VIEW="com.coreai.launcher.END_VIEW";
@@ -115,6 +117,7 @@ public final class SessionService extends Service {
         Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent openUi=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         String text=followUps?(following()?"Screen on · hands-free questions":"Hands-free questions · mic enabled"):following()?(speaking?"Screen on · listening on device":"Screen on · local reading · tap Stop to end"):speaking?"Listening on-device · Stop anytime":capturePending?"One frame in 3 seconds · close shade":projection!=null?"OS screen permission · capture one frame":latestFrame!=null?"Local frame ready · open to view":transcript!=null?"Local task ready · open to review":micEnabled?"Microphone ready · listen only on request":"Microphone off · open to review tasks";
+        if(VoiceNavigation.enabled(this))text="Named voice navigation on · "+text;
         Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("CORE Live active · 5-minute session").setContentText(text).setContentIntent(openUi)
             .setOngoing(true).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_SERVICE)
@@ -206,8 +209,11 @@ public final class SessionService extends Service {
                     if(CommandParser.stop(CommandParser.spoken(text))){end("Voice stopped the session. No app opened.");return;}
                     String command=CommandParser.spoken(text);
                     if("mute".equals(command)||"pause microphone".equals(command)){
-                        followUps=false;publish("Microphone paused.");return;
+                        VoiceNavigation.revoke();followUps=false;publish("Microphone paused.");return;
                     }
+                    if(VoiceNavigation.onFinal(this,command,result->{
+                        if(valid()){publish(result);say(result);}
+                    }))return;
                     if(answer(command,true))return;
                     followUps=false;
                     transcript=text;transcriptRevision++;publish("Voice command ready. Open CORE Live to check the app.");
@@ -362,7 +368,7 @@ public final class SessionService extends Service {
     }
     void end(String reason){
         if(!active){stopSelf();return;}
-        active=false;token=null;transcript=null;message=null;micEnabled=false;stopSpeech();clearProjection();handler.removeCallbacksAndMessages(null);
+        VoiceNavigation.revoke();active=false;token=null;transcript=null;message=null;micEnabled=false;stopSpeech();clearProjection();handler.removeCallbacksAndMessages(null);
         lastEndReason=reason;
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
     }
@@ -372,6 +378,6 @@ public final class SessionService extends Service {
         if(active){active=false;lastEndReason="Android ended CORE Live session.";}
         transcript=null;micEnabled=false;stopSpeech();clearProjection();handler.removeCallbacksAndMessages(null);
         if(registered)try{unregisterReceiver(locked);}catch(IllegalArgumentException ignored){}
-        if(instance==this)instance=null;stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
+        if(instance==this){VoiceNavigation.revoke();instance=null;}stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
     }
 }
