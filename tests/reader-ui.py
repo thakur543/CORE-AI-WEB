@@ -51,7 +51,7 @@ with sync_playwright() as p:
         assert 'division by zero' in result[0]['text']
     else:
         page.get_by_role('button',name='Use as guest').click()
-        page.locator('#coreLiveApp').click()
+        page.keyboard.press('Control+Shift+Space')
         page.locator('#coreLiveScreenMode').click()
         with page.expect_file_chooser() as chooser:page.locator('label[for=coreLiveFile]').click()
         chooser.value.set_files(dict(name='diagnostic.png',mimeType='image/png',buffer=sample.getvalue()))

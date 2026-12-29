@@ -27,11 +27,7 @@ public class SecuritySurfaceTest {
             "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
         )),new HashSet<>(Arrays.asList(info.requestedPermissions)));
         UiDevice dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-        dev.wakeUp();
-        dev.waitForIdle(3000);
-        Intent launch=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());assertNotNull(launch);
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(launch);
-        assertNotNull(dev.wait(Until.findObject(By.text("CORE Live — Android app launcher")),25000));
+        LauncherFixture.open(dev,ctx);
         assertFalse(dev.hasObject(By.text("Open Android fixture permissions")));
         assertFalse(dev.hasObject(By.text("Approve open + fixture tasks")));
         LiveAnswers live=new LiveAnswers();

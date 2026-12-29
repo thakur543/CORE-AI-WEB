@@ -11,8 +11,9 @@ assert.equal(manifest.scope,'./');
 assert.equal(manifest.display,'standalone');
 assert(HTML.includes('rel="manifest" href="./manifest.webmanifest"'));
 assert(HTML.includes('id="coreInstallApp"'));
-assert.equal((HTML.match(/id="coreLiveApp"/g)||[]).length,1);
-assert(HTML.includes('title="Open CORE Live"'));
+assert.equal((HTML.match(/id="startLiveNow"/g)||[]).length,1);
+assert.equal((HTML.match(/aria-controls="coreLiveDialog"/g)||[]).length,1);
+assert(!HTML.includes('id="coreLiveApp"'));
 assert(HTML.includes('src="./app-install.js?v=1"'));
 assert(manifest.icons.every(i => fs.existsSync(i.src) && i.type==='image/svg+xml'));
 const handlers = {};
@@ -48,7 +49,7 @@ async function test(){
  assert.equal(await request(scope,'GET','navigate'),'cached');
  assert.equal(fallback.at(-1),scope+'index.html');
  assert.equal(await request(scope+'app.js?v=0.17.0-lookup2'),'cached');
- for(const file of ['live-answers.js?v=1','live-session.js?v=2','core-live-app.js?v=14','live-reader.js?v=2','live-sight.js?v=3','live-workflows.js?v=2','live-guide.js?v=3','live-ink.js?v=2','live-workspace.js?v=5','core-live-app.css?v=16'])assert.equal(await request(scope+file),'cached');
+ for(const file of ['live-answers.js?v=1','live-session.js?v=2','core-live-app.js?v=15','live-reader.js?v=2','live-sight.js?v=3','live-workflows.js?v=2','live-guide.js?v=4','live-ink.js?v=2','live-workspace.js?v=5','core-live-app.css?v=17'])assert.equal(await request(scope+file),'cached');
  for(const url of [scope+'?code=auth',scope+'action/capabilities',scope+'core-lm.json?other',scope+'private/file','https://example.com/secret']){
   assert.equal(await request(url,'GET','navigate'),undefined);
  }

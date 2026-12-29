@@ -59,7 +59,7 @@ try:
    const WorkerNative=window.Worker;
    window.Worker=class extends WorkerNative{constructor(...args){super(...args);this.fixtureStopped=false;window.voiceWorkers.push(this);}terminate(){this.fixtureStopped=true;return super.terminate();}};
   }""")
-  page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
+  page.locator('#navOpen').click();page.keyboard.press('Control+Shift+Space')
   expect(page.locator('#coreLiveDetails')).to_be_hidden()
   page.locator('#coreLiveQuickVoice').click()
   expect(page.locator('#coreLiveActionMessage')).to_contain_text('Voice needs optional setup')
@@ -89,7 +89,7 @@ try:
   # Real active audio must stop on normal page background, profile reset, and timeout.
   def reopen():
    if page.locator('#accountDialog').is_visible():page.get_by_role('button',name='Use as guest',exact=True).click()
-   page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
+   page.locator('#navOpen').click();page.keyboard.press('Control+Shift+Space')
    page.locator('#coreLiveTaskToggle').click();page.locator('#coreLiveAdvanced > summary').click()
    expect(page.locator('#coreLiveOfflineStart')).to_be_visible(timeout=10000)
   def check_released():
@@ -144,7 +144,7 @@ try:
   expect(info.value.locator('h1')).to_have_text('Controlled fixture')
   info.value.close(); page.bring_to_front()
   if not page.locator('#coreLiveDialog').is_visible():
-   page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
+   page.locator('#navOpen').click();page.keyboard.press('Control+Shift+Space')
   if not page.locator('#coreLiveDetails').is_visible():page.locator('#coreLiveTaskToggle').click()
   if not page.locator('#coreLiveAdvanced').evaluate('(e)=>e.open'):page.locator('#coreLiveAdvanced > summary').click()
   expect(page.locator('#coreLiveOfflineRemove')).to_be_visible()

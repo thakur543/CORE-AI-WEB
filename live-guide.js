@@ -8,6 +8,9 @@
   const tidy=t=>String(t).normalize('NFKC').toLowerCase().trim().replace(/[.!?।]+$/,'').replace(/\s+/g,' ');
   const pages=new Map(Object.entries({'assistant':'command','core code':'code','code':'code','projects':'projects','plugins':'plugins','agent studio':'agents',
     'agents':'agents','memory':'memory','settings':'settings','recents':'sessions','recent chats':'sessions','starred':'starred',
+    'project':'projects','plug ins':'plugins','plug-ins':'plugins','recent':'sessions','recent conversations':'sessions',
+    'runtime settings':'settings','knowledge and memory':'memory','knowledge & memory':'memory','mcp connections':'mcp','mcp':'mcp',
+    'ప్లగిన్స్':'plugins','प्लग इन':'plugins','मेमोरी':'memory','सेटिंग':'settings',
     'అసిస్టెంట్':'command','ప్రాజెక్ట్స్':'projects','కోర్ కోడ్':'code','అసిస్టెంటు':'command','असिस्टेंट':'command','सेटिंग्स':'settings','प्रोजेक्ट्स':'projects','कोर कोड':'code','प्लगइन्स':'plugins','సెట్టింగ్స్':'settings','प्रोजेक्ट':'projects'}));
   const workflows=window.CoreLiveWorkflows;
   const settings=()=>({scan:$('liveScan').value,preferred:$('livePreferred').value,
@@ -61,9 +64,20 @@
   };
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function split(text){return text.split(/\s*(?:→|->|\n|(?:,?\s+(?:and\s+)?(?:then|फिर|phir|తర్వాత|luego|ensuite)\s+))\s*/iu).map(t=>t.trim()).filter(Boolean);}
+  // This only parses a complete user instruction. Never infer an action from
+  // a partial transcript, the contents of a page, or a model answer.
+  function clickLabel(text){
+    const q=tidy(text).replace(/^(?:please|(?:can|could|would) you(?: please)?) /,'').replace(/,? please$/,'');
+    if(split(q).length!==1)return '';
+    const m=q.match(/^(?:click|tap|press|select) (?:on )?(?:the )?(.{1,72}?)(?: (?:button|link|tab|icon|option))?$/u)
+      ||q.match(/^(.{1,72}?) (?:button |बटन |బటన్ )?(?:(?:par|pe|पर|पे|మీద|పై) )?(?:click|tap|क्लिक|टैप|క్లిక్|ట్యాప్) (?:karo|kijiye|करो|करें|कीजिए|చేయి|చేయండి)$/u);
+    return m?.[1]?.trim()||'';
+  }
+  const menus=new Map([['more','navMore'],['more tools','navMore'],['menu','navMore']]);
   function classify(raw){
-    const click=tidy(raw).match(/^click (.+)$/);
-    if(click&&pages.has(click[1]))return {kind:'page',arg:pages.get(click[1]),point:true};
+    const label=clickLabel(raw);
+    if(pages.has(label))return {kind:'page',arg:pages.get(label),point:true};
+    if(menus.has(label))return {kind:'menu',arg:menus.get(label),point:true};
     const workflow=workflows.classify(raw);
     if(workflow?.kind==='navigate')return {kind:'page',arg:pages.get(tidy(workflow.arg))};
     if(workflow)return workflow;
@@ -149,6 +163,43 @@
     serial++;plan.state='paused';draw('Paused · review before resuming');
   }
   function current(n){return serial===n&&plan?.state==='running'&&panel.open&&!document.hidden;}
+  async function pointAtNavigation(b,s,n){
+    const drawer=$('navDrawer'),menu=$('morePanel'),inMenu=menu.contains(b);
+    const allowed=()=>current(n)&&b.isConnected&&!b.disabled&&!blocked(s.arg)&&
+      (s.kind==='menu'?b===$('navMore')&&!blocked('more'):b.dataset.page===s.arg)&&
+      (inMenu?menu:drawer).contains(b);
+    if(!allowed())return 'Navigation interrupted.';
+    if(matchMedia('(max-width:760px)').matches){
+      if(!drawer.classList.contains('drawer-open'))$('navOpen').click();
+    }else if(document.body.classList.contains('compact-nav'))$('navExpand').click();
+    // Wait for layout and the slide animation before selecting a point.
+    await new Promise(requestAnimationFrame);
+    await Promise.race([Promise.all(drawer.getAnimations().map(a=>a.finished.catch(()=>{}))),sleep(650)]);
+    if(!allowed())return 'Navigation interrupted.';
+    (inMenu?$('navMore'):b).scrollIntoView({block:'nearest',behavior:'instant'});
+    await new Promise(requestAnimationFrame);
+    if(!allowed())return 'Navigation interrupted.';
+    if(inMenu&&menu.hidden)$('navMore').click();
+    if(inMenu)b.scrollIntoView({block:'nearest',behavior:'instant'});
+    await new Promise(requestAnimationFrame);
+    const rect=()=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+    const box=rect(),[x,y,w,h]=box;
+    const hit=(a,c)=>b.contains(document.elementFromPoint(a,c));
+    const point=[.5,.15,.85].map(k=>[x+w*k,y+h/2]).find(([a,c])=>hit(a,c));
+    if(!allowed()||!point||!w||!h)return 'The control is covered. Move the bar or close the menu and retry.';
+    const cursor=document.createElement('div');
+    cursor.setAttribute('aria-hidden','true');cursor.dataset.coreLiveArrow='';
+    cursor.style.cssText='position:fixed;top:0;left:0;pointer-events:none;z-index:2147483647;width:23px;height:29px;background:#37f8c1;clip-path:polygon(0 0,98% 61%,57% 61%,82% 92%,60% 100%,36% 66%,5% 96%)';
+    document.body.append(cursor);
+    const stop=e=>{if(e.isTrusted&&(e.movementX||e.movementY))pause()};
+    document.addEventListener('pointermove',stop,true);
+    try{
+      const move=cursor.animate([{transform:'translate('+innerWidth/2+'px,'+innerHeight*.75+'px)'},{transform:'translate('+point[0]+'px,'+point[1]+'px)'}],
+        {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:({slow:750,normal:420,fast:230})[settings().pace]||420,easing:'ease-out',fill:'forwards'});
+      await move.finished.catch(()=>{});
+      if(move.playState!=='finished'||!allowed()||rect().some((v,i)=>v!==box[i])||!hit(...point))return 'Click interrupted.';
+    }finally{cursor.remove();document.removeEventListener('pointermove',stop,true)}
+  }
   async function execute(s,n){
     const fail=text=>({ok:false,text});
     if(workflows.usesBoard(s.kind)){
@@ -159,28 +210,18 @@
       return result||fail('Core Code is unavailable.');
     }
     if(s.kind==='locate')return window.CoreLiveInk.point(s.arg);
-    if(s.kind==='page'){
-      if(blocked(s.arg))return fail('Your personal rules block this page.');
-      const b=document.querySelector('[data-page="'+s.arg+'"]:not(#navProfile)');
+    if(s.kind==='page'||s.kind==='menu'){
+      if(blocked(s.arg)||s.kind==='menu'&&blocked('more'))return fail('Your personal rules block this page.');
+      const b=s.kind==='menu'?$('navMore'):s.arg==='command'?$('liveBack'):
+        document.querySelector('#navDrawer button[data-page="'+s.arg+'"],#morePanel button[data-page="'+s.arg+'"]');
       if(!b||b.disabled)return fail('Workspace unavailable.');
-      if(s.point){
-        const rect=()=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
-        const box=rect(),[x,y,w,h]=box;
-        const valid=()=>current(n)&&b.isConnected&&!b.disabled&&!blocked(s.arg)&&w&&h&&
-          !rect().some((v,i)=>v!==box[i])&&b.contains(document.elementFromPoint(x+w/2,y+h/2));
-        if(!valid())return fail('Show that navigation item first.');
-        const cursor=document.createElement('div');
-        cursor.setAttribute('aria-hidden','true');cursor.dataset.coreLiveArrow='';
-        cursor.style.cssText='position:fixed;top:0;left:0;pointer-events:none;z-index:2147483647;width:23px;height:29px;background:#37f8c1;clip-path:polygon(0 0,98% 61%,57% 61%,82% 92%,60% 100%,36% 66%,5% 96%)';
-        document.body.append(cursor);
-        const stop=()=>pause();
-        document.addEventListener('pointermove',stop,true);
-        try{
-          const move=cursor.animate([{transform:'translate('+innerWidth/2+'px,'+innerHeight*.75+'px)'},{transform:'translate('+(x+w/2)+'px,'+(y+h/2)+'px)'}],
-            {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:420,easing:'ease-out',fill:'forwards'});
-          await move.finished.catch(()=>{});
-          if(move.playState!=='finished'||!valid())return fail('Click interrupted.');
-        }finally{cursor.remove();document.removeEventListener('pointermove',stop,true)}
+      if(s.point&&b!==$('liveBack')){
+        const error=await pointAtNavigation(b,s,n);
+        if(error||!current(n))return fail(error||'Click interrupted.');
+      }
+      if(s.kind==='menu'){
+        if($('morePanel').hidden)b.click();
+        return !$('morePanel').hidden?{ok:true,text:'More tools opened.'}:fail('Could not open More.');
       }
       b.click();await sleep(150);
       if(!current(n))return;
@@ -257,7 +298,7 @@
   }
   // Direct mode never interprets a model reply or screen content as a command.
   // Validate the whole plan before starting even its first step.
-  const directKinds=new Set(['page','scroll','locate','question','site','apex','revision','code','media',
+  const directKinds=new Set(['page','menu','scroll','locate','question','site','apex','revision','code','media',
     'draft','read','changes','debug','wait','find','verify','layout']);
   async function direct(text,correct=false){
     if(!panel.open||document.hidden)return {text:'Return to CORE AI to run a workspace command.'};
@@ -268,7 +309,7 @@
     const job=plan;
     if(!job?.direct||['done','running'].includes(job.state))return;
     const unsupported=job.steps.slice(job.index).find(s=>!directKinds.has(s.kind)||
-      (s.kind==='page'&&blocked(s.arg))||(s.kind==='draft'&&workflows.protectedText(s.arg)));
+      (s.kind==='page'&&blocked(s.arg))||(s.kind==='menu'&&(blocked(s.arg)||blocked('more')))||(s.kind==='draft'&&workflows.protectedText(s.arg)));
     if(unsupported){
       const message=unsupported.kind==='unknown'?'Unsupported step. Try “Open Projects” or “Build a mobile shop”.':
         unsupported.kind==='page'?'Your Live rules block this workspace.':'Remove private details or external actions first.';
@@ -334,5 +375,5 @@
        ['site','revision'].includes(plan?.steps[plan.index]?.kind))return;
     pause();
   });
-  window.CoreLiveGuide=Object.freeze({reset,load,resetPlan,review,direct,pause,inspect,rules,blocked,active:()=>!!plan});
+  window.CoreLiveGuide=Object.freeze({reset,load,resetPlan,review,direct,pause,inspect,clickLabel,localClick:l=>pages.has(l)||menus.has(l),rules,blocked,active:()=>!!plan});
 })();

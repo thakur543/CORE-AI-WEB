@@ -10,6 +10,7 @@ import native_live_dialogue
 from installed_apps import Catalog,requested_name,norm
 import native_notepad_adapter as note
 import native_live_browser as web
+import native_live_foreground as foreground
 import native_live_marks as marks
 from native_live_follow import follow, StopKeys, INTERVAL
 
@@ -131,7 +132,7 @@ class Overlay:
     def __init__(self,root,capture=None,voice=None,brain_factory=default_brain,clock=time.monotonic,consent=None,app_catalog=None,browser_factory=web.Browser):
         self.root=root;self.capture=capture or NativeCapture();self.voice=voice or LocalVoice();self.brain_factory=brain_factory;self.clock=clock;self.consent=consent;self.app_catalog=app_catalog or Catalog()
         self.browser_factory=browser_factory;self.browser_session=None
-        self.text_turn=None;self.auto_click=False
+        self.text_turn=None;self.auto_click=False;self.foreground_click=False
         self.chain=[];self.chain_index=0;self.step_window=None;self.marker=None
         self.muted=False;self.following=None;self.previous=None;self.bounds=None
         self.speed="Balanced";self.visual_prompt="";self.hotkeys=StopKeys()
@@ -231,17 +232,21 @@ class Overlay:
         elif not self.stopping:self.timer.set("05:00")
     def ask_consent(self,monitors):
         dialog=tk.Toplevel(self.root);dialog.title("Allow CORE Live");dialog.configure(bg=BG);dialog.transient(self.root);dialog.attributes("-topmost",True);dialog.resizable(False,False)
-        result=[];choice=tk.IntVar(value=0);automatic=tk.BooleanVar(value=False)
+        result=[];choice=tk.IntVar(value=0);automatic=tk.BooleanVar(value=False);current=tk.BooleanVar(value=False)
         tk.Label(dialog,text="Choose local permissions",bg=BG,fg=FG,font=("Segoe UI",13,"bold")).pack(anchor="w",padx=18,pady=(15,5))
         tk.Label(dialog,text="Only visual questions take a frame. Say “Follow my screen” to read changes until Pause or Stop. Choose typed input to keep the microphone off. Local session expires in 5 minutes. Stop with Ctrl+Shift+F12 or double Escape. Avoid private windows.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
         for i,m in enumerate(monitors):
             text=f"{m.device} · {m.right-m.left} × {m.bottom-m.top}"+(" · primary" if m.primary else "")
             tk.Radiobutton(dialog,text=text,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#363636",activebackground=BG,activeforeground=FG).pack(anchor="w",padx=18,pady=3)
+        tk.Checkbutton(dialog,text="Voice clicks in the active window on the selected display",
+            variable=current,bg=BG,fg=FG,selectcolor=GLASS,activebackground=BG,activeforeground=FG).pack(anchor="w",padx=16,pady=4)
+        tk.Label(dialog,text="With screen + mic, say “Click Details” or “Click Next page”. Moves the pointer and invokes one named navigation button. Move the mouse to interrupt. This takes priority over the dedicated browser.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
         tk.Checkbutton(dialog,text="Allow direct clicks on navigation buttons in the dedicated browser",
             variable=automatic,bg=BG,fg=FG,selectcolor=GLASS,activebackground=BG,activeforeground=FG).pack(anchor="w",padx=16,pady=4)
         row=tk.Frame(dialog,bg=BG);row.pack(fill="x",padx=18,pady=14)
         def allow(screen=True,voice=True):
             self.allow_screen=screen;self.allow_voice=voice;self.auto_click=automatic.get()
+            self.foreground_click=bool(screen and voice and current.get())
             result.append(monitors[choice.get()]);dialog.destroy()
         tk.Button(dialog,text="Screen + typing only",command=lambda:allow(True,False)).pack(side="left",padx=12,pady=8)
         tk.Button(dialog,text="Mic + typing only",command=lambda:allow(False,True)).pack(side="left",padx=12,pady=8)
@@ -441,6 +446,11 @@ class Overlay:
             self.events.put(("text",s["id"],0,self.text_turn));return
         browser_command=web.parse(text)
         if browser_command:
+            if browser_command[0]=="click" and not reviewed and sid is not None:
+                if self.foreground_click and self.allow_voice and self.allow_screen:
+                    self.run_foreground(browser_command[1],s);return
+                if self.browser_session is None:
+                    self.events.put(("action",s["id"],0,"To click the active window, restart Live with Voice clicks and screen + mic. Or say Open browser first."));return
             self.run_browser(browser_command,s);return
         command=note.parse(text)
         if command:
@@ -508,6 +518,27 @@ class Overlay:
                 if not s["cancel"].is_set():
                     self.events.put(("error",s["id"],0,"Local answers unavailable. Check the Qwen installation. No screen captured."))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
+
+    def run_foreground(self,label,s):
+        # Bind to the window at the final utterance, before starting any worker.
+        from ctypes import wintypes
+        get_window=ctypes.windll.user32.GetForegroundWindow
+        get_window.restype=wintypes.HWND
+        hwnd=get_window()
+        self.action_pending=True;self.status.set("Checking active window")
+        self.summary.set("Moving to a named button · move the mouse to interrupt");self.paint()
+        def active():
+            return (self.session is s and self.foreground_click and not s["cancel"].is_set()
+                    and self.clock()<s["deadline"] and self.capture.secure_ok())
+        def action():
+            reply="Window unavailable. Check the active app."
+            try:
+                if active() and s["monitor"] in self.capture.monitors():
+                    reply=foreground.activate(label,s["monitor"],active,hwnd,self.speed)
+            except Exception:pass
+            finally:
+                if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
+        self.worker=threading.Thread(target=action,daemon=True);self.worker.start()
 
     def run_browser(self,command,s):
         self.action_pending=True;self.status.set("Dedicated browser");self.summary.set("Separate local browser, no extension. Stop closes it.");self.paint()
@@ -689,7 +720,7 @@ class Overlay:
         self.previous=None;self.visual_prompt="";self.bounds=None
         self.follow_mic=False;self.revise_follow=False
         self.session=None;self.generation+=1;self.voice_generation+=1
-        self.text_turn=None;self.auto_click=False
+        self.text_turn=None;self.auto_click=False;self.foreground_click=False
         with old["launch_lock"]:old["cancel"].set()
         if self.note_session:self.note_session.cancel.set()
         self.selected_note=None

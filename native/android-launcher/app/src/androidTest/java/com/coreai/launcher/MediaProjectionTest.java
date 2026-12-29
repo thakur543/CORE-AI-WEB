@@ -34,9 +34,9 @@ public class MediaProjectionTest {
     private void waitArmed(boolean yes){for(int i=0;i<100;i++){if(armed()==yes)return;SystemClock.sleep(100);}fail("Projection armed="+armed()+" expected "+yes+" / "+visible());}
     private void notification(){dev.openNotification();find(NOTIFY);}
     private void expand(){UiObject2 title=find(NOTIFY);android.graphics.Rect r=title.getVisibleBounds();dev.swipe(r.centerX(),r.centerY(),r.centerX(),Math.min(dev.getDisplayHeight()-20,r.centerY()+300),20);}
-    private void begin(){
+    private void begin() throws Exception {
         dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
-        Intent i=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(i);find(TITLE);
+        LauncherFixture.open(dev,ctx);
         if(!find("Start 5-minute session").isEnabled())click("Stop session");
         click("Start 5-minute session");
         if(ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)click("Allow");

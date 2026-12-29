@@ -1,6 +1,6 @@
 # CORE Live guide
 
-Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser tab. Enter as a guest or unlock a local account. Choose **Start Live** in the top bar for spoken commands. To open the controller with the microphone and screen off, select CORE Live beside the account name instead.
+Open [CORE AI](https://thakur543.github.io/CORE-AI-WEB/) in a regular browser tab. Enter as a guest or unlock a local account. Choose **Start Live** in the top bar for spoken commands. Press **Ctrl+Shift+Space** to open the controller quietly, with the microphone and screen off.
 
 [Guided examples and full capability checklist](CORE-LIVE-CAPABILITIES.md)
 
@@ -24,11 +24,13 @@ On Windows, the separate native app can answer from local Qwen with the screen o
 
 ## Click a visible button
 
-In CORE say “Click Plugins” while the navigation is visible. A moving pointer shows the target. Selecting another application never gives CORE permission to operate it.
+In CORE say “Tap Plugins”, “Click Runtime settings” or “Recents pe click karo”. The drawer and More menu open automatically where required. A moving pointer shows the target. Selecting another application never gives CORE permission to operate it.
 
 For an existing desktop Chrome tab, enable [CORE Live Browser Control](../../core-live-extension/README.md) once. Refresh CORE after updating the extension, press **Start Live**, then switch to the website in the same window. Select the extension on the website or press **Alt+Shift+L**. Its ON badge marks the selected tab. Say “Click Details”, “Tap the Help link” or “Press Show more”. Use the exact label. Do not enable direct clicks on untrusted pages. A site determines the effect of its controls.
 
-Navigation controls need a single visible match. A moving target, a duplicate label, manual input or a changed page stops the click. Move the mouse, press Escape or use Stop to interrupt. Tab switches, navigation, closing the bar or expiry end the grant. Refresh the grant with the toolbar button. Personal review or blocking rules leave external clicks manual. Use the side panel with the floating bar closed for reviewed text entry.
+Browser Control 0.3 supports “Point to Details” followed by “Click that”. For duplicate labels, say “Show numbers”, then “Click number two” within 15 seconds. “Clear highlights” removes the labels. You can also say “Scroll down” or “Scroll to the top”.
+
+Unnumbered navigation controls need a single visible match. A moving target, a duplicate label, manual input or a changed page stops the click. Move the mouse, press Escape or use Stop to interrupt. Tab switches, navigation, closing the bar or expiry end the grant. Refresh the grant with the toolbar button. Personal review or blocking rules leave external clicks manual. Use the side panel with the floating bar closed for reviewed text entry.
 
 ## Manual plans and drawing
 

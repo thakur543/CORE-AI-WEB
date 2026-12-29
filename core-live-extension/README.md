@@ -2,11 +2,19 @@
 
 Separate from the existing CORE AI Runtime Companion and the local Qwen Windows companion. No model or account changes. No web-store publication, no packaged installer.
 
-1. Download the reviewed source archive from GitHub, extract it.
-2. On desktop Chrome, open chrome://extensions, turn on Developer mode and choose **Load unpacked**, then select the extracted `core-live-extension` folder. This is Chrome's normal developer installation path; if policy or browser security blocks it, stop rather than override protections.
+1. Download the [CORE AI source archive](https://github.com/thakur543/CORE-AI-WEB/archive/refs/heads/main.zip) and extract it.
+2. On desktop Chrome or Edge, open chrome://extensions or edge://extensions, turn on Developer mode and choose **Load unpacked**, then select the extracted `core-live-extension` folder. This is Chrome's normal developer installation path; if policy or browser security blocks it, stop rather than override protections.
 3. Pin CORE Live Browser Control and refresh [CORE AI](https://thakur543.github.io/CORE-AI-WEB/). Choose **Start Live** on a desktop browser that supports the floating bar. Leave the original tab open.
 4. Switch to an ordinary website you trust in the same window. Select the extension or press **Alt+Shift+L** on that page. ON means that you allow automatic navigation clicks on this tab for up to five minutes. No other website receives this grant. Switch tabs, navigate, return the bar to CORE, press the toolbar button again or use Stop to revoke. Do not grant access on a sensitive page.
 5. Say “Click Details” or “Tap Show more”. Look for a mint arrow moving toward a single visible, exact match. Moving your pointer, pressing a key or scrolling during the animation cancels it. After a click the bar reports whether it detected a change. A changed page cannot establish that the requested task succeeded.
+
+## Voice commands in version 0.3
+
+- Say **Show numbers** to label up to 20 supported visible controls. Say **Click number two** within 15 seconds. This also works for duplicate labels.
+- Say **Point to Details** to highlight one exact match without clicking. Say **Click that** while the highlight is visible. Use **Clear highlights** to dismiss it.
+- Say **Scroll down**, **Scroll up**, **Scroll to top** or **Scroll to bottom** to move the selected page.
+- Say **Click Travel dates** for an accessible disclosure button linked to a local panel. Common button, icon, link and tab suffixes are optional.
+- Changing tabs, navigating or stopping ends control. Moving, replacing or disabling a marked element prevents activation. Refresh CORE AI after reloading an older unpacked extension.
 
 The helper script loads only on the hosted CORE project. The extension accepts a navigation label from the top-level CORE workspace with a floating session. The browser grants activeTab on the chosen target where the action is checked. It never forwards page text, fields, screenshots or a URL to the bar. Direct clicks support common navigation buttons, selected same-origin links and named sections. For example, say “Click Dimensions” on an expandable HTML summary or “Click Game rules tab” on a tab linked to its own content panel. Use the exact visible name. There are no global host permissions. Excluded targets include forms, sensitive actions, hidden and obscured controls, other frames and ambiguous labels. A website can assign unexpected behavior to a supported control.
 

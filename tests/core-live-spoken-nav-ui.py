@@ -79,7 +79,7 @@ try:
    ctx.route('https://www.google.com/**',intercept)
    page=setup(ctx)
    if mode=='grant':
-    page.locator('#coreLiveApp').click()
+    page.keyboard.press('Control+Shift+Space')
     share(page)
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     assert page.evaluate('()=>calls.voice===0')
@@ -95,7 +95,7 @@ try:
     print('PASS actual Google tab opened exactly once from cumulative/replayed mock voice finals, screen grant and compact UI',flush=True)
    elif mode=='blocked':
     page.evaluate("() => {window.screenMode='deny';window.blockPopup=true;}")
-    page.locator('#coreLiveApp').click();compact(page)
+    page.keyboard.press('Control+Shift+Space');compact(page)
     share(page)
     expect(page.locator('#coreLiveActionMessage')).to_contain_text('Screen not shared')
     assert page.evaluate('() => window.calls.voice')==0
@@ -111,7 +111,7 @@ try:
     print('PASS screen denial, explicit mic retry, popup blocked -> explicit exact Google link',flush=True)
    elif mode=='cancel-voice':
     page.evaluate("() => {window.voiceDelay=900;}")
-    page.locator('#coreLiveApp').click()
+    page.keyboard.press('Control+Shift+Space')
     share(page)
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Sharing')
     page.locator('#coreLiveQuickVoice').click()
@@ -124,7 +124,7 @@ try:
     print('PASS Stop cancels pending speech, stale finals and capture',flush=True)
    elif mode=='cancel-screen':
     page.evaluate("() => {window.screenMode='pending';}")
-    page.locator('#coreLiveApp').click();compact(page)
+    page.keyboard.press('Control+Shift+Space');compact(page)
     share(page)
     expect(page.locator('#coreLiveSessionStatus')).to_have_text('Choose screen')
     page.locator('#coreLiveClose').click()
@@ -134,7 +134,7 @@ try:
     print('PASS Stop releases late granted capture; no mic/action',flush=True)
    else:
     page.evaluate("() => {Object.defineProperty(navigator.mediaDevices,'getDisplayMedia',{configurable:true,value:undefined});window.finalTask='Open Notepad';}")
-    page.locator('#coreLiveApp').click();compact(page)
+    page.keyboard.press('Control+Shift+Space');compact(page)
     expect(page.locator('#coreLiveShare')).to_be_disabled()
     expect(page.locator('#coreLiveStatus')).to_contain_text('unavailable')
     assert page.evaluate('() => window.calls.voice')==0
@@ -162,7 +162,7 @@ try:
    if expected_url:ctx.route(expected_url,exact_route)
    page=setup(ctx)
    page.evaluate('(s)=>{window.finalTask=s;window.screenMode="deny"}',spoken)
-   page.locator('#coreLiveApp').click();compact(page)
+   page.keyboard.press('Control+Shift+Space');compact(page)
    if expected_url:
     with ctx.expect_page(timeout=20000) as info:confirm_voice(page)
     popup=info.value;popup.wait_for_url(expected_url,timeout=20000)
@@ -181,7 +181,7 @@ try:
   ctx.route('https://www.youtube.com/**',lambda route:(seen.append(route.request.url),route.fulfill(status=200,content_type='text/html',body='<h1>Fixture</h1>')))
   page=setup(ctx)
   page.evaluate('()=>{window.finalTask="Open YouTube";window.screenMode="deny";window.blockPopup=true}')
-  page.locator('#coreLiveApp').click();confirm_voice(page)
+  page.keyboard.press('Control+Shift+Space');confirm_voice(page)
   expect(page.locator('#coreLiveOpenFallback')).to_have_attribute('href','https://www.youtube.com/')
   with ctx.expect_page(timeout=20000) as info:page.locator('#coreLiveOpenFallback').click()
   info.value.wait_for_url('https://www.youtube.com/')
@@ -192,7 +192,7 @@ try:
    ctx=browser.new_context(**p.devices['Pixel 7']);seen=[]
    ctx.route('https://www.youtube.com/**',lambda route:(seen.append(route.request.url),route.fulfill(status=200,content_type='text/html',body='<h1>Phone fixture</h1>')))
    page=setup(ctx);page.evaluate('()=>{window.finalTask="Open YouTube"}')
-   page.locator('#navOpen').click();page.locator('#coreLiveApp').click()
+   page.locator('#navOpen').click();page.keyboard.press('Control+Shift+Space')
    expect(page.locator('#coreLiveDetails')).to_be_hidden()
    assert page.evaluate('()=>calls.screen===0 && calls.voice===0 && calls.popup===0')
    if mode!='voice':page.locator('#coreLiveTaskToggle').click()

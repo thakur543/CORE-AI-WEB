@@ -25,10 +25,6 @@ public class ForegroundSessionTest {
     private void waitState(boolean state){for(int i=0;i<80;i++){if(active()==state)return;SystemClock.sleep(100);}fail("Foreground session active="+active()+" expected "+state);}
     private UiObject2 find(String text){UiObject2 b=dev.wait(Until.findObject(By.text(text)),1500);if(b==null){try{new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text(text));}catch(Exception ignored){}b=dev.wait(Until.findObject(By.text(text)),10000);}assertNotNull(text,b);return b;}
     private void click(String text){find(text);UiObject2 b=dev.wait(Until.findObject(By.text(text).enabled(true)),10000);assertNotNull("Enabled control: "+text,b);b.click();}
-    private void reopen(){
-        Intent i=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());assertNotNull(i);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(i);find(TITLE);
-    }
     private boolean posted(){
         android.app.NotificationManager n=ctx.getSystemService(android.app.NotificationManager.class);
         if(n==null)return false;
@@ -65,7 +61,7 @@ public class ForegroundSessionTest {
         dev.pressBack();
     }
     @Test public void notificationPermissionAndPersistentBoundedSession() throws Exception {
-        dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();reopen();
+        dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();LauncherFixture.open(dev,ctx);
         if(active()){click("Stop session");waitState(false);}
         if(ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
             click("Start 5-minute session");
@@ -90,7 +86,7 @@ public class ForegroundSessionTest {
         assertTrue(active());assertEquals(token,id());assertEquals(until,deadline());
         android.util.Log.i("COREForegroundTest","PASS foreground notification persists after Home and explicit Activity finish; same deadline");
         stopFromNotification();android.util.Log.i("COREForegroundTest","PASS actual notification Stop and no automatic restart");
-        reopen();click("Start 5-minute session");waitState(true);
+        LauncherFixture.open(dev,ctx);click("Start 5-minute session");waitState(true);
         // Synchronize the visible Activity with the service before shortening the test clock.
         assertNotNull("Session controls became active",dev.wait(Until.findObject(By.text("Type instead").enabled(true)),10000));
         main(()->{

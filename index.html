@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-title" content="CORE AI">
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
-<link rel="stylesheet" href="./core-live-app.css?v=16">
+<link rel="stylesheet" href="./core-live-app.css?v=17">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -61,7 +61,6 @@
         <span id="navAvatar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 1 1 16 0"/></svg></span>
         <span class="nav-person"><strong id="navName">Guest</strong><small id="learnStatus">This tab only</small></span>
       </button>
-      <button id="coreLiveApp" type="button" class="core-live-profile-button" title="Open CORE Live" aria-label="Open CORE Live" aria-haspopup="dialog" aria-controls="coreLiveDialog"><img src="./assets/core-live-mark.svg?v=glint2" alt="" aria-hidden="true" width="24" height="24"><span class="core-live-indicator" aria-hidden="true"></span></button>
       <div id="profileMenu" role="menu" aria-label="Account options" hidden>
         <p id="profileMenuName" role="none">Guest</p>
         <button id="navUnlock" type="button" role="menuitem">Sign in</button>
@@ -90,7 +89,7 @@
       <button type="button" id="navOpen" aria-controls="navDrawer" aria-expanded="false" class="quiet-button">☰ CORE AI</button>
       <button id="navExpand" class="nav-icon" aria-label="Open sidebar" title="Open sidebar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16"/></svg></button>
       <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">COMMAND CENTER</strong></div>
-      <div class="top-actions"><button type="button" id="startLiveNow" aria-label="Start CORE Live with microphone" aria-controls="coreLiveDialog" title="Start CORE Live with local speech"><img src="./assets/core-live-mark.svg?v=glint2" width="20" height="20" alt="">Start Live</button><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings">Runtime settings ⚙</button></div>
+      <div class="top-actions"><button type="button" id="startLiveNow" aria-haspopup="dialog" aria-expanded="false" aria-label="Start CORE Live with microphone" aria-controls="coreLiveDialog" title="Start CORE Live with local speech"><img src="./assets/core-live-mark.svg?v=glint2" width="20" height="20" alt="">Start Live</button><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings">Runtime settings ⚙</button></div>
     </header>
 
     <section class="page-view active" id="page-command">
@@ -437,8 +436,13 @@
   </details>
   <details id="coreLiveSetupOptions" class="core-live-capabilities core-live-option"><summary id="coreLiveSetupHeading">Windows companion &amp; privacy</summary>
   <p id="coreLivePhoneSetup" hidden>On phones, voice commands, local answers and screenshot reading work in this browser. <a href="https://github.com/thakur543/CORE-AI-WEB/blob/main/native/android-launcher/README.md" target="_blank" rel="noopener noreferrer">Separate Android security-review source</a> covers approved installed-app launching, optional local voice, a single frame or a time-limited shared screen with English text reading. The previous developer APK is retired; no replacement installation release or confirmed Play Protect clearance. No general phone-app control is available in this web app.</p>
-  <ul class="core-live-desktop-help"><li><strong>Works here:</strong> permission-based screen preview (Windows desktop browsers where supported), local screenshot preview (including phones), optional live English text tracking, annotate or freeze a frame, local CORE-LM text answers, optional on-device speech input and output, exact spoken website navigation (Google, YouTube, GitHub, Wikipedia, or a public HTTP(S) address) (with explicit fallback if blocked), Stop &amp; clear.</li><li><strong>Qwen screen AI:</strong> not available on this public app. The separate Windows companion has a tested opt-in Qwen3.5-4B local desktop session with an approximately 3.43 GB first download; no paid AI API. Type or dictate a task, submit it to Qwen, and share a window for visual guidance on the newest selected frame. It can suggest a location, propose Calculator or Notepad, or inspect the foreground app with permission. Real Qwen on Windows CI identified a synthetic screen button in the browser session; physical microphone, speaker and native desktop permissions still need testing. CPU replies can take a minute or more.</li><li><strong>Not available:</strong> unrestricted mouse clicks, typing in arbitrary external apps, phone accessibility controls, remote monitoring, continuous general-purpose scene understanding or Skydive-level speed. An optional separately launched Windows developer preview supports only selected Calculator and Notepad controls, with consent for each action.</li></ul>
-  <div id="coreLiveWindowsLaunch" hidden><a id="coreLiveLaunchSetup" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer">Set up CORE Live Native floating desktop shortcut</a><p class="core-live-muted">The website panel stays on CORE AI. For a floating microphone across tabs, open the CORE Live Native desktop shortcut after setup. No browser launch handler or automatic startup is installed.</p></div>
+  <ul class="core-live-desktop-help">
+    <li>Say “Tap Plugins” or “Click Runtime settings” inside CORE AI. Live opens the menu and moves its arrow to the control. Move your pointer to interrupt.</li>
+    <li>For another website, enable <a href="https://github.com/thakur543/CORE-AI-WEB/tree/main/core-live-extension" target="_blank" rel="noopener noreferrer">CORE Live Browser Control</a> in desktop Chrome or Edge. Keep the bar floating. Press Alt+Shift+L in the target tab, then say “Show numbers” or “Click Details”. Access ends on a tab change or after five minutes.</li>
+    <li>Sharing a window lets Live read visible English text locally. It does not grant clicks. Avoid sensitive content. Use Stop to end the session.</li>
+    <li>Qwen vision is not available on this public app. The optional Windows companion uses a local model with an initial download of about 3.43 GB. Visual guidance can take a minute or more on CPU.</li>
+  </ul>
+  <div id="coreLiveWindowsLaunch" hidden><a id="coreLiveLaunchSetup" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer">Set up CORE Live Native floating desktop shortcut</a><p class="core-live-muted">In the Windows companion, select Voice clicks and allow the screen and mic. Focus a window on that display and say “Click Next page”. Only a unique supported navigation button can be activated.</p></div>
   <a class="core-live-windows-only" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-PREVIEW.md" target="_blank" rel="noopener noreferrer">Set up CORE Live on Windows (one-time source setup)</a>
   <a class="core-live-windows-only" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-WINDOW-ACTIONS.md" target="_blank" rel="noopener noreferrer">Set up bounded Windows click and text actions (developer preview)</a>
   <a class="core-live-windows-only" href="http://127.0.0.1:39329/live-control.html" target="_blank" rel="noopener noreferrer">Open Windows companion (only if you already started it)</a>
@@ -490,8 +494,8 @@
 <script src="./live-sight.js?v=3"></script>
 <script src="./live-ink.js?v=2"></script>
 <script src="./live-workflows.js?v=2"></script>
-<script src="./live-guide.js?v=3"></script>
+<script src="./live-guide.js?v=4"></script>
 <script src="./live-session.js?v=2"></script>
-<script src="./core-live-app.js?v=14"></script>
+<script src="./core-live-app.js?v=15"></script>
 </body>
 </html>

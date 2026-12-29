@@ -58,9 +58,7 @@ public class LaunchFlowTest {
     @Before public void setup() throws Exception {
         dev=UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
-        Intent launcher=ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());assertNotNull(launcher);
-        launcher.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);ctx.startActivity(launcher);
-        check("CORE Live — Android app launcher");
+        LauncherFixture.open(dev,ctx);
     }
     // The emulator lacks a speech model. Inject only the final string at the
     // Activity boundary, and exercise real package matching, approval and launch.

@@ -1,6 +1,21 @@
-# CORE Live capabilities
+# CORE Live capabilities and voice controls
 
-Use the [web guide](CORE-LIVE-GUIDE.md) or [Windows setup](CORE-LIVE-NATIVE-OVERLAY.md) to get started. The numbers below follow the project's 62 requested capabilities. Each row describes the scope of the implementation. This is not a performance comparison or certification.
+**29 December 2026** · [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/) · [Browser Control](../../core-live-extension/README.md) · [Windows companion](CORE-LIVE-NATIVE-OVERLAY.md) · [Android review status](../../native/android-launcher/README.md)
+
+## Start here
+
+Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait for **Listening**, speak, then pause. If recognition is unavailable, check on-device language support or enable the optional offline English pack. The keyboard shortcut **Ctrl+Shift+Space** opens quietly for users who want to type. Screen sharing and control have separate permissions.
+
+| Where | Try | What to expect |
+| --- | --- | --- |
+| Inside CORE AI, phone or desktop | “Tap Plugins”, “Click Runtime settings”, “Recents pe click karo” | Live reveals the drawer or More menu when needed, points to a supported control and verifies the destination. |
+| Another desktop Chrome or Edge tab | After enabling Browser Control 0.3, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
+| The selected website | “Point to Details”, then “Click that”, “Scroll down”, or “Clear highlights” | A highlighted control must remain unchanged. Pointing alone never clicks. |
+| Windows companion | At Start Live choose **Voice clicks in the active window** and **Allow selected screen + mic**. Focus the window. Say “Click Details” or “Click Next page”. | The system pointer moves to one supported, exposed navigation button on the selected display. User input interrupts. No fallback to an unrelated window. |
+| CORE’s separate Windows browser | Say “Open browser”, then name a site and a visible control. | An isolated browser uses its own permissions. Its reviewed text entry and other commands stay separate from your everyday browser. |
+| Android | In the web app, say “Click Projects”. For other applications, the standard launcher has no tap permission. | The separate unsigned Android review target adds a per-app navigation grant. It is not an installation release. |
+
+**If nothing happens**, check the final text the microphone heard, the active tab, and whether **Confirm each step** is on. A shared screenshot gives no click authority. Say a visible label, move the bar if it covers the target, and wait for the result before repeating a request. A click event alone cannot prove that the website completed an operation. Use **Stop** to end a session.
 
 ## Four tasks to try
 
@@ -9,24 +24,107 @@ Use the [web guide](CORE-LIVE-GUIDE.md) or [Windows setup](CORE-LIVE-NATIVE-OVER
 3. **Learn Apex** prepares a class, a test and navigation help. Use **Highlight Developer Console** on a clear screenshot or shared view with the text reader running. Review the example and compile it in a Salesforce sandbox. Live cannot attest to org-specific results or deploy to Salesforce.
 4. **Edit a photo** or say **Edit my video in 4K and mute the audio**. In Core Code choose a local file and check the crop. Background removal uses the top-left colour as a key across the entire frame. Similar colours inside the subject can disappear. Use a plain backdrop, adjust tolerance and inspect the result. Choose **Prepare PNG** or **Render WebM**, then download before stopping Live. The 3840 × 2160 option can crop or scale the original and requires sufficient device memory and encoder support.
 
-## Coverage by platform
+## Comparison with Skydive
 
-| Requested areas | Available behaviour | Boundaries |
+The numbered rows expand the requested comparison into individual behaviors. OpenAI describes a desktop product for Mac and Windows. The numbering comes from the requested checklist. The sources are [Using Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows), [ChatGPT Learn](https://learn.chatgpt.com/docs/features/skydive) and [Meet Skydive](https://openai.com/index/meet-skydive/). No model, response-time or reliability equivalence is implied.
+
+**Available** means a working path in the named CORE surface. **Limited** identifies a narrower implementation. **Gap** means CORE has no equivalent. **Review** describes source under evaluation, unavailable in the standard app.
+
+### Screen understanding
+
+| # | Behavior | CORE Live coverage |
 | --- | --- | --- |
-| 1–4 · Screen, interfaces, buttons and text | Desktop web can share a window and read English labels. The Windows overlay can use local Qwen for visual questions about a chosen display. The dedicated browser matches supported controls by accessible name. Android 14+ review source offers local English OCR on an explicitly shared app or display. | A screenshot, OCR line or model pointer gives guidance only. Visual answers can be wrong. No general control of every app. |
-| 5–7 · Change, context and time | Web compares frames and shows a short timeline with elapsed seconds. Windows Follow samples changes, checks for a stable frame before and after inference and keeps one prior visual exchange. | Sampling can miss small or fast changes. A slow model may miss an entire screen state. No full frame-rate reasoning or retained recording. |
-| 8–10 · Speech and early work | Installed speech engines provide partial speech. The web app can prepare a local site plan, tutorial sections or media dimensions while hearing a request. | Partial speech can pause a plan. Only final commands reach tools. Recognition is limited to installed engines and languages. |
-| 11–15 · Interruption, follow-ups, typing, mute and hands-free | Web offers local question turns and optional listening during plans. Windows Follow accepts visual questions and pauses for other requests. Android supports a single local turn or opt-in follow-up turns after successful offline spoken answers. | Voice interruption needs an active microphone. Use the Stop button during audio playback or if recognition fails. No always-on wake word. |
-| 16–20 · Pointer, click, type, scroll and app navigation | Spoken navigation clicks with an animated pointer in a selected Chrome tab via Browser Control, approved control actions in the dedicated Windows browser, exact registered Windows app launches, a fresh Notepad editor and supported CORE workspaces. | Browser hover moves the browser pointer. There is no unrestricted OS pointer or keyboard injection. |
-| 21–25 · Cross-app tasks, websites, editing, plans and settings | Chain browser and Notepad steps. Windows runs an approved CORE command in an isolated guest tab. Select a supported dropdown, correct the last unchanged field Live wrote, prepare an unsent Assistant draft or generate and revise a site. | Unknown or sensitive targets stop the plan. System configuration, financial operations, unrestricted edits and arbitrary code execution stay manual. |
-| 26–27 · Corrections and action pace | Web keeps completed steps during a revision. Slow, Normal and Fast adjust the gap between approved actions. Windows shows the next step before it runs. | Completed work is not rolled back. Retry requires fresh review. |
-| 28–31 · Floating, moving, replies and drawing | Movable glass panel, automatic desktop Float window where supported, native Windows topmost overlay, text answers, temporary page canvas and screenshot markup. | Freehand drawing covers the CORE page or a selected image. On Windows, mark a still and project the drawings over the selected desktop for five seconds. |
-| 32–37 · Highlights, circles, pointers, notes, colours and removal | Web supports highlights, pen, arrows, circles, boxes, temporary notes with selectable foreground and background, redaction, undo and clear. Android has temporary pen, arrow, circle and box tools on a still. | Covering pixels in an exported PNG does not erase the original or OCR output. Inspect the saved image before sharing. |
-| 38–39 · Collapse and shortcuts | Hide and reopen the web drawer. The original bar stays above ordinary Windows apps during focus changes. Ctrl+Shift+Space or Ctrl+Shift+L in the page. On Windows, press Ctrl+Shift+F12 or double Escape during the visible session to stop from another app. | Windows minimizing ends capture. There is no universal background start shortcut. Key polling can miss very short presses. Use the visible Stop control if needed. |
-| 40–44 · Language, context, planning, tutoring and revisions | Shared CORE-LM and local tools, structured plans from supported phrases, screen questions, an interface tour and Apex instructions. | The tool planner understands a limited set of instructions. It cannot reliably complete arbitrary new software tasks. |
-| 45–50 · Personal rules, app choice, memory, focus, speed and collaboration | Web can save review rules, preferred workspace, voice language, colours and timing in an unlocked local account. Ask to open the preferred app. Reset Live memory clears these preferences. Windows vision pace adjusts polling and reply-token limits. | Preferences are opt-in and apply to their own surface. A smaller reply budget does not ensure faster inference. Live reset leaves existing Core Code results and main chat records in place. |
-| 51–56 · Permissions, monitoring, unsafe actions and review | Separate screen and microphone choices, visible timers, explicit action review, allowlisted targets, stale-state checks and blocked sensitive labels. | The safeguards cannot infer every website's intent or side effects. Check targets and avoid private windows. No external safety-monitoring service. |
-| 57–62 · Takeover, emergency stop, usage warnings and pause | Workspace mouse or keyboard takeover pauses plans. A changed field or page invalidates browser approval. Stop ends the session. Windows includes double Escape. The temporary Windows browser closes on Stop or timeout and blocks downloads. The web panel shows remaining capture and microphone time with a warning near expiry. | A dispatched operation may already have taken effect. Windows actions use their own approval windows. The timer is local and does not track account billing. |
+| 1 | Observe the screen during a session | Limited — user-shared window and local text tracking on supported browsers. Windows Follow samples the selected display. |
+| 2 | Interpret an app visually | Limited — optional local Windows vision can describe a frame. Browser reading is mainly text and layout. |
+| 3 | Identify controls | Limited — CORE navigation, qualified web controls and Windows UI Automation buttons. No clicks from guessed pixel positions. |
+| 4 | Read screen text | Available — opt-in English OCR and selected screenshots. Small or protected text may be missing. |
+| 5 | Detect visual changes | Available — sampled changes, with stale readings discarded. |
+| 6 | Use the current screen as context | Limited — last shared reading or selected frame, separate from action authorization. |
+| 7 | Track changes over time | Limited — comparisons with the previous view and wait conditions. No full video timeline. |
+
+### Voice and conversation
+
+| # | Behavior | CORE Live coverage |
+| --- | --- | --- |
+| 8 | Conversational requests | Limited — local dialogue, questions, supported tools and explicit command vocabulary. |
+| 9 | Process live speech | Limited — on-device speech turns or optional offline English. Device and language support varies. |
+| 10 | Begin work during speech | Limited — provisional text and plan previews. Clicks require a final user command. |
+| 11 | Interrupt by voice | Limited — pause and correction on supported plans and stop phrases while listening. Use the Stop control during other actions. |
+| 12 | Continue with follow-ups | Available — recent session context and supported plan revisions. |
+| 13 | Switch between speech and text | Available — keyboard and microphone controls in the same Live session. |
+| 14 | Mute and unmute | Available — microphone controls and listening indicator. |
+| 15 | Work hands-free | Limited — bounded sessions and explicit grants. Some operations still require review. |
+
+### Computer control
+
+| # | Behavior | CORE Live coverage |
+| --- | --- | --- |
+| 16 | Move a pointer | Available — animated page arrow, dedicated browser cursor and opted-in Windows system pointer. |
+| 17 | Click controls | Limited — exact named targets, numbered eligible website controls and scoped Windows navigation. Review only for Android cross-app clicks. |
+| 18 | Type text | Limited — reviewed input into supported fields, drafts and bounded Notepad operations. |
+| 19 | Scroll | Available — CORE, selected tab and dedicated Windows browser. |
+| 20 | Navigate applications | Limited — verified launchers and selected foreground controls. |
+| 21 | Coordinate multiple apps | Limited — reviewed Windows chains and narrow adapters. No general desktop agent. |
+| 22 | Navigate websites | Limited — public URLs, checked links, permitted tabs. |
+| 23 | Edit visible content | Limited — drafts, supported fields, CORE previews and selected text corrections. |
+| 24 | Run multi-step requests | Limited — up to eight compiled web steps or six supported Windows steps, with checks and review. |
+| 25 | Change app settings | Limited — can open supported settings panels. Security and arbitrary changes remain manual. |
+| 26 | Continue after a correction | Limited — revise supported plans and preserve completed steps. |
+| 27 | Change action speed | Available — web plan pacing and arrow animation, plus Windows pointer timing. |
+
+### Interface and visual instruction
+
+| # | Behavior | CORE Live coverage |
+| --- | --- | --- |
+| 28 | Floating assistant | Available — compact web bar, desktop picture-in-picture where supported and native Windows overlay. |
+| 29 | Move the interface | Available — drag the bar or move the floating window. |
+| 30 | Display replies | Available — plain text under the microphone and expandable answers. |
+| 31 | Draw over an app | Limited — page drawing, captured-frame markup and temporary desktop marks. |
+| 32 | Highlight a control | Available — selected tab, CORE guides and supported Windows browser controls. |
+| 33 | Circle an item | Available — frame annotation and temporary marks. |
+| 34 | Point to a target | Available — local guide, transient website marker and desktop cue. |
+| 35 | Add notes | Available — text notes on supported canvases. |
+| 36 | Change annotation colors | Available — note foreground and background choices. |
+| 37 | Remove annotations | Available — undo, clear and expiring page highlights. |
+| 38 | Minimize and reopen | Limited — collapse, dock or reopen. Hiding the native overlay ends its session. |
+| 39 | Keyboard shortcuts | Limited — configurable in-page launch shortcut and Windows emergency keys. No universal Mac launcher. |
+
+### Planning, tutoring and preferences
+
+| # | Behavior | CORE Live coverage |
+| --- | --- | --- |
+| 40 | Understand natural-language tasks | Limited — supported intents, workflow templates and local model answers. |
+| 41 | Decide using app context | Limited — active workspace and validated control state. |
+| 42 | Plan multiple steps | Limited — explicit supported plans and previews. No arbitrary visual planning loop. |
+| 43 | Teach software interactively | Limited — CORE tours, screen text assistance, Apex guidance and optional Windows vision. |
+| 44 | Change instructions during work | Limited — supported pause and revise paths. |
+| 45 | Set custom instructions | Limited — supported rules such as “Always confirm” and “Never open Plugins”. |
+| 46 | Prefer an app | Limited — workspace preferences, separate from the operating system defaults. |
+| 47 | Clear memory | Available — Reset Live memory clears Live preferences and session state. Other chats have separate controls. |
+| 48 | Manage keyboard focus | Limited — focus handling in CORE and foreground checks. No free switching of desktop keyboard destinations. |
+| 49 | Select model processing speed | Gap — changing sampling frequency or response length does not provide faster reasoning models. |
+| 50 | Work alongside the user | Limited — visible results, takeover and step review. No unrestricted simultaneous input. |
+
+### Permissions, review and stopping
+
+| # | Behavior | CORE Live coverage |
+| --- | --- | --- |
+| 51 | Authorize screen access | Available — choose a capture surface or display. Android capture has separate OS consent. |
+| 52 | Authorize microphone use | Available — independent microphone permission and typed input. |
+| 53 | Authorize control | Available — a selected browser tab or an explicit Windows session option. Android control requires separate review. |
+| 54 | Monitor risk during work | Limited — state, focus, expiry, identity and sensitive-action checks. No equivalent general safety model. |
+| 55 | Block unsafe actions | Limited — narrow commands and exclusions. Website behavior can still be unexpected. |
+| 56 | Review sensitive steps | Limited — some actions require explicit review. Others are declined and left to the user. |
+| 57 | Take over with the mouse | Available — moving the pointer during an active click interrupts supported automation. |
+| 58 | Take over with the keyboard | Available — key input pauses supported plans or interrupts pointing. |
+| 59 | Emergency stop | Available — visible Stop, plus Ctrl+Shift+F12 on the Windows companion. |
+| 60 | Double Escape | Available — two presses within 0.8 seconds in Windows native. Escape closes the in-page bar. |
+| 61 | Monitor usage | Limited — five-minute session timer and near-expiry reminders. No OpenAI plan or credit accounting. |
+| 62 | Pause and resume | Limited — resumable supported plans. An interrupted or unverified click is never automatically retried. |
+
+## Testing boundaries
+
+The browser tests inject final and partial transcripts into real application code on desktop and phone-sized layouts. Recorded audio separately exercises the offline English recognizer. Chrome tests use a real selected-tab permission and a local test page. Windows tests use actual native controls with simulated speech input. The ordinary Android app and unsigned navigation review target have separate test scopes. These checks alone cannot demonstrate physical microphone accuracy, store approval, every website, or a particular phone’s background behavior.
 
 ## Release checks
 

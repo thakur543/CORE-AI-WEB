@@ -181,7 +181,7 @@ try:
         assert page.locator('#navName').evaluate('(el)=>el.scrollWidth<=el.clientWidth')
         expect(page.locator('#profileMenu')).to_be_hidden()
         expect(page.locator('#lockQuick')).to_be_hidden()
-        expect(page.locator('#coreLiveApp')).to_be_visible()
+        expect(page.locator('#startLiveNow')).to_be_visible()
         page.locator('#navProfile').click()
         expect(page.locator('#profileMenu')).to_be_visible()
         expect(page.get_by_role('menuitem',name='End guest session',exact=True)).to_be_visible()

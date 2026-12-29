@@ -15,6 +15,7 @@ import android.view.View;
 import java.util.*;
 
 public final class MainActivity extends Activity {
+    private VoiceNavigation navigation;
     static final long CONSENT_MS=30000;
     static final int MIC_REQUEST=71, NOTIFY_REQUEST=72, SCREEN_REQUEST=73;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -109,6 +110,7 @@ public final class MainActivity extends Activity {
         clearMarks=button("Clear all marks",()->screenFrame.clear());
         status=new TextView(this);
         for(View v:new View[]{title,info,language,speak,hearing,followUps,begin,type,task,review,status,choices,target,rememberApp,approve,reject,allowScreen,followScreen,viewFrame,markTool,undoMark,clearMarks,screenFrame,stop,closeWindow})box.addView(v);
+        navigation=new VoiceNavigation(this,box,approve);
         scroll=new ScrollView(this);scroll.addView(box);setContentView(scroll);
         renderInactive(SessionService.lastEndReason);
     }
@@ -192,6 +194,7 @@ public final class MainActivity extends Activity {
         renderInactive(message);
     }
     private void clearProposal(){
+        if(navigation!=null)navigation.clear();
         pending=null;consentDeadline=0;rememberApp.setChecked(false);rememberApp.setVisibility(View.GONE);
         if(choices!=null){choices.removeAllViews();target.setText("");approve.setEnabled(false);reject.setEnabled(false);}
     }
@@ -233,6 +236,7 @@ public final class MainActivity extends Activity {
         clearProposal();
         if(catalog.revalidate(candidate)==null){status.setText("App changed or became unavailable. Review it again.");return;}
         rememberApp.setVisibility(View.VISIBLE);rememberApp.setChecked(candidate.same(allowedVoiceApp));
+        navigation.propose(candidate);
         pending=candidate;consentDeadline=SystemClock.elapsedRealtime()+CONSENT_MS;
         target.setText("Proposed app:\n"+candidate.label+"\nPackage: "+candidate.packageName+"\nActivity: "+candidate.className);
         approve.setEnabled(true);reject.setEnabled(true);
@@ -250,10 +254,11 @@ public final class MainActivity extends Activity {
         if(!sessionValid()||!hasWindowFocus())return;
         Intent exact=catalog.revalidate(chosen);
         if(exact==null){clearProposal();status.setText("App changed or became unavailable. No app opened.");return;}
+        if(!navigation.approve(service(),chosen))return;
         clearProposal();status.setText("Opening approved app. Session remains active in notification.");
         if(remember||chosen.same(allowedVoiceApp))allowedVoiceApp=remember?chosen:null;
         try{startActivity(exact);}catch(ActivityNotFoundException|SecurityException e){
-                allowedVoiceApp=null;
+                VoiceNavigation.revoke();allowedVoiceApp=null;
                 status.setText("Android declined launcher. No app opened.");
         }
     }
