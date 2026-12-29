@@ -8,6 +8,14 @@ from native_updater_fixture import Client,make
 release=json.loads((ROOT/"native-live-release.json").read_text(encoding="utf-8"))
 for source in ("tools/core_live_overlay.py","tools/live_vision.py","tools/native_live_voice.py"):
     assert source in REQUIRED and source in release["files"] and (ROOT/source).is_file()
+from export_dialogue import render
+import native_live_dialogue as dialogue
+assert {"tools/native_live_dialogue.py","tools/native_live_dialogue_data.py"} <= set(release["files"])
+assert render() == (ROOT/"tools/native_live_dialogue_data.py").read_text("utf8")
+assert dialogue.classify("im so boredd rn")[0]=="bored"
+assert dialogue.reply("click that sus button") is None
+assert dialogue.reply("what did i ask",("my password is secret","hidden")) is None
+assert dialogue.reply("use it in a sentence") is None
 ONE="1"*40;TWO="2"*40;BAD="3"*40;FAIL="4"*40
 with tempfile.TemporaryDirectory() as d:
     f=Path(d)/"fixture";root=Path(d)/"runtime";make(f,ONE,"one");make(f,TWO,"two");make(f,BAD,"bad",corrupt=True);make(f,FAIL,"fail",fail=True)

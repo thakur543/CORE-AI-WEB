@@ -6,6 +6,7 @@ from native_live_capture import NativeCapture
 from native_live_voice import LocalVoice
 from live_vision import VisionBrain,default_dir,validate_reply
 import live_control
+import native_live_dialogue
 from installed_apps import Catalog,requested_name,norm
 import native_notepad_adapter as note
 import native_live_browser as web
@@ -91,7 +92,7 @@ def local_answer(text):
 def text_question(text):
     q=norm(text).rstrip(".!?।")
     if re.search(r"\b(screen|window|button|cursor|visible|highlight|selected|selection|looking at|on display|what changed|do you see|can you see|where (?:is|are) (?:the )?(?:open|save)|this|here|screenshot|menu|click|tap|look at|read out)\b|स्क्रीन|స్క్రీన్",q):return False
-    return bool(re.match(r"^(what|who|where|when|why|which|whose|how|explain|tell me|define|describe|compare|calculate|translate|summari[sz]e|is|are|does|do|can|give me|meaning of|and in|and what about|more detail|say that again|repeat)\b",q)
+    return bool(re.match(r"^(hey|hi|hello|i am|im|i feel|ngl|tbh|idk|fr|thanks|thx|sus|wht|wat|whats|what|who|where|when|why|which|whose|how|explain|tell me|define|describe|compare|calculate|translate|summari[sz]e|is|are|does|do|can|give me|meaning of|and in|and what about|more detail|say that again|repeat)\b",q)
                 or re.search(r"[\u0900-\u097f\u0c00-\u0c7f]",q))
 
 def steps_for(text):
@@ -458,6 +459,9 @@ class Overlay:
                         if norm(name)=="notepad":self.events.put(("apps",s["id"],0,(name,[])))
                         else:self.events.put(("action",s["id"],0,"App catalog unavailable. Nothing executed."))
             self.worker=threading.Thread(target=discover,daemon=True);self.worker.start();return
+        chat=native_live_dialogue.reply(text,self.text_turn)
+        if chat:
+            self.events.put(("text",s["id"],0,(text,chat)));return
         if text_question(text):
             self.ask_local(text,s);return
         if not self.allow_screen:

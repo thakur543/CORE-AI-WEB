@@ -36,7 +36,7 @@ async function test(){
   assert(req.url.startsWith(scope));assert.equal(req.credentials,'omit');
   assert(fs.existsSync(path.join('.',new URL(req.url).pathname.slice('/preview/'.length))), 'missing '+req.url);
  }
- assert(urls.includes(scope+'core-lm.json?v=bf04060d836d'));
+ assert(urls.includes(scope+'core-lm.json?v=8511d78d62ed'));
  assert(urls.includes(scope+'assets/core-live-mark.svg?v=glint2'));
  handlers.activate({waitUntil:v=>p=v});await p;
  assert.equal(claimed,1);assert.deepEqual(deleted,['core-ai-install:'+scope+':old']);

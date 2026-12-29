@@ -186,7 +186,7 @@
     const subject=[...turns].reverse().find(t=>!t.short);
     if((next||detail)&&subject){
       if(subject.answer.explanation)return {text:(next?subject.answer.check:subject.answer.explanation)||subject.answer.text};
-      question='Explain '+subject.q.replace(/^(?:what is|explain|tell me about)\s+/i,'')+' in detail';
+      if(next||!/^CORE-LM · /.test(subject.answer.mode||''))question='Explain '+subject.q.replace(/^(?:what is|explain|tell me about)\s+/i,'')+' in detail';
     }
     interrupt();
     const controller=turn=new AbortController();
@@ -201,7 +201,7 @@
   }
   function record(q,answer){
     if(!answer?.text||answer.recap)return;
-    const short=/^(?:repeat|say that|next|why|explain in more|more detail|what(?:'s| is) next|aur batao|और बताओ|వివరించు)/i.test(q);
+    const short=/^(?:repeat|say that|next|why(?: is that)?[.?!]*$|explain in more|more detail|what(?:'s| is) next|aur batao|और बताओ|వివరించు)/i.test(q);
     if(!/^(?:repeat|say that)/i.test(q))turns.push({q,answer,short});
     if(turns.length>16)turns.shift();
     follow.hidden=false;

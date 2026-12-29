@@ -72,7 +72,13 @@ const cases=[
   ['look up my screen',/kept local/i],
   ['look up my bank account',/kept local/i],
   ['what causes tides',/Moon/i],['what causes the violet atlas anomaly',/look up/i],
-  ['what is my passcode',/private/i]
+  ['what is my passcode',/private/i],
+  ['what does n g l mean',/not gonna lie/i],['use it in a sentence',/ngl.*hard/i],
+  ['im so boredd rn',/guessing game/i],['keyboard',/space bar/i],
+  ['ngl that looks sus',/suspicious/i],['explaain gravty plzz',/masses|attract/i],
+  ['I have a history exam tomorrow',/history/i],['actually I meant chemistry',/chemistry/i],
+  ['can we make a plan for 20 minutes',/chemistry.*20 minutes/i],
+  ['thnks a looot',/welcome|glad/i]
 ];
 
 async function check(){
@@ -90,6 +96,17 @@ async function check(){
     const result=await ask({raw,online:true,auto:true,signal:new AbortController().signal});
     assert.match(result.text,/Kept local/);
   }
+  assert.equal(model.qa.dialogue('im so boredd rn').kind,'bored');
+  assert.equal(model.qa.dialogue('yes','I am studying physics').kind,'plan');
+  const study=vm.runInContext('CoreStudy',runtime);
+  for(const input of ['click teh Delete button','type ngl into username','my name is Helo','https://teh.example','def teh(x): return x','save file im_boredd.txt'])
+    assert.equal(study.chatClean(input,model.qa),input);
+  assert.equal(study.slangAsk('Is FR a country code?'),false);
+  for(const history of [[],['My password is not-a-real-password'],['I have a biology exam','forget that']]){
+    assert.doesNotMatch(model.reply({question:'what am I studying',history}).text,/biology|password/i);
+  }
+  assert.match(model.reply({question:'what am I studying',history:['I have a biology exam']}).text,/biology/i);
+  assert.doesNotMatch(model.reply({question:'what am I studying'}).text,/biology/i);
   const blocked=await ask({raw:'look up define resilient',online:true,auto:true,isolated:true});
   assert.match(blocked.text,/Kept local/);
   const ctrl=new AbortController();
