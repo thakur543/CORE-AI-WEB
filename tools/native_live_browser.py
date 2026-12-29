@@ -77,12 +77,12 @@ def parse(text):
     m=re.fullmatch(r"(?:change|replace) (.+) (?:to|with) (.+)",raw,re.I)
     if m:return ("revise",m[1].strip(),m[2].strip())
     if low.startswith("highlight "):return ("highlight",raw[10:].strip(),None)
-    m=re.fullmatch(r"(?:click|tap|press|select) (?:on )?(?:the )?(.+?)(?: (?:button|icon|link|tab|option))?(?:,? please)?[.?!।]?",raw,re.I)
+    m=re.fullmatch(r"(?:go ahead and )?(?:click|tap|press|select) (?:on )?(?:the )?(.+?)(?: (?:button|icon|link|tab|option))?(?:,? please)?[.?!।]?",raw,re.I)
     if not m:
         m=re.fullmatch(r"(.+?) (?:button |बटन |బటన్ )?(?:(?:pe|par|पर|पे|మీద|పై) )?(?:click|tap|क्लिक|टैप|క్లిక్|ట్యాప్) (?:karo|kijiye|करो|करें|कीजिए|చేయి|చేయండి)[.?!।]?",raw,re.I)
     if m:
         original=m[1].strip()
-        label=re.sub(r"^(?:button|tab|icon|link|option) (?:labelled|labeled|called|named|marked|that (?:says|reads)|for) ","",original,flags=re.I)
+        label=re.sub(r"^(?:this |that )?(?:button|tab|icon|link|option|one) (?:labelled|labeled|called|named|marked|that (?:says|reads)|with (?:the )?(?:label|text)|for) ","",original,flags=re.I)
         if len(label)>2 and (label[0],label[-1]) in {('"','"'),("“","”"),("'","'"),("‘","’")}:
             label=label[1:-1].strip()
         if not label or (label!=original and label.casefold() in {"that","it","that one","this one"}):return None

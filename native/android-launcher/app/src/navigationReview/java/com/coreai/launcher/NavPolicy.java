@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 /** Deterministic one-command grammar for the optional review target. */
 final class NavPolicy {
     private static final Pattern VERB=Pattern.compile(
-        "(?:click|press|tap) (?:on )?(?:the )?(.{1,96}?)(?: button| icon| tab)?(?:,? please)?");
+        "(?:go ahead and )?(?:click|press|tap) (?:on )?(?:the )?(.{1,96}?)(?: button| icon| tab)?(?:,? please)?");
     private static final Pattern SUFFIX=Pattern.compile(
         "(.{1,48}?) (?:button |बटन |బటన్ )?(?:(?:par|pe|पर|पे|పై|మీద) )?(?:click|tap|क्लिक|ట్యాప్|క్లిక్) (?:karo|करो|करें|చేయి|చేయండి)");
     static String target(String q){
@@ -14,7 +14,7 @@ final class NavPolicy {
         Matcher m=VERB.matcher(q);
         if(!m.matches()){m=SUFFIX.matcher(q);if(!m.matches())return null;}
         String label=m.group(1).replaceFirst(
-            "^(?:button|tab|icon|link) (?:labelled|labeled|called|named|marked|that (?:says|reads)|for) ","");
+            "^(?:this |that )?(?:button|tab|icon|link|one) (?:labelled|labeled|called|named|marked|that (?:says|reads)|with (?:the )?(?:label|text)|for) ","");
         if(label.length()>2 && ((label.startsWith("\"") && label.endsWith("\"")) ||
                 (label.startsWith("“") && label.endsWith("”")) ||
                 (label.startsWith("'") && label.endsWith("'")) ||

@@ -32,7 +32,8 @@ assert parse("tap on the Next page button please.")==("click","Next page",None)
 for name in ("Next page","More","Details","Zoom in","Help","Contents"):
     for template in ("press the button labeled {}","click the button that says {}",
                      "tap the icon called {}","tap on the button named {}",
-                     "press the tab marked “{}”.",'click the link for "{}"'):
+                     "press the tab marked “{}”.",'click the link for "{}"',"tap this button named {}",
+                     "click on the one called {}","go ahead and click on {}","click on the button with the text {}"):
         assert parse(template.format(name))==("click",name,None)
 assert parse("click the button named that") is None
 assert parse("Details pe click karo")==("click","Details",None)

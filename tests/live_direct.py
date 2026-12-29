@@ -156,6 +156,35 @@ def exercise(browser,p,url):
         missed=page.evaluate('cases=>cases.filter(([words,label])=>CoreLiveGuide.clickLabel(words)!==label)',cases)
         assert not missed,missed
         print('PASS 90 supported voice phrasings and 5 non-targets',flush=True)
+        transfer=[
+         ['Press the tab that reads Assistant','assistant'],
+         ['Please tap the option marked Recent chats.','recent chats'],
+         ['Tap on the link for Documentation.','documentation'],
+         ['Would you please press the icon labelled “Core Code”?','core code'],
+         ['Click “Next slide”, please','next slide'],
+         ['Press the icon marked Previous slide','previous slide'],
+         ['Could you please select the option named Guide','guide'],
+         ['Could you click on the icon for Preview?','preview'],
+         ['Click the button labelled "News"','news'],
+         ['Tap this button named Help','help'],
+         ['Click the tab that says Projects','projects'],
+         ['Press on “More options”.','more options'],
+         ['Recents par tap karo','recents'],
+         ['Settings బటన్ మీద ట్యాప్ చేయి','settings'],
+         ['मेमोरी बटन पर क्लिक कीजिए','मेमोरी'],
+         ['Please click on the one called Home','home'],
+         ['Would you select the option called Table of contents','table of contents'],
+         ['Select the tab named “Starred”','starred'],
+         ['Please tap on Next slide','next slide'],
+         ['Press the menu icon please','menu'],
+         ['Go ahead and click on Back','back'],
+         ['Click on the button with the text Details','details'],
+         ['Can you tap on the button labeled "Show filters"?','show filters'],
+         ['Please select the button that says Exit full screen','exit full screen']
+        ]
+        missed=page.evaluate('cases=>cases.filter(([words,label])=>CoreLiveGuide.clickLabel(words)!==label)',transfer)
+        assert not missed,missed
+        print('PASS 24 additional spoken label combinations',flush=True)
         for command,target in [
             ('Hey Core, tap on the Plugins button please.', 'plugins'),
             ('Click Runtime settings', 'settings'),

@@ -12,7 +12,8 @@ public class NavPolicyTest {
         for(String name:new String[]{"next page","more","details","zoom in","help","contents"})
             for(String pattern:new String[]{"press the button labeled ","click the button that says ",
                     "tap the icon called ","tap on the button named ","please press the tab marked ",
-                    "can you click the link for "})
+                    "can you click the link for ","tap this button named ","please click on the one called ",
+                    "go ahead and click on ","click on the button with the text "})
                 assertEquals(name,NavPolicy.target(CommandParser.spoken(pattern+"“"+name+"”.")));
         assertEquals("details",NavPolicy.target("details button pe click karo"));
     }
