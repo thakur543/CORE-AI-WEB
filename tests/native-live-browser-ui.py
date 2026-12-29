@@ -94,6 +94,27 @@ try:
         mod.spin(root,lambda:not app.busy and 'interrupted' in app.summary.get())
         assert hits==[110] and not holder and not cap.calls
         print("PASS real foreground UIA, cursor, one replay-safe click, duplicate, takeover and sensitive refusal",flush=True)
+        second=button(1)
+        gui.SetWindowText(second,"Zoom in")
+        class Rank:
+            def suggest_navigation(self,question,names,cancel):
+                assert names==["details","zoom in"],names
+                return "zoom in"
+            def stop(self):pass
+        app.brain=Rank()
+        task("Which button makes the writing bigger?", "Suggested button")
+        assert app.suggestion.name=="zoom in" and hits==[110]
+        gui.MoveWindow(second,32,75,160,45,True)
+        task("click that","changed")
+        assert hits==[110] and not app.suggestion
+        task("Click that","Ask which button first")
+        task("Find the button to enlarge this", "Suggested button")
+        task("Click that", "Click dispatched")
+        mod.spin(root,lambda:hits==[110,111])
+        assert not cap.calls and not app.suggestion and not holder
+        task("Which button would approve a payment?", "No clear navigation")
+        assert not app.suggestion and hits==[110,111]
+        print("PASS actual Windows UIA suggestion, separate confirmation, stale rejection and no screenshot",flush=True)
     except Exception:
         print("Foreground status",app.summary.get(),hits,flush=True)
         raise

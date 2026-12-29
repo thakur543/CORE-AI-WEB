@@ -35,7 +35,7 @@ class Brain:
     def __init__(self):self.enter=threading.Event();self.stopped=0;self.calls=0
     def answer_text(self,task,flag,context=None):
         assert task=="Why is ice less dense than water?"
-        assert context==("calculate 72 divided by 8","9")
+        assert len(context)==4 and context[-1]==("calculate 72 divided by 8","9") and context[-2][1]=="35"
         return "Ice has an open crystal lattice."
     def propose(self,task,frame,flag):
         self.calls+=1;self.enter.set();flag.wait(8)
@@ -113,6 +113,10 @@ def main():
             old=voice.final;voice.emit(words)
             spin(root,lambda:voice.final is not old and result in app.summary.get())
             assert not app.frame and not app.type_dialog and cap.calls==0 and brain.calls==0
+        assert len(app.text_history)==6
+        voice.emit("clear live memory")
+        spin(root,lambda:not app.text_history and app.text_turn is None)
+        assert app.previous is None and not app.visual_history
         print("PASS native spoken local answers, follow-up and repeat with display permission but zero frames",flush=True)
         clock[0]+=299;root.update();assert app.session
         clock[0]+=1;spin(root,lambda:app.session is None and not app.stopping)

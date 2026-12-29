@@ -33,7 +33,31 @@ try:
     assert app.marker and app.marker.winfo_viewable()
     app.clear_marker();assert app.marker is None
     print("PASS native overlay actual GDI selected desktop capture -> final speech once -> REAL pinned Qwen blue Open pointer",x,y,p["summary"],flush=True)
+    # Separate from UI dispatch. Exercise the real local weights on different option orders.
+    from threading import Event
+    import random
+    rng=random.Random(624901)
+    cases=[
+        ("Which button helps me make tiny writing larger?", "zoom in"),
+        ("Which button goes to the slide before this one?", "previous slide"),
+        ("Which control can I use to temporarily stop playback?", "pause"),
+        ("Which button do I need to see the instructions for using this software?", "help"),
+        ("Which button lets me bake bread?", None)]
+    flag=Event()
+    for goal,expected in cases:
+        options=["zoom out","next slide","play","help","previous slide","zoom in","pause"]
+        rng.shuffle(options)
+        actual=brain.suggest_navigation(goal,options,flag)
+        print("Local button reasoning",goal,actual,flush=True)
+        assert expected==actual,(goal,expected,actual)
+    history=[("My project uses the nickname Fern. What is its nickname?","Fern."),
+             ("How many days are in a week?","Seven."),
+             ("My second project is called Quartz. What is it called?","Quartz.")]
+    answer=brain.answer_text("What did I call my first project? Give just the nickname.",flag,history)
+    assert "fern" in answer.lower() and "quartz" not in answer.lower(),answer
+    print("PASS real Qwen 5 navigation choices including abstention, plus multi-turn recall",flush=True)
     app.stop_button.invoke();assert app.session is None and app.frame is None
+    assert not app.text_history and not app.visual_history and not app.suggestion
     mod.spin(root,lambda:not app.stopping);assert brain.process is None
     print("PASS native Stop killed real Qwen child and cleared frame",flush=True)
 finally:
