@@ -77,7 +77,9 @@ def parse(text):
     m=re.fullmatch(r"(?:change|replace) (.+) (?:to|with) (.+)",raw,re.I)
     if m:return ("revise",m[1].strip(),m[2].strip())
     if low.startswith("highlight "):return ("highlight",raw[10:].strip(),None)
-    m=re.fullmatch(r"(?:click|tap|press) (?:on )?(?:the )?(.+?)(?: button)?[.?!]?",raw,re.I)
+    m=re.fullmatch(r"(?:click|tap|press|select) (?:on )?(?:the )?(.+?)(?: (?:button|icon|link|tab|option))?(?:,? please)?[.?!।]?",raw,re.I)
+    if not m:
+        m=re.fullmatch(r"(.+?) (?:button |बटन |బటన్ )?(?:(?:pe|par|पर|पे|మీద|పై) )?(?:click|tap|क्लिक|टैप|క్లిక్|ట్యాప్) (?:karo|kijiye|करो|करें|कीजिए|చేయి|చేయండి)[.?!।]?",raw,re.I)
     if m:return ("click",m[1].strip(),None)
     m=re.fullmatch(r"type (.+) into (.+)",raw,re.I)
     if m:return ("type",m[2].strip(),m[1])
@@ -201,7 +203,9 @@ class Browser:
             guest.click()
             self.checked(c)
             if page.url!=CORE_PAGE:raise Rejected("Workspace changed")
-            page.locator("#coreLiveApp").click()
+            # Open a quiet Live session. The header launcher would start a second microphone.
+            page.keyboard.press("Control+Shift+Space")
+            page.locator("#coreLiveDialog[open]").wait_for(timeout=3000)
             self.core_page=page
             self.core_doc=page.locator("#coreLiveDialog").element_handle()
             self.core_last=None

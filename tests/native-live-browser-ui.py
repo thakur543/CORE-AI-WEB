@@ -28,6 +28,10 @@ for value in ("http://127.0.0.1","https://a.local","https://x:y@example.com","fi
     assert url_candidate(value) is None,value
 assert parse("Open YouTube")[1]=="https://www.youtube.com/"
 assert parse("Open example.com")[1]=="https://example.com"
+assert parse("tap on the Next page button please.")==("click","Next page",None)
+assert parse("Details pe click karo")==("click","Details",None)
+assert parse("Details पर क्लिक करो")==("click","Details",None)
+assert parse("Details పై క్లిక్ చేయండి")==("click","Details",None)
 NativeCapture.dpi_aware();base=NativeCapture();root,monitor=mod.fixture(base);win=tk.Toplevel(root);voice=mod.Voice();cap=mod.CountCapture(base)
 holder=[]
 def factory():b=FixtureBrowser();holder.append(b);return b
@@ -45,6 +49,59 @@ def task(text,result,review=False,yes=True):
     mod.spin(root,lambda:voice.final is not turn and result in app.summary.get() and not app.busy,timeout=40)
 try:
     root.update();app.start_button.invoke()
+    task("Click Details","Voice clicks")
+    assert not holder and not app.foreground_click
+    # Native Win32 controls on the real desktop. The voice adapter intentionally
+    # replays each final utterance to catch duplicate invocations.
+    import win32api as api, win32con as con, win32gui as gui
+    hits=[]
+    def handler(wnd,msg,wp,lp):
+        if msg==con.WM_COMMAND and lp:
+            hits.append(wp & 65535)
+            return 0
+        return gui.DefWindowProc(wnd,msg,wp,lp)
+    wc=gui.WNDCLASS();wc.hInstance=api.GetModuleHandle(None)
+    wc.lpszClassName="CoreNavigationFixture";wc.lpfnWndProc=handler
+    gui.RegisterClass(wc)
+    testwin=gui.CreateWindow(wc.lpszClassName,"Navigation fixture",con.WS_OVERLAPPEDWINDOW|con.WS_VISIBLE,
+                             monitor.left+80,monitor.top+260,440,230,0,0,wc.hInstance,None)
+    def button(n):
+        return gui.CreateWindow("Button","Details",con.WS_CHILD|con.WS_VISIBLE|con.BS_PUSHBUTTON,
+                                18,20+55*n,160,45,testwin,110+n,wc.hInstance,None)
+    try:
+        first=button(0)
+        gui.SetForegroundWindow(testwin)
+        mod.spin(root,lambda:gui.GetForegroundWindow()==testwin)
+        app.foreground_click=True
+        task("Click Delete account","Manual review")
+        second=button(1)
+        task("Tap Details","one visible")
+        gui.DestroyWindow(second)
+        assert not hits and not holder
+        api.SetCursorPos((monitor.left+50,monitor.top+190))
+        task("Please click on the Details button.","Click dispatched")
+        mod.spin(root,lambda:hits==[110])
+        x,y=api.GetCursorPos()
+        left,top,right,bottom=gui.GetWindowRect(first)
+        assert left<=x<right and top<=y<bottom
+        # Simulate takeover while the pointer is moving.
+        app.speed="Quiet"
+        start=(monitor.left+40,monitor.top+100)
+        api.SetCursorPos(start)
+        voice.emit("click details")
+        mod.spin(root,lambda:api.GetCursorPos()!=start)
+        api.SetCursorPos((monitor.left+30,monitor.top+140))
+        mod.spin(root,lambda:not app.busy and 'interrupted' in app.summary.get())
+        assert hits==[110] and not holder and not cap.calls
+        print("PASS real foreground UIA, cursor, one replay-safe click, duplicate, takeover and sensitive refusal",flush=True)
+    except Exception:
+        print("Foreground status",app.summary.get(),hits,flush=True)
+        raise
+    finally:
+        gui.DestroyWindow(testwin)
+    app.stop();mod.spin(root,lambda:not app.stopping)
+    assert not app.foreground_click
+    app.start_button.invoke()
     task("Open https://example.com/","Opened example.com",True)
     b=holder[0];assert b.data[-1][1:]==(1,"https://example.com/","Waiting","")
     task("Highlight Explore Colors","Highlighted the visible control",True)
