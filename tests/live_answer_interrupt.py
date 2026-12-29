@@ -46,7 +46,7 @@ def exercise(browser, playwright, url):
 
         delay()
         page.evaluate("""()=>{say('Actually',false);finishOld()}""")
-        assert page.evaluate("oldSignal.aborted && liveAnswer.hidden && !replies.length")
+        assert page.evaluate("oldSignal.aborted && liveAnswer.hidden && !replies.length"), page.evaluate("[oldSignal.aborted,liveAnswer.hidden,replies]")
         page.evaluate("()=>say('Actually, what is 47 plus 28?')")
         expect(page.locator("#liveAnswer")).to_have_text("75")
         assert page.evaluate("replies.length===1&&replies[0]==='75'")

@@ -54,7 +54,7 @@
   function partial(text){
     if(!view.visible())return;
     const words=text.trim().toLowerCase().replace(/[.!?।]+$/,'');
-    if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction|stop|cancel)[, ]/.test(words))){
+    if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction|stop|cancel|no[, ]+i meant|nahi|नहीं|కాదు)(?:[, ]|$)/.test(words))){
       if(monitoring==='answer'){
         // A partial correction retires only the old work. Never dispatch the partial.
         if(working)clearReply();
