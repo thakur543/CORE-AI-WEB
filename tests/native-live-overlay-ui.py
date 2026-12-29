@@ -122,6 +122,32 @@ def main():
         clock[0]+=1;spin(root,lambda:app.session is None and not app.stopping)
         assert cap.calls==0 and app.frame is None and voice.stops
         print("PASS actual consent cancel/allow, exact 300-second deadline and timed-out mic/screen stop",flush=True)
+        class SlowAnswer:
+            def __init__(self):self.enter=threading.Event()
+            def answer_text(self,prompt,cancel,context=None):
+                self.enter.set()
+                cancel.wait(8)
+                return "obsolete result"
+            def stop(self):pass
+        delayed=SlowAnswer();app.brain=delayed
+        root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
+        for correction,result in [("actually what is 16 plus 29","45"),("wait","cancelled"),("instead click Next","cancelled")]:
+            delayed.enter.clear()
+            voice.emit("Explain a lunar eclipse")
+            spin(root,delayed.enter.is_set)
+            old=voice.final
+            voice.emit(correction)
+            spin(root,lambda:not app.busy and result in app.summary.get() and voice.final is not old)
+            assert app.read_job is None and app.text_turn[1]=="45" and cap.calls==0
+            assert app.browser_session is None and not app.action_pending and not app.type_dialog
+        delayed.enter.clear()
+        voice.emit("Why is the sky blue?")
+        spin(root,delayed.enter.is_set)
+        voice.emit("stop")
+        spin(root,lambda:not app.session and not app.stopping)
+        assert app.read_job is None and not app.text_history and cap.calls==0
+        print("PASS in-flight local inference cancellation, text revision, no action escalation and voice Stop",flush=True)
+        app.brain=brain
         root.after(200,lambda:click_dialog(win,"Allow selected screen + mic"));app.start_button.invoke()
         voice.emit("Find blue Open")
         spin(root,brain.enter.is_set);assert cap.calls==1 and brain.calls==1

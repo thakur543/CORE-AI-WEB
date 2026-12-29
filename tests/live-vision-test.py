@@ -31,6 +31,13 @@ class VisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):brain.answer_text("Question",cancelled,("x"*501,"y"))
         cancelled.set()
         with self.assertRaises(OSError):brain.answer_text("Question",cancelled)
+    def test_cpu_budget_is_independent_from_action_speed(self):
+        self.assertEqual(v.cpu_options("Auto",8),[])
+        self.assertEqual(v.cpu_options("Light",8),["--threads","2","--threads-batch","2"])
+        self.assertEqual(v.cpu_options("Performance",64),["--threads","12","--threads-batch","12"])
+        self.assertEqual(v.cpu_options("Light",None)[1],"1")
+        with self.assertRaises(ValueError):v.cpu_options("other",8)
+
     def test_memory_and_navigation_boundaries(self):
         ctx=[("one","a"),("two","b"),("three","c")]
         self.assertEqual([m["content"] for m in v.history_messages(ctx)],list(sum(ctx,())))

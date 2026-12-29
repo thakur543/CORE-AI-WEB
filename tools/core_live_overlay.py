@@ -136,6 +136,7 @@ class Overlay:
         self.text_history=[];self.visual_history=[];self.topic=None;self.suggestion=None
         self.chain=[];self.chain_index=0;self.step_window=None;self.marker=None
         self.muted=False;self.following=None;self.previous=None;self.bounds=None
+        self.cpu_mode="Auto";self.read_job=None;self.interrupt=None
         self.speed="Balanced";self.visual_prompt="";self.hotkeys=StopKeys()
         self.allow_screen=True;self.allow_voice=True
         self.follow_mic=False;self.revise_follow=False
@@ -241,11 +242,18 @@ class Overlay:
             tk.Radiobutton(dialog,text=text,variable=choice,value=i,bg=BG,fg=FG,selectcolor="#363636",activebackground=BG,activeforeground=FG).pack(anchor="w",padx=18,pady=3)
         tk.Checkbutton(dialog,text="Voice clicks in the active window on the selected display",
             variable=current,bg=BG,fg=FG,selectcolor=GLASS,activebackground=BG,activeforeground=FG).pack(anchor="w",padx=16,pady=4)
-        tk.Label(dialog,text="With screen + mic, say “Click Details” or “Click Next page”. Moves the pointer and invokes one named navigation button. Move the mouse to interrupt. This takes priority over the dedicated browser.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
+        tk.Label(dialog,text="Say “Click Details” or ask “Which button makes text bigger?” then say “Click that”. Move the mouse to interrupt. Active-window clicks take priority over the dedicated browser.",bg=BG,fg=SUB,wraplength=390,justify="left").pack(anchor="w",padx=18)
         tk.Checkbutton(dialog,text="Allow direct clicks on navigation buttons in the dedicated browser",
             variable=automatic,bg=BG,fg=FG,selectcolor=GLASS,activebackground=BG,activeforeground=FG).pack(anchor="w",padx=16,pady=4)
-        row=tk.Frame(dialog,bg=BG);row.pack(fill="x",padx=18,pady=14)
+        profile=tk.StringVar(value=self.cpu_mode)
+        resources=tk.Frame(dialog,bg=BG);resources.pack(fill="x",padx=18,pady=3)
+        tk.Label(resources,text="Local model CPU",bg=BG,fg=FG).pack(side="left")
+        for option in ("Auto","Light","Performance"):
+            tk.Radiobutton(resources,text=option,value=option,variable=profile,bg=BG,fg=FG,
+                           selectcolor=GLASS,activebackground=BG,activeforeground=FG).pack(side="left")
+        row=tk.Frame(dialog,bg=BG);row.pack(fill="x",padx=18,pady=8)
         def allow(screen=True,voice=True):
+            self.cpu_mode=profile.get()
             self.allow_screen=screen;self.allow_voice=voice;self.auto_click=automatic.get()
             self.foreground_click=bool(screen and voice and current.get())
             result.append(monitors[choice.get()]);dialog.destroy()
@@ -351,9 +359,7 @@ class Overlay:
         def work():
             result="Follow interrupted"
             try:
-                with self.brain_lock:
-                    if self.brain is None:self.brain=self.brain_factory()
-                    brain=self.brain
+                brain=self.local_brain()
                 follow(self.capture,s["monitor"],question,brain,job,emit,lambda:self.bounds,
                        lambda:self.speed,s["deadline"],self.clock,self.previous)
                 result="Follow paused · edit or resume with Follow"
@@ -420,6 +426,47 @@ class Overlay:
         tk.Button(row,text="Cancel remaining",command=lambda:decide(False)).pack(side="right")
         d.protocol("WM_DELETE_WINDOW",lambda:decide(False));d.bind("<Escape>",lambda e:self.stop())
         self.status.set("Review before continuing");self.summary.set(f"Step {self.chain_index+1} of {len(self.chain)} · microphone paused");self.paint()
+    def local_brain(self):
+        with self.brain_lock:
+            if self.brain is None:self.brain=self.brain_factory()
+            if isinstance(self.brain,VisionBrain):self.brain.cpu_mode=self.cpu_mode
+            return self.brain
+
+    def begin_read(self,s):
+        # This microphone route cannot reach an app, browse, click or take a new frame.
+        self.read_job=threading.Event()
+        self.listen_during_read(s)
+        return self.read_job
+
+    def listen_during_read(self,s):
+        if not self.allow_voice or self.muted:return
+        self.voice_generation+=1;generation=self.voice_generation
+        self.status.set("Thinking locally · say Wait or Stop")
+        self.voice.listen(lambda words:self.events.put(("steer",s["id"],generation,words)),
+                          lambda status:self.events.put(("steer_status",s["id"],generation,status)))
+
+    def steer_read(self,s,words):
+        text=local_phrase(str(words).strip())[:500]
+        q=norm(text).rstrip(".!?।")
+        if q in {"stop","stop live","रुको","ఆపు"}:
+            self.stop();return
+        correction=re.fullmatch(r"(?:actually|instead|correction|wait)[, ]+(.+)",text,re.I)
+        if not correction and q not in {"wait","pause","cancel","hold on","ఆగు","रुको ज़रा"}:
+            self.listen_during_read(s);return
+        # Retire this exact worker. Ignore even a successful result already in transit.
+        job=self.read_job;worker=self.worker
+        job.set();self.voice_generation+=1;self.voice.stop()
+        self.status.set("Cancelling the current answer")
+        revised=correction[1].strip() if correction else ""
+        def finish():
+            with self.brain_lock:brain=self.brain
+            if brain is not None:
+                try:brain.stop()
+                except Exception:pass
+            if worker and worker.is_alive():worker.join()
+            self.events.put(("retired",s["id"],job,revised))
+        self.interrupt=threading.Thread(target=finish,daemon=True);self.interrupt.start()
+
     def remember_view(self):
         self.previous={"task":self.visual_prompt,"answer":self.answer["summary"]}
         if not self.visual_history or self.visual_history[-1]!=self.previous:
@@ -510,44 +557,42 @@ class Overlay:
         markup=norm(text).rstrip(".!?।")=="annotate screen"
         if not markup:self.visual_prompt=text
         self.status.set("Preparing one still for markup" if markup else "Working · selected screen, local Qwen");self.summary.set(text[:110]);self.paint()
+        job=s["cancel"] if markup else self.begin_read(s)
         def work():
             try:
-                if s["cancel"].is_set() or not self.capture.secure_ok():raise OSError("Desktop inaccessible")
+                if job.is_set() or not self.capture.secure_ok():raise OSError("Desktop inaccessible")
                 frame,w,h=self.capture.capture(s["monitor"])
-                if s["cancel"].is_set():return
+                if job.is_set():return
                 self.capture_count+=1
                 if markup:
-                    if not s["cancel"].is_set() and self.capture.secure_ok():
+                    if not job.is_set() and self.capture.secure_ok():
                         self.events.put(("markup",s["id"],0,(frame,w,h)))
                     return
-                with self.brain_lock:
-                    if self.brain is None:self.brain=self.brain_factory()
-                    brain=self.brain
-                if s["cancel"].is_set():return
+                brain=self.local_brain()
+                if job.is_set():return
                 args={"context":self.visual_history[:]} if self.visual_history else {}
-                answer=validate_reply(brain.propose(text,frame,s["cancel"],**args))
-                if s["cancel"].is_set() or not self.capture.secure_ok():return
-                self.events.put(("answer",s["id"],0,(answer,frame,w,h)))
+                answer=validate_reply(brain.propose(text,frame,job,**args))
+                if job.is_set():return
+                if not self.capture.secure_ok():raise OSError("Desktop inaccessible")
+                self.events.put(("answer",s["id"],job,(answer,frame,w,h)))
             except Exception:
-                if not s["cancel"].is_set():self.events.put(("error",s["id"],0,"Local Qwen or selected screen unavailable. No action executed."))
-            finally:self.events.put(("done",s["id"],0,None))
+                if not job.is_set():self.events.put(("error",s["id"],0 if markup else job,"Local Qwen or selected screen unavailable. No action executed."))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
     def ask_local(self,text,s):
         previous=self.text_history[:] or None
         self.status.set("Answering locally · no screen capture")
         self.summary.set(text[:110]);self.paint()
+        job=self.begin_read(s)
         def work():
             try:
-                if s["cancel"].is_set() or not self.capture.secure_ok():raise OSError("Desktop inaccessible")
-                with self.brain_lock:
-                    if self.brain is None:self.brain=self.brain_factory()
-                    brain=self.brain
-                answer=brain.answer_text(text,s["cancel"],previous)
-                if not s["cancel"].is_set():
-                    self.events.put(("text",s["id"],0,(text,answer)))
+                if job.is_set() or not self.capture.secure_ok():raise OSError("Desktop inaccessible")
+                brain=self.local_brain()
+                answer=brain.answer_text(text,job,previous)
+                if not job.is_set():
+                    self.events.put(("text",s["id"],job,(text,answer)))
             except Exception:
-                if not s["cancel"].is_set():
-                    self.events.put(("error",s["id"],0,"Local answers unavailable. Check the Qwen installation. No screen captured."))
+                if not job.is_set():
+                    self.events.put(("error",s["id"],job,"Local answers unavailable. Check the Qwen installation. No screen captured."))
         self.worker=threading.Thread(target=work,daemon=True);self.worker.start()
 
     def run_foreground(self,label,s,question=None,suggestion=None):
@@ -559,8 +604,9 @@ class Overlay:
         self.action_pending=True;self.status.set("Checking active window")
         self.summary.set("Comparing visible navigation buttons locally" if question else
                          "Moving to a named button · move the mouse to interrupt");self.paint()
+        job=self.begin_read(s) if question else s["cancel"]
         def active():
-            return (self.session is s and self.foreground_click and not s["cancel"].is_set()
+            return (self.session is s and self.foreground_click and not job.is_set()
                     and self.clock()<s["deadline"] and self.capture.secure_ok())
         def action():
             reply="Window unavailable. Check the active app."
@@ -568,13 +614,11 @@ class Overlay:
                 if active() and s["monitor"] in self.capture.monitors():
                     if question:
                         def choose(names):
-                            with self.brain_lock:
-                                if self.brain is None:self.brain=self.brain_factory()
-                                brain=self.brain
-                            return brain.suggest_navigation(question,names,s["cancel"])
+                            brain=self.local_brain()
+                            return brain.suggest_navigation(question,names,job)
                         proposal=foreground.suggest(question,s["monitor"],active,hwnd,choose)
                         if proposal and active():
-                            self.events.put(("suggestion",s["id"],0,proposal))
+                            self.events.put(("suggestion",s["id"],job,proposal))
                             reply="Suggested button · "+proposal.name+". No click yet."
                         else:reply="No clear navigation match. Name the visible button."
                     else:
@@ -583,7 +627,7 @@ class Overlay:
             except Exception:
                 if question:reply="Navigation suggestion unavailable. Check local Qwen or name the visible button."
             finally:
-                if not s["cancel"].is_set():self.events.put(("action",s["id"],0,reply))
+                if not job.is_set():self.events.put(("action",s["id"],job if question else 0,reply))
         self.worker=threading.Thread(target=action,daemon=True);self.worker.start()
 
     def run_browser(self,command,s):
@@ -762,6 +806,7 @@ class Overlay:
     def stop(self,reason="Stopped · screen + microphone off"):
         old=self.session
         if not old:return
+        if self.read_job is not None:self.read_job.set();self.read_job=None
         if self.following:self.following.set();self.following=None
         self.previous=None;self.visual_prompt="";self.bounds=None
         self.follow_mic=False;self.revise_follow=False
@@ -787,6 +832,7 @@ class Overlay:
                 except Exception:pass
             worker=self.worker
             if worker and worker.is_alive():worker.join()
+            if self.interrupt and self.interrupt.is_alive():self.interrupt.join()
             browser=self.browser_session;self.browser_session=None
             if browser is not None:
                 try:browser.close()
@@ -826,6 +872,27 @@ class Overlay:
                 self.stopping=False;self.paint();continue
             s=self.session
             if not s or s["id"]!=sid:continue
+            if kind in ("steer","steer_status"):
+                if self.read_job is None or self.read_job.is_set() or vg!=self.voice_generation:continue
+                if kind=="steer":self.steer_read(s,data)
+                elif "unavailable" in data:self.status.set("Thinking locally · mic unavailable")
+                continue
+            if kind=="retired":
+                if vg is not self.read_job:continue
+                self.read_job=None;self.suggestion=None;self.action_pending=False
+                self.summary.set("Answer cancelled. Ready for a new question.")
+                if data and text_question(data) and not web.parse(data) and not note.parse(data):
+                    # Only text answers can replace a cancelled inference. No task dispatch.
+                    quick=local_answer(data)
+                    if quick is not None:self.events.put(("text",sid,0,(data,quick)))
+                    else:self.ask_local(data,s)
+                else:
+                    self.busy=False;self.listen()
+                continue
+            if kind in ("text","answer","error","action","suggestion") and isinstance(vg,threading.Event):
+                if vg is not self.read_job or vg.is_set():continue
+                if kind!="suggestion":
+                    self.read_job=None;self.voice_generation+=1;self.voice.stop_listening()
             if kind in ("correction","follow_voice"):
                 if not self.following or self.following.is_set() or not self.follow_mic or vg!=self.voice_generation:continue
                 if kind=="follow_voice":
@@ -894,7 +961,8 @@ class Overlay:
                 self.remember_view()
                 self.status.set("Qwen suggestion · no action executed");self.busy=False;self.paint()
                 self.voice_generation+=1;tag=self.voice_generation
-                self.voice.speak(self.answer["summary"],lambda:self.events.put(("spoken",sid,tag,None)))
+                if self.muted:self.listen()
+                else:self.voice.speak(self.answer["summary"],lambda:self.events.put(("spoken",sid,tag,None)))
             elif kind=="apps":self.app_choices(data[0],data[1],s)
             elif kind=="launched_note":self.selected_note=data
             elif kind=="suggestion":

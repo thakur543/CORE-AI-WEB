@@ -130,6 +130,17 @@ def build_payload(prompt,frame,context=None):
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):raise ValueError("Inference redirect blocked")
 
+def cpu_options(mode, processors):
+    """Set an inference resource budget independently of input and pointer pacing."""
+    if mode == "Auto":
+        return []
+    if mode not in ("Light", "Performance"):
+        raise ValueError("Unknown inference profile")
+    available = max(1, processors or 1)
+    threads = min(2, max(1, available//4)) if mode == "Light" else min(12, available)
+    return ["--threads", str(threads), "--threads-batch", str(threads)]
+
+
 class VisionBrain:
     def __init__(self, directory, binary=None):
         self.root=Path(directory).resolve();validate_weights(self.root)
@@ -140,6 +151,7 @@ class VisionBrain:
             binary=candidates[0]
         self.binary=Path(binary).resolve()
         if not self.binary.is_file():raise ValueError("Local llama-server unavailable")
+        self.cpu_mode="Auto"
         self._lock=threading.Lock();self.process=None;self.port=None;self.key=None
         self.opener=request.build_opener(request.ProxyHandler({}),NoRedirect())
     def _http(self,path,payload=None,timeout=180):
@@ -162,6 +174,7 @@ class VisionBrain:
             args=[str(self.binary),"-m",str(self.root/MODEL_NAME),"--mmproj",str(self.root/VISION_NAME),
                   "--host","127.0.0.1","--port",str(self.port),"--api-key",self.key,"--alias",MODEL_ALIAS,
                   "--ctx-size","4096","--parallel","1","--n-gpu-layers","0","--no-webui"]
+            args.extend(cpu_options(self.cpu_mode,os.cpu_count()))
             env=os.environ.copy()
             if os.name!="nt":env["LD_LIBRARY_PATH"]=str(self.binary.parent)
             self.process=subprocess.Popen(args,cwd=self.binary.parent,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,

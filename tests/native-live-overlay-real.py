@@ -15,12 +15,14 @@ root,monitor=mod.fixture(base);win=tk.Toplevel(root);voice=mod.Voice();cap=mod.C
 brain=VisionBrain(default_dir())
 app=Overlay(win,cap,voice,lambda:brain,consent=lambda monitors:monitor)
 try:
+    app.cpu_mode="Performance"
     root.update();app.start_button.invoke();assert app.session and cap.calls==0
     mod.spin(root,lambda:voice.final is not None)
     old=voice.final
     voice.emit("Which planet is known as the Red Planet?")
     mod.spin(root,lambda:app.text_turn is not None and voice.final is not old,timeout=240)
     assert "mars" in app.text_turn[1].casefold(),app.text_turn
+    assert "--threads" in brain.process.args and "--threads-batch" in brain.process.args
     assert cap.calls==0 and app.frame is None and app.type_dialog is None
     print("PASS real local Qwen voice question answered directly without a screen frame",flush=True)
     voice.emit("Show me where the blue Open button is.")

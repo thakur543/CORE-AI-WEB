@@ -75,6 +75,7 @@ print("PASS fixed public repository and stable ref, no arbitrary URL")
 import ast
 release=manifest_paths((ROOT/MANIFEST).read_bytes())
 assert {'tools/native_live_browser.py','tools/core_live_overlay.py','tools/native_live_voice.py',
+        'tools/native_live_foreground.py','tools/live_vision.py',
         'tools/native_live_follow.py','tools/native_live_capture.py'}.issubset(release)
 # The stable archive must contain every runtime adapter needed for voice dispatch.
 for adapter in release:

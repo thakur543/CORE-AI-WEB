@@ -9,13 +9,24 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | Where | Try | What to expect |
 | --- | --- | --- |
 | Inside CORE AI, phone or desktop | “Tap Plugins”, “Click Runtime settings”, “Recents pe click karo” | Live reveals the drawer or More menu when needed, points to a supported control and verifies the destination. |
-| Another desktop Chrome or Edge tab | After enabling Browser Control 0.3, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
+| Another desktop Chrome or Edge tab | After enabling Browser Control 0.4, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
 | The selected website | “Point to Details”, then “Click that”, “Scroll down”, or “Clear highlights” | A highlighted control must remain unchanged. Pointing alone never clicks. |
 | Windows companion | At Start Live choose **Voice clicks in the active window** and **Allow selected screen + mic**. Focus the window. Say “Click Details” or “Click Next page”. | The system pointer moves to one supported, exposed navigation button on the selected display. User input interrupts. No fallback to an unrelated window. |
 | CORE’s separate Windows browser | Say “Open browser”, then name a site and a visible control. | An isolated browser uses its own permissions. Its reviewed text entry and other commands stay separate from your everyday browser. |
 | Android | In the web app, say “Click Projects”. For other applications, the standard launcher has no tap permission. | The separate unsigned Android review target adds a per-app navigation grant. It is not an installation release. |
 
 **If nothing happens**, check the final text the microphone heard, the active tab, and whether **Confirm each step** is on. A shared screenshot gives no click authority. Say a visible label, move the bar if it covers the target, and wait for the result before repeating a request. A click event alone cannot prove that the website completed an operation. Use **Stop** to end a session.
+
+## Voice requests that depend on what is visible
+
+| Request | Requirement and result |
+| --- | --- |
+| “Which button makes small text bigger?” then “Click that” | Windows with active-window voice clicks and local Qwen. Review the suggestion before confirming within 15 seconds. A moved, hidden or replaced button fails validation. |
+| “Expand Chart options then select the Yearly tab then verify Yearly is selected” | Browser Control 0.4 on the selected tab. Supported disclosures and linked tabs use their actual state. Each next target must be visible when needed. Unverified results stop the sequence. |
+| “What is the total of North and South on screen?” | Local text reading on web or Android review source. For example, two clear rows reading “North 48” and “South 27” give 75. Labels must be unique with one number per line and compatible units. Read the source before relying on OCR. |
+| “How much did North change?” | A second stable reading of “North 62” reports an increase of 14. Use **Follow screen**. A screenshot alone has no timeline. |
+| “What’s directly below Today?” | Web text reader, including mobile screenshots. Uses the nearest unambiguous aligned text box. This is read-only. |
+| “Actually, what is 16 plus 29?” | With the Windows mic on while the local model is thinking, the old answer is discarded. An action request in this correction channel cannot operate your PC. |
 
 ## Four tasks to try
 
@@ -39,7 +50,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 | 3 | Identify controls | Limited — CORE navigation, qualified web controls and Windows UI Automation buttons. No clicks from guessed pixel positions. |
 | 4 | Read screen text | Available — opt-in English OCR and selected screenshots. Small or protected text may be missing. |
 | 5 | Detect visual changes | Available — sampled changes, with stale readings discarded. |
-| 6 | Use the current screen as context | Limited — last shared reading or selected frame, separate from action authorization. |
+| 6 | Use the current screen as context | Limited — recent Windows visual summaries, aligned OCR text, named values and comparisons on a shared view. Screen data cannot authorize actions. |
 | 7 | Track changes over time | Limited — comparisons with the previous view and wait conditions. No full video timeline. |
 
 ### Voice and conversation
@@ -49,7 +60,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 | 8 | Conversational requests | Limited — local dialogue, questions, supported tools and explicit command vocabulary. |
 | 9 | Process live speech | Limited — on-device speech turns or optional offline English. Device and language support varies. |
 | 10 | Begin work during speech | Limited — provisional text and plan previews. Clicks require a final user command. |
-| 11 | Interrupt by voice | Limited — pause and correction on supported plans and stop phrases while listening. Use the Stop control during other actions. |
+| 11 | Interrupt by voice | Limited — pause during supported web plans and selected-tab sequences. Windows supports cancelling a pending answer and replacing it with a text question. Stop remains available outside recognition. |
 | 12 | Continue with follow-ups | Available — recent session context and supported plan revisions. |
 | 13 | Switch between speech and text | Available — keyboard and microphone controls in the same Live session. |
 | 14 | Mute and unmute | Available — microphone controls and listening indicator. |
@@ -67,7 +78,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 | 21 | Coordinate multiple apps | Limited — reviewed Windows chains and narrow adapters. No general desktop agent. |
 | 22 | Navigate websites | Limited — public URLs, checked links, permitted tabs. |
 | 23 | Edit visible content | Limited — drafts, supported fields, CORE previews and selected text corrections. |
-| 24 | Run multi-step requests | Limited — up to eight compiled web steps or six supported Windows steps, with checks and review. |
+| 24 | Run multi-step requests | Limited — up to eight compiled CORE steps, four selected-tab state checks or changes, or six supported Windows steps. |
 | 25 | Change app settings | Limited — can open supported settings panels. Security and arbitrary changes remain manual. |
 | 26 | Continue after a correction | Limited — revise supported plans and preserve completed steps. |
 | 27 | Change action speed | Available — web plan pacing and arrow animation, plus Windows pointer timing. |
@@ -93,7 +104,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 
 | # | Behavior | CORE Live coverage |
 | --- | --- | --- |
-| 40 | Understand natural-language tasks | Limited — supported intents, workflow templates and local model answers. |
+| 40 | Understand natural-language tasks | Limited — supported intents, workflow templates, local model answers and Windows navigation suggestions based on the goal and available controls. |
 | 41 | Decide using app context | Limited — active workspace and validated control state. |
 | 42 | Plan multiple steps | Limited — explicit supported plans and previews. No arbitrary visual planning loop. |
 | 43 | Teach software interactively | Limited — CORE tours, screen text assistance, Apex guidance and optional Windows vision. |
@@ -102,7 +113,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 | 46 | Prefer an app | Limited — workspace preferences, separate from the operating system defaults. |
 | 47 | Clear memory | Available — Reset Live memory clears Live preferences and session state. Other chats have separate controls. |
 | 48 | Manage keyboard focus | Limited — focus handling in CORE and foreground checks. No free switching of desktop keyboard destinations. |
-| 49 | Select model processing speed | Gap — changing sampling frequency or response length does not provide faster reasoning models. |
+| 49 | Select model processing speed | Limited — Windows local inference has independent Auto, Light and Performance CPU budgets. There is no latency guarantee or change of model. |
 | 50 | Work alongside the user | Limited — visible results, takeover and step review. No unrestricted simultaneous input. |
 
 ### Permissions, review and stopping
@@ -125,6 +136,14 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 ## Testing boundaries
 
 The browser tests inject final and partial transcripts into real application code on desktop and phone-sized layouts. Recorded audio separately exercises the offline English recognizer. Chrome tests use a real selected-tab permission and a local test page. Windows tests use actual native controls with simulated speech input. The ordinary Android app and unsigned navigation review target have separate test scopes. These checks alone cannot demonstrate physical microphone accuracy, store approval, every website, or a particular phone’s background behavior.
+
+## Measuring progress
+
+[OpenAI’s published comparison](https://openai.com/index/meet-skydive/) measures completion and time on [OSWorld 2.1](https://osworld-v2.xlang.ai/). CORE has no equivalent score. The checks below exercise narrower tasks on synthetic screens. A pass measures that specific behavior. It does not measure general desktop intelligence or speed against another product.
+
+- **Navigation reasoning** checks the real local Windows model against shuffled labels and an impossible request. A separate Windows fixture checks button identity, explicit confirmation, duplicate voice events and input takeover.
+- **Screen reasoning** uses generated amounts and units, privacy cases, neighboring labels, and two changing video frames through Tesseract. Android unit tests use redacted text. The emulator checks session and capture behavior separately.
+- **Selected-tab navigation** checks the final state of a linked panel and tab, an already-open section, a delayed update, an unrelated mutation, an unsafe instruction, a spoken interruption and retries initiated by the user.
 
 ## Release checks
 

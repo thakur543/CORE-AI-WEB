@@ -193,8 +193,15 @@ try:
         expect(el('liveAnswer')).to_contain_text('up 14')
         print('PASS actual live OCR row arithmetic and spoken comparison between stable frames')
         assert page.evaluate("!opens")
-        click('coreLiveClose')
-        assert page.evaluate("feed.getTracks()[0].readyState==='ended'&&!liveAnswer.textContent")
+        if page.evaluate("CoreLiveSession.floating()"):
+            page.evaluate("""()=>{
+              const stop=documentPictureInPicture.window.document.getElementById('coreLiveClose');
+              if(!stop.checkVisibility()||stop.disabled)throw Error('Stop is unavailable');
+              stop.click();
+            }""")
+        else:click('coreLiveClose')
+        page.wait_for_function("!coreLiveDialog.open&&!CoreLiveSession.floating()")
+        assert page.evaluate("feed.getTracks()[0].readyState==='ended'&&!liveAnswer.textContent&&!CoreLiveSight.current()")
         print('PASS compact follow, two fresh spoken OCR questions, no execution of on-screen commands')
     assert not sent and not errors,(sent,errors)
     browser.close()
