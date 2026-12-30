@@ -54,8 +54,11 @@
   function partial(text){
     if(!view.visible())return;
     const words=text.trim().toLowerCase().replace(/[.!?।]+$/,'');
-    if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction|stop|cancel)[, ]/.test(words))){
-      if(pendingClick?.steps){
+    if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction|stop|cancel|no[, ]+i meant|nahi|नहीं|కాదు)(?:[, ]|$)/.test(words))){
+      if(monitoring==='answer'){
+        // A partial correction retires only the old work. Never dispatch the partial.
+        if(working)clearReply();
+      }else if(pendingClick?.steps){
         if(!pendingClick.interrupted)window.postMessage({kind:'core-live-cancel'},location.origin);
         // Retain the turn ID only until a final correction or the original timeout.
         pendingClick.interrupted=true;
@@ -249,7 +252,7 @@
       freeze.disabled = false;
       for (const track of chosen.getTracks()) track.addEventListener('ended', () => {
         if (stream !== chosen) return;
-        guide.pause();disarm();stopVoice();stopStream(); hideStage(); announce('Screen share ended. No frame or video is retained.');showNotice('Screen sharing ended.',{retry:true});
+        guide.pause();disarm();stopVoice();stopStream(); hideStage();clearReply(); announce('Screen share ended. No frame or video is retained.');showNotice('Screen sharing ended.',{retry:true});
       }, {once:true});
       await video.play().catch(() => {});
       if(stream!==chosen)return;
@@ -539,17 +542,18 @@
   }
   function routeClick(text,spoken){
     const label=guide.clickLabel(text);
+    if(label)sight.forgetQuestion();
     if(dialog.dataset.pageControl==='armed'){
       const steps=stateSteps(text);
       if(steps){
-        guide.resetPlan();clearReply();stopVoice();
+        sight.forgetQuestion();guide.resetPlan();clearReply();stopVoice();
         if(steps.length)clickByVoice('steps','steps',steps);
         else{actionNotice('Use up to four steps. Try “Expand Details then select the Guide tab”.');nextQuestion();}
         return true;
       }
       const command=tabCommand(text,label);
       if(!command)return false;
-      guide.resetPlan();clearReply();stopVoice();clickByVoice(command[1],command[0]);return true;
+      sight.forgetQuestion();guide.resetPlan();clearReply();stopVoice();clickByVoice(command[1],command[0]);return true;
     }
     if(!label)return false;
     guide.resetPlan();clearReply();stopVoice();
@@ -566,6 +570,25 @@
     partial('');
     const phrase=transcript.trim().replace(/^(?:hey )?core(?: ai)?[, ]+(?!code\b)/i,'').replace(/^(?:please|(?:can|could|would) you(?: please)?)\s+/i,'');
     const word=normalizeUtterance(phrase).replace(/[।]+$/,'');
+    if(monitoring==='answer'){
+      stopVoice();clearReply();
+      const replacement=phrase.match(/^(?:wait|instead|actually|correction|no[, ]+i meant|nahi|नहीं|కాదు)[, ]+(.+)$/i);
+      const revised=(replacement?.[1]||phrase).replace(/^please /i,'').trim();
+      const directive=normalizeUtterance(revised).replace(/[।]+$/,'');
+      if(stopWords.test(directive)){stop();showNotice('Stopped. Screen and microphone off.');return;}
+      if(/^(?:stop sharing|end screen|stop watching)$/.test(directive)){endScreen();nextQuestion();return;}
+      if(pauseWords.test(directive)){disarm();sessionState();showNotice('Paused. Answer cancelled.');return;}
+      // This is a narrower channel than a new command. It never goes through
+      // routeClick, site navigation, the action planner, or online search.
+      const localQuestion=/^(?:what|why|how|which|who|where|when|is|are|does|did|explain|calculate|compare|describe|read|summari[sz]e)\b/i;
+      const intent=view.screenIntent(revised,true);
+      if((intent||localQuestion.test(revised))&&!/\b(?:then|click|tap|type|open|download|send|delete|submit|pay|navigate|press|launch|run|upload|install)\b/i.test(revised)){
+        void respondTo(spokenCommand(revised),true,false,true);
+      }else{
+        showNotice('Cancelled the old answer. Give a fresh command to start an action.');nextQuestion();
+      }
+      return;
+    }
     if(!more.hidden&&/^(?:show more|expand answer|show less|collapse answer)$/.test(word)){
       expandAnswer(/^(show more|expand answer)$/.test(word));showNotice();nextQuestion();return;
     }
@@ -605,6 +628,7 @@
     task.value=command;clearReply();updateTaskActions();
     const url=destination(command);
     if(url){
+      sight.forgetQuestion();
       if(document.hidden){showNotice('Return to CORE AI to open a website.');nextQuestion();return;}
       if(handsFree&&!guide.rules().review&&[...sites.values()].includes(url)){openDestination(url);return;}
       disarm();sessionState();showNotice('Open '+new URL(url).hostname+'?',{nav:true});return;
@@ -739,10 +763,10 @@
       }
       const session = new Speech(); recognition = session; checkingVoice=false;sessionState();
       session.processLocally=true;if(session.processLocally!==true)throw Error('Local recognition unavailable');
-      session.lang=language;session.continuous=planMic;session.interimResults=true;
+      session.lang=language;session.continuous=!!planMic;session.interimResults=true;
       const finals=new Map();let failed=false,finished=false;
       session.onstart=()=>{
-        if(recognition===session&&token===voiceGeneration){if(!planMic)arm();micUntil=talkUntil||performance.now()+300000;showUsage();listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');if(!actionStatus||planMic)showNotice(planMic?'Listening for corrections. Say pause or stop.':talkUntil?'':'Say “Open YouTube” or an exact website address.');}
+        if(recognition===session&&token===voiceGeneration){if(!planMic)arm();micUntil=talkUntil||performance.now()+300000;showUsage();listening=true;checkingVoice=false;sessionState();voiceNotice('Listening locally. Stop cancels voice.');if(!actionStatus||planMic)showNotice(planMic==='answer'?'Thinking. Say “Actually…” or “Stop”.':planMic?'Listening for corrections. Say pause or stop.':talkUntil?'':'Say “Open YouTube” or an exact website address.');}
       };
       session.onresult=e=>{
         if(recognition!==session||token!==voiceGeneration||!view.visible()||failed||finished)return;
@@ -766,7 +790,7 @@
       session.onerror=event=>{
         if(recognition!==session||token!==voiceGeneration)return;
         failed=finished=true;finals.clear();
-        const quiet=handsFree&&!planMic&&event?.error==='no-speech';
+        const quiet=handsFree&&(!planMic||planMic==='answer')&&event?.error==='no-speech';
         stopVoice();
         if(quiet){nextQuestion();return;}
         if(!planMic&&event?.error==='language-not-supported'){
@@ -790,7 +814,9 @@
         }
         const transcript=unique.join(' ').trim().slice(0,800);
         if(transcript){voiceNotice('Final spoken task received locally.');finishUtterance(transcript,token);}
-        else if(handsFree&&!planMic)nextQuestion();
+        else if(handsFree&&(!planMic||planMic==='answer')){
+          monitoring=false;nextQuestion();
+        }
         else {monitoring=false;disarm();sessionState();showNotice('No final speech received. Tap the mic to retry.');}
       };
       session.start();if(recognition===session){recognitionTimer=setTimeout(()=>{if(recognition===session&&token===voiceGeneration){disarm();stopVoice();showNotice('Microphone stopped after five minutes.');}},300000);}
@@ -805,7 +831,7 @@
     finally{if(token===voiceGeneration&&!recognition){if(planMic)monitoring=false;checkingVoice=false;listening=false;voiceDisabled(false);sessionState();}}
   }
   dialog.addEventListener('liveplan',()=>{
-    if(monitoring&&!pendingClick?.steps&&(!dialog.dataset.planning||['done','failed','confirm'].includes(dialog.dataset.planning)))stopVoice();
+    if(monitoring===true&&!pendingClick?.steps&&(!dialog.dataset.planning||['done','failed','confirm'].includes(dialog.dataset.planning)))stopVoice();
   });
   listenPlans.onchange=()=>{if(!listenPlans.checked&&monitoring)stopVoice();};
   by('liveProceed').addEventListener('click',()=>{
@@ -885,11 +911,12 @@
     }
     if(autoSpeak.checked)speakReply();
   }
-  async function respondTo(question,spoken=false,correct=false){
+  async function respondTo(question,spoken=false,correct=false,answerOnly=false){
     if(!view.visible())return;
     if(!question){if(!spoken){reply.hidden=false;reply.textContent='Write a task first.';task.focus();}return;}
     const intent=view.screenIntent(question,spoken);
-    if(!intent&&guide.inspect(question)){
+    if(!intent?.metric)sight.forgetQuestion();
+    if(!answerOnly&&!intent&&guide.inspect(question)){
       if(spoken)return runDirect(question,correct);
       disarm();stopVoice();clearReply();guide.review(question);return;
     }
@@ -898,6 +925,13 @@
     working=true;sessionState();reply.hidden=false;ask.disabled=speak.disabled=true;
     reply.textContent=intent?'Checking the screen locally…':'CORE-LM is thinking locally…';
     if(spoken)showNotice(reply.textContent);
+    // Keep normal, fast replies on one recognition turn. Only hands-free local
+    // speech can monitor a slow request, within the original five-minute limit.
+    const monitor=setTimeout(()=>{
+      if(active()&&working&&spoken&&handsFree&&talk.checked&&listenPlans.checked&&
+          talkUntil>performance.now()&&localSpeechCapable()&&!speaking&&!monitoring)
+        void startVoice('answer');
+    },450);
     try{
       let text,sources;
       if(intent){
@@ -915,7 +949,7 @@
           text=await sight.steady(active)?view.respond(intent):'The screen is changing. Ask again when the text settles.';
         }
       }else{
-        const answer=await desk.answer(question);
+        const answer=await desk.answer(question,answerOnly);
         if(!active())return;
         text=answer?.text?.trim()||'CORE-LM did not return a usable answer.';
         sources=answer?.sources;
@@ -930,7 +964,11 @@
     }catch{
       if(active()){showNotice();displayAnswer('I couldn’t finish that request. Please retry.',spoken);}
     }finally{
-      if(active()){ask.disabled=false;working=false;sessionState();if(!speaking&&replyText)nextQuestion();}
+      clearTimeout(monitor);
+      if(active()){
+        if(monitoring==='answer')stopVoice();
+        ask.disabled=false;working=false;sessionState();if(!speaking&&replyText)nextQuestion();
+      }
     }
   }
   ask.addEventListener('click',()=>{

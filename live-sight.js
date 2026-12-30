@@ -11,6 +11,7 @@
   const paused='Preview only. Watch reads visible English text locally for up to five minutes. Avoid sensitive windows.';
   const normalize=t=>t.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
   let session=null,version=0,hasStill=false,items=[],drag=null,lines=[],hit=-1,revision=0,previous=[],priorValues=[],stableValues=[],fresh=false;
+  const metrics=window.CoreScreenQuestions.conversation();
   const watching=()=>!!session?.watch;
   const redraw=()=>{
     if(hasStill)desk.paint();
@@ -60,7 +61,7 @@
     mark.textContent='Draw on the preview. Saving a PNG includes visible private details.';
     $('liveUndo').disabled=$('liveErase').disabled=true;
   }
-  function still(visible){version++;hasStill=visible;$('liveMarks').hidden=!visible;resetMarks();}
+  function still(visible){metrics.reset();version++;hasStill=visible;$('liveMarks').hidden=!visible;resetMarks();}
   for(const canvas of [crop,mirror]){
     const point=e=>{
       const r=canvas.getBoundingClientRect();
@@ -106,6 +107,7 @@
     },'image/png');
   };
   function clearWatch(){
+    metrics.reset();
     $('liveTimeline').replaceChildren();
     if(session){
       session.ctrl.abort();clearTimeout(session.timer);clearTimeout(session.deadline);session=null;
@@ -185,14 +187,16 @@
           result=await s.worker.recognize(scratch);
           if(!valid(s))return;
           const stale=different(sampleNow,sample());
-          if(!drag){
+          if(stale){
+            // Never put transient OCR in the preview, timeline or follow-up context.
+            state.textContent='Screen changed, checking again…';
+          }else if(!drag){
             if(changed&&revision){items=[];hit=-1;}
             liveFrame.width=mirror.width=scratch.width;liveFrame.height=mirror.height=scratch.height;raw.drawImage(scratch,0,0);
             const next=result.map(l=>({...l,text:desk.mask(l.text)}));
-            if(!stale){
-              if(stableValues.length!==next.length||next.some((l,i)=>l.text!==stableValues[i].text))priorValues=stableValues;
-              stableValues=next;
-            }
+            metrics.observe(next);
+            if(stableValues.length!==next.length||next.some((l,i)=>l.text!==stableValues[i].text))priorValues=stableValues;
+            stableValues=next;
             if(!revision||next.length!==lines.length||next.some((l,i)=>l.text!==lines[i].text)){
               previous=lines.map(l=>l.text);revision++;
               const now=next.map(l=>l.text);
@@ -203,11 +207,11 @@
               }
             }
             lines=next;
-            s.last=sampleNow;s.checked=performance.now();fresh=!stale;
+            s.last=sampleNow;s.checked=performance.now();fresh=true;
             $('liveStage').hidden=true;mirror.hidden=$('liveMarks').hidden=false;
             renderLines();redraw();
             if(target.value.trim())find(target.value);
-            state.textContent='Watching locally · '+lines.length+' lines · '+Math.round(s.checked-start)+' ms · '+(stale?'screen changed, checking again':Math.max(0,Math.ceil((s.until-s.checked)/1000))+'s left');
+            state.textContent='Watching locally · '+lines.length+' lines · '+Math.round(s.checked-start)+' ms · '+Math.max(0,Math.ceil((s.until-s.checked)/1000))+'s left';
           }
         }finally{scratch.width=scratch.height=0;}
       }
@@ -301,7 +305,8 @@
     return guard()&&job===session&&current();
   }
   window.CoreLiveSight=Object.freeze({share,still,watching,draw,find,describe,layout,visibleLines,
-    answerQuestion:intent=>current()?window.CoreScreenQuestions.answer(intent,visibleLines(),hasStill?[]:priorValues):
+    forgetQuestion:metrics.forget,
+    answerQuestion:intent=>current()?metrics.respond(intent,visibleLines(),hasStill?[]:priorValues):
       'The view changed. Ask again when it settles.',
     current,steady,begin,install,hasStill:()=>hasStill});
 })();

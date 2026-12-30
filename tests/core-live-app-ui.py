@@ -292,6 +292,8 @@ try:
   print('PASS offline CORE AI guest conversation through the actual worker and chat input',flush=True)
   from live_direct import exercise
   exercise(browser,p,url)
+  from live_answer_interrupt import exercise as interrupt_answers
+  interrupt_answers(browser,p,url)
   browser.close()
 finally:
  server.shutdown();server.server_close()

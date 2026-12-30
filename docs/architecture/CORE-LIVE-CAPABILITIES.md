@@ -28,6 +28,14 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | “What’s directly below Today?” | Web text reader, including mobile screenshots. Uses the nearest unambiguous aligned text box. This is read-only. |
 | “Actually, what is 16 plus 29?” | With the Windows mic on while the local model is thinking, the old answer is discarded. An action request in this correction channel cannot operate your PC. |
 
+## Talking through a changing screen
+
+In a web session, share a non-sensitive window and choose **Follow screen**. Use two named rows such as “Orchid 34 kg” and “Cedar 28 kg”. Ask “Compare Orchid and Cedar”, then “Which one is lower?”, “What is their average?” or “Which one changed more?”. Each answer checks the current rows. A changed pair of numbers can change the answer. Missing, unclear, duplicated or incompatible rows require a new comparison. The pair expires after 45 seconds without a matching follow-up. The shortcuts “kaunsa kam hai”, “कौन सा कम है” and “ఏది తక్కువ” also work when the device recognizes them. The local text reader still expects English labels.
+
+For a trend, let at least three different readings settle and ask “Show the trend for Orchid”. The web reader uses up to six recent numeric table snapshots. The arrow sequence covers observed values in order. It cannot see changes between samples. Stop or change the source to discard the history. A still image has no trend.
+
+During a slow hands-free reply, say “Actually, what is 47 plus 28?” to replace the pending answer, “Pause” to cancel, or “Stop” to end Live. This requires local browser recognition and correction listening. A partial correction can cancel work. Only a final question can produce a replacement answer. Give a separate command for any action. Correction listening ends before speech playback.
+
 ## Four tasks to try
 
 1. Tap **Start Live** and say **Build a shop**. The result opens in Core Code. The builder runs its own source, layout and interaction checks at 360 and 1280 px. Inspect both previews. A shop with a catalogue offers HTML and a local store server. Download the server only if you want a standalone demo. Run `node store.cjs` and open the loopback address it prints. The server offers a snapshot of the site, a product list and a quote calculator. The in-page cart works locally. Real orders, checkout, hosting and publication remain separate.
@@ -51,7 +59,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 | 4 | Read screen text | Available — opt-in English OCR and selected screenshots. Small or protected text may be missing. |
 | 5 | Detect visual changes | Available — sampled changes, with stale readings discarded. |
 | 6 | Use the current screen as context | Limited — recent Windows visual summaries, aligned OCR text, named values and comparisons on a shared view. Screen data cannot authorize actions. |
-| 7 | Track changes over time | Limited — comparisons with the previous view and wait conditions. No full video timeline. |
+| 7 | Track changes over time | Limited — adjacent readings, recent numeric trends on web and wait conditions. No full video timeline. |
 
 ### Voice and conversation
 
@@ -60,7 +68,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 | 8 | Conversational requests | Limited — local dialogue, questions, supported tools and explicit command vocabulary. |
 | 9 | Process live speech | Limited — on-device speech turns or optional offline English. Device and language support varies. |
 | 10 | Begin work during speech | Limited — provisional text and plan previews. Clicks require a final user command. |
-| 11 | Interrupt by voice | Limited — pause during supported web plans and selected-tab sequences. Windows supports cancelling a pending answer and replacing it with a text question. Stop remains available outside recognition. |
+| 11 | Interrupt by voice | Limited — replace slow web answers and pause supported web plans or selected-tab sequences. Windows supports cancelling a pending answer and replacing it with a text question. Stop remains available outside recognition. |
 | 12 | Continue with follow-ups | Available — recent session context and supported plan revisions. |
 | 13 | Switch between speech and text | Available — keyboard and microphone controls in the same Live session. |
 | 14 | Mute and unmute | Available — microphone controls and listening indicator. |

@@ -1,9 +1,10 @@
 """Task and local-only media integration. Set OCR_PACKS to the same packs as reader-ui.py for real video OCR."""
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
-import functools,os,threading
+import functools,os,threading,subprocess
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
+subprocess.run(['node',str(root/'tests'/'live-screen-turns.cjs')],check=True)
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=root))
@@ -189,9 +190,24 @@ try:
         page.evaluate('scores(62, 27)')
         expect(el('liveWatchLines')).to_contain_text('North 62',timeout=25000)
         page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('Which one is lower now?')")
+        expect(el('liveAnswer')).to_contain_text('South 27 is lower')
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('What is their average?')")
+        expect(el('liveAnswer')).to_contain_text('44.5')
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('Which one changed more?')")
+        expect(el('liveAnswer')).to_contain_text('North changed more')
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
         page.evaluate("say('How much did North change?')")
         expect(el('liveAnswer')).to_contain_text('up 14')
-        print('PASS actual live OCR row arithmetic and spoken comparison between stable frames')
+        page.evaluate('scores(55, 27)')
+        expect(el('liveWatchLines')).to_contain_text('North 55',timeout=25000)
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('Show the trend for North')")
+        expect(el('liveAnswer')).to_contain_text('fluctuated over 3 readings')
+        expect(el('liveAnswer')).to_contain_text('Overall up 7')
+        print('PASS local OCR, dynamic follow-ups and a three-reading trend')
         assert page.evaluate("!opens")
         if page.evaluate("CoreLiveSession.floating()"):
             page.evaluate("""()=>{
@@ -202,7 +218,7 @@ try:
         else:click('coreLiveClose')
         page.wait_for_function("!coreLiveDialog.open&&!CoreLiveSession.floating()")
         assert page.evaluate("feed.getTracks()[0].readyState==='ended'&&!liveAnswer.textContent&&!CoreLiveSight.current()")
-        print('PASS compact follow, two fresh spoken OCR questions, no execution of on-screen commands')
+        print('PASS compact follow, spoken OCR questions, no execution of on-screen commands')
     assert not sent and not errors,(sent,errors)
     browser.close()
 finally:server.shutdown()
