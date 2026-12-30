@@ -4,7 +4,7 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import functools,os,threading,subprocess
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
-for suite in ['live-screen-turns.cjs','live-screen-scheduling.cjs']:
+for suite in ['live-screen-turns.cjs','live-screen-scheduling.cjs','live-local-math.cjs']:
     subprocess.run(['node',str(root/'tests'/suite)],check=True)
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -175,6 +175,16 @@ try:
         click('liveFollow')
         expect(el('liveWatchLines')).to_contain_text('Draft ready',timeout=30000)
         click('liveStart');page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('A train leaves at 23:51 and takes 1 hour 30 minutes. When does it arrive?')")
+        expect(el('liveAnswer')).to_contain_text('01:21 the next day')
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('What if it leaves at 20:42 instead?')")
+        expect(el('liveAnswer')).to_contain_text('22:12')
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        page.evaluate("say('We have 8 green flags and 17 red flags. Remove 3 green flags and add 6 red flags. How many in total?')")
+        expect(el('liveAnswer')).to_contain_text('28 total. 5 green flags and 23 red flags')
+        print('PASS clock, revised departure and inventory through final voice events')
+        page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
         page.evaluate("say('What do you see on my screen?')")
         expect(el('liveAnswer')).to_contain_text('Draft ready')
         expect(el('coreLiveDetails')).to_be_hidden()

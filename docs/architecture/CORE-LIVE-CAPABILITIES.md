@@ -29,6 +29,12 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | “What’s directly below Today?” | Web text reader, including mobile screenshots. Uses the nearest unambiguous aligned text box. This is read-only. |
 | “Actually, what is 16 plus 29?” | With the Windows mic on while the local model is thinking, the old answer is discarded. An action request in this correction channel cannot operate your PC. |
 
+## Local calculations
+
+Try “A class starts at 23:45 and lasts 50 minutes. When does it end?” Then ask “What if it starts at 18:15 instead?” CORE uses a 24-hour clock or an explicit AM or PM. It assumes one fixed time zone. A time calculation cannot set an alarm or change a calendar.
+
+For two different groups, try “I have 8 red pens and 5 blue pens. Add 3 blue pens and remove 2 red pens. How many in total?” Use digits for counts. Say “Now add 2 red pens” for a follow-up, or “Why?” for the arithmetic. This uses local calculation in the browser, separate from model evaluation.
+
 ## Talking through a changing screen
 
 With **Follow screen** already running, **Balanced** can start rereading the shared view during a partial screen question. **Fast** checks for changed pixels as new video frames arrive and can consume more CPU. **Quiet** retains timed scanning. Browsers without video frame callbacks keep the timed fallback. One local OCR job runs at a time. Interim speech cannot start capture, click, open a page, or produce a spoken answer.

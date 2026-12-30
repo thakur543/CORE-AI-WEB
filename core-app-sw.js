@@ -6,7 +6,7 @@ const SHELL = [
   "./index.html",
   "./core-live-app.css?v=17",
   "./live-reader.js?v=2",
-  "./live-answers.js?v=1",
+  "./live-answers.js?v=2",
   "./live-workspace.js?v=6",
   "./live-screen-questions.js?v=2",
   "./live-sight.js?v=6",
