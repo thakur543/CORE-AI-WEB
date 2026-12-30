@@ -31,7 +31,9 @@
     if(!parts.length){clearInterval(usageTick);usageTick=0;}
     else if(!usageTick)usageTick=setInterval(showUsage,1000);
   }
+  let displayHint=null;
   function disarm(){
+    displayHint=null;
     cancelClick();
     clearTimeout(talkTimer);clearTimeout(talkLimit);talkUntil=0;handsFree=false;
     interim.hidden=true;interim.textContent='';
@@ -474,7 +476,7 @@
     }
     const id=crypto.randomUUID();
     cancelClick();
-    pendingClick={id,steps,timer:setTimeout(()=>{
+    pendingClick={id,steps,op,label,timer:setTimeout(()=>{
       if(pendingClick?.id!==id)return;
       cancelClick();if(monitoring)stopVoice();
       actionNotice('No click confirmation. Check the page before trying again.');nextQuestion();
@@ -486,15 +488,25 @@
   window.addEventListener('message',e=>{
     if(!pendingClick||e.origin!==location.origin||e.source!==window||e.data?.kind!=='core-live-click-result'||pendingClick.id!==e.data.id)return;
     if(pendingClick.interrupted)return;
-    const plan=pendingClick.steps;
+    const {steps:plan,op,label,id}=pendingClick;
     clearTimeout(pendingClick.timer);pendingClick=null;
     if(plan&&monitoring)stopVoice();
     if(!view.visible())return;
+    if(op==='findDisplay'&&['foundOn','foundOff'].includes(e.data.code)){
+      const enabled=e.data.code==='foundOn';
+      displayHint={id,label,until:performance.now()+15000};
+      actionNotice('Highlighted “'+label+'”. It’s '+(enabled?'on':'off')+'. Say “Turn it '+(enabled?'off':'on')+'” within 15 seconds.');
+      nextQuestion();return;
+    }
     const count=plan&&Number.isInteger(e.data.completed)?Math.max(0,Math.min(plan.length,e.data.completed)):0;
     const prefix=plan?.length>1&&e.data.code!=='verified'?count+' of '+plan.length+' verified. ':'';
     const messages=new Map([
       ['verified',count===1?'Verified the requested state.':'Verified all '+count+' steps.'],
       ['confirmed','Clicked. Verified the panel state.'],
+      ['verifiedOn','The switch now reports on.'],['verifiedOff','The switch now reports off.'],
+      ['alreadyOn','Already on. No click needed.'],['alreadyOff','Already off. No click needed.'],
+      ['missingDisplay','I need one visible display switch with that exact label.'],
+      ['staleDisplay','I lost that switch. Ask me to find it again.'],
       ['unverified','Click sent. I couldn’t verify the result. No further steps taken.'],
       ['unsupported','That control does not support the requested state.'],
       ['uncertain','The control and its panel disagree. Check the page.'],
@@ -566,10 +578,30 @@
     }
     return steps;
   }
-  function routeClick(text,spoken){
+  function displayCommand(text){
+    const q=normalizeUtterance(text).replace(/[।]+$/,'').replace(/^(?:please |(?:can|could|would) you (?:please )?)/,'').replace(/(?: for me|,? please)$/,'');
+    const locate=q.match(/^(?:where (?:do i|can i) (?:turn (?:on|off)|enable|disable|find)|where is|show me|highlight|point to) (?:the )?(.{1,32}?)(?: (?:switch|toggle))?$/)||
+      q.match(/^(.{1,32}?) (?:kahan hai|कहाँ है|कहां है|ఎక్కడ ఉంది)$/);
+    if(locate&&/^(dark mode|night mode|high contrast|large text|reduce motion|compact view|line numbers|word wrap|gridlines)$/.test(locate[1]))
+      return ['findDisplay',locate[1]];
+    if(/^(?:(?:turn|switch) (?:it|that) on|enable (?:it|that)|ise on karo|इसे ऑन करो|దాన్ని ఆన్ చేయి)$/.test(q))return ['displayOn'];
+    if(/^(?:(?:turn|switch) (?:it|that) off|disable (?:it|that)|ise off karo|इसे ऑफ करो|దాన్ని ఆఫ్ చేయి)$/.test(q))return ['displayOff'];
+    return null;
+  }
+  function routeClick(text,spoken,hint=null){
     const label=guide.clickLabel(text);
     if(label)sight.forgetQuestion();
     if(dialog.dataset.pageControl==='armed'){
+      const display=displayCommand(text);
+      if(display){
+        sight.forgetQuestion();guide.resetPlan();clearReply();stopVoice();
+        if(dialog.dataset.pageDisplay!=='1'){
+          actionNotice('Update CORE Live Browser Control to version 0.6 and refresh CORE AI.');nextQuestion();
+        }else if(display[0]==='findDisplay')clickByVoice(display[1],display[0]);
+        else if(hint&&performance.now()<hint.until)clickByVoice(hint.label,display[0],null,hint.id);
+        else{actionNotice('First ask where the switch is. Try “Where is dark mode?”');nextQuestion();}
+        return true;
+      }
       const steps=stateSteps(text);
       if(steps){
         sight.forgetQuestion();guide.resetPlan();clearReply();stopVoice();
@@ -593,6 +625,8 @@
 
   function finishUtterance(transcript,token){
     if(token!==voiceGeneration||!view.visible())return;
+    // An offer belongs to just the next final voice turn, including interruptions.
+    const hint=displayHint;displayHint=null;
     partial('');
     const phrase=transcript.trim().replace(/^(?:hey )?core(?: ai)?[, ]+(?!code\b)/i,'').replace(/^(?:please|(?:can|could|would) you(?: please)?)\s+/i,'');
     const word=normalizeUtterance(phrase).replace(/[।]+$/,'');
@@ -638,7 +672,7 @@
       else{actionNotice('Stopped the sequence. Check the page and give a fresh instruction.');nextQuestion();}
       return;
     }
-    if(!correcting&&(!guide.active()||dialog.dataset.planning==='done')&&routeClick(phrase,true))return;
+    if(!correcting&&(!guide.active()||dialog.dataset.planning==='done')&&routeClick(phrase,true,hint))return;
     const command=spokenCommand(phrase.replace(/^(?:wait|instead|actually|correction)[, ]+/i,'').slice(0,800));
     if(correcting&&guide.active()){
       guide.pause();

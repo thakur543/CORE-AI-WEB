@@ -332,6 +332,53 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     fixture.evaluate("elsewhere.remove()")
     print('PASS scoped parent discovery, identical labels, reuse, missing and external content, substitution, sensitive commands and multilingual requests',flush=True)
     fixture.evaluate("document.getElementById('charts').parentElement.remove()")
+    # A settings question can only point. The next completed voice turn
+    # must request an explicit state for the same real switch.
+    assert site.evaluate("coreLiveDialog.dataset.pageDisplay==='1'")
+    fixture.evaluate("""()=>{
+       window.ops=[];
+       const box=document.createElement('section');box.id='choices';
+       box.innerHTML='<button type="button" id="shade" role="switch" aria-checked="false">Dark mode</button>'+
+         '<button type="button" id="lines" aria-pressed="true">Line numbers</button>'+
+         '<button type="button" id="small" aria-pressed="mixed">Compact view</button>';
+       document.body.prepend(box);
+       box.addEventListener('click',e=>{
+         const button=e.target,attr=button.id==='shade'?'aria-checked':'aria-pressed';
+         ops.push(button.id);
+         setTimeout(()=>button.setAttribute(attr,String(button.getAttribute(attr)!=='true')),160);
+       })
+    }""")
+    verify_command('Turn it on','First ask',[])
+    verify_command('Where do I turn on dark mode?', 'It’s off',[])
+    expect(fixture.locator('[data-core-live-hint]')).to_have_count(1)
+    verify_command('Can you turn it on for me?', 'now reports on',['shade'])
+    assert fixture.evaluate("shade.getAttribute('aria-checked')==='true'")
+    verify_command('Turn it off', 'First ask',['shade'])
+    verify_command('Dark mode कहाँ है', 'It’s on',['shade'])
+    verify_command('इसे ऑन करो', 'Already on',['shade'])
+    verify_command('Line numbers ఎక్కడ ఉంది', 'It’s on',['shade'])
+    verify_command('దాన్ని ఆఫ్ చేయి', 'now reports off',['shade','lines'])
+    verify_command('Show me the compact view toggle', 'one visible display',['shade','lines'])
+    verify_command('Where is the dark mode switch?', 'It’s on',['shade','lines'])
+    fixture.evaluate("shade.replaceWith(shade.cloneNode(true))")
+    verify_command('Switch it off', 'lost that switch',['shade','lines'])
+    verify_command('Dark mode kahan hai', 'It’s on',['shade','lines'])
+    fixture.evaluate("shade.after(shade.cloneNode(true))")
+    verify_command('Ise off karo', 'lost that switch',['shade','lines'])
+    verify_command('Where is dark mode?', 'one visible display',['shade','lines'])
+    fixture.evaluate("choices.querySelector('button').remove()")
+    verify_command('Show me dark mode', 'It’s on',['shade','lines'])
+    fixture.keyboard.press('Escape')
+    verify_command('Turn it off', 'lost that switch',['shade','lines'])
+    verify_command('Where is dark mode?', 'It’s on',['shade','lines'])
+    time.sleep(1)
+    speak('Turn it off')
+    fixture.wait_for_selector('[data-core-live-arrow]',state='attached')
+    fixture.evaluate("shade.setAttribute('aria-checked','false')")
+    until("coreLiveActionMessage.textContent.includes('Interrupted')")
+    assert fixture.evaluate("ops.join(',')==='shade,lines'")
+    fixture.evaluate("choices.remove()")
+    print('PASS guided switch state, multilingual follow-up, no-op, expiry after use, identity, duplicate, takeover and changed state',flush=True)
     time.sleep(1)
     speak('Click Unrelated')
     until("coreLiveActionMessage.textContent.includes('single visible')")
