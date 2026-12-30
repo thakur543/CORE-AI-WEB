@@ -70,9 +70,11 @@ chrome.runtime.onConnect.addListener(bar=>{
        // Only explicit, state-checkable navigation. Never split or infer commands from page content.
        const steps=msg.steps;
        if(!Array.isArray(steps)||!steps.length||steps.length>4||steps.some(step=>
-         !step||!['expand','collapse','select','checkOpen','checkClosed','checkSelected','inspect'].includes(step.action)||
+         !step||!['expand','collapse','select','selectInside','checkOpen','checkClosed','checkSelected','inspect'].includes(step.action)||
          typeof step.label!=='string'||!step.label.trim()||step.label.length>72||sensitive.test(step.label)||
          /[\u0000-\u001f]/.test(step.label)||step.action==='inspect'&&steps.length!==1))return send('unsafe');
+       const scoped=steps.some(step=>step.action==='selectInside');
+       if(scoped&&(steps.length!==2||steps[0].action!=='expand'||steps[1].action!=='selectInside'))return send('unsafe');
        const run=id;
        const start=await onPage(tab,'beginRun',{run,steps,expires:Math.min(s.expires,Date.now()+14500)});
        if(!start.ok)return send('unsafe');
@@ -83,7 +85,7 @@ chrome.runtime.onConnect.addListener(bar=>{
        s.pending.run=doc;
        for(const step of steps){
          const point=await onPage(await current(),'prepare',{run,kind:'click',direct:true,
-           label:step.label,goal:step.action},doc);
+           label:step.label,goal:step.action,bindScope:scoped&&step===steps[0]},doc);
          if(point.code)return send(point.code);
          if(!point.already){
            if(s.pending?.id!==id)throw Error('Cancelled');
@@ -190,8 +192,22 @@ async function pageOp(mode,arg){
  }
  function controls(){return Array.from(document.querySelectorAll('button,summary,a[href],[role=tab],[role=button],input,textarea'))}
  function matches(l,kind){
-   const group=controls().filter(e=>label(e).toLowerCase()===l.toLowerCase()&&visible(e));
-   return group.length===1&&permitted(group[0],kind.direct,!!kind.goal)===kind.kind?group[0]:null;
+   let root=null;
+   if(kind.goal==='selectInside'){
+     const scope=globalThis.__coreLiveRun?.scope;
+     if(!scope||!kind.run||globalThis.__coreLiveRun.id!==kind.run)return null;
+     const current=state(scope.e);
+     if(!current||current.tab||!current.value||current.panel!==scope.panel||
+        matches(scope.label,{kind:'click',direct:true,goal:'expand'})!==scope.e)return null;
+     root=scope.panel;
+   }
+   const group=controls().filter(e=>(!root||root.contains(e))&&label(e).toLowerCase()===l.toLowerCase()&&visible(e));
+   if(group.length!==1||permitted(group[0],kind.direct,!!kind.goal)!==kind.kind)return null;
+   if(root){
+     const child=state(group[0]);
+     if(!child?.tab||!root.contains(child.panel))return null;
+   }
+   return group[0];
  }
  // A plan is tied to one document, its focus and the user's input from
  // preflight through verification, including the intervals between actions.
@@ -296,7 +312,11 @@ async function pageOp(mode,arg){
      if(!initial||initial.value===null)return {code:'uncertain'};
      const {tab,value}=initial;
      if(arg.goal==='inspect')return {code:tab?(value?'selected':'inactive'):(value?'expanded':'collapsed')};
-     if(tab!==['select','checkSelected'].includes(arg.goal))return {code:'unsupported'};
+     if(tab!==['select','selectInside','checkSelected'].includes(arg.goal))return {code:'unsupported'};
+     if(arg.bindScope){
+       if(!arg.run||arg.goal!=='expand'||initial.panel.querySelector('form,input,textarea,select,[contenteditable=true]'))return {code:'unsupported'};
+       globalThis.__coreLiveRun.scope={e,panel:initial.panel,label:l};
+     }
      const wanted=!['collapse','checkClosed'].includes(arg.goal);
      if(value===wanted)return {already:true};
      if(arg.goal.startsWith('check'))return {code:'mismatch'};
@@ -359,7 +379,8 @@ async function pageOp(mode,arg){
      let since=null;
      do{
        if(!running()||!document.hasFocus()||document.hidden||p.href!==location.href||
-          !p.e.isConnected||label(p.e)!==p.label||permitted(p.e,true,true)!=='click')break;
+          !p.e.isConnected||label(p.e)!==p.label||permitted(p.e,true,true)!=='click'||
+          (p.goal==='selectInside'&&matches(p.label,p)!==p.e))break;
        const after=state(p.e);
        if(!after||before.panel!==after.panel||before.tab!==after.tab)break;
        if(before.value!==null&&after.value===target){

@@ -266,6 +266,61 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     until("coreLiveActionMessage.textContent.includes('Verified the requested state')")
     assert fixture.evaluate("figures.hidden&&!extra.open&&ops.join(',')==='charts,year,noise,summary,noise,charts'")
     print('PASS final voice correction replaced only the remaining selected-tab work',flush=True)
+    # A named destination can require revealing its parent first. An outside
+    # tab with exactly the same name must never become an alternative.
+    assert site.evaluate("coreLiveDialog.dataset.pageNested==='1'")
+    fixture.evaluate("""()=>{
+      window.ops=[];
+      const outside=document.createElement('div');
+      outside.id='elsewhere';
+      outside.innerHTML='<div role="tablist"><button type="button" id="otherTab" role="tab" aria-controls="otherPane" aria-selected="false">Yearly</button></div>'+
+          '<div role="tabpanel" id="otherPane" aria-labelledby="otherTab" hidden>Other</div>';
+      document.body.prepend(outside);
+      otherTab.addEventListener('click',()=>ops.push('outside'));
+      year.setAttribute('aria-selected','false');chart.hidden=true;
+    }""")
+    start=time.monotonic()
+    verify_command('Show me the Yearly tab in the Chart options panel','Verified all 2 steps',['charts','year'])
+    print('SCOPED opening and selection after harness delay (seconds)',round(time.monotonic()-start-1,3),flush=True)
+    assert fixture.evaluate("!figures.hidden&&!chart.hidden&&otherPane.hidden")
+    fixture.evaluate('window.ops=[]')
+    verify_command('In the Chart options section, select Yearly tab','Verified all 2 steps',[])
+    verify_command('Chart options panel mein Yearly tab kholo','Verified all 2 steps',[])
+    # This target is visible only outside the named section.
+    fixture.evaluate("otherTab.innerText='Monthly'")
+    verify_command('Select Monthly tab under Chart options panel','single visible',[])
+    fixture.evaluate("""()=>{
+      const duplicate=year.cloneNode(true);duplicate.id='duplicate';
+      year.after(duplicate)
+    }""")
+    verify_command('Take me to Yearly tab in Chart options panel','single visible',[])
+    fixture.evaluate("""()=>{
+      document.getElementById('duplicate').remove();
+      chart.setAttribute('aria-labelledby','year');
+      elsewhere.append(chart);
+    }""")
+    verify_command('Switch to the Yearly tab inside the Chart options section','single visible',[])
+    fixture.evaluate("""()=>{
+      figures.append(chart);chart.hidden=true;year.setAttribute('aria-selected','false');
+      charts.innerText='Course filters';year.innerText='Archive';otherTab.innerText='Archive';
+    }""")
+    verify_command('Course filters ప్యానెల్ లో Archive ట్యాబ్ తెరువు','Verified all 2 steps',['year'])
+    verify_command('Course filters पैनल में Archive टैब दिखाओ','Verified all 2 steps',['year'])
+    # Change the parent while the arrow is moving to the originally safe child.
+    fixture.evaluate("""()=>{
+      chart.hidden=true;year.setAttribute('aria-selected','false');
+    }""")
+    time.sleep(1)
+    speak('Show Archive tab in Course filters panel')
+    fixture.wait_for_selector('[data-core-live-arrow]',state='attached')
+    fixture.evaluate("charts.replaceWith(charts.cloneNode(true))")
+    until("coreLiveActionMessage.textContent.includes('Interrupted')")
+    assert fixture.evaluate("ops.join(',')==='year' && chart.hidden")
+    verify_command('Show payment tab in Course filters panel','review',['year'])
+    verify_command('Show it tab in Course filters panel','up to four',['year'])
+    verify_command('Show Archive tab in Course filters panel then click Details','up to four',['year'])
+    fixture.evaluate("elsewhere.remove()")
+    print('PASS scoped parent discovery, identical labels, reuse, missing and external content, substitution, sensitive commands and multilingual requests',flush=True)
     fixture.evaluate("document.getElementById('charts').parentElement.remove()")
     time.sleep(1)
     speak('Click Unrelated')

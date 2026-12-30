@@ -1,6 +1,6 @@
 # CORE Live capabilities and voice controls
 
-**29 December 2026** · [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/) · [Browser Control](../../core-live-extension/README.md) · [Windows companion](CORE-LIVE-NATIVE-OVERLAY.md) · [Android review status](../../native/android-launcher/README.md)
+**30 December 2026** · [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/) · [Browser Control](../../core-live-extension/README.md) · [Windows companion](CORE-LIVE-NATIVE-OVERLAY.md) · [Android review status](../../native/android-launcher/README.md)
 
 ## Start here
 
@@ -22,6 +22,7 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | Request | Requirement and result |
 | --- | --- |
 | “Which button makes small text bigger?” then “Click that” | Windows with active-window voice clicks and local Qwen. Review the suggestion before confirming within 15 seconds. A moved, hidden or replaced button fails validation. |
+| “Show me the Yearly tab in the Chart options panel” | Browser Control 0.5. CORE can open the named disclosure before selecting a linked tab within it. A same-named tab elsewhere cannot satisfy this request. |
 | “Expand Chart options then select the Yearly tab then verify Yearly is selected” | Browser Control 0.4 on the selected tab. Supported disclosures and linked tabs use their actual state. Each next target must be visible when needed. Unverified results stop the sequence. While listening, say “Actually, collapse Chart options instead” to replace the unfinished steps on this tab. |
 | “What is the total of North and South on screen?” | Local text reading on web or Android review source. For example, two clear rows reading “North 48” and “South 27” give 75. Labels must be unique with one number per line and compatible units. Read the source before relying on OCR. |
 | “How much did North change?” | A second stable reading of “North 62” reports an increase of 14. Use **Follow screen**. A screenshot alone has no timeline. |

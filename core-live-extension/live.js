@@ -10,7 +10,7 @@
   function disconnect(){
     clearInterval(timer);timer=null;
     const old=port;port=null;old?.disconnect();
-    delete dialog.dataset.pageControl;delete dialog.dataset.pageActions;
+    delete dialog.dataset.pageControl;delete dialog.dataset.pageActions;delete dialog.dataset.pageNested;
   }
   function sync(){
     if(!visible()){disconnect();return;}
@@ -21,7 +21,7 @@
       active.onDisconnect.addListener(()=>{if(port===active)disconnect();});
       active.onMessage.addListener(response=>{
         if(!visible()||port!==active)return;
-        if(response.state){dialog.dataset.pageControl=response.state;dialog.dataset.pageActions='4';}
+        if(response.state){dialog.dataset.pageControl=response.state;dialog.dataset.pageActions='4';dialog.dataset.pageNested='1';}
         else window.postMessage({kind:'core-live-click-result',id:response.id,code:response.code,completed:response.completed},location.origin);
       });
       timer=setInterval(()=>{if(visible())active.postMessage({kind:'ping'});else disconnect();},20000);
