@@ -53,7 +53,10 @@ chrome.runtime.onConnect.addListener(bar=>{
    const send=code=>{try{bar.postMessage({id,code,completed})}catch{}};
    if(typeof label!=='string'||label.length>72||sensitive.test(label)||!/^[-a-f0-9]{36}$/.test(id))return send('unsafe');
    // A correction belongs to just this grant, this most recent plan and this tab.
-   if(msg.replaces!=null&&(op!=='steps'||s.last!==msg.replaces||s.lastOp!=='steps'||
+   const displayChange=op==='displayOn'||op==='displayOff';
+   if(displayChange&&(!s.marked||!msg.replaces||s.last!==msg.replaces||s.lastOp!=='findDisplay'||
+      Date.now()-s.lastAt>15000))return send('staleDisplay');
+   if(!displayChange&&msg.replaces!=null&&(op!=='steps'||s.last!==msg.replaces||s.lastOp!=='steps'||
       Date.now()-s.lastAt>15000))return send('cancelled');
    if(s.last===id||Date.now()-(s.lastAt||0)<850)return send('busy');
    s.lastOp=op;
@@ -105,15 +108,23 @@ chrome.runtime.onConnect.addListener(bar=>{
        await current();
        return send(result.code);
      }
-     if(!['click','number','repeatTarget','point'].includes(op))return send('unsafe');
-     const point=await onPage(tab,'prepare',{label,kind:'click',direct:true,op},['number','repeatTarget'].includes(op)?s.marked:undefined);
+     if(!displayChange&&!['click','number','repeatTarget','point','findDisplay'].includes(op))return send('unsafe');
+     const point=await onPage(tab,'prepare',{label,kind:'click',direct:true,op,id,replaces:msg.replaces},
+       displayChange||['number','repeatTarget'].includes(op)?s.marked:undefined);
      if(s.pending?.id!==id)throw Error('Cancelled');
+     if(point.code)return send(point.code);
      s.pending.point=point;
-     await onPage(await current(),'point',{id:point.id,only:op==='point'},point.documentId);
-     if(op==='point'){
-       s.marked=point.documentId;await current();return send('pointed');
+     const only=op==='point'||op==='findDisplay';
+     await onPage(await current(),'point',{id:point.id,only},point.documentId);
+     if(only){
+       s.marked=point.documentId;await current();
+       return send(op==='findDisplay'?(point.enabled?'foundOn':'foundOff'):'pointed');
      }
      const res=await onPage(await current(),'execute',{id:point.id,direct:true},point.documentId);
+     if(displayChange){
+       await current();
+       return send(res.verified?(op==='displayOn'?'verifiedOn':'verifiedOff'):'unverified');
+     }
      send(res.verified?'confirmed':res.unverified?'unverified':res.changed?'changed':'clicked');
    }catch(err){
      send(/unique|supported/.test(err.message)?'missing':'cancelled');
@@ -191,6 +202,25 @@ async function pageOp(mode,arg){
    return '';
  }
  function controls(){return Array.from(document.querySelectorAll('button,summary,a[href],[role=tab],[role=button],input,textarea'))}
+ // Guided display changes never join the generic click or numbered lists.
+ // Accept only explicit, two-state presentation switches with a stable name.
+ function displayControl(name){
+   const key=norm(name).toLowerCase();
+   if(!/^(dark mode|night mode|high contrast|large text|reduce motion|compact view|line numbers|word wrap|gridlines)$/.test(key))return null;
+   const candidates=Array.from(document.querySelectorAll('button,[role=switch],[role=button],input,a[href]'))
+     .filter(e=>(label(e).toLowerCase()===key||norm(e.innerText).toLowerCase()===key)&&visible(e));
+   if(candidates.length!==1)return null;
+   const e=candidates[0],role=e.getAttribute('role');
+   if(!e.matches('button[type=button]')||e.form||e.isContentEditable||e.closest('form,dialog,[role=dialog],[role=alertdialog],[contenteditable],a[href]')||
+      e.matches('[form],[onclick],[aria-controls],[aria-expanded],[aria-haspopup],[popovertarget],[command],[commandfor],[formaction]')||
+      e.querySelector('a,button,input,select,textarea,[role=button],[role=switch]')||
+      norm(e.innerText).toLowerCase()!==key||label(e).toLowerCase()!==key||bad.test(meta(e))||
+      e.hasAttribute('aria-labelledby')&&norm(labelled(e)).toLowerCase()!==key)return null;
+   const attr=role==='switch'&&!e.hasAttribute('aria-pressed')?'aria-checked':
+     (role===null||role==='button')&&!e.hasAttribute('aria-checked')?'aria-pressed':null;
+   if(!attr||!['true','false'].includes(e.getAttribute(attr)))return null;
+   return {e,attr,value:e.getAttribute(attr)==='true'};
+ }
  function matches(l,kind){
    let root=null;
    if(kind.goal==='selectInside'){
@@ -250,16 +280,26 @@ async function pageOp(mode,arg){
  }
  const clear=()=>globalThis.__coreLiveHints?.remove();
  const sameRect=(r,v)=>r.x===v.x&&r.y===v.y&&r.width===v.width&&r.height===v.height;
- function remember(items,numbered){
+ function remember(items,numbered,display=null){
    clear();
    const abort=new AbortController(),marks=[];
    const refs=items.map(e=>({e,signature:meta(e),box:e.getBoundingClientRect()}));
-   const hints={refs,numbered,url:location.href,expires:performance.now()+15000,remove(){
+   const hints={refs,numbered,display,url:location.href,expires:performance.now()+15000,remove(){
      abort.abort();marks.forEach(x=>x.remove());clearTimeout(timer);
      if(globalThis.__coreLiveHints===hints)globalThis.__coreLiveHints=null;
    }};
    const timer=setTimeout(hints.remove,15000);
    globalThis.__coreLiveHints=hints;
+   if(display){
+     for(const event of ['pointermove','pagehide'])window.addEventListener(event,hints.remove,{signal:abort.signal,capture:true});
+     // Even a transient replacement or state change invalidates the offer.
+     const watch=new MutationObserver(records=>{
+       if(records.some(r=>r.type==='attributes'&&r.target===display.e||
+          Array.from(r.removedNodes).some(n=>n===display.e||n.contains(display.e))))hints.remove();
+     });
+     watch.observe(document.documentElement,{subtree:true,childList:true,attributes:true});
+     abort.signal.addEventListener('abort',()=>watch.disconnect(),{once:true});
+   }
    for(const name of ['keydown','pointerdown','wheel','blur','resize','scroll','visibilitychange'])
      window.addEventListener(name,hints.remove,{signal:abort.signal,capture:true});
    refs.forEach(({box},i)=>{
@@ -292,12 +332,25 @@ async function pageOp(mode,arg){
  }
  if(mode==='list')return {controls:controls().map(e=>({kind:permitted(e),label:label(e)})).filter(x=>x.kind).slice(0,80)};
  if(mode==='prepare'){
-   let e,byHint=false;
-   if(arg.direct&&['number','repeatTarget'].includes(arg.op)){
+   let e,byHint=false,display=null;
+   if(arg.direct&&['findDisplay','displayOn','displayOff'].includes(arg.op)){
+     const find=arg.op==='findDisplay',hints=globalThis.__coreLiveHints,ref=hints?.refs[0];
+     const fresh=displayControl(arg.label);
+     if(!document.hasFocus()||!fresh||!find&&(!hints?.display||hints.display.request!==arg.replaces||
+        performance.now()>=hints.expires||hints.url!==location.href||ref.e!==fresh.e||
+        hints.display.attr!==fresh.attr||hints.display.value!==fresh.value||
+        ref.signature!==meta(fresh.e)||!sameRect(ref.box,fresh.e.getBoundingClientRect()))){
+       clear();return {code:find?'missingDisplay':'staleDisplay'};
+     }
+     clear();
+     const wanted=find?null:arg.op==='displayOn';
+     if(wanted===fresh.value)return {code:wanted?'alreadyOn':'alreadyOff'};
+     e=fresh.e;display={...fresh,request:arg.id,wanted};
+   }else if(arg.direct&&['number','repeatTarget'].includes(arg.op)){
      const hints=globalThis.__coreLiveHints;
      const index=arg.op==='number'?Number(arg.label)-1:0;
      const ref=hints?.refs[index];
-     if(ref&&hints.numbered===(arg.op==='number')&&performance.now()<hints.expires&&
+     if(ref&&!hints.display&&hints.numbered===(arg.op==='number')&&performance.now()<hints.expires&&
        location.href===hints.url&&meta(ref.e)===ref.signature&&sameRect(ref.e.getBoundingClientRect(),ref.box)&&
        permitted(ref.e,true)==='click'){
        e=ref.e;byHint=true;
@@ -323,8 +376,8 @@ async function pageOp(mode,arg){
    }
    const r=e.getBoundingClientRect();
    globalThis.__coreLivePending?.cleanup?.();
-   globalThis.__coreLivePending={id,e,kind,direct,byHint,initial,run:arg.run,goal:arg.goal,label:l,href:location.href,signature:meta(e),rect:[r.x,r.y,r.width,r.height],value:kind==='type'?e.value:null,expires:performance.now()+(direct?4000:30000)};
-   return {id,kind,label:l};
+   globalThis.__coreLivePending={id,e,kind,direct,byHint,display,initial,run:arg.run,goal:arg.goal,label:l,href:location.href,signature:meta(e),rect:[r.x,r.y,r.width,r.height],value:kind==='type'?e.value:null,expires:performance.now()+(direct?4000:30000)};
+   return {id,kind,label:l,enabled:display?.value};
  }
  const p=globalThis.__coreLivePending;
  if(!p||p.id!==arg.id)return {error:'Control changed; prepare again.'};
@@ -334,7 +387,11 @@ async function pageOp(mode,arg){
  }
  const stable=()=>{
    if(p.run!==arg.run||!running()||globalThis.__coreLivePending!==p||p.interrupted||performance.now()>p.expires||location.href!==p.href||
-      (p.direct&&!document.hasFocus())||(p.byHint?permitted(p.e,true)!=="click":matches(p.label,p)!==p.e)||meta(p.e)!==p.signature)return 'Control changed; prepare again.';
+      (p.direct&&!document.hasFocus())||meta(p.e)!==p.signature)return 'Control changed; prepare again.';
+   if(p.display){
+     const now=displayControl(p.label);
+     if(now?.e!==p.e||now.attr!==p.display.attr||now.value!==p.display.value)return 'Display switch changed.';
+   }else if(p.byHint?permitted(p.e,true)!=="click":matches(p.label,p)!==p.e)return 'Control changed; prepare again.';
    if(p.initial){
      const now=state(p.e);
      if(!now||now.panel!==p.initial.panel||now.tab!==p.initial.tab||now.value!==p.initial.value)return 'Panel changed.';
@@ -363,13 +420,29 @@ async function pageOp(mode,arg){
    await Promise.race([move.finished.catch(()=>{}),new Promise(done=>abort.signal.addEventListener('abort',done,{once:true}))]);
    if(move.playState!=='finished'||stable()){interrupt();return {error:'Control changed before click.'}}
    mark.remove();
-   if(arg.only){p.cleanup();globalThis.__coreLivePending=null;remember([p.e],false);return {ready:true}}
+   if(arg.only){p.cleanup();globalThis.__coreLivePending=null;remember([p.e],false,p.display);return {ready:true}}
    p.pointed=true;return {ready:true};
  }
  if(mode!=='execute'||p.direct!==!!arg.direct||p.direct&&!p.pointed)return {error:'Control changed; prepare again.'};
  p.cleanup?.();error=stable();globalThis.__coreLivePending=null;
  if(error)return {error};
  if(p.kind==='click'){
+   if(p.display){
+     if(typeof p.display.wanted!=='boolean'||p.display.value===p.display.wanted)return {error:'A fresh direction is required.'};
+     p.e.click();
+     const deadline=performance.now()+1900;
+     let since=null;
+     do{
+       const now=displayControl(p.label);
+       if(document.hidden||!document.hasFocus()||location.href!==p.href||now?.e!==p.e||now.attr!==p.display.attr)break;
+       if(now.value===p.display.wanted){
+         since??=performance.now();
+         if(performance.now()-since>=140)return {verified:true};
+       }else since=null;
+       await new Promise(done=>setTimeout(done,55));
+     }while(performance.now()<deadline);
+     return {unverified:true};
+   }
    if(p.direct&&p.initial){
      // Require the original control and its original linked panel to agree.
      // An unrelated mutation, a timeout or a replacement cannot count as success.

@@ -10,7 +10,7 @@
   function disconnect(){
     clearInterval(timer);timer=null;
     const old=port;port=null;old?.disconnect();
-    delete dialog.dataset.pageControl;delete dialog.dataset.pageActions;delete dialog.dataset.pageNested;
+    delete dialog.dataset.pageControl;delete dialog.dataset.pageActions;delete dialog.dataset.pageNested;delete dialog.dataset.pageDisplay;
   }
   function sync(){
     if(!visible()){disconnect();return;}
@@ -21,7 +21,7 @@
       active.onDisconnect.addListener(()=>{if(port===active)disconnect();});
       active.onMessage.addListener(response=>{
         if(!visible()||port!==active)return;
-        if(response.state){dialog.dataset.pageControl=response.state;dialog.dataset.pageActions='4';dialog.dataset.pageNested='1';}
+        if(response.state){dialog.dataset.pageControl=response.state;dialog.dataset.pageActions='4';dialog.dataset.pageNested='1';dialog.dataset.pageDisplay='1';}
         else window.postMessage({kind:'core-live-click-result',id:response.id,code:response.code,completed:response.completed},location.origin);
       });
       timer=setInterval(()=>{if(visible())active.postMessage({kind:'ping'});else disconnect();},20000);
@@ -42,7 +42,11 @@
       if(data.replaces!=null&&!/^[-a-f0-9]{36}$/.test(data.replaces))return;
       port.postMessage({kind:'click',op,label:'steps',id:data.id,steps,replaces:data.replaces});return;
     }
-    if(!['click','scroll','point','repeatTarget','numbers','number','clear'].includes(op))return;
+    if(op==='displayOn'||op==='displayOff'){
+      if(!/^[-a-f0-9]{36}$/.test(data.replaces))return;
+      port.postMessage({kind:'click',op,label:data.label,id:data.id,replaces:data.replaces});return;
+    }
+    if(!['click','scroll','point','repeatTarget','numbers','number','clear','findDisplay'].includes(op))return;
     port.postMessage({kind:'click',op,label:data.label,id:data.id});
   });
   sync();

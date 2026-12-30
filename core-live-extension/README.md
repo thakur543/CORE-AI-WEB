@@ -5,8 +5,16 @@ Separate from the existing CORE AI Runtime Companion and the local Qwen Windows 
 1. Download the [CORE AI source archive](https://github.com/thakur543/CORE-AI-WEB/archive/refs/heads/main.zip) and extract it.
 2. On desktop Chrome or Edge, open chrome://extensions or edge://extensions, turn on Developer mode and choose **Load unpacked**, then select the extracted `core-live-extension` folder. This is Chrome's normal developer installation path; if policy or browser security blocks it, stop rather than override protections.
 3. Pin CORE Live Browser Control and refresh [CORE AI](https://thakur543.github.io/CORE-AI-WEB/). Choose **Start Live** on a desktop browser that supports the floating bar. Leave the original tab open.
-4. Switch to an ordinary website you trust in the same window. Select the extension or press **Alt+Shift+L** on that page. ON means that you allow automatic navigation clicks on this tab for up to five minutes. No other website receives this grant. Switch tabs, navigate, return the bar to CORE, press the toolbar button again or use Stop to revoke. Do not grant access on a sensitive page.
+4. Switch to an ordinary website you trust in the same window. Select the extension or press **Alt+Shift+L** on that page. ON means that you allow voice navigation and guided display changes on this tab for up to five minutes. No other website receives this grant. Switch tabs, navigate, return the bar to CORE, press the toolbar button again or use Stop to revoke. Do not grant access on a sensitive page.
 5. Say “Click Details” or “Tap Show more”. Look for a mint arrow moving toward a single visible, exact match. Moving your pointer, pressing a key or scrolling during the animation cancels it. After a click the bar reports whether it detected a change. A changed page cannot establish that the requested task succeeded.
+
+## Find a display switch in version 0.6
+
+Ask **Where do I turn on dark mode?** on the selected tab. CORE highlights one visible control and reads the state it reports. Check the highlight. If you want to change it, say **Turn it on** or **Turn it off** as your next voice turn within 15 seconds. Asking where it is cannot change it. An already correct setting needs no click. If the site changes the control, ask again. CORE verifies the state reported by the same button. It cannot prove that the page looks different or that another visit will keep that setting.
+
+The supported English labels are Dark mode, Night mode, High contrast, Large text, Reduce motion, Compact view, Line numbers, Word wrap and Gridlines. Try **Line numbers कहाँ है** followed by **इसे ऑफ करो**, **Word wrap kahan hai** then **Ise on karo**, or **Gridlines ఎక్కడ ఉంది** then **దాన్ని ఆన్ చేయి**. Recognition depends on the selected language and installed voice pack.
+
+The page needs a visible button outside a form or dialog with matching text and an explicit two-state [switch](https://www.w3.org/WAI/ARIA/apg/patterns/switch/) or [toggle button](https://www.w3.org/WAI/ARIA/apg/patterns/button/) state. A generic “click that” cannot activate a display suggestion. CORE cannot change browser, operating system, account or security settings through this feature. Use trusted sites only. Website code can give a button a misleading label or attach an unexpected effect.
 
 ## A tab inside a named panel in version 0.5
 
