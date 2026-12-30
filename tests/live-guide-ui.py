@@ -4,7 +4,8 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import functools,os,threading,subprocess
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
-subprocess.run(['node',str(root/'tests'/'live-screen-turns.cjs')],check=True)
+for suite in ['live-screen-turns.cjs','live-screen-scheduling.cjs']:
+    subprocess.run(['node',str(root/'tests'/suite)],check=True)
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=root))
@@ -177,9 +178,18 @@ try:
         page.evaluate("say('What do you see on my screen?')")
         expect(el('liveAnswer')).to_contain_text('Draft ready')
         expect(el('coreLiveDetails')).to_be_hidden()
-        page.evaluate("paint('Invoice ready')")
-        expect(el('liveWatchLines')).to_contain_text('Invoice ready',timeout=25000)
         page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+        # Actual local OCR should refresh the shared window during a partial
+        # sentence. No reply, edit or navigation may be triggered by it.
+        page.evaluate("""()=>{
+          window.oldAnswer=liveAnswer.textContent;
+          window.watchStart=performance.now();
+          say('What changed on my screen',false);
+          paint('Invoice ready');
+        }""")
+        expect(el('liveWatchLines')).to_contain_text('Invoice ready',timeout=25000)
+        assert page.evaluate("!opens&&shares===2&&liveAnswer.textContent===oldAnswer&&coreLiveDialog.dataset.sessionState==='listening'")
+        print('PARTIAL changed canvas to local OCR ms',page.evaluate("Math.round(performance.now()-watchStart)"),flush=True)
         page.evaluate("say('What changed on my screen?')")
         expect(el('liveAnswer')).to_contain_text('Invoice ready')
         page.evaluate('scores(48, 27)')
@@ -208,6 +218,12 @@ try:
         expect(el('liveAnswer')).to_contain_text('fluctuated over 3 readings')
         expect(el('liveAnswer')).to_contain_text('Overall up 7')
         print('PASS local OCR, dynamic follow-ups and a three-reading trend')
+        page.evaluate("""()=>{
+          liveScan.value='fast';liveScan.dispatchEvent(new Event('change'));
+          window.watchStart=performance.now();scores(32, 71);
+        }""")
+        expect(el('liveWatchLines')).to_contain_text('South 71',timeout=25000)
+        print('FAST changed canvas to local OCR ms',page.evaluate("Math.round(performance.now()-watchStart)"),flush=True)
         assert page.evaluate("!opens")
         if page.evaluate("CoreLiveSession.floating()"):
             page.evaluate("""()=>{

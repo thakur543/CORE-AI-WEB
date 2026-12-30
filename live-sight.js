@@ -110,7 +110,8 @@
     metrics.reset();
     $('liveTimeline').replaceChildren();
     if(session){
-      session.ctrl.abort();clearTimeout(session.timer);clearTimeout(session.deadline);session=null;
+      if(session.frameId!=null)video.cancelVideoFrameCallback?.(session.frameId);
+      session.ctrl.abort();clearTimeout(session.wake);clearTimeout(session.timer);clearTimeout(session.deadline);session=null;
     }
     version++;lines=[];previous=[];priorValues=[];stableValues=[];revision=0;fresh=false;
     mini.clearRect(0,0,probe.width,probe.height);
@@ -144,7 +145,7 @@
     }
   };
   $('liveGetReader').onclick=()=>install(false);
-  const valid=s=>s===session&&window.CoreLiveSession.visible()&&!video.hidden&&video.srcObject?.getVideoTracks().some(t=>t.readyState==='live');
+  const valid=s=>s===session&&!s.ctrl.signal.aborted&&performance.now()<s.until&&window.CoreLiveSession.visible()&&!video.hidden&&video.srcObject?.getVideoTracks().some(t=>t.readyState==='live');
   function sample(){
     mini.drawImage(video,0,0,probe.width,probe.height);
     return mini.getImageData(0,0,probe.width,probe.height).data;
@@ -170,6 +171,55 @@
       list.append(b);
     });
   }
+  // Keep a single recognition job. Fast mode samples delivered frames,
+  // while Balanced only gets a short burst for an in-progress screen question.
+  // Quiet stays on its timer. No speech text or raw frame queue is retained.
+  function accelerated(s){
+    const mode=$('liveScan').value;
+    return mode==='fast'||(mode==='normal'&&performance.now()<s.burstUntil);
+  }
+  function probeChanged(s){
+    if(!valid(s)||!accelerated(s)||s.busy||s.wake!=null||drag||!video.videoWidth||video.readyState<2)return;
+    const now=performance.now();
+    const earliest=Math.max(s.probed+100,s.started+($('liveScan').value==='fast'?250:450));
+    if(earliest>now){
+      // A static application may emit only one new frame. Coalesce that
+      // last frame rather than waiting for another callback that may never come.
+      s.wake=setTimeout(()=>{s.wake=null;probeChanged(s);},Math.ceil(earliest-now));
+      return;
+    }
+    s.probed=now;
+    if(!current())void scan(s);
+  }
+  function watchFrames(s){
+    if(typeof video.requestVideoFrameCallback!=='function'||s.frameId!=null||!valid(s)||!accelerated(s))return;
+    s.frameId=video.requestVideoFrameCallback(()=>{
+      s.frameId=null;
+      probeChanged(s);
+      watchFrames(s);
+    });
+  }
+  function prepareQuestion(){
+    const s=session;
+    if(!s?.watch||!s.worker||hasStill||!valid(s)||$('liveScan').value==='slow')return;
+    s.burstUntil=performance.now()+1800;
+    watchFrames(s);
+    probeChanged(s);
+  }
+  async function scan(s){
+    if(!valid(s)||s.busy||performance.now()>=s.until)return;
+    clearTimeout(s.timer);clearTimeout(s.wake);s.wake=null;
+    s.busy=true;
+    try{await read(s);}
+    catch{failed(s);}
+    finally{
+      s.busy=false;
+      if(valid(s)){
+        watchFrames(s);
+        s.timer=setTimeout(()=>scan(s),({slow:3500,normal:1600,fast:700})[$('liveScan').value]||1600);
+      }
+    }
+  }
   async function read(s){
     if(!valid(s))return;
     const delay=({slow:3500,normal:1600,fast:700})[$('liveScan').value]||1600;
@@ -177,7 +227,7 @@
       const sampleNow=sample(),changed=different(sampleNow,s.last);
       if(changed||!fresh||performance.now()-s.checked>12000){
         fresh=false;
-        const start=performance.now();
+        const start=s.started=performance.now();
         const scale=Math.min(1,1440/Math.max(video.videoWidth,video.videoHeight));
         const scratch=document.createElement('canvas');
         scratch.width=Math.max(1,Math.round(video.videoWidth*scale));scratch.height=Math.max(1,Math.round(video.videoHeight*scale));
@@ -219,7 +269,6 @@
     if(valid(s)&&fresh&&s.checked&&performance.now()-s.checked>=delay){
       state.textContent='Watching locally · '+lines.length+' lines · '+Math.max(0,Math.ceil((s.until-performance.now())/1000))+'s left';
     }
-    if(valid(s))s.timer=setTimeout(()=>read(s).catch(()=>failed(s)),delay);
   }
   function failed(s){
     if(s!==session)return;
@@ -227,15 +276,18 @@
   }
   async function begin(){
     if(session||video.hidden||!window.CoreLiveSession.visible())return;
-    const s=session={ctrl:new AbortController(),watch:true,start:performance.now(),until:performance.now()+300000,checked:0};
+    const s=session={ctrl:new AbortController(),watch:true,start:performance.now(),until:performance.now()+300000,checked:0,started:0,burstUntil:0,probed:0};
     $('liveStartWatch').hidden=true;$('liveEndWatch').hidden=false;
     state.textContent='Starting the text reader on this device…';
     dialog.dispatchEvent(new Event('livewatch'));
     s.deadline=setTimeout(()=>{if(session===s)$('coreLiveStop').click();},300000);
     try{
-      s.worker=await reader.open(s.ctrl.signal);await read(s);
+      s.worker=await reader.open(s.ctrl.signal);await scan(s);
     }catch{failed(s);}
   };
+  $('liveScan').addEventListener('change',()=>{
+    if(session?.watch&&session.worker)watchFrames(session);
+  });
   $('liveStartWatch').onclick=begin;
   $('liveEndWatch').onclick=()=>{window.CoreLiveGuide?.pause();void share(true);$('liveSelection').value='';$('liveUseLine').disabled=true;};
   const visibleLines=()=>hasStill?desk.recognized():lines;
@@ -300,6 +352,7 @@
   }
   async function steady(guard){
     const job=session,until=performance.now()+15000;
+    if(guard())prepareQuestion();
     while(guard()&&watching()&&job===session&&performance.now()<until&&!current())
       await new Promise(ok=>setTimeout(ok,130));
     return guard()&&job===session&&current();
@@ -308,5 +361,5 @@
     forgetQuestion:metrics.forget,
     answerQuestion:intent=>current()?metrics.respond(intent,visibleLines(),hasStill?[]:priorValues):
       'The view changed. Ask again when it settles.',
-    current,steady,begin,install,hasStill:()=>hasStill});
+    current,steady,prepareQuestion,begin,install,hasStill:()=>hasStill});
 })();

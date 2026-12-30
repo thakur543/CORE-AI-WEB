@@ -64,6 +64,11 @@
         pendingClick.interrupted=true;
       }else guide.pause();
     }
+    // A partial screen question can only refresh a reader the user
+    // already started. Answering, navigation and highlighting await a final.
+    if(!monitoring&&words&&sight.watching()&&view.screenIntent(words.slice(0,400),true)){
+      sight.prepareQuestion();
+    }
     let hint='';
     try{if(text)hint=window.CoreLiveWorkflows.preview(text.slice(0,800));}catch{ /* wait for the final transcript */ }
     interim.textContent=text?'Hearing · '+text.slice(0,150)+(hint?' · '+hint:''):'';interim.hidden=!text;
