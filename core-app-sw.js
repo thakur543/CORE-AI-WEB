@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-r4';
+const CACHE = CACHE_PREFIX + '0.19.0-r5';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -12,9 +12,9 @@ const SHELL = [
   "./live-sight.js?v=6",
   "./live-ink.js?v=2",
   "./live-workflows.js?v=2",
-  "./live-guide.js?v=5",
+  "./live-guide.js?v=6",
   "./live-session.js?v=3",
-  "./core-live-app.js?v=18",
+  "./core-live-app.js?v=19",
   "./core-offline-voice.js?v=3",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
@@ -78,7 +78,7 @@ const SHELL = [
 const assets = new Set(SHELL.map(path => new URL(path, SCOPE).href));
 const index = new URL('./index.html', SCOPE).href;
 // Live scripts can change between model/worker releases.
-const liveCache = CACHE + ':live-18';
+const liveCache = CACHE + ':live-19';
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(liveCache);
   try {

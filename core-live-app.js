@@ -53,7 +53,12 @@
   }
   function partial(text){
     if(!view.visible())return;
-    const words=text.trim().toLowerCase().replace(/[.!?।]+$/,'');
+    const words=text.normalize('NFKC').trim().toLowerCase().replace(/[.!?।]+$/,'');
+    // An exact Stop command can only cancel, never start an action. Do not
+    // wait for final recognition: queued work/permission is retired now.
+    if(stopWords.test(words)){
+      stop();showNotice('Stopped. Screen and microphone off.');return true;
+    }
     if(monitoring&&(stopWords.test(words)||pauseWords.test(words)||/^(?:wait|instead|actually|change|correction|stop|cancel|no[, ]+i meant|nahi|नहीं|కాదు)(?:[, ]|$)/.test(words))){
       if(monitoring==='answer'){
         // A partial correction retires only the old work. Never dispatch the partial.
@@ -666,10 +671,10 @@
     }
     void respondTo(command,true,correcting);
   }
-  async function runDirect(text,correct=false){
+  async function runDirect(text,correct=false,approvalEvent=null){
     clearReply();stopVoice();
     const token=taskGeneration;
-    const action=guide.direct(text,correct);
+    const action=guide.direct(text,correct,approvalEvent);
     const longTask=dialog.dataset.planning==='running'&&by('liveSteps').children.length>1;
     if(longTask&&handsFree&&listenPlans.checked&&localSpeechCapable())void startVoice(true);
     showNotice('Working locally…');
@@ -682,10 +687,10 @@
     showNotice();displayAnswer(result.text||'Finished.',true);
     if(!speaking)nextQuestion();
   }
-  confirmStep.onclick=()=>{if(!confirmStep.hidden&&dialog.open&&!document.hidden)void runDirect(null);};
+  confirmStep.onclick=e=>{if(e.isTrusted&&!confirmStep.hidden&&!confirmStep.disabled&&dialog.open&&!document.hidden)void runDirect(null,false,e);};
   rejectStep.onclick=()=>{guide.resetPlan();showNotice('Cancelled.');nextQuestion();};
   fallback.addEventListener('click',e=>{
-    if(!fallbackArmed||guide.blocked(new URL(fallback.href).hostname)){e.preventDefault();return;}
+    if(!e.isTrusted||!view.visible()||!fallbackArmed||guide.blocked(new URL(fallback.href).hostname)){e.preventDefault();return;}
     fallbackArmed=false;noticeMessage.textContent='Opening the requested website in a new tab.';
     setTimeout(()=>{fallback.hidden=true;fallback.removeAttribute('href');},0);
   });
@@ -796,7 +801,7 @@
         const results=e.results;const first=Math.max(0,Number.isInteger(e.resultIndex)?e.resultIndex:0);
         for(let i=first;i<results.length&&i<64;i++){
           const result=results[i];
-          if(result?.isFinal!==true){partial(String(result?.[0]?.transcript||''));continue;}
+          if(result?.isFinal!==true){if(partial(String(result?.[0]?.transcript||'')))return;continue;}
           if(finals.has(i))continue;
           const text=String(result[0]?.transcript||'').trim().slice(0,800);
           if(text)finals.set(i,text);
@@ -994,7 +999,9 @@
   }
   ask.addEventListener('click',()=>{
     const command=task.value.trim();
-    if(view.visible()&&!routeClick(command,false))void respondTo(command);
+    if(!view.visible())return;
+    if(stopWords.test(normalizeUtterance(command).replace(/[।]+$/,''))){stop();showNotice('Stopped. Screen and microphone off.');return;}
+    if(!routeClick(command,false))void respondTo(command);
   });
   lang.addEventListener('change', () => { disarm();stopVoice(); stopSpeaking(); pack.hidden=true; voiceNotice('Choose Speak task locally to check the selected language.'); });
   async function installVoicePack(){

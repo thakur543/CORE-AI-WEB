@@ -55,9 +55,10 @@
     }catch{if(n===saving&&panel.open){save.checked=false;$('liveSaveState').textContent='Could not save settings. Check your local account.';}}
   }
   $('liveSettings').addEventListener('change',e=>{
+    if(e.target.id==='liveReview'||e.target.id==='liveRules')invalidatePolicy();
     rules();if(e.target===save||save.checked)void persist();
   });
-  $('liveRules').oninput=rules;
+  $('liveRules').oninput=()=>{invalidatePolicy();rules();};
   const openScreen=()=>{
     $('coreLiveAdvanced').open=$('coreLiveScreenOptions').open=true;
     (sight.watching()?$('liveMirror'):$('liveCrop')).scrollIntoView({block:'nearest'});
@@ -169,7 +170,22 @@
     if(plan?.state!=='running')return;
     serial++;plan.state='paused';draw('Paused · review before resuming');
   }
-  function current(n){return serial===n&&plan?.state==='running'&&panel.open&&!document.hidden;}
+  // A plan is bound to its current session generation and the policy the user
+  // saw when authorizing the run. A change never silently authorizes work.
+  function invalidatePolicy(){
+    if(plan?.state!=='running')return;
+    const step=plan.steps[plan.index];
+    pause();
+    if(step&&workflows.usesBoard(step.kind)){
+      window.CoreBoard?.resetLive();step.job=null;
+    }
+  }
+  const policyStamp=()=>JSON.stringify([$('liveReview').checked,$('liveRules').value]);
+  function current(n){
+    if(serial!==n||plan?.state!=='running'||!panel.open||document.hidden)return false;
+    if(plan.policy!==policyStamp()){invalidatePolicy();return false;}
+    return true;
+  }
   async function pointAtNavigation(b,s,n){
     const drawer=$('navDrawer'),menu=$('morePanel'),inMenu=menu.contains(b);
     const allowed=()=>current(n)&&b.isConnected&&!b.disabled&&!blocked(s.arg)&&
@@ -209,6 +225,7 @@
   }
   async function execute(s,n){
     const fail=text=>({ok:false,text});
+    if(!current(n))return fail('Action interrupted.');
     if(workflows.usesBoard(s.kind)){
       if(blocked('code')||!$('page-code').classList.contains('active'))return fail('Open Core Code first and check your rules.');
       // Reattach to the same local result after takeover. Never duplicate a task.
@@ -226,6 +243,7 @@
         const error=await pointAtNavigation(b,s,n);
         if(error||!current(n))return fail(error||'Click interrupted.');
       }
+      if(!current(n)||!b.isConnected||b.disabled||blocked(s.arg)||s.kind==='menu'&&blocked('more'))return fail('Action interrupted or blocked.');
       if(s.kind==='menu'){
         if($('morePanel').hidden)b.click();
         return !$('morePanel').hidden?{ok:true,text:'More tools opened.'}:fail('Could not open More.');
@@ -282,9 +300,13 @@
     }while(performance.now()-started<45000);
     return fail('No clear, unique line matched in 45 seconds. Check the text before retrying.');
   }
-  async function run(){
-    if(!plan||plan.state==='running'||plan.steps.some(s=>['unknown','blocked'].includes(s.kind))||!panel.open||document.hidden)return;
-    const n=++serial;plan.state='running';
+  async function run(approved=false){
+    if(!plan||!['review','confirm','paused','failed'].includes(plan.state)||plan.steps.some(s=>['unknown','blocked'].includes(s.kind))||!panel.open||document.hidden)return;
+    const initial=plan.steps[plan.index];if(!initial)return;
+    // Direct finalized commands can run only the originally permitted plan.
+    // Resumes, retries, drafts and per-step review need a fresh trusted click.
+    if(approved!==true&&(!plan.direct||plan.state!=='review'||rules().review||initial.manual||initial.kind==='draft'))return;
+    const n=++serial;plan.policy=policyStamp();plan.state='running';
     while(current(n)&&plan.index<plan.steps.length){
       const s=plan.steps[plan.index];s.result='';
       draw((s.kind==='wait'?'Waiting for text':'Running')+' · '+(plan.index+1)+' of '+plan.steps.length);
@@ -307,7 +329,7 @@
   // Validate the whole plan before starting even its first step.
   const directKinds=new Set(['page','menu','scroll','locate','question','site','apex','revision','code','media',
     'draft','read','changes','debug','wait','find','verify','layout']);
-  async function direct(text,correct=false){
+  async function direct(text,correct=false,approvalEvent=null){
     if(!panel.open||document.hidden)return {text:'Return to CORE AI to run a workspace command.'};
     if(text!=null){
       review(text,correct);
@@ -324,7 +346,8 @@
     }
     const next=job.steps[job.index];
     if(!next)return;
-    if(text==null||(!rules().review&&!next.manual&&next.kind!=='draft'))await run();
+    if(text==null){if(approvalEvent?.isTrusted!==true||approvalEvent.currentTarget!==$('liveConfirm'))return;await run(true);}
+    else if(!rules().review&&!next.manual&&next.kind!=='draft')await run(false);
     if(plan!==job)return;
     const step=job.steps[job.index];
     if(job.state==='done'){
@@ -342,7 +365,7 @@
     const result=$('taskResults').querySelector('.task-output:not([hidden])');
     if(result){result.tabIndex=-1;result.focus({preventScroll:true});result.scrollIntoView({block:'start'});}
   };
-  $('liveProceed').onclick=run;pauseButton.onclick=pause;$('liveCancel').onclick=()=>resetPlan();
+  $('liveProceed').onclick=e=>{if(e.isTrusted&&!proceed.hidden&&!proceed.disabled)void run(true);};pauseButton.onclick=pause;$('liveCancel').onclick=()=>resetPlan();
   edit.onclick=()=>{
     if(!plan)return;
     completed=plan.steps.slice(0,plan.index);revising=completed.length>0;
