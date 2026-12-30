@@ -57,14 +57,15 @@ const CoreStudy=(()=>{
     return [...new Set((abbreviations(raw).match(/[a-z_]+/g)||[]).map(k=>k.replace('_',' ')).filter(k=>chatWords.has(k)))];
   }
   function slangAsk(raw){
-    const s=abbreviations(raw).trim().replace(/[.!?]+$/,'').replace(/^(?:now|next|okay|ok|then|also)[ ,]+(?=(?:what|explain|tell|define|how)\b)/,'').replace(/^what in the world /,'what ').replace(/\bdiff\b/,'difference');
+    const s=abbreviations(raw).trim().replace(/^(?:wht|wat|wt)\b/,'what').replace(/\b(?:meen|meaan|menas|meens)\b/,'mean').replace(/[.!?]+$/,'').replace(/^(?:now|next|okay|ok|then|also)[ ,]+(?=(?:what|explain|tell|define|how)\b)/,'').replace(/^what in the world /,'what ').replace(/\bdiff\b/,'difference');
     const terms=slangTerms(raw);
     if(!terms.length||s.length>220||/[0-9%+*]/.test(s)||/\b(?:file|identifier|country code|language code|function|domain|variable|html|css|url|extension|currency|abbreviation for france)\b|[\/@=`]/.test(s))return false;
     const left=(s.match(/[a-z_]+/g)||[]).filter(w=>!terms.includes(w.replace('_',' ')));
     if(!left.length)return terms.length>1;
-    if(!/\b(?:meaning|means?|m[e]+an|define|explain|stand(?:s)? for|short for|full form|matlab|slang|abbreviation|what(?:'s| is| are)|difference|vs)\b/.test(s))return false;
+    if(!/^why (?:do (?:people|they|you|u)|does someone) (?:type|write|say|use|text) /.test(s)
+        &&!/\b(?:meaning|means?|m[e]+an|define|explain|stand(?:s)? for|short for|full form|matlab|slang|abbreviation|what(?:'s| is| are)|difference|vs)\b/.test(s))return false;
     if(terms.some(t=>/^(?:cap|bet|goat|vibe|mid|slay)$/.test(t))&&!/\b(slang|text|chat|texting|gen z|stand for|abbreviation|online)\b/.test(s))return false;
-    return left.every(w=>/^(?:what|whats|s|is|are|the|this|a|an|do|does|did|mean|means|meaning|of|by|full|form|in|chat|online|slang|messages?|texts?|texting|english|gen|z|and|or|vs|define|explain|stand|stands|for|short|when|someone|people|you|it|say|says|please|can|could|tell|me|to|word|terms?|difference|between|matlab|kya|hai|exactly|actually|on|social|media|abbreviation|compare|also|btw|whats|whatsap{1,2})$/.test(w));
+    return left.every(w=>/^(?:what|whats|s|is|are|the|this|a|an|do|does|did|mean|means|meaning|of|by|full|form|in|chat|online|slang|messages?|texts?|texting|english|gen|z|and|or|vs|define|explain|stand|stands|for|short|when|someone|people|they|you|u|it|say|says|saying|said|type|typing|typed|write|wrote|use|using|why|expression|comment|friend|please|can|could|tell|me|to|word|terms?|difference|between|matlab|kya|hai|exactly|actually|on|social|media|abbreviation|compare|also|btw|whats|whatsap{1,2})$/.test(w));
   }
   // Only the reply layer sees this interpretation. Never pass it to the
   // application launcher, web lookup, clipboard or a typing adapter.
@@ -171,6 +172,9 @@ const CoreStudy=(()=>{
            /\b(?:named|called|brand name is|title is)\b[^,;.]*$/i.test(before)&&!/\b(?:with|and|that|which)\b[^,;.]*$/i.test(before))return word;
         if(chatWords.has(w)||conversational.has(w)||chatFix.has(w)&&!fixes.has(w)||known.has(w)||/\b(?:called|named|title|variable|value|user|label|id|project|city|street|country)\s+$/i.test(before))return word;
         let replacement=fixes.get(w);
+        if(!replacement&&/^(?:(?:what|wat|wht|wt)(?: is|'?s)? )?(?:the )?$/i.test(before)
+            &&/^\s+(?:city\s+)?of\s+/i.test(after)&&/^cap[ital]{2,5}$/.test(w)
+            &&distance(w,'capital')<=2)replacement='capital';
         if(!replacement){
           if(valid.has(w)||w.length<5)return word;
           let best=w.length>=10?2:1;

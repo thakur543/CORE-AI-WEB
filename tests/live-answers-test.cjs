@@ -89,6 +89,57 @@ const cases=[
   ['thnks a looot',/welcome|glad/i]
 ];
 
+// Each scenario starts a new session. Run both the Assistant and the Live router.
+const dialogues=[
+  ["hi core, are you up?",/hey|hi |here|day|chat/i],
+  ["I got my first paycheck today!",/congrat|happy|great|celebrat|exciting|well done/i],
+  ["I can't focus on my physics revision",/minute|physics|first step|stud|focus|try/i],
+  ["I'm exhausted after working all night",/rest|sleep|tired|exhaust|break/i],
+  ["whts the captil of finland",/helsinki/i],
+  ["defnie evapration",/liquid|vapo/i],
+  ["wht does tbh meen",/honest/i],
+  ["heyy whatsuppp",/there|doing|here|morning|day|hey/i],
+  ["could u explain why people type frfr",/for real/i],
+  ["that email looks sus ngl",/suspici|link|scam|seems|trust|verify/i],
+  ["what do people mean when they say idk?",/i don.t know/i],
+  ["what does brb stand for?",/be right back/i],
+  [["What's the capital of Peru?", "and Ecuador?"],/quito/i],
+  [["What is 5 times 14?", "double that"],/140/i],
+  [["define idk", "now put that into a sentence"],/idk [a-z]/i],
+  [["How many grams in a kilogram?", "and in two kilograms?"],/2,?000/i],
+  ["hey are u free to talk rn?",/talk|here|chat|listening/i],
+  ["we landed our first client!",/congrat|great/i],
+  ["ngl i am drained from revising for hours",/rest|break|tiring/i],
+  ["This invite seems a little sus fr",/suspicious|trust/i],
+  ["what does no cap mean in chat?",/truth|real|no exaggeration/i],
+  ["why do people type ngl?",/not gonna lie/i],
+  ["wat does fr meens in messages",/for real/i],
+  ["what do they mean by sus?",/suspicious/i],
+  ["wht is the captal city of Denmark?",/Copenhagen/i],
+  ["defne photosyntheis",/light/i],
+  ["is fr a country code?",/France/i],
+  [["what does tbh mean", "show that in a message"],/tbh,? i prefer/i],
+  [["what is 17 minus 8?", "triple that", "now halve it"],/^13\.5$/i],
+  [["what is 7 minus 7?", "double it", "add 6"],/^6$/i],
+  [["What is 8 minus 12?", "square the result"],/^16$/i],
+  [["what is 11 times 9?", "add 10 to that", "subtract 5 from it", "then divide it by 4"],/^26$/i],
+  [["what is 60 divided by 5?", "double that", "then subtract 10"],/^14$/i],
+  [["What is 16 percent of 300?", "what is gravity?", "double that"],/Which number should I double/i],
+  [["what is 13 plus 8?", "actually I meant 13 plus 9"],/^22$/i],
+  [["what is the capital of Argentina?", "how about Canada?", "and Hungary?"],/budapest/i],
+  ["How many seconds are in twenty-nine minutes?",/1,?740/i],
+  [["How many meters in a kilometer?", "and in zero kilometers?"],/^0 meters/i],
+  [["How many seconds are there in an hour?", "what about twenty one minutes?", "and in three hours?"],/10,?800/i],
+  [["convert sixteen kilograms to grams", "and two hours?"],/different quantities/i],
+  [["how many minutes in a day?", "and in a week?"],/10,?080/i],
+  [["how many grams in a kilogram?", "and in 4?"],/4,?000/i],
+  ["convert thirty five celsius to fahrenheit",/95/i],
+  [["how many minutes in two hours?", "how about seventeen hours?"],/1,?020/i],
+  [['what is 23 plus 19','new topic','triple that'],/which number/i],
+  [['what is 8 plus 9','forget that','double it'],/which number/i],
+  [['my private code is 1234','double it'],/which number/i],
+  [['what is 7 divided by 0','square it'],/which number/i],
+];
 async function check(){
   const history=[],ask=runtime.CoreLiveAnswers.reply;
   let last;
@@ -119,6 +170,26 @@ async function check(){
   assert.match(model.reply({question:'what is my name',history:['My name is Sasha']}).text,/Sasha/);
   assert.doesNotMatch(model.reply({question:'what is my name',history:['My name is Sasha','new topic']}).text,/Sasha|DNS/);
   assert.doesNotMatch(model.reply({question:'what is my name',history:[]}).text,/Sasha|DNS/);
+  for(const mode of ['assistant','live']){
+    for(const [prompt,match] of dialogues){
+      const history=[];let last;
+      for(const raw of [prompt].flat()){
+        last=mode==='assistant'?model.reply({question:raw,history}):await ask({raw,history,last,online:false});
+        history.push(raw);
+      }
+      assert.match(last.text,match,mode+' '+history.join(' | ')+' -> '+last.text.slice(0,135));
+    }
+  }
+  const math=vm.runInContext('CoreWorkbench.math',runtime);
+  assert.equal(math('and in 7?',[]),undefined);
+  assert.equal(math('and in 7?',['how many hours in a week?','new topic']),undefined);
+  assert.equal(math('convert twenty--five miles to feet'),undefined);
+  assert.equal(math('convert thirty four five kilograms to grams'),undefined);
+  assert.equal(math('and two hours',['how many grams in a minute?']),undefined);
+  assert.equal(study.slangAsk('why do you type fr as a country code?'),false);
+  for(const w of ['capacity','captain','capable','capture','capitals'])
+    assert.doesNotMatch(study.correct('what is the '+w+' of Europe?',model.qa),/\bcapital\b/i);
+  console.log('PASS',dialogues.length,'independent conversation scenarios in both Assistant and Live');
   const blocked=await ask({raw:'look up define resilient',online:true,auto:true,isolated:true});
   assert.match(blocked.text,/Kept local/);
   const ctrl=new AbortController();

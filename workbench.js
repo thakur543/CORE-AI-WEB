@@ -15,7 +15,7 @@ const CoreWorkbench=(()=>{
   for(const [type,list] of Object.entries({
     length:[[1,'m meter meters metre metres'],[1000,'km kilometer kilometers kilometre kilometres'],[.01,'cm centimeter centimeters centimetre centimetres'],[.001,'mm millimeter millimeters'],[1609.344,'mi mile miles'],[.3048,'ft feet foot'],[.0254,'inch inches in']],
     mass:[[1,'kg kilogram kilograms'],[.001,'g gram grams'],[.000001,'mg milligram milligrams'],[.45359237,'lb lbs pound pounds']],
-    time:[[1,'s sec seconds second'],[60,'min minute minutes'],[3600,'h hr hour hours'],[86400,'day days']],
+    time:[[1,'s sec seconds second'],[60,'min minute minutes'],[3600,'h hr hour hours'],[86400,'day days'],[604800,'week weeks']],
     volume:[[1,'l liter liters litre litres'],[.001,'ml millilitre millilitres milliliter milliliters']],
     speed:[[1,'m/s mps'],[1/3.6,'km/h kph kmph'],[.44704,'mph']],
     data:[[1,'byte bytes'],[1000,'kb'],[1000000,'mb'],[1000000000,'gb'],[1024,'kib'],[1048576,'mib'],[1073741824,'gib']]
@@ -79,8 +79,38 @@ const CoreWorkbench=(()=>{
     }
   }
 
-  function math(raw){
+  const counts='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+  const tens='twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+  function spokenCount(value){
+    if(/^-?\d{1,10}(?:\.\d+)?$/.test(value))return value;
+    if(value==='a'||value==='an')return '1';
+    if(counts.includes(value))return String(counts.indexOf(value));
+    if(!/^[a-z]+(?:[ -][a-z]+)?$/.test(value))return;
+    const [t,u]=value.split(/[ -]/);
+    if(tens.includes(t)&&(!u||counts.slice(1,10).includes(u)))
+      return String((tens.indexOf(t)+2)*10+(u?counts.indexOf(u):0));
+  }
+  function conversion(raw,history=[]){
+    if(typeof raw!=='string'||raw.length>140)return;
+    const text=raw.toLowerCase().trim().replace(/[?.!]+$/,'').replace(/\s+/g,' ');
+    const m=text.match(/^how many ([a-z/]{1,16}) (?:are (?:there )?)?in (.{1,18}?) ([a-z/]{1,16})$/);
+    const direct=text.match(/^convert (.{1,18}?) ([a-z/]{1,16}) (?:to|into|in) ([a-z/]{1,16})$/);
+    const next=text.match(/^(?:and|what about|how about|and what about) (?:in )?(.{1,18}?) ([a-z/]{1,16})$/);
+    const retry=text.match(/^(?:and in|how about|what about|and what about) (.{1,18})$/);
+    if(!m&&!direct&&!next&&!retry)return;
+    const dimension=u=>Object.hasOwn(units,u)?units[u][0]:Object.hasOwn(temperatures,u)?'temperature':null;
+    const prior=!m&&!direct&&history.length?conversion(history.at(-1),history.slice(-6,-1)):null;
+    if(prior&&dimension(prior.source)!==dimension(prior.target))return;
+    const implicit=retry&&spokenCount(retry[1])!==undefined;
+    const count=spokenCount(implicit?retry[1]:m?m[2]:(direct||next)?.[1]||'');
+    const source=implicit?prior?.source:m?m[3]:(direct||next)?.[2];
+    const target=m?m[1]:direct?.[3]||prior?.target;
+    if(count!==undefined&&dimension(source)&&dimension(target))return {source,count,target};
+  }
+  function math(raw,history=[]){
     if(raw.length>300)return;
+    const quantity=conversion(raw,history);
+    if(quantity)raw='convert '+quantity.count+' '+quantity.source+' to '+quantity.target;
     const q=raw.trim().toLowerCase().replace(/−/g,'-').replace(/×/g,'*').replace(/÷/g,'/').replace(/²/g,'^2').replace(/³/g,'^3')
       .replace(/^(?:please |can you |could you |what is |how much is |find |solve |compute |calculate |the |evaluate )+/,'')
       .replace(/[?.!]+$/g,'').trim()
@@ -485,7 +515,7 @@ size_t ${name}(const int *a, size_t n, int *out) {
     if(!context&&/\b(?:sources?|articles?|reports?|documents?)\b/i.test(q)&&/\b(?:conflict\w*|disagree\w*|contradict\w*|different (?:dates|numbers|totals|statistics|figures))\b/i.test(q)&&/^(?:what|how|which|help)\b/i.test(q)){
       return result('Compare the original sources side by side. Check whether each date refers to the event, publication, update or effective date. For quantities, match units, scope, population and reporting window.\n\nTrace each claim to the primary record and check for corrections. If the conflict remains, cite both versions and state the uncertainty. Paste the two excerpts here for a comparison.','Evidence review');
     }
-    return validate(q)||structured(q)||documents(q,context)||translate(q)||writing(q)||diagnostic(q)||math(q)||code(q);
+    return validate(q)||structured(q)||documents(q,context)||translate(q)||writing(q)||diagnostic(q)||math(q,context?[]:history)||code(q);
   }
   return Object.freeze({respond,math,documents,structured,policy,validate,code,diagnostic,injection,writing,translate});
 })();
