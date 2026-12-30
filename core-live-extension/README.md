@@ -8,7 +8,13 @@ Separate from the existing CORE AI Runtime Companion and the local Qwen Windows 
 4. Switch to an ordinary website you trust in the same window. Select the extension or press **Alt+Shift+L** on that page. ON means that you allow automatic navigation clicks on this tab for up to five minutes. No other website receives this grant. Switch tabs, navigate, return the bar to CORE, press the toolbar button again or use Stop to revoke. Do not grant access on a sensitive page.
 5. Say “Click Details” or “Tap Show more”. Look for a mint arrow moving toward a single visible, exact match. Moving your pointer, pressing a key or scrolling during the animation cancels it. After a click the bar reports whether it detected a change. A changed page cannot establish that the requested task succeeded.
 
-## Voice commands in version 0.4
+## A tab inside a named panel in version 0.5
+
+Say **Show me the Yearly tab in the Chart options panel** or **In Chart options panel, select Yearly tab**. With English control labels you can also say **Chart options panel mein Yearly tab kholo**, **Chart options पैनल में Yearly टैब दिखाओ** or **Chart options ప్యానెల్ లో Yearly ట్యాబ్ తెరువు**. This requires an active grant on the selected site. Recognition quality depends on your browser and voice language.
+
+CORE opens the exact named disclosure only if needed, then looks for a unique visible tab and its linked content inside that same panel. It ignores a matching tab elsewhere. A replaced parent, duplicate, missing control or link to another panel stops the task. A section already opened may stay open. Refresh CORE after updating the extension. The browser permissions are unchanged.
+
+## Other voice commands
 
 - Say **Expand Chart options then select the Yearly tab then verify Yearly is selected**. Up to four steps can target visible, named disclosures and tabs. A step can reveal the next control. Use **Collapse Chart options** to close it.
 - Ask **Is Chart options expanded?** to check without clicking. Supported checks include **Verify Chart options is collapsed** and **Check that Yearly is selected**.

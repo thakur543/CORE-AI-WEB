@@ -64,6 +64,11 @@
         pendingClick.interrupted=true;
       }else guide.pause();
     }
+    // A partial screen question can only refresh a reader the user
+    // already started. Answering, navigation and highlighting await a final.
+    if(!monitoring&&words&&sight.watching()&&view.screenIntent(words.slice(0,400),true)){
+      sight.prepareQuestion();
+    }
     let hint='';
     try{if(text)hint=window.CoreLiveWorkflows.preview(text.slice(0,800));}catch{ /* wait for the final transcript */ }
     interim.textContent=text?'Hearing · '+text.slice(0,150)+(hint?' · '+hint:''):'';interim.hidden=!text;
@@ -456,6 +461,9 @@
         'On the website, press Alt+Shift+L or select CORE Live Browser Control, then repeat your command.');
       nextQuestion();return;
     }
+    if(steps?.some(step=>step.action==='selectInside')&&dialog.dataset.pageNested!=='1'){
+      actionNotice('Update CORE Live Browser Control to version 0.5 and refresh CORE AI.');nextQuestion();return;
+    }
     if(op!=='click'&&dialog.dataset.pageActions!=='4'&&(steps||dialog.dataset.pageActions!=='3')){
       actionNotice('Update CORE Live Browser Control to version 0.4 and refresh CORE AI.');nextQuestion();return;
     }
@@ -518,6 +526,19 @@
   // expand/select command cannot toggle a previously successful step off.
   function stateSteps(text){
     const q=normalizeUtterance(text).replace(/[।]+$/,'').replace(/,? please$/,'');
+    // A named parent is a boundary for the whole task, even if the tab
+    // is already visible elsewhere. Never turn this into a global selection.
+    const goal=q.replace(/^please /,'');
+    const forward=goal.match(/^(?:show(?: me)?|take me to|switch to|select) (?:the )?(.{1,72}?) tab (?:inside|in|under) (?:the )?(.{1,72}?) (?:panel|section)$/);
+    const reverse=goal.match(/^(?:in|inside|under) (?:the )?(.{1,72}?) (?:panel|section),? (?:show(?: me)?|switch to|select) (?:the )?(.{1,72}?) tab$/);
+    const local=goal.match(/^(.{1,72}?) (?:panel|section|पैनल|ప్యానెల్) (?:mein|me|में|లో) (.{1,72}?) (?:tab|टैब|ట్యాబ్) (?:kholo|dikhao|खोलो|दिखाओ|తెరువు|చూపించు)$/);
+    if(forward||reverse||local){
+      const panel=forward?forward[2]:(reverse||local)[1],tab=forward?forward[1]:(reverse||local)[2];
+      if([panel,tab].some(name=>/^(?:it|that|this|that one|this one|there|उस|यह|అది)$/.test(name)||
+        /(?:^| )(?:and|then|instead|actually|except|unless|after|before|without|not|stop|cancel|phir|फिर|తర్వాత)(?: |$)|[;,→]/.test(name)))return [];
+      return [{action:'expand',label:panel},{action:'selectInside',label:tab}];
+    }
+    if(/ tab (?:inside|in|under) .+ (?:panel|section)\b/.test(goal)&&/^(?:show|select|switch to|take me to) /.test(goal))return [];
     const parts=q.split(/,? (?:and )?(?:then|phir|फिर|తర్వాత) /);
     if(!/^(?:expand|collapse|switch to|select|verify|check) |^is .+ (?:expanded|collapsed|selected)$/.test(q))return null;
     if(parts.length>4)return [];
