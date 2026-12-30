@@ -233,6 +233,10 @@ def exercise(browser,p,url):
         expect(el('page-code')).to_be_visible()
         click('liveConfirm')
         expect(el('page-plugins')).to_be_visible()
+        # Navigation is visible before the guard's asynchronous verification
+        # finishes. Change the policy only after the reviewed step completed.
+        # The dedicated guard test covers deliberate revocation mid-step.
+        expect(el('liveProgress')).to_contain_text('Completed 1')
         page.evaluate("liveReview.checked=false")
         say('Open Google')
         expect(el('coreLiveOpenFallback')).to_be_visible()

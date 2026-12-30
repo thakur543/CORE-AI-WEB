@@ -1,6 +1,6 @@
 # CORE Live capabilities and voice controls
 
-**29 December 2026** · [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/) · [Browser Control](../../core-live-extension/README.md) · [Windows companion](CORE-LIVE-NATIVE-OVERLAY.md) · [Android review status](../../native/android-launcher/README.md)
+**30 December 2026** · [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/) · [Browser Control](../../core-live-extension/README.md) · [Windows companion](CORE-LIVE-NATIVE-OVERLAY.md) · [Android review status](../../native/android-launcher/README.md)
 
 ## Start here
 
@@ -9,7 +9,7 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | Where | Try | What to expect |
 | --- | --- | --- |
 | Inside CORE AI, phone or desktop | “Tap Plugins”, “Click the button that says Runtime settings”, “Recents pe click karo” | Live reveals the drawer or More menu when needed, points to a supported control and verifies the destination. |
-| Another desktop Chrome or Edge tab | After enabling Browser Control 0.4, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
+| Another desktop Chrome or Edge tab | After enabling Browser Control 0.5, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
 | The selected website | “Point to Details”, then “Click that”, “Scroll down”, or “Clear highlights” | A highlighted control must remain unchanged. Pointing alone never clicks. |
 | Windows companion | At Start Live choose **Voice clicks in the active window** and **Allow selected screen + mic**. Focus the window. Say “Click Details” or “Click Next page”. | The system pointer moves to one supported, exposed navigation button on the selected display. User input interrupts. No fallback to an unrelated window. |
 | CORE’s separate Windows browser | Say “Open browser”, then name a site and a visible control. | An isolated browser uses its own permissions. Its reviewed text entry and other commands stay separate from your everyday browser. |
@@ -22,13 +22,22 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | Request | Requirement and result |
 | --- | --- |
 | “Which button makes small text bigger?” then “Click that” | Windows with active-window voice clicks and local Qwen. Review the suggestion before confirming within 15 seconds. A moved, hidden or replaced button fails validation. |
+| “Show me the Yearly tab in the Chart options panel” | Browser Control 0.5. CORE can open the named disclosure before selecting a linked tab within it. A same-named tab elsewhere cannot satisfy this request. |
 | “Expand Chart options then select the Yearly tab then verify Yearly is selected” | Browser Control 0.4 on the selected tab. Supported disclosures and linked tabs use their actual state. Each next target must be visible when needed. Unverified results stop the sequence. While listening, say “Actually, collapse Chart options instead” to replace the unfinished steps on this tab. |
 | “What is the total of North and South on screen?” | Local text reading on web or Android review source. For example, two clear rows reading “North 48” and “South 27” give 75. Labels must be unique with one number per line and compatible units. Read the source before relying on OCR. |
 | “How much did North change?” | A second stable reading of “North 62” reports an increase of 14. Use **Follow screen**. A screenshot alone has no timeline. |
 | “What’s directly below Today?” | Web text reader, including mobile screenshots. Uses the nearest unambiguous aligned text box. This is read-only. |
 | “Actually, what is 16 plus 29?” | With the Windows mic on while the local model is thinking, the old answer is discarded. An action request in this correction channel cannot operate your PC. |
 
+## Local calculations
+
+Try “A class starts at 23:45 and lasts 50 minutes. When does it end?” Then ask “What if it starts at 18:15 instead?” CORE uses a 24-hour clock or an explicit AM or PM. It assumes one fixed time zone. A time calculation cannot set an alarm or change a calendar.
+
+For two different groups, try “I have 8 red pens and 5 blue pens. Add 3 blue pens and remove 2 red pens. How many in total?” Use digits for counts. Say “Now add 2 red pens” for a follow-up, or “Why?” for the arithmetic. This uses local calculation in the browser, separate from model evaluation.
+
 ## Talking through a changing screen
+
+With **Follow screen** already running, **Balanced** can start rereading the shared view during a partial screen question. **Fast** checks for changed pixels as new video frames arrive and can consume more CPU. **Quiet** retains timed scanning. Browsers without video frame callbacks keep the timed fallback. One local OCR job runs at a time. Interim speech cannot start capture, click, open a page, or produce a spoken answer.
 
 In a web session, share a non-sensitive window and choose **Follow screen**. Use two named rows such as “Orchid 34 kg” and “Cedar 28 kg”. Ask “Compare Orchid and Cedar”, then “Which one is lower?”, “What is their average?” or “Which one changed more?”. Each answer checks the current rows. A changed pair of numbers can change the answer. Missing, unclear, duplicated or incompatible rows require a new comparison. The pair expires after 45 seconds without a matching follow-up. The shortcuts “kaunsa kam hai”, “कौन सा कम है” and “ఏది తక్కువ” also work when the device recognizes them. The local text reader still expects English labels.
 
@@ -67,7 +76,7 @@ The numbered rows expand the requested comparison into individual behaviors. Ope
 | --- | --- | --- |
 | 8 | Conversational requests | Limited — local dialogue, questions, supported tools and explicit command vocabulary. |
 | 9 | Process live speech | Limited — on-device speech turns or optional offline English. Device and language support varies. |
-| 10 | Begin work during speech | Limited — provisional text and plan previews. Clicks require a final user command. |
+| 10 | Begin work during speech | Limited — provisional text, local screen reads and plan previews. Clicks require a final user command. |
 | 11 | Interrupt by voice | Limited — replace slow web answers and pause supported web plans or selected-tab sequences. Windows supports cancelling a pending answer and replacing it with a text question. Stop remains available outside recognition. |
 | 12 | Continue with follow-ups | Available — recent session context and supported plan revisions. |
 | 13 | Switch between speech and text | Available — keyboard and microphone controls in the same Live session. |
