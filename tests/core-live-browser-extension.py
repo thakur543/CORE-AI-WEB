@@ -59,10 +59,20 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as p:
     before={t['id'] for t in tabs()}; panel.locator('#mic').evaluate('(e)=>e.click()');status('New tab opened')
     after=tabs(); ids={t['id'] for t in after};assert len(ids-before)==1,(before,after)
     new=next(iter(ids-before));assert next(t for t in after if t['active'])['id']==new
-    command('previous tab');status('Switched tab')
-    assert next(t for t in tabs() if t['active'])['id']!=new
-    command('next tab');status('Switched tab')
-    assert next(t for t in tabs() if t['active'])['id']==new
+    # Both switches print the same text. Wait for each actual destination
+    # instead of treating the previous status as a completion event.
+    def switch_to(label,expected):
+        command(label)
+        end=time.monotonic()+5
+        while time.monotonic()<end:
+            observed=tabs()
+            if any(t['active'] and t['id']==expected for t in observed):break
+            time.sleep(.05)
+        else:raise AssertionError((label,expected,observed))
+        status('Switched tab')
+    ordered=[t['id'] for t in sorted(after,key=lambda t:t['index'])]
+    switch_to('previous tab',ordered[ordered.index(new)-1])
+    switch_to('next tab',new)
     time.sleep(1)
     command('close tab');expect(panel.locator('#summary')).to_contain_text('Close selected')
     panel.locator('#approve').evaluate('(e)=>e.click()');status('Selected tab closed');assert new not in {t['id'] for t in tabs()}
