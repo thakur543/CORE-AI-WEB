@@ -175,6 +175,20 @@
             new Promise((resolve,reject)=>timer=setTimeout(()=>reject(Error('Local model load timed out.')),chosen.layers?150000:240000))]);
           if(serial!==epoch||engine!==e||!e.isModelLoaded())throw Error('Model load cancelled or unsuccessful.');
           const backend=perf.backend(chosen,offloaded);
+          if(chosen.layers&&backend.kind!=='cpu'){
+            // A real, public one-word smoke probe guards against driver/backend
+            // errors that return corrupted text without throwing. No user data or training.
+            clearTimeout(timer);say('Checking WebGPU answer quality locally…');
+            const probe=new AbortController();
+            try{
+              const result=await Promise.race([
+                e.createChatCompletion({messages:[{role:'user',content:'Reply with only the name of the largest planet in our solar system.'}],temperature:0,max_tokens:8,stream:false,chat_template_kwargs:{enable_thinking:false},abortSignal:probe.signal}),
+                new Promise((resolve,reject)=>timer=setTimeout(()=>{probe.abort();reject(Error('WebGPU answer check timed out.'));},45000))
+              ]);
+              if(serial!==epoch||engine!==e||!perf.checkAnswer(result?.choices?.[0]?.message?.content))
+                throw Error('WebGPU answer check did not pass.');
+            }finally{probe.abort();clearTimeout(timer);}
+          }
           engineHealth=Object.freeze({...health,backend:backend.kind,backend_label:backend.label,gpu_layers:backend.layers,backend_reason:backend.reason});
           say('Original 2.21B foundation loaded · '+backend.label+' · local only.');
           return engineHealth;

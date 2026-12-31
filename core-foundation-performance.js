@@ -22,5 +22,6 @@
     if(Number.isInteger(layers)&&layers>0)return {kind:plan.software?'software-webgpu':'webgpu',label:plan.software?'WebGPU · software adapter':'WebGPU',layers,reason:plan.reason};
     return {kind:'unverified',label:'WebGPU requested · offload unverified',layers:null,reason:plan.reason};
   }
-  window.CoreFoundationPerformance=Object.freeze({normalize,plan,observedLayers,backend});
+  function checkAnswer(value){return typeof value==='string'&&/^jupiter[.!]?$/i.test(value.trim());}
+  window.CoreFoundationPerformance=Object.freeze({normalize,plan,observedLayers,backend,checkAnswer});
 })();

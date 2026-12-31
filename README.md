@@ -306,7 +306,7 @@ with WebAssembly JSPI, secure private browser storage, sufficient quota, and at 
 reported memory are required; 8 GB or more is preferable. Select **Auto · local WebGPU if available** (default), **CPU only**, or
 **Try full WebGPU (experimental)** under Acceleration. Auto skips known software adapters;
 it tries GPU offload on suitable hardware and falls back to the same local model on CPU
-if initialization fails. Runtime settings display detected/offload-confirmed backend
+if initialization or a local synthetic one-word answer smoke check fails. Runtime settings display detected/offload-confirmed backend
 information, not a guaranteed GPU speed. CPU-only browsers still run the same original
 foundation. The Assistant and read-only CORE Live answers now stream generated text rather
 than wait for completion; partial text is cancelled/discarded on Stop/new chat and is not

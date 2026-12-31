@@ -15,4 +15,5 @@ assert.equal(p.backend(p.plan('auto',{info:{vendor:'nvidia'}},8),null).kind,'unv
 assert.equal(p.backend(p.plan('auto',{info:{vendor:'nvidia'}},8),24).kind,'webgpu');
 assert.equal(p.backend(p.plan('gpu',{info:{description:'SwiftShader'}},8),24).kind,'software-webgpu');
 assert.equal(p.backend(p.plan('auto',{info:{vendor:'nvidia'}},8),0).kind,'cpu');
+assert.equal(p.checkAnswer('Jupiter'),true);assert.equal(p.checkAnswer('Saturn'),false);assert.equal(p.checkAnswer(''),false);
 console.log('PASS: WebGPU auto/no adapter/software fallback, explicit CPU/GPU, and actual offload evidence.');
