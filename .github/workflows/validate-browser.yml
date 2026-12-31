@@ -14,7 +14,11 @@ jobs:
         with:
           node-version: 22
       - name: Check browser JavaScript syntax
-        run: node --check app.js
+        run: |
+          node --check app.js
+          node --check core-foundation.js
+          node --check browser-runtime.js
+          node tests/foundation-runtime.cjs
       - name: Validate required browser controls and unique IDs
         run: |
           python - <<'PY'

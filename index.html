@@ -234,11 +234,12 @@
           <p>When enabled, public questions may go to Wikidata, Wikipedia, Free Dictionary API, Mwmbl, GDELT, Open-Meteo or Stack Exchange. Never include private details. Saved memories, project context, attachments and media edits are excluded. This preference stays in this browser.</p></div>
           <button type="button" class="web-toggle" id="webToggleSettings" aria-pressed="true">Enabled</button>
         </div>
-        <p>CORE-LM starts on this device. One checkpoint handles conversation, code and technical explanations.</p>
+        <p>Choose one active CORE-LM on this device for chat, code and technical explanations. The original 2.21B foundation is available as an optional one-time local installation.</p>
         <div class="runtime-actions">
           <label>Inference engine
             <select id="runtimeChoice">
-              <option value="browser">Browser · CORE-LM action preview</option>
+              <option value="browser">Browser · CORE-LM compact preview</option>
+              <option value="foundation">Browser · CORE-LM 2.21B original foundation</option>
             </select>
           </label>
           <button class="secondary-button" id="connectCoreLmButton">Check status</button>
@@ -247,6 +248,13 @@
         <div class="settings-value" id="coreLmEndpointText">http://127.0.0.1:39326</div>
         <div class="runtime-status-line" id="coreLmStatusLine" role="status">Checking local service…</div>
         <p id="activeCheckpoints"></p>
+        <div class="privacy-choice" id="foundationPanel" hidden>
+          <div><strong>Original CORE-LM 2.21B foundation</strong>
+          <p>One-time download about 2.1 GB from Hugging Face and verified runtime files; inference stays on this device. The language weights are 4-bit, paired with the original vision projector. No V11R adapter or device-control authority. Current Chrome/Edge and adequate RAM/storage required.</p>
+          <p id="foundationStatus" role="status">Choose Install to download locally.</p></div>
+          <div class="runtime-actions"><button type="button" id="foundationInstall" class="secondary-button">Install / repair 2.21B · 2.1 GB</button>
+          <button type="button" id="foundationRemove" class="secondary-button">Remove local model</button></div>
+        </div>
         <div class="privacy-choice">
           <div><strong>Local image service · optional</strong>
             <p>Built-in illustrations work automatically. Enable this only if you run a compatible text-to-image service on this device. For this tab, new image briefs go to 127.0.0.1:7860, including related image edits. Files and other chat messages stay out of the request. Your service may keep logs.</p>
@@ -271,7 +279,7 @@
       <div class="settings-card"><div class="settings-card-icon">⛨</div><h3>PRIVACY & PERMISSIONS</h3><p>The local controller and remote gateway bind only to 127.0.0.1. Remote mode uses an outbound HTTPS tunnel to a separate fixed-endpoint gateway protected by a random pairing token.</p><span class="enabled-tag">● CORS ORIGIN RESTRICTED</span></div>
     </div></div></section>
 
-    <footer class="app-footer"><span>CORE AI <b>WEB 0.17.0 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
+    <footer class="app-footer"><span>CORE AI <b>WEB · LIVE v20 · ASSISTANT</b></span><span>BUILT LOCAL-FIRST <i>·</i> CORE-LM</span></footer>
   </main>
 </div>
 <input id="attachmentInput" type="file" hidden multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.webm,.mov,.ogv,.txt,.md,.markdown,.csv,.json,.js,.cjs,.mjs,.ts,.tsx,.jsx,.py,.html,.htm,.css,.scss,.xml,.yml,.yaml,.toml,.sql,.log,.sh,.ps1,.bat,.cmd">
@@ -287,7 +295,8 @@
 <script src="./study.js?v=0.17.0-2"></script>
 <script src="./workbench.js?v=0.17.0"></script>
 <script src="./context.js?v=0.17.0"></script>
-<script src="./browser-runtime.js?v=0.17.0-3"></script>
+<script src="./core-foundation.js?v=1"></script>
+<script src="./browser-runtime.js?v=0.19.0-foundation1"></script>
 <script src="./site-plan.js?v=0.17.0-live1"></script>
 <script src="./site-art.js?v=0.17.0"></script>
 <script src="./site-styles.js?v=0.17.0"></script>
@@ -476,7 +485,7 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
-<script src="./app.js?v=0.17.0-lookup2"></script>
+<script src="./app.js?v=0.19.0-foundation1"></script>
 <script src="./workspace-modules.js?v=0.17.0"></script>
 <script src="./account-ui.js?v=0.17.0-device-session1"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">

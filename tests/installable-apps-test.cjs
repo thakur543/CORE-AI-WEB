@@ -48,12 +48,12 @@ async function test(){
  fetchFail=true;
  assert.equal(await request(scope,'GET','navigate'),'cached');
  assert.equal(fallback.at(-1),scope+'index.html');
- assert.equal(await request(scope+'app.js?v=0.17.0-lookup2'),'cached');
+ assert.equal(await request(scope+'app.js?v=0.19.0-foundation1'),'cached');
  for(const file of ['live-answers.js?v=2','live-session.js?v=4','core-live-app.js?v=20','live-reader.js?v=4','live-screen-questions.js?v=3','live-sight.js?v=7','live-workflows.js?v=2','live-guide.js?v=7','live-ink.js?v=2','live-workspace.js?v=8','core-live-app.css?v=17'])assert.equal(await request(scope+file),'cached');
  for(const url of [scope+'?code=auth',scope+'action/capabilities',scope+'core-lm.json?other',scope+'private/file','https://example.com/secret']){
   assert.equal(await request(url,'GET','navigate'),undefined);
  }
- assert.equal(await request(scope+'app.js?v=0.17.0-lookup2','POST'),undefined);
+ assert.equal(await request(scope+'app.js?v=0.19.0-foundation1','POST'),undefined);
  console.log('PASS: manifest, install entry, all pinned shell files, offline fallback, cache scope and privacy exclusions.');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

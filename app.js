@@ -6,14 +6,15 @@
   const LEGACY = 'http://127.0.0.1:39321';
   const isLocalWorkspace = ['http://localhost:39326',INTEGRATED].includes(location.origin);
   const choice = $('#runtimeChoice');
-  choice.value = 'browser';
-  function inBrowser(){return !remoteMode && choice.value==='browser';}
-  let browserFailure='';
+  choice.value = localStorage.getItem('coreai.inferenceEngine')==='foundation'?'foundation':'browser';
+  function foundation(){return choice.value==='foundation';}
+  function inBrowser(){return !remoteMode && ['browser','foundation'].includes(choice.value);}
+  let browserFailure='',foundationInstalling=false;
   function base() { return choice.value==='legacy' ? LEGACY : (isLocalWorkspace ? location.origin : INTEGRATED); }
   function integrated() { return !remoteMode && choice.value==='integrated'; }
   let requestNumber = 0, verifiedRun = '';
   function offlineHelp() {
-    if(inBrowser())return browserFailure||'Starting CORE-LM in this browser…';
+    if(inBrowser())return browserFailure||(foundation()?'Install the original 2.21B model in Runtime settings or check its status.':'Starting CORE-LM in this browser…');
     if(remoteMode) return 'The paired laptop is unreachable. Check the tunnel and its token.';
     if(!integrated()) return 'The legacy service on 39321 is offline. Select CORE AI 0.17.0 in Runtime settings to use the checked chat models.';
     return 'Desktop service on 39326 is unavailable. Choose Browser in Runtime settings to use CORE-LM here, or start the optional desktop service.';
@@ -69,18 +70,19 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
-    $('#pulseModel').textContent=ready?'CORE-LM action preview':'Browser engine';
-    $('#pulseCaption').textContent=ready?'One shared CORE-LM verified on this device':offlineHelp();
+    $('#pulseModel').textContent=ready?(data.foundation?'CORE-LM 2.21B · original foundation':'CORE-LM compact preview'):'Browser engine';
+    $('#pulseCaption').textContent=ready?'One selected CORE-LM loaded on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
-    $('#coreLmStatusLine').textContent=ready?'CORE-LM verified. Answers, technical topics and code use the same model.':offlineHelp();
-    $('#activeCheckpoints').textContent=ready?'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id:'';
+    $('#coreLmStatusLine').textContent=ready?(data.foundation?'Original foundation loaded locally. No trained adapter; no model-driven device actions.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
+    $('#activeCheckpoints').textContent=ready?(data.foundation?'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id:'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
+    $('#foundationPanel').hidden=!foundation();
     $('#researchTraining').textContent='One shared checkpoint runs all chat tasks. Private conversations stay separate from model training.';
     $('#researchPreview').hidden=true;
     $('#startCoreLmFromChrome').hidden=true;
     $('.local-card').classList.toggle('runtime-online',ready);
     $('#connectCoreLmButton').textContent=browserFailure?'Retry browser':'Check status';
-    choice.disabled=busy;
+    choice.disabled=busy||foundationInstalling;
   }
   function status(data) {
     connected = Boolean(data && data.ok);
@@ -283,14 +285,15 @@
     if(inBrowser()){
       browserFailure='';
       try{
+        await window.BrowserLM.select(choice.value);
         const h=await window.BrowserLM.start();
-        if(!inBrowser())return null;
+        if(!inBrowser()||id!==requestNumber)return null;
         status(h);
         if(show)toast('Browser models are ready.');
         return h;
-      }catch{
-        if(inBrowser()){
-          browserFailure='Could not start the browser model. Refresh online, then retry in Runtime settings.';
+      }catch(error){
+        if(inBrowser()&&id===requestNumber){
+          browserFailure=foundation()?(error.message||'Could not load the local 2.21B model.'):'Could not start the browser model. Refresh online, then retry in Runtime settings.';
           status(null);if(show)toast(browserFailure);
         }
         return null;
@@ -680,7 +683,7 @@
         const project=$('#includeProjectContext')?.checked ? await buildProjectContext(1200) : '';
         const context=[attachmentContext,project].filter(Boolean).join('\n');
         if(!current()||!inBrowser())return;
-        const previous=history.slice(0,-1).filter(t=>(!t.private||t.local)&&t.role==='user').slice(-32).map(t=>t.content);
+        const previous=foundation()?history.slice(0,-1).filter(t=>!t.private).slice(-8).map(t=>({role:t.role,content:t.content})):history.slice(0,-1).filter(t=>(!t.private||t.local)&&t.role==='user').slice(-32).map(t=>t.content);
         const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
         if(!current()||!inBrowser())return;
         if(['Needs more information','Clarification'].includes(result.mode)&&await tool('miss'))return;
@@ -1321,10 +1324,26 @@
   $('#followupSend').addEventListener('click', () => send('#followupInput'));
   $('#promptInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#promptInput'); } });
   $('#followupInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send('#followupInput'); } });
-  choice.addEventListener('change',()=>{
-    newThread();
-    browserFailure='';
-    resetConnection(); checkRuntime(true);
+  choice.addEventListener('change',async()=>{
+    newThread();browserFailure='';resetConnection();
+    localStorage.setItem('coreai.inferenceEngine',choice.value);
+    await window.BrowserLM.select(choice.value);
+    checkRuntime(true);
+  });
+  $('#foundationInstall').addEventListener('click',async()=>{
+    if(!foundation())return;
+    const button=$('#foundationInstall');foundationInstalling=true;button.disabled=true;choice.disabled=true;
+    $('#foundationRemove').disabled=true;
+    try{await window.CoreFoundation.stop();await window.CoreFoundation.install();resetConnection();await checkRuntime(false);}
+    catch(error){$('#foundationStatus').textContent=error.message;toast(error.message);}
+    finally{foundationInstalling=false;button.disabled=false;choice.disabled=busy;$('#foundationRemove').disabled=false;}
+  });
+  $('#foundationRemove').addEventListener('click',async()=>{
+    if(!foundation()||busy)return;
+    const button=$('#foundationRemove');button.disabled=true;$('#foundationInstall').disabled=true;
+    try{await window.CoreFoundation.remove();resetConnection();$('#foundationStatus').textContent='Local model removed. Install again to use it.';}
+    catch(error){toast(error.message);}
+    finally{button.disabled=false;$('#foundationInstall').disabled=false;}
   });
   $('#connectCoreLmButton').addEventListener('click',()=>checkRuntime(true));
   $('#startCoreLmFromChrome').addEventListener('click',async()=>{
@@ -1428,7 +1447,7 @@
     if(first?.loaded||remoteMode)return;
     if(inBrowser()){
       // One automatic retry for slow first visits. BrowserLM still verifies the weights.
-      if(navigator.onLine!==false)setTimeout(recoverBrowser,1800);
+      if(!foundation()&&navigator.onLine!==false)setTimeout(recoverBrowser,1800);
       return;
     }
     if(choice.value==='legacy'){
@@ -1439,7 +1458,7 @@
     } else if(!first?.ok) toast(offlineHelp());
   }
   function recoverBrowser(){
-    if(inBrowser()&&!remoteMode&&!loaded){
+    if(inBrowser()&&!foundation()&&!remoteMode&&!loaded){
       browserFailure='';
       status(null);
       return checkRuntime(false);
