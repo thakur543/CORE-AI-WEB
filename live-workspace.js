@@ -44,9 +44,12 @@
     if(attached)attach('');
   }
   async function buttons(){
-    const serial=epoch,ready=await reader.ready();
+    const serial=epoch,{ready,upgrade}=await reader.availability();
     if(serial!==epoch||!source)return;
-    read.hidden=remove.hidden=!ready;install.hidden=ready||!reader.supported();
+    read.hidden=remove.hidden=!ready;
+    install.dataset.upgrade=String(upgrade);
+    install.textContent=upgrade?'Get faster reader · 4 MB':'Get English text reader · 7 MB';
+    install.hidden=(ready&&!upgrade)||!reader.supported();
     if(!reader.supported())state.textContent='Text recognition is unavailable here. Paste a line below.';
   }
   function showImage(image){
@@ -104,7 +107,7 @@
     try{
       if(action==='install'){
         state.textContent='Checking the local reader files from jsDelivr…';
-        await reader.install(signal);signal.throwIfAborted();
+        await reader.install(signal,install.dataset.upgrade==='true');signal.throwIfAborted();
         state.textContent='Reader ready. Only the text you choose is used.';
       }else if(action==='remove'){
         await reader.remove();signal.throwIfAborted();state.textContent='Reader removed from browser storage.';
@@ -163,7 +166,7 @@
       canvas.scrollIntoView({block:'nearest'});
       return {text:'Highlighted line '+(i+1)+'. Check it, then tap “Use in this task” to ask about it.'};
     }
-    const next=/^(?:what(?:'s| is) )?next(?: step)?$|^आगे क्या$|^తర్వాత$/.test(q);
+    const next=/^(?:what(?:'s| is)? )?next(?: step)?$|^ab kya karu$|^अब क्या करूँ$|^आगे क्या$|^తర్వాత(?: ఏంటి)?$/.test(q);
     const detail=/^(?:explain (?:it |that )?(?:again|in more detail)|more detail|why|why is that|aur batao|और बताओ|వివరించు)$/.test(q);
     if(attached){
       const diag=globalThis.CoreCoach?.diagnose(attached);
@@ -300,7 +303,15 @@
   window.visualViewport?.addEventListener('resize',positionPanel);
   panel.addEventListener('close',dock);
 
-  window.CoreLiveDesk=Object.freeze({clear,interrupt,clearImage,showImage,answer,record,loadPreferences,paint,mask,
+  function screenIssues(rows){
+    const matches=rows.map(row=>window.CoreCoach?.diagnose(row)).filter(Boolean);
+    if(matches.length>1){
+      const first=source?'':'Freeze one frame first. ';
+      return {clarify:'I found more than one error. '+first+'Select the line you want and choose “Use in this task”.'};
+    }
+    return {issue:matches[0]};
+  }
+  window.CoreLiveDesk=Object.freeze({hasAttachment:()=>!!attached,screenIssues,clear,interrupt,clearImage,showImage,answer,record,loadPreferences,paint,mask,
     forget(){turns.length=0;attach('');},
     recognized(){return lines.map(({text,confidence,box,uncertainNumber})=>({text:mask(text),confidence,uncertainNumber,box:{
       x0:box.x0+(area?.x||0),x1:box.x1+(area?.x||0),y0:box.y0+(area?.y||0),y1:box.y1+(area?.y||0)

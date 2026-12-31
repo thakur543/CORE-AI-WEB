@@ -1,6 +1,6 @@
 # CORE Live capabilities and voice controls
 
-**30 December 2026** · [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/) · [Browser Control](../../core-live-extension/README.md) · [Windows companion](CORE-LIVE-NATIVE-OVERLAY.md) · [Android review status](../../native/android-launcher/README.md)
+**31 December 2026** · [Open CORE AI](https://thakur543.github.io/CORE-AI-WEB/) · [Browser Control](../../core-live-extension/README.md) · [Windows companion](CORE-LIVE-NATIVE-OVERLAY.md) · [Android review status](../../native/android-launcher/README.md)
 
 ## Start here
 
@@ -9,7 +9,7 @@ Use **Start Live** in the CORE AI header. Allow the microphone if prompted. Wait
 | Where | Try | What to expect |
 | --- | --- | --- |
 | Inside CORE AI, phone or desktop | “Tap Plugins”, “Click the button that says Runtime settings”, “Recents pe click karo” | Live reveals the drawer or More menu when needed, points to a supported control and verifies the destination. |
-| Another desktop Chrome or Edge tab | After enabling Browser Control 0.5, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
+| Another desktop Chrome or Edge tab | After enabling Browser Control 0.6, keep Live floating. Switch to the target tab in the same window and press **Alt+Shift+L**. Say “Show numbers”, then “Click number two”. | Only supported controls receive labels. Numbers expire after 15 seconds. Switching tabs or navigating revokes access. |
 | The selected website | “Point to Details”, then “Click that”, “Scroll down”, or “Clear highlights” | A highlighted control must remain unchanged. Pointing alone never clicks. |
 | Windows companion | At Start Live choose **Voice clicks in the active window** and **Allow selected screen + mic**. Focus the window. Say “Click Details” or “Click Next page”. | The system pointer moves to one supported, exposed navigation button on the selected display. User input interrupts. No fallback to an unrelated window. |
 | CORE’s separate Windows browser | Say “Open browser”, then name a site and a visible control. | An isolated browser uses its own permissions. Its reviewed text entry and other commands stay separate from your everyday browser. |
@@ -39,6 +39,12 @@ For two different groups, try “I have 8 red pens and 5 blue pens. Add 3 blue p
 ## Talking through a changing screen
 
 With **Follow screen** already running, **Balanced** can start rereading the shared view during a partial screen question. **Fast** checks for changed pixels as new video frames arrive and can consume more CPU. **Quiet** retains timed scanning. Browsers without video frame callbacks keep the timed fallback. One local OCR job runs at a time. Interim speech cannot start capture, click, open a page, or produce a spoken answer.
+
+### Local reader speed and selected errors
+
+The **Get English reader** download is about 7 MB. New installations use the accelerated version on browsers with WebAssembly SIMD support. Other browsers use the standard reader. If you already installed the standard reader, you can continue using it offline. On supported devices, open the screen preview or a screenshot and choose **Get faster reader · 4 MB** to add the accelerated version. For a shared window, do this before selecting **Watch locally**. The upgrade keeps your original files. **Remove reader** on a screenshot or frozen frame removes both versions. No screen pixels are sent with a download.
+
+If several supported errors are visible, CORE asks you to select one. On a moving screen, choose **Freeze one frame** first. Choose the relevant line, review it, then select **Use in this task**. Ask **How do I fix this error?** and then **Why?** or **Next step**. Select a different line and use it to change the subject. **Remove text** clears that choice. CORE offers diagnostic guidance without executing anything in the selected text.
 
 For small numeric rows, Live checks the same pixels at two larger sizes locally. It can check up to 12 small rows per frame. Both readings must agree on the value, label, sign and units at sufficient confidence. The original reading must agree on the layout of digits, punctuation, sign and units. A disagreement or an unreadable row can trigger a request to zoom in and clear the comparison history. Enlarge the source window or crop closer and ask again. Extra checks can slow reading. Both passes use the same OCR engine, so visually check important numbers.
 
@@ -168,6 +174,6 @@ The web parser suite crosses 15 phrasings with six labels. This measures label e
 ## Release checks
 
 - Run `python tests/live-workflows-ui.py` with Playwright Chromium and Node for the shop server, corrections, Apex source, 4K image, permissions and voice fixtures. Set `CORE_LIVE_TEST_VIDEO=1` to record and decode a short 4K WebM too.
-- Run `python tests/live-guide-ui.py` with the pinned reader assets in `OCR_PACKS` for changing video, layout, timeline, markup, label matching and stale-view checks.
+- Run `python tests/live-guide-ui.py` with the pinned reader assets in `OCR_PACKS` for changing video, layout, timeline, markup, label matching, stale-view checks, reader upgrades, offline reuse, multiple errors, and the selected-line follow-up.
 - Run `python tests/native-live-follow.py` and `python tests/native-live-guide.py` for change detection, cancellation, review, correction and browser behaviour. Windows integration checks use a synthetic desktop, installed browser, a real Notepad instance and the optional local vision runtime. Speech fixtures do not establish microphone quality on a personal device.
 - Android source is for security review. Keep Play Protect enabled. An emulator result or a signed test package is not distribution approval. There is no unrestricted Android app control or native macOS companion in this release.

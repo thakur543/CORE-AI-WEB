@@ -19,6 +19,19 @@
         "hash": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
     }
 ];
+  const fastCore={
+    url:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd-lstm.wasm.js',
+    bytes:3938657,
+    hash:'ce20eda9533cbed1e6c2b4276fbae1e0adc61b6754b5513084be601787b457cf'
+  };
+  // A tiny no-argument WebAssembly function executes i8x16.splat then drop.
+  // Validate its encoding only. No platform sniffing or external feature probe.
+  const simd=(()=>{
+    try{return WebAssembly.validate(Uint8Array.of(
+      0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,9,1,7,0,65,0,253,15,26,11
+    ));}catch{return false;}
+  })();
+  const [workerFile,portableCore,languageFile]=pack;
   const storeName='core-live-ocr:'+new URL('./',location.href).href+':1';
   const supported=()=>!!(window.caches&&window.Worker&&window.WebAssembly&&crypto.subtle&&isSecureContext);
   async function checked(response,spec) {
@@ -37,17 +50,36 @@
     if(i!==view.length||digest!==spec.hash)throw Error('Integrity check failed');
     return view;
   }
-  async function ready(){
-    if(!supported())return false;
-    try{
-      const cache=await caches.open(storeName);
-      return (await Promise.all(pack.map(s=>cache.match(s.url)))).every(Boolean);
-    }catch{return false;}
+  // Preserve existing installations. Looking up a pack or opening the worker
+  // must never trigger a download. Both versions share the worker and language.
+  async function installedCore(cache){
+    const keys=new Set((await cache.keys()).map(r=>r.url));
+    if(!keys.has(workerFile.url)||!keys.has(languageFile.url))return null;
+    if(simd&&keys.has(fastCore.url))return fastCore;
+    return keys.has(portableCore.url)?portableCore:null;
   }
-  async function install(signal){
+  async function availability(){
+    if(!supported())return {ready:false,upgrade:false};
+    try{
+      const core=await installedCore(await caches.open(storeName));
+      return {ready:!!core,upgrade:simd&&core===portableCore};
+    }catch{return {ready:false,upgrade:false};}
+  }
+  const ready=async()=>(await availability()).ready;
+  async function install(signal,upgrade=false){
     if(!supported())throw Error('Local text reading unavailable');
+    signal.throwIfAborted();
     const cache=await caches.open(storeName);
-    for(const spec of pack){
+    if(upgrade){
+      if(!simd||await installedCore(cache)!==portableCore)throw Error('Reader changed');
+      // Keep the old installation usable if the extra download fails.
+      for(const spec of [workerFile,languageFile]){
+        signal.throwIfAborted();
+        await checked(await cache.match(spec.url),spec);
+      }
+    }
+    const files=upgrade?[fastCore]:[workerFile,simd?fastCore:portableCore,languageFile];
+    for(const spec of files){
       signal.throwIfAborted();
       const res=await fetch(spec.url,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal});
       const bytes=await checked(res,spec);
@@ -122,7 +154,11 @@
   }
   async function open(signal){
     const cache=await caches.open(storeName);
-    const [runtime,core,language]=await Promise.all(pack.map(async s=>checked(await cache.match(s.url),s)));
+    const active=await installedCore(cache);
+    if(!active)throw Error('Install the local reader first');
+    const [runtime,core,language]=await Promise.all(
+      [workerFile,active,languageFile].map(async s=>checked(await cache.match(s.url),s))
+    );
     signal.throwIfAborted();
     const src=URL.createObjectURL(new Blob([core,'\n;self.fetch=()=>Promise.reject(Error("Network disabled"));self.importScripts=()=>{throw Error("External loads disabled")};\n',runtime],{type:'text/javascript'}));
     let worker,timer;
@@ -179,5 +215,5 @@
     const worker=await open(signal);
     try{return await worker.recognize(canvas);}finally{worker.close();}
   }
-  window.CoreReader=Object.freeze({ready,install,remove,recognize,supported,open});
+  window.CoreReader=Object.freeze({ready,install,remove,recognize,supported,open,availability});
 })();

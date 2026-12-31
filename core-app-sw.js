@@ -1,19 +1,19 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-r7';
+const CACHE = CACHE_PREFIX + '0.19.0-r8';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
   "./core-live-app.css?v=17",
-  "./live-reader.js?v=3",
+  "./live-reader.js?v=4",
   "./live-answers.js?v=2",
-  "./live-workspace.js?v=7",
+  "./live-workspace.js?v=8",
   "./live-screen-questions.js?v=3",
-  "./live-sight.js?v=6",
+  "./live-sight.js?v=7",
   "./live-ink.js?v=2",
   "./live-workflows.js?v=2",
-  "./live-guide.js?v=6",
-  "./live-session.js?v=3",
+  "./live-guide.js?v=7",
+  "./live-session.js?v=4",
   "./core-live-app.js?v=20",
   "./core-offline-voice.js?v=3",
   "./manifest.webmanifest",
