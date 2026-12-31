@@ -17,6 +17,7 @@ jobs:
         run: |
           node --check app.js
           node --check core-foundation.js
+          node --check core-foundation-hash-worker.js
           node --check browser-runtime.js
           node tests/foundation-runtime.cjs
       - name: Validate required browser controls and unique IDs

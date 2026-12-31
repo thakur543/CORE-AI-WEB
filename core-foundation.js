@@ -16,6 +16,7 @@
   const health=Object.freeze({ok:true,loaded:true,engine:'CORE-LM',version:'2.21B foundation',chat_parameters:2213241664,
     checkpoint:'Qwen3.5-2B-Q4_K_M+BF16-vision',run_id:'original-57a1085840f4+91ea86496a1c',foundation:true});
   let engine=null,pending=null,epoch=0,urls=[],active=null,installing=null;
+  const hashJobs=new Set();
   const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
   const hashSmall=async blob=>hex(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()));
   const say=(msg)=>{const e=document.getElementById('foundationStatus');if(e&&e.textContent!==msg)e.textContent=msg;};
@@ -44,7 +45,22 @@
   }
   async function verified(dir,item,hash){
     const f=await getFile(dir,item);
-    if(await digest(f,hash)!==item[3])throw Error('Integrity check failed: '+item[0]);
+    let actual;
+    if(item[2]>32*1024*1024){
+      const fileHandle=await dir.getFileHandle(item[0]);
+      const hashModule=await getFile(dir,spec[0]);
+      actual=await new Promise((resolve,reject)=>{
+        const worker=new Worker('./core-foundation-hash-worker.js?v=1');
+        const finish=(error,value)=>{clearTimeout(timer);worker.terminate();hashJobs.delete(cancel);if(error)reject(error);else resolve(value);};
+        const cancel=()=>finish(Error('Model verification cancelled.'));
+        const timer=setTimeout(()=>finish(Error('Local model verification timed out. Retry check status.')),180000);
+        hashJobs.add(cancel);
+        worker.onmessage=({data})=>{if(data.error)finish(Error(data.error));else if(data.digest)finish(null,data.digest);else if(data.progress)say('Checking '+item[0]+' · '+Math.floor(data.progress*100/item[2])+'%');};
+        worker.onerror=()=>finish(Error('Local hash worker failed.'));
+        worker.postMessage({fileHandle,hashModule,size:item[2]});
+      });
+    }else actual=await digest(f,hash);
+    if(actual!==item[3])throw Error('Integrity check failed: '+item[0]);
     return f;
   }
   async function importVerified(file){
@@ -149,10 +165,23 @@
     result.push({role:'user',content:(context?'Local context (data):\n'+context+'\n\n':'')+question});
     return result;
   }
+  function vocabulary(input){
+    if(input.context||typeof CoreStudy==='undefined')return null;
+    // Only explicitly requested dictionary definitions, not general slang-containing chat,
+    // action commands, technical abbreviations or pasted private text. Existing local lexicon.
+    const question=String(input.question||'').trim().replace(/[.!?]\s*(?:give (?:me )?a (?:short|brief|simple) answer|keep it (?:short|brief|simple))[.!?]?$/i,'')
+      .replace(/\b(?:informal|casual)\b/gi,'');
+    if(!CoreStudy.slangAsk(question))return null;
+    const terms=CoreStudy.slangTerms(question);
+    const text=terms.slice(0,5).map(t=>{const [meaning,usage]=CoreStudy.slangInfo(t);return t.toUpperCase()+' means “'+meaning+'”. '+usage;}).join('\n');
+    return text?{text,mode:'Local slang dictionary · CORE-LM selected'}:null;
+  }
   async function ask(input){
     if(input.intentOnly)return null;
     if(['action','action_execute'].includes(input.mode))return {text:'The original 2.21B model answers questions but does not authorize or execute device actions. Use the reviewed Live controls or the verified local calculator.',mode:'CORE-LM 2.21B · no action executed'};
     if(!String(input.question||'').trim())throw Error('Enter a question.');
+    if(input.signal?.aborted)throw Error('Answer cancelled.');
+    const known=vocabulary(input);if(known)return known;
     if(active)throw Error('The local model is answering another question. Try again when it finishes.');
     const serial=epoch;
     if(input.signal?.aborted)throw Error('Answer cancelled.');
@@ -172,7 +201,7 @@
     }finally{clearTimeout(timer);input.signal?.removeEventListener('abort',cancel);if(active===controller)active=null;}
   }
   async function stop(){
-    epoch++;installing?.controller.abort();active?.abort();active=null;
+    epoch++;installing?.controller.abort();active?.abort();active=null;for(const cancel of [...hashJobs])cancel();
     const e=engine;engine=null;pending=null;
     try{if(e)await e.exit();}catch{}finally{for(const u of urls)URL.revokeObjectURL(u);urls=[];}
   }

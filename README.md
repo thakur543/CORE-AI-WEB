@@ -324,4 +324,4 @@ local runtime uses [wllama 4.1.0](https://github.com/ngxson/wllama) (MIT) and
 [hash-wasm 4.13.0](https://github.com/Daninet/hash-wasm) (MIT), downloaded only after
 explicit installation and verified before import. The original model and projector are
 stored in origin-private File System storage. No prompts are sent to their download
-providers. Optional public lookup remains a separate user setting.
+providers. Explicit slang definitions use the existing local dictionary, not a second model. Optional public lookup remains a separate user setting.

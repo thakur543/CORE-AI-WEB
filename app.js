@@ -286,6 +286,7 @@
       browserFailure='';
       try{
         await window.BrowserLM.select(choice.value);
+        if(foundation())$('#coreLmStatusLine').textContent='Checking and loading the local 2.21B model…';
         const h=await window.BrowserLM.start();
         if(!inBrowser()||id!==requestNumber)return null;
         status(h);
