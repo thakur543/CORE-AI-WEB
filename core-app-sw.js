@@ -1,12 +1,12 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-r8';
+const CACHE = CACHE_PREFIX + '0.19.0-foundation3';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
   "./core-live-app.css?v=17",
   "./live-reader.js?v=4",
-  "./live-answers.js?v=2",
+  "./live-answers.js?v=3",
   "./live-workspace.js?v=8",
   "./live-screen-questions.js?v=3",
   "./live-sight.js?v=7",
@@ -43,7 +43,9 @@ const SHELL = [
   "./workbench.js?v=0.17.0",
   "./workbench.js?v=0.18.0-r2",
   "./context.js?v=0.17.0",
-  "./browser-runtime.js?v=0.17.0-3",
+  "./core-foundation.js?v=3",
+  "./core-foundation-hash-worker.js?v=1",
+  "./browser-runtime.js?v=0.19.0-foundation3",
   "./site-plan.js?v=0.17.0-live1",
   "./site-art.js?v=0.17.0",
   "./site-styles.js?v=0.17.0",
@@ -67,7 +69,7 @@ const SHELL = [
   "./image-reply.js?v=0.17.0",
   "./core-code.js?v=0.17.0-live1",
   "./navigation.js?v=0.17.0-device-session1",
-  "./app.js?v=0.17.0-lookup2",
+  "./app.js?v=0.19.0-foundation3",
   "./workspace-modules.js?v=0.17.0",
   "./account-ui.js?v=0.17.0-device-session1",
   "./decoder.js?v=0.17.0",

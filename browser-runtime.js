@@ -1,11 +1,12 @@
 // One dedicated worker per workspace. Replies are discarded if the worker is replaced.
 (() => {
   'use strict';
-  let worker=null,boot=null,next=0;
+  let worker=null,boot=null,next=0,selected='browser',bootReject=null,bootTimer=null,transition=Promise.resolve();
   const queue=new Map();
   const failure='Could not load the CORE-LM browser files. Refresh the page online or retry in Runtime settings.';
   function stop(){
-    worker?.terminate();worker=null;boot=null;
+    worker?.terminate();worker=null;boot=null;clearTimeout(bootTimer);bootTimer=null;
+    if(bootReject){const reject=bootReject;bootReject=null;reject(Error('Browser session ended.'));}
     for(const item of queue.values()){clearTimeout(item.timer);item.reject(Error('Browser session ended.'));}
     queue.clear();
   }
@@ -15,7 +16,7 @@
       let w;
       try{w=worker=new Worker('./lm-worker.js?v=0.19.0-r1');}
       catch{reject(Error(failure));return;}
-      const timer=setTimeout(fail,65000);
+      bootReject=reject;const timer=bootTimer=setTimeout(fail,65000);
       function fail(){
         clearTimeout(timer);
         if(worker!==w)return;
@@ -26,7 +27,7 @@
         if(worker!==w)return;
         if(data.type==='failed'){fail();return;}
         if(data.type==='ready'){
-          clearTimeout(timer);resolve(data.health);return;
+          clearTimeout(timer);bootTimer=null;bootReject=null;resolve(data.health);return;
         }
         const item=queue.get(data.id);
         if(!item)return;
@@ -47,5 +48,14 @@
       worker.postMessage({id,input});
     });
   }
-  window.BrowserLM=Object.freeze({start,ask,intent:question=>ask({intentOnly:true,question:question.slice(0,500)})});
+  async function select(value){
+    const chosen=value==='foundation'?'foundation':'browser';
+    if(chosen===selected)return transition;
+    selected=chosen;stop();
+    transition=transition.catch(()=>{}).then(()=>window.CoreFoundation?.stop());return transition;
+  }
+  const dispatch=async input=>{await transition;return selected==='foundation'?window.CoreFoundation.ask(input):ask(input);};
+  window.BrowserLM=Object.freeze({select,selected:()=>selected,cancelAnswer:()=>{if(selected==='foundation')window.CoreFoundation?.cancelAnswer();},
+    start:async()=>{await transition;return selected==='foundation'?window.CoreFoundation.start():start();},
+    ask:dispatch,intent:async question=>{await transition;return selected==='foundation'?null:ask({intentOnly:true,question:question.slice(0,500)});}});
 })();

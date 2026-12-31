@@ -297,3 +297,31 @@ This web build remains an experimental interface to the local CORE-LM model. For
 Use the **CORE AI Web 0.8.5 Auto-Start and Navigation Fix** patch ZIP. Run `APPLY-CORE-AI-PATCH.bat` and press Enter to use the saved bundle location (`%USERPROFILE%\\Downloads\\CORE-AI-CORE-LM-0.2-FINAL\\CORE-AI-FINAL-COMPLETE`), or enter the complete `CORE-AI-FINAL-COMPLETE` folder path. Allow the installer to register the Windows Scheduled Task **CORE AI Local Runtime Controller**. The patch backs up the previous controller script before replacing it. After installation, reload the hosted page and allow Chrome Local Network access when prompted.
 
 The local bridge log is `%LOCALAPPDATA%\\CORE-AI\\wsl-controller.log`. The browser still requires the PC to be on, signed in and connected to the internet. If the local helper is not installed, browser security prevents the GitHub Pages website from starting WSL directly.
+
+
+### Original CORE-LM 2.21B local foundation (optional)
+Runtime settings → **Browser · CORE-LM 2.21B original foundation** → **Install / repair 2.21B**.
+The web client downloads about 2.08 GB only after the user clicks Install. Current Chromium
+with WebAssembly JSPI, secure private browser storage, sufficient quota, and at least 4 GB
+reported memory are required; 8 GB or more is preferable. The model is CPU-only in this
+browser path, so generation speed depends on device. No browser flags are required.
+The compact 0.19.0 checkpoint is retained as an explicit alternative for smaller devices;
+switching terminates the previous model, and no silent model downgrade occurs. The chosen
+model is stored only on this browser. Removing the original model removes its private
+asset directory, not chats or other offline assets.
+
+The source is [Qwen/Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B), Apache-2.0,
+original 2,213,241,664-parameter multimodal foundation. The browser uses the pinned
+[bartowski GGUF conversion](https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/tree/7d26695454df6de5fbcce2e58681e62dae06ce43)
+with Q4_K_M language weights and a BF16 vision projector. Quantization changes numeric
+precision and the GGUF representation; the UI labels the source model size, not a new
+trained tensor count. This is the original foundation, **not** a trained V11R adapter.
+The website only exposes text generation from it; it does not gain device-control or
+automatic vision action authority. Supported tool workflows remain separately reviewed.
+
+On installation and loading, SHA-256 is checked against exact pinned assets. The
+local runtime uses [wllama 4.1.0](https://github.com/ngxson/wllama) (MIT) and
+[hash-wasm 4.13.0](https://github.com/Daninet/hash-wasm) (MIT), downloaded only after
+explicit installation and verified before import. The original model and projector are
+stored in origin-private File System storage. No prompts are sent to their download
+providers. Explicit slang definitions use the existing local dictionary, not a second model. Optional public lookup remains a separate user setting.

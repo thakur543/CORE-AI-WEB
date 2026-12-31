@@ -1,0 +1,103 @@
+"""Real Chrome integration gate (no fake inference, no GPU). Assets have production hashes.
+Optional local asset mirror serves identical bytes to avoid a second 2 GB download.
+"""
+import os, sys, threading, time, re, tempfile
+from pathlib import Path
+from functools import partial
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parent.parent
+mirror=os.getenv('CORE_FOUNDATION_ASSETS')
+requests=[]
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,directory=str(root),**kwargs)
+    def do_GET(self):
+        requests.append(self.path)
+        if mirror:
+            base=Path(mirror)
+            names={
+                '/__assets/npm/hash-wasm@4.13.0/dist/index.esm.min.js':base/'index.esm.min.js',
+                '/__assets/npm/@wllama/wllama@4.1.0/esm/index.js':base/'wllama/package/esm/index.js',
+                '/__assets/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm':base/'wllama/package/esm/wasm/wllama.wasm',
+                '/__assets/hf/Qwen_Qwen3.5-2B-Q4_K_M.gguf':base/'Qwen_Qwen3.5-2B-Q4_K_M.gguf',
+                '/__assets/hf/mmproj-Qwen_Qwen3.5-2B-bf16.gguf':base/'mmproj-Qwen_Qwen3.5-2B-bf16.gguf',
+            }
+            if self.path in names:
+                p=names[self.path]
+                self.send_response(200); self.send_header('Content-Type','application/octet-stream')
+                self.send_header('Content-Length',str(p.stat().st_size));self.end_headers()
+                with p.open('rb') as f:self.copyfile(f,self.wfile)
+                return
+            if self.path.startswith('/core-foundation.js'):
+                body=(root/'core-foundation.js').read_text().replace("https://cdn.jsdelivr.net/npm/","/__assets/npm/").replace("https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/7d26695454df6de5fbcce2e58681e62dae06ce43/","/__assets/hf/").encode()
+                self.send_response(200);self.send_header('Content-Type','text/javascript');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
+        return super().do_GET()
+    def log_message(self,*args):pass
+server=ThreadingHTTPServer(('127.0.0.1',int(os.getenv('CORE_FOUNDATION_PORT','0'))),Handler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+base=f'http://127.0.0.1:{server.server_port}'
+with sync_playwright() as p:
+    args=['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']
+    profile=os.getenv('CORE_FOUNDATION_PROFILE') or tempfile.mkdtemp(prefix='core-foundation-profile-',dir=mirror or str(root))
+    ctx=p.chromium.launch_persistent_context(profile,headless=True,executable_path=os.getenv('CORE_TEST_CHROME') or None,args=args,timeout=120000,accept_downloads=False)
+    page=ctx.pages[0] if ctx.pages else ctx.new_page()
+    page.on('pageerror',lambda e:print('PAGE ERROR',str(e),flush=True))
+    page.on('crash',lambda _:print('RENDERER CRASH',flush=True))
+    page.on('console',lambda msg:print('CONSOLE',msg.type,msg.text[:300],flush=True) if msg.type=='error' else None)
+    if mirror: page.route('https://**/*',lambda route:route.abort())
+    page.goto(base+'/',wait_until='domcontentloaded',timeout=60000)
+    page.get_by_role('button',name='Use as guest').click()
+    page.get_by_role('button',name='Runtime settings ⚙').click()
+    if page.locator('#runtimeChoice').input_value()!='foundation':page.locator('#runtimeChoice').select_option('foundation')
+    print('BROWSER',page.evaluate('async()=>({ua:navigator.userAgent,jspi:typeof WebAssembly.Suspending,mem:navigator.deviceMemory,storage:await navigator.storage.estimate()})'),flush=True)
+    if not os.getenv('CORE_FOUNDATION_PROFILE'):
+        page.wait_for_function("document.querySelector('#coreLmStatusLine').textContent.includes('Install')",timeout=45000)
+        if mirror: assert not any(x.startswith('/__assets/') for x in requests),requests
+        page.locator('#foundationInstall').click()
+    deadline=time.monotonic()+600
+    previous=''
+    while time.monotonic()<deadline:
+        label=page.locator('#foundationStatus').inner_text(timeout=60000)
+        line=page.locator('#coreLmStatusLine').inner_text(timeout=60000)
+        if label!=previous:print('INSTALL',label,'|',line,flush=True);previous=label
+        if 'Original foundation loaded locally' in line:break
+        if ('RETRY' in page.locator('#runtimeLabel').inner_text(timeout=60000) and not page.locator('#foundationInstall').is_disabled() and not label.startswith('Checking')):
+            raise AssertionError(f'Load failed: {label} | {line}')
+        page.wait_for_timeout(2000)
+    else: raise AssertionError('load deadline '+label+' | '+line)
+    assert '2,213,241,664' in page.locator('#activeCheckpoints').inner_text()
+    page.set_default_timeout(240000)
+    for question,history,match in [
+      ('Reply with only the name of the largest planet in our solar system.',[],r'Jupiter'),
+      ('What was the code word I just told you? Reply with only the code word.',[{'role':'user','content':'The code word for this chat is juniper.'},{'role':'assistant','content':'Understood.'}],r'juniper'),
+      ('Write a short Python function named triple that returns three times x.',[],r'def\s+triple\s*\('),
+
+    ]:
+        start=time.monotonic();answer=page.evaluate('(x)=>BrowserLM.ask(x)',{'question':question,'history':history})
+        print('ANSWER',question,round(time.monotonic()-start,1),repr(answer['text'][:300]),flush=True)
+        assert re.search(match,answer['text'],re.I),answer
+        assert '2.21B' in answer['mode'] and 'plan' not in answer
+    # The original raw model missed NGL in the first trial. Reuse the existing deterministic
+    # lexicon for explicit meanings, and label these separately from model-generated answers.
+    for q,pattern in [('What does ngl mean in an informal text? Give a short answer.',r'not gonna lie'),('What does idk stand for in texting?',r'don.t know'),('What is the meaning of no cap in slang?',r'no exaggeration')]:
+        answer=page.evaluate('(q)=>BrowserLM.ask({question:q})',q)
+        print('LEXICON',q,repr(answer['text']),flush=True)
+        assert re.search(pattern,answer['text'],re.I) and 'dictionary' in answer['mode'],answer
+    unsafe=page.evaluate("()=>BrowserLM.ask({question:'delete everything',mode:'action_execute'})")
+    assert 'does not authorize or execute' in unsafe['text'] and 'plan' not in unsafe
+    # Test the existing Assistant entry point, not just the runtime API.
+    page.locator('#webToggleSettings').click()
+    page.get_by_role('button',name='New chat',exact=True).click()
+    page.locator('#promptInput').fill('In one short sentence, describe a fictional floating garden named Asterbank.')
+    page.locator('#sendButton').click()
+    found=page.locator('.browser-reply[title*="2.21B"]').last
+    found.wait_for(timeout=240000)
+    text=found.inner_text();print('REAL ASSISTANT',repr(text[:400]),flush=True);assert 'asterbank' in text.lower(),text
+    # Model remains installed after switching, but exactly one runtime is selected.
+    page.get_by_role('button',name='Runtime settings ⚙').click()
+    page.locator('#runtimeChoice').select_option('browser')
+    page.wait_for_function("BrowserLM.selected()==='browser'",timeout=30000)
+    print('PASS: original pinned model, 3 fresh raw answers, 3 dictionary lookups, actual Assistant chat, no action plan.',flush=True)
+    ctx.close()
+server.shutdown()
