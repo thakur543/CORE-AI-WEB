@@ -125,12 +125,14 @@
     if(/^(?:what (?:has )?changed (?:on (?:my |the )?screen|since (?:then|last time))|what just changed)$/i.test(q))return {kind:'changes'};
     if(/^(?:what (?:should|do) i (?:click|press|tap|do) next|where (?:should|do) i (?:click|tap)(?: next)?|guide me (?:on this screen|through this screen)|what is the next step on (?:my |the )?screen)$/i.test(q))return {kind:'next'};
     if(/^(?:summari[sz]e|explain) (?:my |this |the )?(?:screenshot|screen|visible text)$/i.test(q))return {kind:'summary'};
-    if(context&&/^(?:how (?:can|do) i fix (?:this|it|this error)|what(?:'s| is) wrong(?: here)?|why did (?:this|it) fail|explain this error)$/i.test(q))return {kind:'error'};
+    // A reviewed line owns "this error" and its follow-ups. Let the
+    // local attachment answer path keep that choice instead of rescanning.
+    if(context&&!desk.hasAttachment()&&/^(?:how (?:can|do) i fix (?:this|it|this error)|what(?:'s| is) wrong(?: here)?|why did (?:this|it) fail|explain this error)$/i.test(q))return {kind:'error'};
     if(!direct)return null;
     if(/^(?:read my screen|read visible text|स्क्रीन पढ़ो|స్క్రీన్ చదువు)$/iu.test(q))return {kind:'read'};
     if(/^(?:what changed|ఏం మారింది)$/iu.test(q))return {kind:'changes'};
     if(/^(?:describe (?:the |my )?screen(?: layout)?|screen layout)$/i.test(q))return {kind:'layout'};
-    if(context&&/^(?:next step|what next|ab kya karu|अब क्या करूँ|తర్వాత ఏంటి)$/iu.test(q))return {kind:'next'};
+    if(context&&!desk.hasAttachment()&&/^(?:next step|what next|ab kya karu|अब क्या करूँ|తర్వాత ఏంటి)$/iu.test(q))return {kind:'next'};
     const find=q.match(/^(?:where(?:'s| is)|highlight|point to|show me where|find|can you find) (?:the )?(.{1,80}?)(?: button)?$/i);
     if(context&&find)return {kind:'find',label:find[1]};
     if(context&&/^(?:explain|fix|debug) (?:the )?error on (?:my |the )?screen$/i.test(q))return {kind:'error'};
@@ -145,10 +147,10 @@
     if(intent.kind==='layout')return sight.layout().text;
     if(intent.kind==='changes')return sight.describe(true).text;
     if(intent.kind==='read')return rows.join('\n').slice(0,1300);
-    const issue=rows.map(row=>window.CoreCoach?.diagnose(row)).find(Boolean);
-    if(intent.kind==='error')return issue?issue.text+' '+issue.check:'I can read the screen, but I couldn’t identify a supported error. Select and review the exact message.';
+    const {issue,clarify}=desk.screenIssues(rows);
+    if(intent.kind==='error')return clarify||issue?.text||'I can read the screen, but I couldn’t identify a supported error. Select and review the exact message.';
     if(intent.kind==='next'){
-      if(issue)return issue.text+' '+issue.check;
+      if(clarify||issue)return clarify||issue.text;
       const labels=new Map(rows.map(t=>[t.toLowerCase(),t]));
       const flow=[
         ['developer console','To create an Apex class, open Developer Console and choose File, New, Apex Class.'],
@@ -166,7 +168,7 @@
       return 'What do you want to do here? I can highlight a visible label. '+rows.slice(0,3).join(' · ').slice(0,240);
     }
     const text=rows.slice(0,5).join(' · ').slice(0,430);
-    return 'I can read '+rows.length+(rows.length===1?' line. ':' lines. ')+text+(issue?'\n'+issue.text:'')+
+    return 'I can read '+rows.length+(rows.length===1?' line. ':' lines. ')+text+(clarify||issue?'\n'+(clarify||issue.text):'')+
       (rows.length>5?' Ask me to read the screen for more.':'');
   }
   window.CoreLiveSession=Object.freeze({available,visible,floating,pop,detach,screenIntent,respond,render:()=>render?.()});

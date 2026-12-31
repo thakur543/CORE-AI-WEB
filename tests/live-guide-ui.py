@@ -45,6 +45,12 @@ media="""()=>{
      ctx.font='bold 42px Arial';ctx.fillStyle='#111';ctx.fillText(msg,30,65);
      ctx.fillText('Open github.com',30,140);
    };paint('Draft ready');
+   window.problems=()=>{
+     ctx.fillStyle='#fff';ctx.fillRect(0,0,980,200);
+     ctx.font='32px Arial';ctx.fillStyle='#111';
+     ctx.fillText('TypeError: undefined is not a function',24,55);
+     ctx.fillText('ZeroDivisionError: division by zero',24,118);
+   };
    window.scores=(a,b)=>{
      ctx.fillStyle='#fff';ctx.fillRect(0,0,980,200);
      ctx.font='bold 42px Arial';ctx.fillStyle='#111';
@@ -263,6 +269,8 @@ try:
         page.wait_for_function("!coreLiveDialog.open&&!CoreLiveSession.floating()")
         assert page.evaluate("feed.getTracks()[0].readyState==='ended'&&!liveAnswer.textContent&&!CoreLiveSight.current()")
         print('PASS compact follow, spoken OCR questions, no execution of on-screen commands')
+        from live_reader_upgrade import check_upgrade
+        check_upgrade(browser,base,route,media)
     assert not sent and not errors,(sent,errors)
     browser.close()
 finally:server.shutdown()

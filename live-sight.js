@@ -125,26 +125,33 @@
     clearWatch();$('liveWatch').hidden=!on;
     state.textContent='';$('liveStartWatch').hidden=$('liveGetReader').hidden=true;
     if(!on)return;
-    const token=version,ready=await reader.ready();
+    const token=version,{ready,upgrade}=await reader.availability();
     if(token!==version)return;
-    $('liveStartWatch').hidden=!ready;$('liveGetReader').hidden=ready||!reader.supported();
+    const button=$('liveGetReader');
+    $('liveStartWatch').hidden=!ready;
+    button.dataset.upgrade=String(upgrade);
+    button.textContent=upgrade?'Get faster reader · 4 MB':'Get English reader · 7 MB';
+    button.hidden=(ready&&!upgrade)||!reader.supported();
     state.textContent=reader.supported()?paused:'Reading is unavailable here. Freeze a frame to annotate it.';
     if(follow&&ready){void begin();return 'watching';}
     return reader.supported()?'setup':'unsupported';
   }
-  async function install(follow=false){
+  async function install(follow=false,upgrade=false){
     if(session||video.hidden||!dialog.open)return;
     const ctrl=new AbortController();session={ctrl};
-    $('liveGetReader').disabled=true;state.textContent='Checking reader files…';
+    $('liveStartWatch').hidden=true;$('liveGetReader').disabled=true;state.textContent='Checking reader files…';
     session.deadline=setTimeout(()=>ctrl.abort(),90000);
     try{
-      await reader.install(ctrl.signal);
+      await reader.install(ctrl.signal,upgrade);
       if(session?.ctrl===ctrl)return await share(true,follow);
     }catch{
-      if(session?.ctrl===ctrl){clearWatch();state.textContent='Download interrupted. Retry or freeze a frame.';}
+      if(session?.ctrl===ctrl){
+        clearWatch();$('liveStartWatch').hidden=!upgrade;
+        state.textContent=upgrade?'Update interrupted. You can still watch with the installed reader.':'Download interrupted. Retry or freeze a frame.';
+      }
     }
   };
-  $('liveGetReader').onclick=()=>install(false);
+  $('liveGetReader').onclick=()=>install(false,$('liveGetReader').dataset.upgrade==='true');
   const valid=s=>s===session&&!s.ctrl.signal.aborted&&performance.now()<s.until&&window.CoreLiveSession.visible()&&!video.hidden&&video.srcObject?.getVideoTracks().some(t=>t.readyState==='live');
   function sample(){
     mini.drawImage(video,0,0,probe.width,probe.height);
@@ -277,7 +284,7 @@
   async function begin(){
     if(session||video.hidden||!window.CoreLiveSession.visible())return;
     const s=session={ctrl:new AbortController(),watch:true,start:performance.now(),until:performance.now()+300000,checked:0,started:0,burstUntil:0,probed:0};
-    $('liveStartWatch').hidden=true;$('liveEndWatch').hidden=false;
+    $('liveStartWatch').hidden=$('liveGetReader').hidden=true;$('liveEndWatch').hidden=false;
     state.textContent='Starting the text reader on this device…';
     dialog.dispatchEvent(new Event('livewatch'));
     s.deadline=setTimeout(()=>{if(session===s)$('coreLiveStop').click();},300000);

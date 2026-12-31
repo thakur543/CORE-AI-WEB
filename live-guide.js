@@ -285,8 +285,9 @@
     if(s.kind==='layout')return sight.layout();
     if(s.kind==='read'||s.kind==='changes')return sight.describe(s.kind==='changes');
     if(s.kind==='debug'){
-      const diagnosis=sight.visibleLines().filter(l=>l.confidence>=65).map(l=>window.CoreCoach?.diagnose(l.text)).find(Boolean);
-      return diagnosis?{ok:true,text:diagnosis.text+'\n'+diagnosis.check}:fail('No recognizable error in the visible text. Try a closer crop.');
+      if(!sight.current())return fail('The view changed. Ask again when it settles.');
+      const {issue,clarify}=desk.screenIssues(sight.visibleLines().filter(l=>l.confidence>=65).map(l=>desk.mask(l.text)));
+      return issue?{ok:true,text:issue.text}:fail(clarify||'No recognizable error in the visible text. Try a closer crop.');
     }
     if(!['wait','find','verify'].includes(s.kind))return fail('This action is unavailable.');
     const started=performance.now();
