@@ -32,7 +32,7 @@
   }
   function publicText(raw){
     const q=String(raw).normalize('NFKC').trim(), engine=window.LessonEngine;
-    if(window.CoreFacts?.blocked(q))return false;
+    if(!engine?.secret?.test||typeof engine.intent!=='function'||window.CoreFacts?.blocked(q))return false;
     if(!q || q.length>240 || /[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(q) || engine.secret.test(q) || engine.intent(q))return false;
     // Exclude drafts, contact details, identifiers, addresses and raw code, even on explicit searches.
     if(/[\n\r`<>{}\\@]|https?:|(?:^|\s)(?:\/(?:home|users|mnt|etc|var|tmp)\/|[a-z]:\\)|www\.|localhost|\b(?:\d{1,3}\.){3}\d+\b|(?:\d[\s.-]?){8,}|\b\d{1,3}\.\d{3,}\b|[a-z0-9_=-]{28,}/i.test(q))return false;
