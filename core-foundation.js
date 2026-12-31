@@ -155,10 +155,13 @@
     if(!String(input.question||'').trim())throw Error('Enter a question.');
     if(active)throw Error('The local model is answering another question. Try again when it finishes.');
     const serial=epoch;
+    if(input.signal?.aborted)throw Error('Answer cancelled.');
     await start();
-    if(serial!==epoch||!engine)throw Error('Model selection changed.');
+    if(input.signal?.aborted||serial!==epoch||!engine)throw Error('Model selection changed.');
     if(active)throw Error('The local model is answering another question.');
     const controller=new AbortController();active=controller;const e=engine;
+    const cancel=()=>controller.abort();input.signal?.addEventListener('abort',cancel,{once:true});
+    if(input.signal?.aborted)cancel();
     const timer=setTimeout(()=>controller.abort(),240000);
     try{
       const output=await e.createChatCompletion({messages:messages(input),temperature:0,max_tokens:384,stream:false,chat_template_kwargs:{enable_thinking:false},abortSignal:controller.signal});
@@ -166,7 +169,7 @@
       const text=output?.choices?.[0]?.message?.content;
       if(typeof text!=='string'||!text.trim())throw Error('The local model returned no text.');
       return {text:text.trim(),mode:'CORE-LM 2.21B · original foundation (local)'};
-    }finally{clearTimeout(timer);if(active===controller)active=null;}
+    }finally{clearTimeout(timer);input.signal?.removeEventListener('abort',cancel);if(active===controller)active=null;}
   }
   async function stop(){
     epoch++;installing?.controller.abort();active?.abort();active=null;
@@ -179,5 +182,5 @@
       const root=await navigator.storage.getDirectory();try{await root.removeEntry(folder,{recursive:true});}catch(e){if(e.name!=='NotFoundError')throw e;}
     });say('2.21B model files removed. Chats and settings were not changed.');
   }
-  window.CoreFoundation=Object.freeze({install,start,ask,stop,remove,health});
+  window.CoreFoundation=Object.freeze({install,start,ask,stop,remove,health,cancelAnswer:()=>active?.abort(),cancelInstall:()=>installing?.controller.abort()});
 })();

@@ -1333,11 +1333,12 @@
   $('#foundationInstall').addEventListener('click',async()=>{
     if(!foundation())return;
     const button=$('#foundationInstall');foundationInstalling=true;button.disabled=true;choice.disabled=true;
-    $('#foundationRemove').disabled=true;
+    $('#foundationRemove').disabled=true;$('#foundationCancel').hidden=false;
     try{await window.CoreFoundation.stop();await window.CoreFoundation.install();resetConnection();await checkRuntime(false);}
     catch(error){$('#foundationStatus').textContent=error.message;toast(error.message);}
-    finally{foundationInstalling=false;button.disabled=false;choice.disabled=busy;$('#foundationRemove').disabled=false;}
+    finally{foundationInstalling=false;button.disabled=false;choice.disabled=busy;$('#foundationRemove').disabled=false;$('#foundationCancel').hidden=true;}
   });
+  $('#foundationCancel').addEventListener('click',()=>window.CoreFoundation.cancelInstall());
   $('#foundationRemove').addEventListener('click',async()=>{
     if(!foundation()||busy)return;
     const button=$('#foundationRemove');button.disabled=true;$('#foundationInstall').disabled=true;
@@ -1352,7 +1353,7 @@
     catch(error) { toast(error.message); }
   });
   function newThread(){
-    window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
+    window.BrowserLM.cancelAnswer();window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     window.CoreNav?.select(threadId);
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');

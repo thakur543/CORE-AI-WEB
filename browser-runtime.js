@@ -55,7 +55,7 @@
     transition=transition.catch(()=>{}).then(()=>window.CoreFoundation?.stop());return transition;
   }
   const dispatch=async input=>{await transition;return selected==='foundation'?window.CoreFoundation.ask(input):ask(input);};
-  window.BrowserLM=Object.freeze({select,selected:()=>selected,
+  window.BrowserLM=Object.freeze({select,selected:()=>selected,cancelAnswer:()=>{if(selected==='foundation')window.CoreFoundation?.cancelAnswer();},
     start:async()=>{await transition;return selected==='foundation'?window.CoreFoundation.start():start();},
     ask:dispatch,intent:async question=>{await transition;return selected==='foundation'?null:ask({intentOnly:true,question:question.slice(0,500)});}});
 })();
