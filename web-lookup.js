@@ -10,6 +10,8 @@
     places:'https://geocoding-api.open-meteo.com/v1/search',
     forecast:'https://api.open-meteo.com/v1/forecast',
     news:'https://api.gdeltproject.org/api/v2/doc/doc',
+    crypto:'https://api.coingecko.com/api/v3/simple/price',
+    fx:'https://api.frankfurter.dev/v2/rate/',
     stack:'https://api.stackexchange.com/2.3/'
   };
   const space=s=>String(s||'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\s]+/g,' ').trim();
@@ -45,6 +47,8 @@
     if(!Object.hasOwn(urls,source))throw Error('Invalid provider');
     if(source==='dictionary'){
       if(!/^[a-z]{2,32}(?:-[a-z]{2,18})?$/.test(path)||Object.keys(params).length||!publicText(path))throw Error('Invalid word');
+    }else if(source==='fx'){
+      if(!/^[a-z]{3}\/[a-z]{3}$/.test(path)||Object.keys(params).length)throw Error('Invalid pair');
     }else if(path&&(source!=='stack'||!/^search\/advanced$|^answers\/[1-9]\d*$/.test(path)))throw Error('Invalid provider');
     const u=new URL(urls[source]+path);
     for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
@@ -88,11 +92,86 @@
       if(json?.backoff&&source==='stack')stackBackoff=now+Math.min(3600,Number(json.backoff))*1000;
       if(!json||json.error||json.error_id)throw Error('Source error.');
       if(cache.size>=18)cache.delete(cache.keys().next().value);
-      cache.set(key,{json,until:now+(source==='forecast'?60000:240000)});
+      cache.set(key,{json,until:now+(source==='crypto'?30000:source==='forecast'||source==='fx'?60000:240000)});
       return json;
     }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
   }
   const prefix=/^(?:(?:please |bro |can (?:u|you) |could (?:you|u) )*)(?:(?:(?:search|browse|look up|google)\s+(?:(?:the )?(?:web|internet|online|google)\s+)?|(?:check|find)\s+(?:on )?(?:the )?(?:web|internet|online|google)\s+)(?:for\s+)?|\/web\s+|web:\s*)/i;
+  // Only explicit, standalone quote requests enter this bounded read-only router.
+  // No prices are ever taken from an LLM, search snippet or simulated feed.
+  const coins=Object.freeze({
+    bitcoin:['bitcoin','Bitcoin (BTC)'],btc:['bitcoin','Bitcoin (BTC)'],
+    ethereum:['ethereum','Ethereum (ETH)'],eth:['ethereum','Ethereum (ETH)'],
+    solana:['solana','Solana (SOL)'],sol:['solana','Solana (SOL)'],
+    dogecoin:['dogecoin','Dogecoin (DOGE)'],doge:['dogecoin','Dogecoin (DOGE)'],
+    cardano:['cardano','Cardano (ADA)'],ada:['cardano','Cardano (ADA)'],
+    xrp:['ripple','XRP'],litecoin:['litecoin','Litecoin (LTC)'],ltc:['litecoin','Litecoin (LTC)'],
+    bnb:['binancecoin','BNB']
+  });
+  const fiat=new Set('USD INR EUR GBP JPY CAD AUD CHF SGD NZD AED CNY HKD KRW SEK NOK DKK MXN BRL ZAR PLN THB IDR MYR PHP'.split(' '));
+  const currencies=Object.freeze({dollars:'USD',dollar:'USD','us dollars':'USD',rupees:'INR',rupee:'INR','indian rupees':'INR',euros:'EUR',euro:'EUR',pounds:'GBP',yen:'JPY'});
+  function ccy(s){const v=String(s||'').trim();const code=currencies[v.toLowerCase()]||v.toUpperCase();return fiat.has(code)?code:'';}
+  function marketRequest(raw){
+    if(!publicText(raw))return null;
+    const input=space(raw).replace(prefix,'').replace(/[?!.]+$/,'').trim()
+      .replace(/^(?:(?:what(?:'s| is) (?:the )?|how much is |tell me (?:the )?|show(?: me)? (?:the )?|give me (?:the )?|check (?:the )?|please |bro )+)/i,'');
+    if(!input||/^(?:how (?:does|do|can)|why|explain|define|describe|compare)\b/i.test(input)||/\b(?:news|headlines|history|historical|yesterday|next|forecast|predict|prediction|buy|sell|investment|portfolio|simulation|simulate)\b/i.test(input))return null;
+    const unit='[A-Za-z]{3}|(?:us |indian )?(?:dollars?|rupees?)|euros?|pounds|yen';
+    const fx=input.match(new RegExp('^(?:(?:current|latest|today\\x27s|live) )?(?:exchange rate (?:for |of |between )?|convert )?(?:(\\d{1,6}(?:\\.\\d{1,2})?) )?('+unit+')(?:\\s*(?:/|to|in|and)\\s*)('+unit+')(?: (?:exchange rate|rate|now|today|currently))?$','i'));
+    if(fx){
+      const base=ccy(fx[2]),quote=ccy(fx[3]),amount=fx[1]?Number(fx[1]):1;
+      if(base&&quote&&base!==quote&&amount>0)return {kind:'fx',base,quote,amount};
+    }
+    // A stock quote is not a crypto quote just because a ticker is also a coin.
+    const stock=input.match(/^(?:(?:current|latest|live|today's) )?(?:stock (?:price|quote) (?:of|for) ([A-Za-z][A-Za-z0-9 .&-]{0,42})|([A-Za-z][A-Za-z0-9 .&-]{0,42}) (?:stock|share) (?:price|quote))(?: (?:now|today|currently))?$/i);
+    if(stock)return {kind:'stock',subject:space(stock[1]||stock[2]).replace(/ (?:now|today|currently)$/i,'')};
+    const bareStock=input.match(/^(?:(?:current|latest|live) )?([A-Z][A-Z0-9.]{0,5}) (?:price|quote)(?: (?:now|today))?$/);
+    const crypto=input.match(/^(?:(?:current|latest|live|today's|crypto) )?(?:(?:price|quote) (?:of|for) )?([A-Za-z]+)(?: (?:price|quote|value))?(?: (?:in|to) ([A-Za-z ]{3,18}))?(?: (?:now|today|currently))?$/i);
+    if(crypto&&coins[crypto[1].toLowerCase()]&&Object.hasOwn(coins,crypto[1].toLowerCase())&&/\b(?:price|quote|value|now|today|currently|current|latest|live|how much)\b/i.test(raw)){
+      const coin=coins[crypto[1].toLowerCase()],quote=crypto[2]?ccy(crypto[2].replace(/ (?:now|today|currently)$/i,'')):'USD';
+      if(quote)return {kind:'crypto',id:coin[0],label:coin[1],quote};
+      return {kind:'unsupported',subject:'crypto quote currency'};
+    }
+    if(bareStock)return {kind:'stock',subject:bareStock[1]};
+    if(/\b(?:stock|share|crypto|bitcoin|ethereum|exchange rate|forex)\b/i.test(input)&&/\b(?:price|quote|rate)\b/i.test(input))
+      return {kind:'unsupported',subject:'market request'};
+    return null;
+  }
+  const marketNote=(job,mode,text)=>({mode,text});
+  const noMarket=job=>marketNote(job,'Market · unavailable','I couldn’t verify a current market value from the supported source. No price has been estimated or simulated.');
+  const amountText=(n,code)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:code,maximumFractionDigits:n>=1?6:10}).format(n);
+  const utcTime=t=>new Date(t).toISOString().replace('T',' ').replace(/\.\d{3}Z$/,' UTC');
+  async function marketAnswer(job,signal,online=true){
+    if(!online)return marketNote(job,'Web off','Online sources are off in Runtime settings. A current market value cannot be verified offline.');
+    if(job.kind==='stock')return marketNote(job,'Stock quote · provider required','I couldn’t verify a current stock quote for '+job.subject+'. CORE AI has no licensed live stock-data provider configured; no price has been invented.');
+    if(job.kind==='unsupported')return marketNote(job,'Market · clarification','I can check supported crypto prices (BTC, ETH, SOL, ADA, DOGE, XRP, LTC, BNB) and named currency pairs. Ask for one asset or pair, for example “Bitcoin price in INR” or “USD to INR”.');
+    try{
+      if(job.kind==='crypto'){
+        if(!Object.values(coins).some(([id,label])=>id===job.id&&label===job.label)||!fiat.has(job.quote))return noMarket(job);
+        const quote=job.quote.toLowerCase();
+        const data=await get('crypto',{ids:job.id,vs_currencies:quote,include_last_updated_at:true,include_24hr_change:true},signal);
+        const row=data[job.id],price=row?.[quote],stamp=row?.last_updated_at,change=row?.[quote+'_24h_change'];
+        const t=stamp*1000,now=Date.now();
+        if(typeof price!=='number'||!Number.isFinite(price)||price<=0||price>1e15||!Number.isSafeInteger(stamp)||t>now+60000||now-t>300000)return noMarket(job);
+        const delta=typeof change==='number'&&Number.isFinite(change)&&Math.abs(change)<1e5?' · 24h change '+(change>0?'+':'')+change.toFixed(2)+'%':'';
+        return {mode:'Crypto · CoinGecko',text:job.label+' — '+amountText(price,job.quote)+' ('+job.quote+')'+delta+'\nAs of '+utcTime(t)+'.',
+          sources:[{title:'Data provided by CoinGecko',url:'https://www.coingecko.com/en/api'}],notice:'Non-commercial, on-demand crypto market snapshot. Prices can change.'};
+      }
+      if(job.kind==='fx'){
+        if(!fiat.has(job.base)||!fiat.has(job.quote)||job.base===job.quote||!Number.isFinite(job.amount)||job.amount<=0||job.amount>999999.99)return noMarket(job);
+        const path=job.base.toLowerCase()+'/'+job.quote.toLowerCase();
+        const data=await get('fx',{},signal,path);
+        const date=data.date,t=Date.parse(date+'T00:00:00Z'),now=Date.now();
+        if(data.base!==job.base||data.quote!==job.quote||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==date||t>now+86400000||now-t>7*86400000||typeof data.rate!=='number'||!Number.isFinite(data.rate)||data.rate<=0||data.rate>1e9)return noMarket(job);
+        const rate=new Intl.NumberFormat('en-IN',{maximumFractionDigits:8}).format(data.rate);
+        const conversion=job.amount===1?'':'\n'+job.amount+' '+job.base+' ≈ '+amountText(job.amount*data.rate,job.quote)+' ('+job.quote+').';
+        return {mode:'FX · Frankfurter reference rate',text:'1 '+job.base+' = '+rate+' '+job.quote+'.'+conversion+'\nReference date: '+date+'.',
+          sources:[{title:'Frankfurter exchange rates',url:'https://frankfurter.dev/'}],notice:'Published daily reference rate, not a live trading quote or a bank’s customer rate.'};
+      }
+    }catch{if(signal.aborted)throw Error('Cancelled');}
+    return noMarket(job);
+  }
+
   const fresh=q=>/\b(?:news|headlines|current(?! (?:in a circuit|flow|density|electricity))|currently|today|yesterday|tomorrow|latest|now|recent|recently|upcoming|tonight|live|next week|weather|price|president|ceo|prime minister|exchange rate|score|updated|this year|this week|release date)\b/i.test(q);
   const technical=q=>/\b(?:salesforce|apex|soql|sfdc|software|coding|code|programming|write a program|debug|syntax|python|numpy|pandas|react|javascript|typescript|java|kotlin|php|css|html|sql|git|golang|swift|nodejs|node\.js|rust|function|algorithm|api|compiler|object oriented|error|exception)\b|(?:^|\s)c(?:\+\+|#)/i.test(q);
   function terms(q){
@@ -252,7 +331,7 @@
       if(/\btoday\b/i.test(query)&&new Date(seen).toDateString()!==new Date(now).toDateString())continue;
       domains.add(host);
       const at=new Date(seen).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
-      summaries.push((sources.length+1)+'. '+title+' — '+at);
+      summaries.push((sources.length+1)+'. '+title+' — indexed '+at);
       sources.push({title:'Article '+(sources.length+1),url});
       if(sources.length===3)break;
     }
@@ -381,6 +460,8 @@
   const answerFact=(f,signal,online)=>window.CoreFacts.answer(f,get,signal,online);
   async function search(raw,signal){
     if(!publicText(raw))return {mode:'Kept local',text:'Use a short public search without personal information.'};
+    const market=marketRequest(raw);
+    if(market)return marketAnswer(market,signal,true);
     const ref=reference(raw);
     if(ref)return referenceAnswer(ref,signal);
     const book=bookRequest(raw);
@@ -441,5 +522,5 @@
     if(refs.length&&relevant&&!nameRequest)return {mode:'Web · related results',text:'I found pages about “'+query+'”, but could not verify the requested answer. '+(programming?'Which language, input and expected result should the code use?':'Which part of this topic should I focus on?'),sources:[...refs,article?{title:'Wikipedia contributors · CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'}:{title:'Mwmbl search · CC BY-NC-SA 4.0',url:'https://creativecommons.org/licenses/by-nc-sa/4.0/'}]};
     return {mode:'Web · no verified result',text:'I couldn’t retrieve a verified answer about “'+query+'”. Can you add a detail such as the field, full name or location?'};
   }
-  window.CoreLookup=Object.freeze({search,reference,fact,answerFact,bookRequest,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
+  window.CoreLookup=Object.freeze({search,reference,fact,answerFact,bookRequest,marketRequest,marketAnswer,publicText,terms,reset,fresh,technical,explicit:q=>prefix.test(q),safeLink,get,encyclopedia});
 })();

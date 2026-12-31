@@ -113,11 +113,16 @@
   }
   async function reply({raw,history=[],last,online=false,auto=false,isolated=false,signal,onChunk}){
     const text=tidy(raw),requested=explicit.test(text),subject=text.replace(explicit,'');
-    const clean=!isolated&&!/[\n\r]/.test(raw)&&publicSubject(subject,requested);
+    const market=lookup.marketRequest(subject);
+    const clean=!isolated&&!/[\n\r]/.test(raw)&&(market?lookup.publicText(subject):publicSubject(subject,requested));
     const network=!!(clean&&online&&(requested||auto));
     const q=localQuestion(subject,last);
     const check=()=>{if(signal?.aborted)throw new DOMException('Interrupted','AbortError');};
     check();
+    if(market){
+      if(!clean)return {text:'Kept local. Ask a separate public market question without screen context.'};
+      const result=await lookup.marketAnswer(market,signal,network);check();return result;
+    }
     if(requested&&!network)return {text:!clean?'Kept local. Use a separate public topic without personal details or screen text.':'Online sources are off in Runtime settings.'};
     if(!requested){
       if(/^(?:help|what (?:can|do) you do|what (?:can|does) core live do|how (?:can|do) you help(?: me)?|can you help(?: me)?|your capabilities)$/i.test(q))
@@ -145,6 +150,10 @@
       const answer=await lookup.answerFact(fact,signal,network&&!fact.follow);check();
       if(answer.mode!=='Web off')return {...answer,fact};
     }
+    if(network&&lookup.fresh(subject)&&/\b(?:news|headlines|breaking|latest updates?|current|currently|latest|today|now|price|weather|exchange rate|score)\b/i.test(subject)){
+      const result=await lookup.search(subject,signal);check();return result;
+    }
+    if(clean&&!network&&/\b(?:news|headlines|breaking|latest updates?|stock price|crypto price|exchange rate)\b/i.test(subject))return {text:'I cannot verify current information while online lookup is disabled.'};
     let answer;
     if(!requested){
       const extra=window.CoreCompose?.reply(q,last?.context)||window.CoreApex?.reply(q,last?.context)

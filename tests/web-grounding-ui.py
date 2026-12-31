@@ -1,7 +1,7 @@
 """Automatic unseen/source-history regression using real chat entry point.
 Only the provider payloads are fixtures; the deployed CORE-LM worker and app are real.
 Run CORE_WEB_LIVE=1 to additionally use public live providers (network required)."""
-import functools, json, os, threading
+import functools, json, os, threading, time, datetime
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -58,13 +58,18 @@ try:
             parsed=urlparse(route.request.url)
             if parsed.hostname=='127.0.0.1': return route.continue_()
             params=parse_qs(parsed.query)
-            if parsed.hostname in {'en.wikipedia.org','openlibrary.org','api.mwmbl.org','www.wikidata.org','api.stackexchange.com','api.gdeltproject.org'}: calls.append((parsed.hostname,params))
+            if parsed.hostname in {'en.wikipedia.org','openlibrary.org','api.mwmbl.org','www.wikidata.org','api.stackexchange.com','api.gdeltproject.org','api.coingecko.com','api.frankfurter.dev'}: calls.append((parsed.hostname,params))
             def result(data):
                 route.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps(data))
             if parsed.hostname=='en.wikipedia.org':
                 if 'pageids' in params: return result({'query':{'pages':[{'pageid':350,'title':'Zorvian prism','extract':expanded}]}})
                 if 'zorvian' in str(params).lower(): return result({'query':{'pages':[{'pageid':350,'title':'Zorvian prism','index':1,'extract':lead}]}})
                 return result({'query':{'pages':[]}})
+            if parsed.hostname=='api.coingecko.com':
+                return result({'bitcoin':{'inr':1450000,'inr_24h_change':-2.25,'last_updated_at':int(time.time())}})
+            if parsed.hostname=='api.frankfurter.dev':
+                assert parsed.path=='/v2/rate/usd/inr',parsed.path
+                return result({'date':datetime.date.today().isoformat(),'base':'USD','quote':'INR','rate':90.45})
             if parsed.hostname=='openlibrary.org':
                 return result({'docs':[{'key':'/works/OL59800W','title':'The Left Hand of Darkness','author_name':['Ursula K. Le Guin'],'first_publish_year':1969}]})
             if parsed.hostname=='api.mwmbl.org':return result([])
@@ -101,6 +106,19 @@ try:
         answer=ask(page,'25 + 37')
         expect(answer).to_contain_text('62')
         assert len(calls)==before
+        # Two concrete fresh data paths, independent of model generation.
+        answer=ask(page,'Bitcoin price in INR today')
+        expect(answer).to_contain_text('14,50,000')
+        expect(answer).to_contain_text('As of')
+        expect(answer.get_by_role('link',name='Data provided by CoinGecko',exact=True)).to_be_visible()
+        answer=ask(page,'100 USD to INR')
+        direct(answer,'90.45')
+        expect(answer).to_contain_text('9,045')
+        expect(answer).to_contain_text('not a live trading quote')
+        before=len(calls)
+        answer=ask(page,'AAPL stock price')
+        expect(answer).to_contain_text('no licensed live stock-data provider')
+        assert len(calls)==before
         # Private current query and raw code must never reach any provider.
         before=len(calls)
         ask(page,'What is my confidential account number?')
@@ -110,7 +128,9 @@ try:
         page.reload()
         expect(page.locator('#accountDialog')).not_to_be_visible(timeout=30000)
         page.wait_for_function('CoreProfile.view().profile')
-        ask(page,'Explain Zorvian prism in detail',True)
+        answer=ask(page,'Bitcoin price in INR today',True)
+        expect(answer).to_contain_text('cannot be verified offline')
+        ask(page,'Explain Zorvian prism in detail')
         assert len(calls)==before
         ctx.close()
         if os.environ.get('CORE_WEB_LIVE')=='1':
@@ -122,6 +142,9 @@ try:
             answer=ask(page,'Explain quasars in detail')
             direct(answer,'black hole')
             print('Live Open Library + Wikipedia direct responses passed.')
+            if os.environ.get('CORE_MARKET_LIVE')=='1':
+                answer=ask(page,'Bitcoin price now');expect(answer).to_contain_text('Crypto · CoinGecko');expect(answer).to_contain_text('As of');print('LIVE CRYPTO',answer.inner_text().split('Sources and attribution')[0])
+                answer=ask(page,'USD to INR');expect(answer).to_contain_text('FX · Frankfurter reference rate');expect(answer).to_contain_text('Reference date');print('LIVE FX',answer.inner_text().split('Sources and attribution')[0])
             ctx.close()
         browser.close()
         print('Automatic unseen, linked-attribution collapse/persistence, detailed expansion, private/offline boundaries and local arithmetic passed.')

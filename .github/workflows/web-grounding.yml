@@ -5,6 +5,7 @@ on:
     paths:
       - 'web-lookup.js'
       - 'live-ui.js'
+      - 'live-answers.js'
       - 'live-ui.css'
       - 'app.js'
       - 'profile.js'
@@ -24,7 +25,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --check web-lookup.js && node --check live-ui.js && node --check profile.js && node --check app.js
+      - run: node --check web-lookup.js && node --check live-ui.js && node --check profile.js && node --check app.js && node tests/web-grounding-market.cjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
