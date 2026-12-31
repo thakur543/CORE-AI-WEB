@@ -1009,7 +1009,17 @@
           text=await sight.steady(active)?view.respond(intent):'The screen is changing. Ask again when the text settles.';
         }
       }else{
-        const answer=await desk.answer(question,answerOnly);
+        let painted=0;
+        const streamText=partial=>{
+          if(!active()||!working)return;
+          const now=performance.now();if(painted&&now-painted<70)return;painted=now;
+          const visible=guide.rules().brief&&partial.length>240?partial.slice(0,237)+'…':partial;
+          // Partial text is display-only. Never store it, turn it into an action,
+          // or speak it while the model is still producing tokens.
+          reply.hidden=false;reply.textContent=visible;
+          if(spoken&&details.hidden){answerCard.textContent=visible;answerCard.hidden=false;showNotice();}
+        };
+        const answer=await desk.answer(question,answerOnly,streamText);
         if(!active())return;
         text=answer?.text?.trim()||'CORE-LM did not return a usable answer.';
         sources=answer?.sources;

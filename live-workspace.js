@@ -150,7 +150,7 @@
   let turn=null;
   function interrupt(){turn?.abort();turn=null;}
   automatic.addEventListener('change',interrupt);
-  async function answer(question,localOnly=false){
+  async function answer(question,localOnly=false,onChunk){
     const prev=turns.at(-1);
     const q=question.toLowerCase().replace(/[.!?]+$/,'').trim();
     if(/^(?:what (?:did i|have i) (?:asked|ask)(?: you)?(?: before)?|recap(?: this session)?|summari[sz]e this session|session history|पिछले सवाल|मेरा पिछला सवाल)$/.test(q)){
@@ -194,11 +194,12 @@
     }
     interrupt();
     const controller=turn=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),18000);
+    const foundation=window.BrowserLM?.selected?.()==='foundation';
+    const timer=setTimeout(()=>controller.abort(),foundation?240000:18000);
     try{
       const isolated=!!(localOnly||attached||source||window.CoreLiveSight?.watching()||el('coreLiveVideo').srcObject||next||detail||mask(question)!==question);
       return await window.CoreLiveAnswers.reply({raw:question,history:turns.filter(t=>!t.short).map(t=>t.q),
-        last:prev?.answer,online:allowed(),auto:automatic.checked,isolated,signal:controller.signal});
+        last:prev?.answer,online:allowed(),auto:automatic.checked,isolated,signal:controller.signal,onChunk:foundation?onChunk:undefined});
     }catch{
       return {text:controller.signal.aborted?'Lookup stopped.':'I couldn’t retrieve an answer. Check your connection or try a shorter question.'};
     }finally{clearTimeout(timer);if(turn===controller)turn=null;}

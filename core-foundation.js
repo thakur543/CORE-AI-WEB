@@ -15,7 +15,10 @@
   const total=spec.reduce((s,x)=>s+x[2],0);
   const health=Object.freeze({ok:true,loaded:true,engine:'CORE-LM',version:'2.21B foundation',chat_parameters:2213241664,
     checkpoint:'Qwen3.5-2B-Q4_K_M+BF16-vision',run_id:'original-57a1085840f4+91ea86496a1c',foundation:true});
-  let engine=null,pending=null,epoch=0,urls=[],active=null,installing=null;
+  let engine=null,engineHealth=null,pending=null,epoch=0,urls=[],active=null,installing=null;
+  let acceleration='auto',cpuAfterFailure=false;
+  try{acceleration=window.CoreFoundationPerformance.normalize(localStorage.getItem('coreai.foundationAcceleration'));}catch{}
+  const perf=window.CoreFoundationPerformance;
   const hashJobs=new Set();
   const hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
   const hashSmall=async blob=>hex(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()));
@@ -120,8 +123,25 @@
     installing={controller,promise};
     try{return await promise;}finally{if(installing?.promise===promise)installing=null;}
   }
+  async function gpuPlan(){
+    if(cpuAfterFailure)return {...perf.plan('cpu',null),reason:'WebGPU failed; same-model CPU fallback'};
+    if(acceleration==='cpu')return perf.plan('cpu',null);
+    let adapter=null;
+    try{
+      if(navigator.gpu?.requestAdapter){
+        let timer;
+        try{adapter=await Promise.race([navigator.gpu.requestAdapter({powerPreference:'high-performance'}),new Promise(resolve=>timer=setTimeout(()=>resolve(null),5000))]);}
+        finally{clearTimeout(timer);}
+      }
+    }catch{}
+    return perf.plan(acceleration,adapter,navigator.deviceMemory);
+  }
+  async function unload(e){
+    try{if(e)await e.exit();}catch{}
+    if(engine===e){engine=null;engineHealth=null;}
+  }
   async function start(){
-    if(engine?.isModelLoaded())return health;
+    if(engine?.isModelLoaded()&&engineHealth)return engineHealth;
     if(pending)return pending;
     checkSupport();capacity();const serial=epoch;
     const load=navigator.locks.request(folder,{mode:'shared'},async()=>{
@@ -139,16 +159,48 @@
       if(serial!==epoch)throw Error('Model selection changed.');
       // Browser object URLs refer only to verified local bytes.
       const wasmURL=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));urls.push(wasmURL);
-      const e=new Wllama({default:wasmURL},{suppressNativeLog:true,logger:{log(){},warn(){},error(){},debug(){}}});
-      e.setCompat(null);engine=e;
-      say('Loading original 2.21B model locally. First load can take a while…');
-      try{
-        await e.loadModel([weights,vision],{n_ctx:4096,n_parallel:1,n_batch:128,n_ubatch:64,n_gpu_layers:0,mmproj_offload:false,
-          n_threads:Math.max(1,Math.min(4,navigator.hardwareConcurrency||1)),reasoning:false});
-        if(serial!==epoch||engine!==e||!e.isModelLoaded())throw Error('Model load cancelled or unsuccessful.');
-        say('Original 2.21B foundation loaded · text and vision weights · local only.');
-        return health;
-      }catch(error){try{await e.exit();}catch{}if(engine===e)engine=null;throw error;}
+      let plan=await gpuPlan();
+      async function loadAttempt(chosen){
+        if(serial!==epoch)throw Error('Model selection changed.');
+        let offloaded=null;
+        const inspect=(...args)=>{if(!chosen.layers)return;for(const arg of args){if(typeof arg==='string'){const count=perf.observedLayers(arg);if(count!==null)offloaded=count;}}};
+        // Observe only the native backend layer-count diagnostic; no prompts or native logs are retained.
+        const e=new Wllama({default:wasmURL},{suppressNativeLog:!chosen.layers,logger:{log:inspect,warn:inspect,error:inspect,debug:inspect}});
+        e.setCompat(null);engine=e;
+        say('Loading original 2.21B model locally · '+(chosen.layers?'trying WebGPU':'CPU')+'…');
+        let timer;
+        try{
+          await Promise.race([e.loadModel([weights,vision],{n_ctx:4096,n_parallel:1,n_batch:128,n_ubatch:64,n_gpu_layers:chosen.layers,
+            mmproj_offload:false,n_threads:Math.max(1,Math.min(4,navigator.hardwareConcurrency||1)),reasoning:false}),
+            new Promise((resolve,reject)=>timer=setTimeout(()=>reject(Error('Local model load timed out.')),chosen.layers?150000:240000))]);
+          if(serial!==epoch||engine!==e||!e.isModelLoaded())throw Error('Model load cancelled or unsuccessful.');
+          const backend=perf.backend(chosen,offloaded);
+          if(chosen.layers&&backend.kind!=='cpu'){
+            // A real, public one-word smoke probe guards against driver/backend
+            // errors that return corrupted text without throwing. No user data or training.
+            clearTimeout(timer);say('Checking WebGPU answer quality locally…');
+            const probe=new AbortController();
+            try{
+              const result=await Promise.race([
+                e.createChatCompletion({messages:[{role:'user',content:'Reply with only the name of the largest planet in our solar system.'}],temperature:0,max_tokens:8,stream:false,chat_template_kwargs:{enable_thinking:false},abortSignal:probe.signal}),
+                new Promise((resolve,reject)=>timer=setTimeout(()=>{probe.abort();reject(Error('WebGPU answer check timed out.'));},45000))
+              ]);
+              if(serial!==epoch||engine!==e||!perf.checkAnswer(result?.choices?.[0]?.message?.content))
+                throw Error('WebGPU answer check did not pass.');
+            }finally{probe.abort();clearTimeout(timer);}
+          }
+          engineHealth=Object.freeze({...health,backend:backend.kind,backend_label:backend.label,gpu_layers:backend.layers,backend_reason:backend.reason});
+          say('Original 2.21B foundation loaded · '+backend.label+' · local only.');
+          return engineHealth;
+        }catch(error){await unload(e);throw error;}
+        finally{clearTimeout(timer);}
+      }
+      try{return await loadAttempt(plan);}
+      catch(error){
+        if(serial!==epoch||!plan.layers)throw error;
+        cpuAfterFailure=true;say('WebGPU could not load the model. Retrying the same 2.21B weights on CPU locally…');
+        return await loadAttempt({...perf.plan('cpu',null),reason:'WebGPU failed; same-model CPU fallback'});
+      }
     });
     pending=load;
     try{return await load;}finally{if(pending===load)pending=null;}
@@ -193,16 +245,41 @@
     if(input.signal?.aborted)cancel();
     const timer=setTimeout(()=>controller.abort(),240000);
     try{
-      const output=await e.createChatCompletion({messages:messages(input),temperature:0,max_tokens:384,stream:false,chat_template_kwargs:{enable_thinking:false},abortSignal:controller.signal});
+      let text='',finish=null,first=null;
+      const began=performance.now();
+      await e.createChatCompletion({messages:messages(input),temperature:0,max_tokens:384,stream:true,
+        chat_template_kwargs:{enable_thinking:false},abortSignal:controller.signal,return_progress:true,
+        onData:chunk=>{
+          if(serial!==epoch||controller.signal.aborted||e!==engine)return;
+          const c=chunk?.choices?.[0];
+          if(c?.finish_reason)finish=c.finish_reason;
+          // Only assistant text; never stream reasoning/tool calls or execute returned text.
+          const delta=c?.delta?.content;
+          if(typeof delta==='string'&&delta){
+            if(first===null)first=performance.now()-began;
+            text+=delta;
+            if(typeof input.onChunk==='function')input.onChunk(text);
+          }else if(chunk?.prompt_progress&&typeof input.onProgress==='function'&&!text){
+            const p=chunk.prompt_progress;
+            if(Number.isFinite(p.total)&&p.total>0&&Number.isFinite(p.processed))input.onProgress(Math.max(0,Math.min(100,Math.floor(100*p.processed/p.total))));
+          }
+        }});
       if(serial!==epoch||controller.signal.aborted||e!==engine)throw Error('Answer cancelled.');
-      const text=output?.choices?.[0]?.message?.content;
-      if(typeof text!=='string'||!text.trim())throw Error('The local model returned no text.');
-      return {text:text.trim(),mode:'CORE-LM 2.21B · original foundation (local)'};
+      if(!text.trim())throw Error('The local model returned no text.');
+      return {text:text.trim(),mode:'CORE-LM 2.21B · original foundation (local)',backend:engineHealth?.backend_label,
+        first_token_ms:first,elapsed_ms:performance.now()-began,truncated:finish==='length'};
+    }catch(error){
+      // If GPU inference itself fails, do not silently replay partial output. The next answer
+      // can use the same local weights on CPU. Cancellation is not a backend failure.
+      if(serial===epoch&&!controller.signal.aborted&&engine===e&&engineHealth?.backend!=='cpu'){
+        cpuAfterFailure=true;await unload(e);say('WebGPU inference failed. The next request uses the same model on CPU.');
+      }
+      throw error;
     }finally{clearTimeout(timer);input.signal?.removeEventListener('abort',cancel);if(active===controller)active=null;}
   }
   async function stop(){
     epoch++;installing?.controller.abort();active?.abort();active=null;for(const cancel of [...hashJobs])cancel();
-    const e=engine;engine=null;pending=null;
+    const e=engine;engine=null;engineHealth=null;pending=null;
     try{if(e)await e.exit();}catch{}finally{for(const u of urls)URL.revokeObjectURL(u);urls=[];}
   }
   async function remove(){
@@ -211,5 +288,12 @@
       const root=await navigator.storage.getDirectory();try{await root.removeEntry(folder,{recursive:true});}catch(e){if(e.name!=='NotFoundError')throw e;}
     });say('2.21B model files removed. Chats and settings were not changed.');
   }
-  window.CoreFoundation=Object.freeze({install,start,ask,stop,remove,health,cancelAnswer:()=>active?.abort(),cancelInstall:()=>installing?.controller.abort()});
+  async function setAcceleration(value){
+    const next=perf.normalize(value);
+    if(acceleration===next&&!cpuAfterFailure)return;
+    acceleration=next;cpuAfterFailure=false;
+    try{localStorage.setItem('coreai.foundationAcceleration',next);}catch{}
+    await stop();
+  }
+  window.CoreFoundation=Object.freeze({install,start,ask,stop,remove,health,acceleration:()=>acceleration,setAcceleration,cancelAnswer:()=>active?.abort(),cancelInstall:()=>installing?.controller.abort()});
 })();

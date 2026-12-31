@@ -50,8 +50,26 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Use as guest').click()
     page.get_by_role('button',name='Runtime settings ⚙').click()
     if page.locator('#runtimeChoice').input_value()!='foundation':page.locator('#runtimeChoice').select_option('foundation')
+    if os.getenv('CORE_TEST_FAST_SEED') and not os.getenv('CORE_FOUNDATION_PROFILE'):
+        # Test fixture only: populate OPFS from the same local mirror. Production
+        # start() independently hashes every byte, as in an existing user's install.
+        assert mirror
+        page.evaluate('''async()=>{
+          const dir=await (await navigator.storage.getDirectory()).getDirectoryHandle('core-lm-original-2b-v1',{create:true});
+          const files=[
+            ['hash.js','/__assets/npm/hash-wasm@4.13.0/dist/index.esm.min.js','694548e2f0a9399fdbe4990165439a8931e6d3559aeb5a712b259b06e67461c4'],
+            ['runtime.js','/__assets/npm/@wllama/wllama@4.1.0/esm/index.js','39fe66c525981b00933f01f2d974cca051fd408cac27cf00720f8daf0421ac39'],
+            ['runtime.wasm','/__assets/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm','4479bbad00e1d88b434c846313ceac3e47b4fb96107e691546e78ea3d99f62f5'],
+            ['model.gguf','/__assets/hf/Qwen_Qwen3.5-2B-Q4_K_M.gguf','57a1085840f497d764a7fc5d346922dbde961efb54cc792ea81d694fd846a1d8'],
+            ['mmproj.gguf','/__assets/hf/mmproj-Qwen_Qwen3.5-2B-bf16.gguf','91ea86496a1c02d7cd32fbfa963e103d2a512fa29ca4a22dca1a9c92c3fd30d8']];
+          for(const [name,url] of files){const response=await fetch(url);if(!response.ok)throw Error('fixture missing');await response.body.pipeTo(await (await dir.getFileHandle(name,{create:true})).createWritable());}
+          const out=await (await dir.getFileHandle('verified.json',{create:true})).createWritable();
+          await out.write(JSON.stringify({checkpoint:'Qwen3.5-2B-Q4_K_M+BF16-vision',sha:files.map(f=>f[2])}));await out.close();
+        }''')
+        print('SEEDED exact local test assets; production loader must reverify',flush=True)
+        page.locator('#connectCoreLmButton').click()
     print('BROWSER',page.evaluate('async()=>({ua:navigator.userAgent,jspi:typeof WebAssembly.Suspending,mem:navigator.deviceMemory,storage:await navigator.storage.estimate()})'),flush=True)
-    if not os.getenv('CORE_FOUNDATION_PROFILE'):
+    if not os.getenv('CORE_FOUNDATION_PROFILE') and not os.getenv('CORE_TEST_FAST_SEED'):
         page.wait_for_function("document.querySelector('#coreLmStatusLine').textContent.includes('Install')",timeout=45000)
         if mirror: assert not any(x.startswith('/__assets/') for x in requests),requests
         page.locator('#foundationInstall').click()
@@ -62,7 +80,7 @@ with sync_playwright() as p:
         line=page.locator('#coreLmStatusLine').inner_text(timeout=60000)
         if label!=previous:print('INSTALL',label,'|',line,flush=True);previous=label
         if 'Original foundation loaded locally' in line:break
-        if ('RETRY' in page.locator('#runtimeLabel').inner_text(timeout=60000) and not page.locator('#foundationInstall').is_disabled() and not label.startswith('Checking')):
+        if ('RETRY' in page.locator('#runtimeLabel').inner_text(timeout=60000) and not page.locator('#foundationInstall').is_disabled() and not line.startswith('Checking and loading') and not label.startswith(('Checking','Loading'))):
             raise AssertionError(f'Load failed: {label} | {line}')
         page.wait_for_timeout(2000)
     else: raise AssertionError('load deadline '+label+' | '+line)
@@ -74,8 +92,15 @@ with sync_playwright() as p:
       ('Write a short Python function named triple that returns three times x.',[],r'def\s+triple\s*\('),
 
     ]:
-        start=time.monotonic();answer=page.evaluate('(x)=>BrowserLM.ask(x)',{'question':question,'history':history})
-        print('ANSWER',question,round(time.monotonic()-start,1),repr(answer['text'][:300]),flush=True)
+        start=time.monotonic();result=page.evaluate('''async x=>{
+          const spans=[];const t=performance.now();
+          const answer=await BrowserLM.ask({...x,onChunk:text=>spans.push({ms:performance.now()-t,text})});
+          return {answer,spans};
+        }''',{'question':question,'history':history})
+        answer=result['answer'];spans=result['spans']
+        print('ANSWER',question,round(time.monotonic()-start,1),repr(answer['text'][:300]),'chunks',len(spans),'first_ms',answer['first_token_ms'],'elapsed_ms',answer['elapsed_ms'],'backend',answer['backend'],flush=True)
+        assert spans and spans[-1]['text'].strip()==answer['text'] and all(b['text'].startswith(a['text']) for a,b in zip(spans,spans[1:])),result
+        if 'function' in question: assert len(spans)>1 and spans[0]['ms']<answer['elapsed_ms'],result
         assert re.search(match,answer['text'],re.I),answer
         assert '2.21B' in answer['mode'] and 'plan' not in answer
     # The original raw model missed NGL in the first trial. Reuse the existing deterministic
@@ -91,9 +116,21 @@ with sync_playwright() as p:
     page.get_by_role('button',name='New chat',exact=True).click()
     page.locator('#promptInput').fill('In one short sentence, describe a fictional floating garden named Asterbank.')
     page.locator('#sendButton').click()
+    partial=page.locator('[data-streaming="true"]').last
+    partial.wait_for(timeout=240000)
+    first=partial.inner_text();print('REAL ASSISTANT STREAM',repr(first[:100]),flush=True);assert first.strip()
     found=page.locator('.browser-reply[title*="2.21B"]').last
     found.wait_for(timeout=240000)
-    text=found.inner_text();print('REAL ASSISTANT',repr(text[:400]),flush=True);assert 'asterbank' in text.lower(),text
+    text=found.inner_text();print('REAL ASSISTANT',repr(text[:400]),flush=True);assert 'asterbank' in text.lower() and text.startswith(first.strip()),text
+    # Actual streamed Live answer uses the same runtime and must be cancellable.
+    page.get_by_role('button',name='New chat',exact=True).click()
+    page.locator('#promptInput').fill('Describe a calm imaginary island in 150 words.')
+    page.locator('#sendButton').click()
+    page.locator('[data-streaming="true"]').last.wait_for(timeout=240000)
+    page.get_by_role('button',name='New chat',exact=True).click()
+    page.wait_for_function("!document.querySelector('[data-streaming=true]')")
+    assert not page.locator('.browser-reply[title*="2.21B"]').count(),'Stale streamed answer after new chat'
+    print('PASS: New chat cancelled and cleared partial generation.',flush=True)
     # Model remains installed after switching, but exactly one runtime is selected.
     page.get_by_role('button',name='Runtime settings ⚙').click()
     page.locator('#runtimeChoice').select_option('browser')

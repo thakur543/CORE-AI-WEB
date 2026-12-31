@@ -18,6 +18,7 @@ vm.runInContext(fs.readFileSync('browser-runtime.js','utf8'),ctx);
   const modelCtx=vm.createContext({window:{},document:{getElementById(){return null;}},navigator:{},crypto:{},WebAssembly:{},URL,Blob,AbortController,setTimeout,clearTimeout});
   vm.runInContext(fs.readFileSync('facts.js','utf8'),modelCtx);
   vm.runInContext(fs.readFileSync('study.js','utf8'),modelCtx);
+  vm.runInContext(fs.readFileSync('core-foundation-performance.js','utf8'),modelCtx);
   vm.runInContext(fs.readFileSync('core-foundation.js','utf8'),modelCtx);
   const result=await modelCtx.window.CoreFoundation.ask({mode:'action_execute',question:'delete local files'});
   assert.match(result.text,/does not authorize or execute/);

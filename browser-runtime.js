@@ -54,7 +54,12 @@
     selected=chosen;stop();
     transition=transition.catch(()=>{}).then(()=>window.CoreFoundation?.stop());return transition;
   }
-  const dispatch=async input=>{await transition;return selected==='foundation'?window.CoreFoundation.ask(input):ask(input);};
+  const dispatch=async input=>{
+    const requested=selected;await transition;if(requested!==selected)throw Error('Model selection changed.');
+    if(requested==='foundation')return window.CoreFoundation.ask(input);
+    // Callbacks and AbortSignal are not cloneable and only belong to the local foundation path.
+    const {onChunk,onProgress,signal,...safe}=input;return ask(safe);
+  };
   window.BrowserLM=Object.freeze({select,selected:()=>selected,cancelAnswer:()=>{if(selected==='foundation')window.CoreFoundation?.cancelAnswer();},
     start:async()=>{await transition;return selected==='foundation'?window.CoreFoundation.start():start();},
     ask:dispatch,intent:async question=>{await transition;return selected==='foundation'?null:ask({intentOnly:true,question:question.slice(0,500)});}});

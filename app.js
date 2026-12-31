@@ -69,20 +69,20 @@
     const state=ready?(inferenceVerified?'INFERENCE OK':'READY'):(browserFailure?'RETRY':'LOADING');
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
-    $('#engineSub').textContent=ready?'CORE-LM · answers + code':offlineHelp();
+    $('#engineSub').textContent=ready?(data.foundation?'CORE-LM · '+(data.backend_label||'local')+' · answers + code':'CORE-LM · answers + code'):offlineHelp();
     $('#pulseModel').textContent=ready?(data.foundation?'CORE-LM 2.21B · original foundation':'CORE-LM compact preview'):'Browser engine';
     $('#pulseCaption').textContent=ready?'One selected CORE-LM loaded on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
-    $('#coreLmStatusLine').textContent=ready?(data.foundation?'Original foundation loaded locally. No trained adapter; no model-driven device actions.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
-    $('#activeCheckpoints').textContent=ready?(data.foundation?'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id:'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
+    $('#coreLmStatusLine').textContent=ready?(data.foundation?'Original foundation loaded locally. '+(data.backend_label||'Local')+(data.backend==='cpu'&&data.backend_reason?' ('+data.backend_reason+')':'')+(Number.isInteger(data.gpu_layers)&&data.gpu_layers>0?' · '+data.gpu_layers+' GPU layers':'')+'. No trained adapter; no model-driven device actions.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
+    $('#activeCheckpoints').textContent=ready?(data.foundation?'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id+'\n'+(data.backend_label||'Local inference'):'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
     $('#foundationPanel').hidden=!foundation();
     $('#researchTraining').textContent='One shared checkpoint runs all chat tasks. Private conversations stay separate from model training.';
     $('#researchPreview').hidden=true;
     $('#startCoreLmFromChrome').hidden=true;
     $('.local-card').classList.toggle('runtime-online',ready);
     $('#connectCoreLmButton').textContent=browserFailure?'Retry browser':'Check status';
-    choice.disabled=busy||foundationInstalling;
+    choice.disabled=busy||foundationInstalling;$('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationAcceleration').disabled=!foundation()||busy||foundationInstalling;
   }
   function status(data) {
     connected = Boolean(data && data.ok);
@@ -284,6 +284,7 @@
     const id=++requestNumber;
     if(inBrowser()){
       browserFailure='';
+      if(foundation()&&!loaded)status(null);
       try{
         await window.BrowserLM.select(choice.value);
         if(foundation())$('#coreLmStatusLine').textContent='Checking and loading the local 2.21B model…';
@@ -426,7 +427,7 @@
     const attachmentContext = media?'':buildAttachmentContext(sentAttachments);
 
     busy = true;
-    choice.disabled=true;
+    choice.disabled=true;$('#foundationAcceleration').disabled=true;
     $('#sendButton').disabled = true;
     $('#followupSend').disabled = true;
     $('#page-command').classList.add('chat-active');
@@ -685,11 +686,27 @@
         const context=[attachmentContext,project].filter(Boolean).join('\n');
         if(!current()||!inBrowser())return;
         const previous=foundation()?history.slice(0,-1).filter(t=>!t.private).slice(-8).map(t=>({role:t.role,content:t.content})):history.slice(0,-1).filter(t=>(!t.private||t.local)&&t.role==='user').slice(-32).map(t=>t.content);
-        const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous});
+        const streaming=foundation();
+        let painted=0;
+        const onChunk=text=>{
+          if(!current()||!foundation()||!answer.isConnected)return;
+          const now=performance.now();
+          // Show the first token immediately and limit layout work on long streams.
+          if(painted&&now-painted<45)return;
+          painted=now;
+          const box=$('#messages'),near=box.scrollHeight-box.scrollTop-box.clientHeight<100;
+          answer.dataset.streaming='true';answer.setAttribute('aria-busy','true');answer.textContent=text;
+          if(near)box.scrollTop=box.scrollHeight;
+        };
+        const onProgress=p=>{if(current()&&foundation()&&!painted)answer.textContent='Reading context locally… '+p+'%';};
+        const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous,
+          ...(streaming?{onChunk,onProgress}:{})});
+        delete answer.dataset.streaming;answer.removeAttribute('aria-busy');
         if(!current()||!inBrowser())return;
         if(['Needs more information','Clarification'].includes(result.mode)&&await tool('miss'))return;
         if(result.mode?.startsWith('Related explanation')&&!result.localEvidence&&await tool('related'))return;
         displayBrowserReply(answer,result);
+        if(result.truncated){const note=document.createElement('small');note.className='site-hint';note.textContent='Reached the local answer length limit. Ask to continue.';answer.append(note);}
         userTurn.private=Boolean(context);
         history.push({role:'assistant',content:result.text,private:Boolean(context)});
         if(!context){
@@ -793,6 +810,7 @@
       toast(message);
     }
     finally {
+      delete answer.dataset.streaming;answer.removeAttribute('aria-busy');
       if(current()&&transcript&&!privateView&&!window.LessonEngine.secret.test(message+' '+transcript)&&!sentAttachments.length&&!$('#includeProjectContext')?.checked){
         userTurn.turn={user:message,assistant:transcript,drawing,site:sitePlan,lookup:lookupMeta};
       }
@@ -800,7 +818,7 @@
         try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing,sitePlan,lookupMeta);}catch{saveError();}
       }
       busy = false;
-      choice.disabled=remoteMode;
+      choice.disabled=remoteMode||foundationInstalling;$('#foundationAcceleration').disabled=!foundation()||foundationInstalling;
       $('#sendButton').disabled = false;
       $('#followupSend').disabled = false;
       if(current()){
@@ -1331,17 +1349,24 @@
     await window.BrowserLM.select(choice.value);
     checkRuntime(true);
   });
+  $('#foundationAcceleration').value=window.CoreFoundation.acceleration();
+  $('#foundationAcceleration').addEventListener('change',async()=>{
+    if(!foundation()||busy||foundationInstalling)return;
+    foundationInstalling=true;choice.disabled=true;$('#foundationAcceleration').disabled=true;$('#foundationInstall').disabled=true;$('#foundationRemove').disabled=true;
+    try{await window.CoreFoundation.setAcceleration($('#foundationAcceleration').value);browserFailure='';resetConnection();await checkRuntime(true);}
+    finally{foundationInstalling=false;choice.disabled=busy;$('#foundationAcceleration').disabled=busy;$('#foundationInstall').disabled=false;$('#foundationRemove').disabled=false;}
+  });
   $('#foundationInstall').addEventListener('click',async()=>{
-    if(!foundation())return;
-    const button=$('#foundationInstall');foundationInstalling=true;button.disabled=true;choice.disabled=true;
+    if(!foundation()||foundationInstalling||busy)return;
+    const button=$('#foundationInstall');foundationInstalling=true;button.disabled=true;choice.disabled=true;$('#foundationAcceleration').disabled=true;
     $('#foundationRemove').disabled=true;$('#foundationCancel').hidden=false;
     try{await window.CoreFoundation.stop();await window.CoreFoundation.install();resetConnection();await checkRuntime(false);}
     catch(error){$('#foundationStatus').textContent=error.message;toast(error.message);}
-    finally{foundationInstalling=false;button.disabled=false;choice.disabled=busy;$('#foundationRemove').disabled=false;$('#foundationCancel').hidden=true;}
+    finally{foundationInstalling=false;button.disabled=false;choice.disabled=busy;$('#foundationAcceleration').disabled=busy;$('#foundationRemove').disabled=false;$('#foundationCancel').hidden=true;}
   });
   $('#foundationCancel').addEventListener('click',()=>window.CoreFoundation.cancelInstall());
   $('#foundationRemove').addEventListener('click',async()=>{
-    if(!foundation()||busy)return;
+    if(!foundation()||busy||foundationInstalling)return;
     const button=$('#foundationRemove');button.disabled=true;$('#foundationInstall').disabled=true;
     try{await window.CoreFoundation.remove();resetConnection();$('#foundationStatus').textContent='Local model removed. Install again to use it.';}
     catch(error){toast(error.message);}
