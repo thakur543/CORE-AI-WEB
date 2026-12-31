@@ -141,6 +141,7 @@ try:
         for auto in (False,True):
             if auto:
                 page.locator('#coreLiveAdvanced > summary').click()
+                page.locator('#liveLookup > summary').click()
                 page.locator('#liveAutoLookup').check()
             for prompt in quotes:
                 page.locator('#coreLiveTask').fill(prompt)
