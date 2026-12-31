@@ -389,6 +389,21 @@
     if(!account)return Promise.reject(Error('Unlock a local account first.'));
     return change(d=>{if(value)d.settings.liveOptions=sanitize(value);else delete d.settings.liveOptions;});
   }
+  // Appearance belongs to the same encrypted local account. Guest choices are
+  // temporary and never assigned to the next person who signs in.
+  const appearanceModes=['dark','light','system'], appearanceAccents=['violet','blue','emerald','rose','amber','graphite'];
+  function appearance(value){
+    checkTime();
+    const old=data.settings.appearance||{};
+    if(value===undefined)return {
+      mode:appearanceModes.includes(old.mode)?old.mode:'dark',
+      accent:appearanceAccents.includes(old.accent)?old.accent:'violet',
+      saved:!!account
+    };
+    if(!value||!appearanceModes.includes(value.mode)||!appearanceAccents.includes(value.accent))
+      return Promise.reject(Error('Choose a supported theme and accent colour.'));
+    return change(d=>{d.settings.appearance={mode:value.mode,accent:value.accent};});
+  }
   function configure(name,value){
     if(!['auto','recall','history'].includes(name)) throw Error('Unknown setting.');
     return change(d=>{d.settings[name]=Boolean(value);});
@@ -566,5 +581,5 @@
       d.workspace[group]=copy;
     }).then(touch);
   }
-  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
+  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
 })();

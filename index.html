@@ -22,6 +22,7 @@
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
 <link rel="stylesheet" href="./core-live-app.css?v=17">
+<link rel="stylesheet" href="./appearance.css?v=1">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -88,8 +89,8 @@
     <header class="topbar">
       <button type="button" id="navOpen" aria-controls="navDrawer" aria-expanded="false" class="quiet-button">☰ CORE AI</button>
       <button id="navExpand" class="nav-icon" aria-label="Open sidebar" title="Open sidebar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16"/></svg></button>
-      <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">COMMAND CENTER</strong></div>
-      <div class="top-actions"><button type="button" id="startLiveNow" aria-haspopup="dialog" aria-expanded="false" aria-label="Start CORE Live with microphone" aria-controls="coreLiveDialog" title="Start CORE Live with local speech"><img src="./assets/core-live-mark.svg?v=glint2" width="20" height="20" alt="">Start Live</button><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings">Runtime settings ⚙</button></div>
+      <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">ASSISTANT</strong></div>
+      <div class="top-actions"><button type="button" id="startLiveNow" aria-haspopup="dialog" aria-expanded="false" aria-label="Start CORE Live with microphone" aria-controls="coreLiveDialog" title="Start CORE Live with local speech"><img src="./assets/core-live-mark.svg?v=glint2" width="20" height="20" alt="">Start Live</button><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" data-page="settings" title="Settings: appearance, model and privacy">Runtime settings ⚙</button></div>
     </header>
 
     <section class="page-view active" id="page-command">
@@ -110,7 +111,7 @@
           </div>
 
           <div class="composer-card" id="composerCard">
-            <div class="composer-top"><span class="composer-spark">✳</span><span>START A NEW THREAD</span><span class="composer-hint">Say “Remember my project is CORE AI”</span></div>
+            <div class="composer-top"><label for="promptInput">Start a conversation</label></div>
             <textarea id="promptInput" rows="3" placeholder="Message CORE AI…" spellcheck="true"></textarea>
             <div class="composer-bottom">
               <div class="composer-tools">
@@ -131,7 +132,7 @@
             <div class="composer-footnote">Attach text up to 256 KB each or one photo or video for local editing.<span class="web-notice"></span></div>
           </div>
 
-          <div class="section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>Choose a direction</h2></div><span class="section-note">Your workspace, your workflow</span></div>
+          <div class="section-heading"><h2>Try asking</h2></div>
           <div class="quick-grid">
             <button class="quick-card" data-prompt="What is the difference between AI and machine learning?"><span class="quick-icon violet">⌕</span><span class="quick-title">Explain a concept</span><span class="quick-desc">Compare AI and machine learning.</span><span class="quick-arrow">↗</span></button>
             <button class="quick-card" data-prompt="Create a dark blue website for a coffee shop called Moon Bean with a menu, gallery and FAQ."><span class="quick-icon violet">◩</span><span class="quick-title">Build a website</span><span class="quick-desc">Preview, test and download a site.</span><span class="quick-arrow">↗</span></button>
@@ -140,7 +141,7 @@
           </div>
 
           <div class="chat-panel hidden" id="chatPanel">
-            <div class="chat-head"><div><span class="eyebrow">ACTIVE THREAD</span><h2 id="chatTitle">New conversation</h2></div><button class="quiet-button" id="newThreadButton">＋ New thread</button></div>
+            <div class="chat-head"><div><h2 id="chatTitle">New conversation</h2></div><button class="quiet-button" id="newThreadButton">＋ New chat</button></div>
             <div class="messages" id="messages" aria-live="polite"></div>
             <div class="inline-composer">
               <div class="attachment-list" id="chatAttachmentList" aria-live="polite"></div>
@@ -158,6 +159,7 @@
         <aside class="right-column">
           <div class="panel-head"><span class="eyebrow">SYSTEM PULSE</span><span class="live-indicator"><i></i> LOCAL</span></div>
           <div class="pulse-card"><div class="pulse-label">CORE-LM STATUS</div><div class="pulse-value" id="pulseModel">Starting CORE-LM</div><div class="pulse-caption" id="pulseCaption">Checking the selected local runtime</div><div class="pulse-meter"><span id="pulseMeter"></span></div><div class="pulse-foot"><span>LOCAL RUNTIME</span><span id="pulseProvider">CORE-LM</span></div></div>
+          <details class="workspace-extras"><summary>Workspace details</summary>
           <div class="side-panel-section"><div class="side-panel-title">AGENT NETWORK <button data-page="agents">VIEW ALL ↗</button></div>
             <div class="agent-mini"><span class="agent-glyph research">⌕</span><span><b>Research Agent</b><small>Explains unfamiliar topics</small></span><span class="status-dot idle"></span></div>
             <div class="agent-mini"><span class="agent-glyph code">⌘</span><span><b>Developer Agent</b><small>Code & engineering</small></span><span class="status-dot idle"></span></div>
@@ -165,6 +167,7 @@
           </div>
           <div class="side-panel-section plugin-summary"><div class="side-panel-title">PLUGIN ECOSYSTEM <button data-page="plugins">MANAGE ↗</button></div><div class="plugin-summary-row"><span class="plugin-summary-icon">▦</span><span><b id="pluginCount">Gmail &amp; Calendar</b><small>Built-ins & extensions</small></span><span class="arrow-light">→</span></div><div class="plugin-summary-note"><span class="shield-icon">◇</span> Google connections require your approval.</div></div>
           <div class="quote-card"><span class="quote-mark">“</span><p>Keep the answers that help. Teach CORE the ones it misses.</p><span>CORE AI PRINCIPLE 01</span></div>
+          </details>
         </aside>
       </div>
     </section>
@@ -223,12 +226,36 @@
     <section class="page-view" id="page-sessions"><div class="content-page"><div class="page-intro"><div class="eyebrow">YOUR SPACE</div><h1>Recent <em>sessions</em></h1><p>Your saved conversations in this browser profile.</p></div><div id="sessionList" class="wm-list"><p class="wm-note">Loading recent sessions…</p></div></div></section>
     <section class="page-view" id="page-starred"><div class="content-page"><div class="page-intro"><div class="eyebrow">YOUR SPACE</div><h1>Starred <em>sessions</em></h1><p>Conversations you marked for quick access.</p></div><div id="starredSessionList" class="wm-list"><p class="wm-note">Loading starred sessions…</p></div></div></section>
     <section class="page-view" id="page-mcp"><div class="content-page"><div class="page-intro"><div class="eyebrow">OPEN TOOL CONNECTIVITY</div><h1>MCP <em>Connections</em></h1><p>Connect external tool servers through the Model Context Protocol.</p></div><div class="mcp-card"><div class="mcp-symbol">⌘</div><div><h2>MCP discovery probe</h2><p>This browser preview can store an HTTP endpoint and test a basic tools/list request where CORS permits it. Full MCP initialization, sessions, pagination, tools/call, OAuth and STDIO are not implemented.</p></div><span class="mcp-status">ROADMAP</span></div></div></section>
-    <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><div class="eyebrow">PREFERENCES & CONTROL</div><h1>System <em>Settings</em></h1><p>CORE AI runs your experimental model locally. Public questions can be checked online automatically.</p></div><div class="settings-grid">
-      <div class="settings-card settings-card-wide runtime-settings">
+    <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><h1>Settings</h1><p>Make CORE AI feel right for you. Manage your appearance, model and privacy.</p></div><div class="settings-grid settings-overview">
+      <section class="settings-card settings-card-wide appearance-settings" aria-labelledby="appearanceTitle">
+        <div class="appearance-heading"><div><h2 id="appearanceTitle">Appearance</h2><p>Choose your theme and accent colour. The home illustration keeps its original look.</p></div><button type="button" class="quiet-button" id="appearanceReset">Reset to default</button></div>
+        <fieldset class="appearance-field"><legend>Theme</legend>
+          <div class="theme-options">
+            <label class="theme-option"><input type="radio" name="uiTheme" value="dark" checked><span class="theme-preview preview-dark" aria-hidden="true"><i></i><b></b><em></em></span><span>Dark</span></label>
+            <label class="theme-option"><input type="radio" name="uiTheme" value="light"><span class="theme-preview preview-light" aria-hidden="true"><i></i><b></b><em></em></span><span>Light</span></label>
+            <label class="theme-option"><input type="radio" name="uiTheme" value="system"><span class="theme-preview preview-system" aria-hidden="true"><i></i><b></b><em></em></span><span>System</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="appearance-field"><legend>Accent colour</legend><div class="accent-options">
+          <label class="accent-option"><input type="radio" name="uiAccent" value="violet" checked><span class="accent-swatch" data-swatch="violet" aria-hidden="true"></span>Violet</label>
+          <label class="accent-option"><input type="radio" name="uiAccent" value="blue"><span class="accent-swatch" data-swatch="blue" aria-hidden="true"></span>Blue</label>
+          <label class="accent-option"><input type="radio" name="uiAccent" value="emerald"><span class="accent-swatch" data-swatch="emerald" aria-hidden="true"></span>Emerald</label>
+          <label class="accent-option"><input type="radio" name="uiAccent" value="rose"><span class="accent-swatch" data-swatch="rose" aria-hidden="true"></span>Rose</label>
+          <label class="accent-option"><input type="radio" name="uiAccent" value="amber"><span class="accent-swatch" data-swatch="amber" aria-hidden="true"></span>Amber</label>
+          <label class="accent-option"><input type="radio" name="uiAccent" value="graphite"><span class="accent-swatch" data-swatch="graphite" aria-hidden="true"></span>Graphite</label>
+        </div></fieldset>
+        <p id="appearanceNote">Guest changes last for this session. Your local account can save its own preferences.</p>
+        <p id="appearanceStatus" role="status" aria-live="polite"></p>
+      </section>
+      <div class="settings-card settings-card-wide account-settings">
+        <h2>Account</h2>
         <div class="privacy-choice session-row"><div><strong id="sessionHeading">Guest session</strong>
           <p id="sessionDescription">Leaving clears temporary chats and drafts from this tab.</p></div>
           <button class="secondary-button" id="settingsLogout" type="button">End guest session</button>
         </div>
+      </div>
+      <div class="settings-card settings-card-wide runtime-settings">
+        <h2>Model &amp; tools</h2>
         <h3>Chat runtime</h3>
         <div class="privacy-choice"><div><strong id="webStatus">Online sources</strong>
           <p>When enabled, public questions may go to Wikidata, Wikipedia, Free Dictionary API, Mwmbl, GDELT, Open-Meteo or Stack Exchange. Never include private details. Saved memories, project context, attachments and media edits are excluded. This preference stays in this browser.</p></div>
@@ -291,7 +318,8 @@
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
-<script src="./profile.js?v=0.17.0-device-session1-lookup4"></script>
+<script src="./profile.js?v=0.17.0-appearance1"></script>
+<script src="./appearance.js?v=1"></script>
 <script src="./auth-config.js?v=0.17.0"></script>
 <script src="./accounts.js?v=0.17.0-device-session1"></script>
 <script src="./memory-ui.js?v=0.17.0-device-session1"></script>
