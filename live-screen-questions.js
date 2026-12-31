@@ -69,7 +69,10 @@
     return 'The closest aligned text '+direction+(['left','right'].includes(direction)?' of':'')+
       ' “'+anchors[0].text+'” is “'+first.row.text.slice(0,120)+'”.';
   }
+  const zoom='I can’t confirm the small digits. Enlarge the numbers or crop closer, then ask again.';
+  const uncertain=lines=>lines.some(l=>l.uncertainNumber);
   function answer(intent,lines,previous=[]){
+    if(uncertain(lines)||(['change','movement'].includes(intent.op)&&uncertain(previous)))return zoom;
     if(!lines.length)return refuse;
     if(intent.op==='follow')return clarify;
     if(intent.op==='trend')return needHistory;
@@ -123,7 +126,7 @@
       return !!left&&!!right&&left.unit===right.unit;
     }
     function observe(lines){
-      if(!lines.length||privateView(lines)){reset();return;}
+      if(!lines.length||privateView(lines)||uncertain(lines)){reset();return;}
       if(pair&&(!validPair(pair,lines)||clock()>pair.until||quantities(lines,pair.a).unit!==pair.unit))forget();
       // Consider only small, complete tables and discard duplicate/uncertain labels.
       if(lines.length>80){history=[];return;}
@@ -157,6 +160,7 @@
         (net?'Overall '+(net>0?'up ':'down ')+gap+'.':'No net change.');
     }
     function respond(request,lines,previous=[]){
+      if(uncertain(lines)){reset();return zoom;}
       const prior=pair;forget();
       if(request.op==='trend')return trend(request.a,lines);
       if(request.op==='follow'){

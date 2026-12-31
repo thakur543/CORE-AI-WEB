@@ -65,3 +65,18 @@ frame('Stock 2');assert.match(ask('show trend for stock'),/fell .*down 8/);
 frame('Stock 2 kg');assert.match(ask('show trend for stock'),/three stable/);
 thread.reset();assert.match(ask('show trend for stock'),/three stable/);
 console.log('PASS 100 changing pairs, six questions each, plus time, ambiguity, privacy and unit boundaries');
+
+// A tiny unconfirmed number must not anchor a comparison or carry into history.
+const blurry={...row('Beach ? (enlarge to check)',0),uncertainNumber:true};
+frame('Field 45','Beach 22');
+assert.match(ask('Compare Field and Beach'),/higher/);
+frame('Field 48',blurry);
+assert.match(ask('Which is lower?'),/small digits/);
+assert.match(ask('What is the total of Field and Beach?'),/small digits/);
+assert.match(ask('Show the trend for Field'),/small digits/);
+frame('Field 51','Beach 20');
+assert.match(ask('How much did Beach change?'),/small digits/);
+assert.match(ask('Which is lower?'),/Name the two/);
+assert.match(ask('Show the trend for Field'),/three stable/);
+assert.match(ask('What is the total of Field and Beach?'),/= 71/);
+console.log('PASS unconfirmed numbers cannot affect totals, changes, history or follow-ups');
