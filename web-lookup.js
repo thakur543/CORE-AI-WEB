@@ -10,6 +10,7 @@
     places:'https://geocoding-api.open-meteo.com/v1/search',
     forecast:'https://api.open-meteo.com/v1/forecast',
     news:'https://api.gdeltproject.org/api/v2/doc/doc',
+    nasa:'https://www.nasa.gov/feed/',
     crypto:'https://api.coingecko.com/api/v3/simple/price',
     fx:'https://api.frankfurter.dev/v2/rate/',
     stack:'https://api.stackexchange.com/2.3/'
@@ -45,6 +46,7 @@
   function reset(){cache.clear();}
   async function get(source,params,signal,path=''){
     if(!Object.hasOwn(urls,source))throw Error('Invalid provider');
+    if(source==='nasa'&&(path||Object.keys(params).length))throw Error('Invalid feed');
     if(source==='dictionary'){
       if(!/^[a-z]{2,32}(?:-[a-z]{2,18})?$/.test(path)||Object.keys(params).length||!publicText(path))throw Error('Invalid word');
     }else if(source==='fx'){
@@ -88,7 +90,7 @@
         raw+=dec.decode();
       }else raw=await res.text();
       if(signal.aborted||ctrl.signal.aborted||raw.length>850000)throw Error('Lookup stopped.');
-      const json=JSON.parse(raw);
+      const json=source==='nasa'?readNASA(raw):JSON.parse(raw);
       if(json?.backoff&&source==='stack')stackBackoff=now+Math.min(3600,Number(json.backoff))*1000;
       if(!json||json.error||json.error_id)throw Error('Source error.');
       if(cache.size>=18)cache.delete(cache.keys().next().value);
@@ -314,9 +316,73 @@
     }
     return found.sort((a,b)=>b.score-a.score).slice(0,3);
   }
+  // These two fixed requests carry no search text. Never render fetched HTML or
+  // follow URLs in it. Dates in the events portal are day labels, not timestamps.
+  const newsTopic=query=>space(query.replace(/\b(?:the|news|latest|headlines|recent|live|today(?:'s)?|current|yesterday|breaking|this|week|please|from|about|show|give|me|for|updates?|right|now|what|is|are|on|in|and|happening|top)\b/gi,' ').replace(/[^\p{L}\p{N} ]/gu,' '));
+  function readNASA(xml){
+    if(/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(xml))throw Error('Unexpected RSS');
+    const doc=new DOMParser().parseFromString(xml,'application/xml');
+    if(doc.documentElement.localName!=='rss'||doc.querySelector('parsererror'))throw Error('Invalid RSS');
+    return [...doc.querySelectorAll('rss > channel > item')].slice(0,25).map(item=>{
+      const field=key=>space(item.querySelector(':scope > '+key)?.textContent);
+      return {title:field('title'),url:field('link'),date:field('pubDate')};
+    });
+  }
+  async function backupNews(query,signal){
+    if(signal.aborted||/\b(?:yesterday|tomorrow|last|forecast|prediction|historical|20\d\d)\b/i.test(query))return null;
+    const topic=newsTopic(query),today=/\btoday\b/i.test(query);
+    if(/\bnasa\b/i.test(topic)){
+      const items=await get('nasa',{},signal),need=space(topic.replace(/\bnasa\b/i,''));
+      const now=Date.now(),lines=[],sources=[];
+      for(const {title,url,date} of items){
+        const t=Date.parse(date),link=safeLink(url);
+        if(!link||!['www.nasa.gov','science.nasa.gov','nasa.gov'].includes(new URL(link).hostname)||
+           !/(?:GMT|UTC|[+-]\d{4})$/.test(date)||!Number.isFinite(t)||t>now||now-t>48*3600000||
+           (today&&new Date(t).toDateString()!==new Date(now).toDateString())||
+           !title||title.length>215||window.CoreFacts.blocked(title)||need&&relevance(need,title)<1||
+           sources.some(s=>s.url===link))continue;
+        lines.push((lines.length+1)+'. '+title+' — '+utcTime(t));
+        sources.push({title:'NASA · '+(sources.length+1),url:link});
+        if(lines.length===3)break;
+      }
+      return lines.length?{mode:'News · NASA',text:lines.join('\n\n'),sources,notice:'Publication times from NASA’s public feed.'}:null;
+    }
+    const general=!topic||/^(?:(?:world|international|global|major|top)(?: events?)?|events?)$/i.test(topic);
+    if(!general&&(!words(topic).length||topic.length<2))return null;
+    const data=await get('wiki',{action:'parse',page:'Portal:Current_events',prop:'text',format:'json',formatversion:2,origin:'*'},signal);
+    if(data.parse?.title!=='Portal:Current events'||typeof data.parse.text!=='string')return null;
+    const sections=data.parse.text.split(/<div\b([^>]{0,230})class="current-events-main vevent"[^>]{0,100}>/i);
+    const now=new Date(),lines=[],sources=[];
+    const key=d=>[d.getUTCFullYear(),d.toLocaleString('en-US',{month:'long',timeZone:'UTC'}),d.getUTCDate()].join('_');
+    const days=[now,new Date(now.getTime()-86400000)];
+    const localDay=key(new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())));
+    for(let i=1;i<Math.min(7,sections.length-1);i+=2){
+      const day=entities(sections[i]).match(/\bid="(\d{4}_[A-Za-z]+_\d{1,2})"/)?.[1];
+      const d=days.find(x=>key(x)===day);
+      if(!d||today&&day!==localDay)continue;
+      const group=sections[i+1].split('class="current-events-content description">')[1]?.split('</div>')[0]||'';
+      for(const chunk of group.split('<li>').slice(1,100)){
+        const row=chunk.split('</li>')[0];
+        const cite=row.search(/<a\b[^>]{0,200}class="external text"[^>]{0,80}href="https:\/\//i);
+        if(cite<1||row.length>7000||row.includes('<ul')||/<(?:script|style|iframe|img|object)\b/i.test(row))continue;
+        const item=space(entities(row.slice(0,cite).replace(/<[^>]{1,800}>/g,'')));
+        if(item.length<22||item.length>450||!/[.!?]$/.test(item)||window.CoreFacts.blocked(item)||
+           !general&&relevance(topic,item)<1||lines.some(s=>s.endsWith(item)))continue;
+        const label=d.toISOString().slice(0,10),url='https://en.wikipedia.org/wiki/Portal:Current_events/'+day;
+        lines.push(label+' · '+item);
+        if(!sources.some(s=>s.url===url))sources.push({title:'Wikipedia contributors · '+label,url});
+        if(lines.length===3)break;
+      }
+      if(lines.length===3)break;
+    }
+    if(!lines.length)return null;
+    sources.push({title:'CC BY-SA 4.0',url:'https://creativecommons.org/licenses/by-sa/4.0/'});
+    return {mode:'News · Wikipedia current events',text:lines.join('\n\n'),sources,
+      notice:'Dated excerpts from Wikipedia contributors, formatted as plain text. Dates describe events. Check the linked reporting for updates.'};
+  }
   // Dates are observation times in the news index, not guaranteed publication times.
   async function headlines(query,signal){
-    const topic=query.replace(/\b(?:the|news|latest|headlines|recent|live|today|current|yesterday|breaking|this|week|please|from|about|show|give|me|for|updates?|right|now|what|is|are|on|in|and|happening)\b/gi,' ').replace(/[^\p{L}\p{N} ]/gu,' ').trim().replace(/\s+/g,' ');
+    const topic=newsTopic(query);
     if(topic.length<3||/\byesterday\b/i.test(query))return null;
     const data=await get('news',{query:topic+' sourcelang:english',format:'json',mode:'artlist',timespan:'2d',maxrecords:25,sort:'datedesc'},signal);
     const sources=[],domains=new Set(),summaries=[],now=Date.now();
@@ -327,7 +393,7 @@
       const title=trim(plain(row.title),155);
       const iso=String(row.seendate).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,'$1-$2-$3T$4:$5:$6Z');
       const seen=Date.parse(iso);
-      if(!Number.isFinite(seen)||seen>now+300000||now-seen>48*3600000||!title||relevance(topic,title)<.6||domains.has(host))continue;
+      if(!Number.isFinite(seen)||seen>now+300000||now-seen>48*3600000||!title||window.CoreFacts.blocked(title)||relevance(topic,title)<.6||domains.has(host))continue;
       if(/\btoday\b/i.test(query)&&new Date(seen).toDateString()!==new Date(now).toDateString())continue;
       domains.add(host);
       const at=new Date(seen).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
@@ -495,6 +561,11 @@
     ]);
     if(signal.aborted)throw Error('Cancelled');
     if(news)return news;
+    if(wantsNews){
+      const backup=await backupNews(query,signal).catch(()=>null);
+      if(signal.aborted)throw Error('Cancelled');
+      if(backup)return backup;
+    }
     if(answer)return answer;
     const article=pages[0],links=sites.filter(x=>x.url!==article?.url);
     const refs=article?[article]:links;
