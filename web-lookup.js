@@ -115,8 +115,9 @@
   function ccy(s){const v=String(s||'').trim();const code=currencies[v.toLowerCase()]||v.toUpperCase();return fiat.has(code)?code:'';}
   function marketRequest(raw){
     if(!publicText(raw))return null;
-    const input=space(raw).replace(prefix,'').replace(/[?!.]+$/,'').trim()
-      .replace(/^(?:(?:what(?:'s| is) (?:the )?|how much is |tell me (?:the )?|show(?: me)? (?:the )?|give me (?:the )?|check (?:the )?|please |bro )+)/i,'');
+    const input=space(raw).replace(prefix,'').replace(/[’]/g,"'").replace(/[?!.]+$/,'').trim()
+      .replace(/\bright now$/i,'now').replace(/\b(?:(?:trading|quoted) at|worth) (?:today|now|currently)$/i,'price now')
+      .replace(/^(?:(?:what(?:'s| is| are) (?:the )?|how much (?:is|are) (?:one )?|tell me (?:the )?|show(?: me)? (?:the )?|give me (?:the )?|check (?:the )?|please |bro )+)/i,'');
     if(!input||/^(?:how (?:does|do|can)|why|explain|define|describe|compare)\b/i.test(input)||/\b(?:news|headlines|history|historical|yesterday|next|forecast|predict|prediction|buy|sell|investment|portfolio|simulation|simulate)\b/i.test(input))return null;
     const unit='[A-Za-z]{3}|(?:us |indian )?(?:dollars?|rupees?)|euros?|pounds|yen';
     const fx=input.match(new RegExp('^(?:(?:current|latest|today\\x27s|live) )?(?:exchange rate (?:for |of |between )?|convert )?(?:(\\d{1,6}(?:\\.\\d{1,2})?) )?('+unit+')(?:\\s*(?:/|to|in|and)\\s*)('+unit+')(?: (?:exchange rate|rate|now|today|currently))?$','i'));
@@ -125,8 +126,14 @@
       if(base&&quote&&base!==quote&&amount>0)return {kind:'fx',base,quote,amount};
     }
     // A stock quote is not a crypto quote just because a ticker is also a coin.
-    const stock=input.match(/^(?:(?:current|latest|live|today's) )?(?:stock (?:price|quote) (?:of|for) ([A-Za-z][A-Za-z0-9 .&-]{0,42})|([A-Za-z][A-Za-z0-9 .&-]{0,42}) (?:stock|share) (?:price|quote))(?: (?:now|today|currently))?$/i);
+    const stock=input.match(/^(?:(?:current|latest|live|today's) )?(?:(?:stock|shares?) (?:price|quote) (?:of|for) ([A-Za-z][A-Za-z0-9 .&-]{0,42})|([A-Za-z][A-Za-z0-9 .&-]{0,42}) (?:stock|shares?) (?:price|quote))(?: (?:now|today|currently))?$/i);
     if(stock)return {kind:'stock',subject:space(stock[1]||stock[2]).replace(/ (?:now|today|currently)$/i,'')};
+    // Explicit share valuation and exchange-qualified symbols are quote requests even without
+    // the words stock price. Never infer a current quote from the conversational model.
+    const share=input.match(/^(?:one )?([a-z][a-z0-9 .&'-]{0,42}) (?:shares?|stock)(?: (?:now|today|currently))$/i);
+    if(share)return {kind:'stock',subject:space(share[1])};
+    const exchange=input.match(/^(?:(?:current|latest|live|today's) )?(?:price|quote) (?:of|for) ([A-Za-z]{2,12}:[A-Za-z0-9.-]{1,18})(?: (?:now|today|currently))?$|^(?:(?:current|latest|live|today's) )?([A-Za-z]{2,12}:[A-Za-z0-9.-]{1,18}) (?:price|quote)(?: (?:now|today|currently))?$/i);
+    if(exchange)return {kind:'stock',subject:(exchange[1]||exchange[2]).toUpperCase()};
     const bareStock=input.match(/^(?:(?:current|latest|live) )?([A-Z][A-Z0-9.]{0,5}) (?:price|quote)(?: (?:now|today))?$/);
     const crypto=input.match(/^(?:(?:current|latest|live|today's|crypto) )?(?:(?:price|quote) (?:of|for) )?([A-Za-z]+)(?: (?:price|quote|value))?(?: (?:in|to) ([A-Za-z ]{3,18}))?(?: (?:now|today|currently))?$/i);
     if(crypto&&coins[crypto[1].toLowerCase()]&&Object.hasOwn(coins,crypto[1].toLowerCase())&&/\b(?:price|quote|value|now|today|currently|current|latest|live|how much)\b/i.test(raw)){
@@ -135,7 +142,11 @@
       return {kind:'unsupported',subject:'crypto quote currency'};
     }
     if(bareStock)return {kind:'stock',subject:bareStock[1]};
-    if(/\b(?:stock|share|crypto|bitcoin|ethereum|exchange rate|forex)\b/i.test(input)&&/\b(?:price|quote|rate)\b/i.test(input))
+    // Lowercase ticker spellings are common in chat. Keep this deliberately bounded:
+    // general product prices (phone price, solar panel price) are not equity quotes.
+    const ticker=input.match(/^(?:(?:current|latest|live|today's) )?(?:(?:price|quote) (?:of|for) )?(aapl|tsla|msft|nvda|amzn|googl?|meta|reliance|infy|tcs|hdfcbank|sbin|itc|wipro|nifty|sensex|spy|qqq)(?: (?:price|quote))?(?: (?:now|today|currently))?$/i);
+    if(ticker&&/\b(?:price|quote|now|today|current|currently|latest|live)\b/i.test(input))return {kind:'stock',subject:ticker[1].toUpperCase()};
+    if(/\b(?:stock|shares?|crypto|bitcoin|ethereum|exchange rate|forex)\b/i.test(input)&&/\b(?:price|quote|rate)\b/i.test(input))
       return {kind:'unsupported',subject:'market request'};
     return null;
   }
