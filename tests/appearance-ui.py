@@ -1,0 +1,127 @@
+"""Exercise the actual CORE account, theme controls, navigation and chat in Chromium."""
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import functools, threading, os, hashlib, re
+from playwright.sync_api import sync_playwright, expect
+
+root=Path(__file__).resolve().parents[1]
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=root))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url='http://127.0.0.1:'+str(server.server_port)+'/'
+html=(root/'index.html').read_text()
+hero=re.search(r'<div class="hero-row">.*?(?=\s*<div class="composer-card")',html,re.S).group().rstrip()
+# The exact original markup includes the headline, hero copy and every art element.
+assert hashlib.sha256(hero.encode()).hexdigest()=='d6cf21f8262b5d407cb138d1dfd12ee8a8eac00cce25585ddaa0eb554d0711ab'
+ACCENTS=['violet','blue','emerald','rose','amber','graphite']
+def settings(page,mobile=False):
+    if mobile:
+        page.locator('#navOpen').click()
+        page.locator('#navProfile').click()
+        page.locator('#profileSettings').click()
+    else:
+        page.locator('.top-actions [data-page=settings]').click()
+    expect(page.locator('#page-settings')).to_be_visible()
+    expect(page.locator('#appearanceTitle')).to_have_text('Appearance')
+def home(page,mobile=False):
+    if mobile:page.locator('#navOpen').click()
+    page.locator('#navNew').click()
+    expect(page.locator('.hero-row')).to_be_visible()
+def select(page,name,value):
+    inp=page.locator(f'input[name={name}][value={value}]')
+    inp.locator('..').click()
+    expect(inp).to_be_checked()
+    page.wait_for_function("!document.querySelector('#appearanceReset').disabled")
+def sign_in(page,email,create):
+    expect(page.locator('#accountDialog')).to_be_visible()
+    if create:page.get_by_role('button',name='Create a local account',exact=True).click()
+    page.locator('#accountKey').fill(email)
+    page.locator('#accountPass').fill('synthetic appearance test passphrase')
+    if create:page.locator('#accountRepeat').fill('synthetic appearance test passphrase')
+    page.locator('#accountDialog button[type=submit]').click()
+    page.get_by_role('button',name='Allow device storage',exact=True).click()
+    expect(page.locator('#accountDialog')).to_be_hidden(timeout=30000)
+    page.wait_for_function('CoreProfile.appearance().saved')
+def mode(page,theme,accent,actual=None):
+    expect(page.locator('html')).to_have_attribute('data-theme-mode',theme)
+    expect(page.locator('html')).to_have_attribute('data-accent',accent)
+    expect(page.locator('html')).to_have_attribute('data-theme',actual or theme)
+def hero_signature(page):
+    return page.locator('.hero-row').evaluate("""el=>[...el.querySelectorAll('h1,em,.eyebrow,.hero-copy,.neural-art,.neural-core,.neural-ring,.node,.orbit-label')].map(x=>{const s=getComputedStyle(x),b=x.getBoundingClientRect();return [x.className,x.textContent,s.fontSize,s.color,s.backgroundColor,s.borderColor,s.transform,s.fontFamily,Math.round(b.width),Math.round(b.height)]})""")
+def contrast(page):
+    # WCAG contrast for normal text and primary actions, across all modes and accents.
+    pairs=page.evaluate("""()=>{let s=getComputedStyle(document.documentElement);return ['--ui-text','--ui-sub','--ui-muted','--ui-accent'].map(k=>[s.getPropertyValue(k).trim(),s.getPropertyValue('--ui-surface').trim()]).concat([['#ffffff',s.getPropertyValue('--ui-action').trim()]])}""")
+    def lum(c):
+        c=tuple(int(c[i:i+2],16)/255 for i in (1,3,5))
+        return sum(w*(x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4) for w,x in zip((.2126,.7152,.0722),c))
+    for a,b in pairs:
+        l,h=sorted((lum(a),lum(b)));assert (h+.05)/(l+.05)>=4.5,(a,b)
+def no_overflow(page):
+    assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),page.evaluate('[document.documentElement.scrollWidth,innerWidth]')
+try:
+    with sync_playwright() as p:
+        browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
+        ctx=browser.new_context(service_workers='block',color_scheme='light',viewport={'width':1440,'height':960})
+        ctx.route('**/*',lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
+        page=ctx.new_page();errors=[];page.on('pageerror',lambda err:errors.append(str(err)))
+        page.goto(url);page.get_by_role('button',name='Use as guest',exact=True).click()
+        mode(page,'dark','violet')
+        original=hero_signature(page)
+        expect(page.locator('.workspace-extras summary')).to_have_text('Workspace details')
+        expect(page.locator('.workspace-extras')).not_to_have_attribute('open','')
+        page.locator('.workspace-extras summary').click()
+        expect(page.locator('.workspace-extras .plugin-summary')).to_be_visible()
+        page.locator('.workspace-extras summary').click()
+        if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/home-dark.png')
+        settings(page)
+        for theme in ('dark','light'):
+            select(page,'uiTheme',theme)
+            for accent in ACCENTS:
+                select(page,'uiAccent',accent);mode(page,theme,accent);contrast(page)
+        select(page,'uiTheme','system');mode(page,'system','graphite','light')
+        page.emulate_media(color_scheme='dark');mode(page,'system','graphite','dark')
+        page.emulate_media(color_scheme='light');mode(page,'system','graphite','light')
+        select(page,'uiTheme','light');select(page,'uiAccent','blue')
+        if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/settings-light.png')
+        home(page);assert hero_signature(page)==original
+        no_overflow(page)
+        if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/home-light.png')
+        # Existing chat, source attribution and Live control remain usable in light mode.
+        page.locator('#promptInput').fill('25 + 37');page.locator('#sendButton').click()
+        expect(page.locator('.message.assistant').last).to_contain_text('62',timeout=30000)
+        page.locator('#followupInput').fill('Now subtract 5');page.locator('#followupSend').click()
+        expect(page.locator('.message.assistant').last).to_contain_text('57',timeout=30000)
+        if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/chat-light.png')
+        page.keyboard.press('Control+Shift+Space');expect(page.locator('#coreLiveDialog')).to_be_visible()
+        assert page.locator('#coreLiveDialog').evaluate('el=>getComputedStyle(el).colorScheme')=='dark'
+        page.locator('#coreLiveClose').click()
+        settings(page);page.locator('#appearanceReset').click();mode(page,'dark','violet')
+        select(page,'uiTheme','light');select(page,'uiAccent','rose')
+        page.once('dialog',lambda d:d.accept());page.locator('#settingsLogout').click()
+        expect(page.locator('#accountDialog')).to_be_visible();mode(page,'dark','violet')
+        sign_in(page,'appearance-one@example.test',True);mode(page,'dark','violet')
+        settings(page);select(page,'uiTheme','light');select(page,'uiAccent','emerald')
+        page.reload();page.wait_for_function('CoreProfile.appearance().saved');mode(page,'light','emerald')
+        settings(page);page.locator('#settingsLogout').click();expect(page.locator('#accountDialog')).to_be_visible()
+        mode(page,'dark','violet')
+        sign_in(page,'appearance-two@example.test',True);mode(page,'dark','violet')
+        settings(page);select(page,'uiAccent','amber')
+        page.locator('#settingsLogout').click();expect(page.locator('#accountDialog')).to_be_visible()
+        sign_in(page,'appearance-one@example.test',False);mode(page,'light','emerald')
+        assert not errors,errors
+        print('PASS desktop: all 12 theme/colour combinations, contrast, system changes, hero styles, chat, Live, reset and separate encrypted accounts',flush=True)
+        ctx.close()
+        mobile=browser.new_context(**p.devices['Pixel 7'],service_workers='block')
+        page=mobile.new_page();page.goto(url)
+        page.get_by_role('button',name='Use as guest',exact=True).click()
+        settings(page,True);select(page,'uiTheme','light');select(page,'uiAccent','blue');mode(page,'light','blue')
+        no_overflow(page)
+        if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-settings.png',full_page=True)
+        home(page,True);no_overflow(page)
+        if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-home.png')
+        page.locator('#promptInput').fill('25 + 37');page.locator('#sendButton').click()
+        expect(page.locator('.message.assistant').last).to_contain_text('62',timeout=30000);no_overflow(page)
+        print('PASS Pixel 7 viewport: profile menu settings, theme, home, chat and no horizontal overflow',flush=True)
+        mobile.close();browser.close()
+finally:server.shutdown()
