@@ -303,8 +303,16 @@ The local bridge log is `%LOCALAPPDATA%\\CORE-AI\\wsl-controller.log`. The brows
 Runtime settings → **Browser · CORE-LM 2.21B original foundation** → **Install / repair 2.21B**.
 The web client downloads about 2.08 GB only after the user clicks Install. Current Chromium
 with WebAssembly JSPI, secure private browser storage, sufficient quota, and at least 4 GB
-reported memory are required; 8 GB or more is preferable. The model is CPU-only in this
-browser path, so generation speed depends on device. No browser flags are required.
+reported memory are required; 8 GB or more is preferable. Select **Auto · local WebGPU if available** (default), **CPU only**, or
+**Try full WebGPU (experimental)** under Acceleration. Auto skips known software adapters;
+it tries GPU offload on suitable hardware and falls back to the same local model on CPU
+if initialization fails. Runtime settings display detected/offload-confirmed backend
+information, not a guaranteed GPU speed. CPU-only browsers still run the same original
+foundation. The Assistant and read-only CORE Live answers now stream generated text rather
+than wait for completion; partial text is cancelled/discarded on Stop/new chat and is not
+used as an action instruction. The browser may spend time loading the model and processing
+the prompt before the first token. Device GPU support/speed varies; no browser flags are
+required. No new model download is required for an existing verified installation.
 The compact 0.19.0 checkpoint is retained as an explicit alternative for smaller devices;
 switching terminates the previous model, and no silent model downgrade occurs. The chosen
 model is stored only on this browser. Removing the original model removes its private

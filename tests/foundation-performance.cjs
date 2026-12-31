@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const ctx=vm.createContext({window:{}});vm.runInContext(fs.readFileSync('core-foundation-performance.js','utf8'),ctx);
+const p=ctx.window.CoreFoundationPerformance;
+assert.equal(p.plan('auto',null,8).layers,0);
+assert.equal(p.plan('cpu',{info:{vendor:'nvidia'}},8).layers,0);
+assert.equal(p.plan('auto',{info:{description:'SwiftShader Device',isFallbackAdapter:true}},8).layers,0);
+assert.equal(p.plan('auto',{info:{vendor:'nvidia',isFallbackAdapter:false}},8).layers,99999);
+assert.equal(p.plan('auto',{info:{vendor:'intel'}},4).layers,12);
+assert.equal(p.plan('gpu',{info:{description:'SwiftShader',isFallbackAdapter:true}},8).software,true);
+assert.equal(p.observedLayers('llama_model_load_tensors: offloaded 24/24 layers to GPU'),24);
+assert.equal(p.observedLayers('offloaded 0/24 layers to GPU'),0);
+assert.equal(p.observedLayers('WebGPU available'),null);
+assert.equal(p.backend(p.plan('auto',{info:{vendor:'nvidia'}},8),null).kind,'unverified');
+assert.equal(p.backend(p.plan('auto',{info:{vendor:'nvidia'}},8),24).kind,'webgpu');
+assert.equal(p.backend(p.plan('gpu',{info:{description:'SwiftShader'}},8),24).kind,'software-webgpu');
+assert.equal(p.backend(p.plan('auto',{info:{vendor:'nvidia'}},8),0).kind,'cpu');
+console.log('PASS: WebGPU auto/no adapter/software fallback, explicit CPU/GPU, and actual offload evidence.');
