@@ -35,3 +35,4 @@ jobs:
       - run: python tests/web-grounding-ui.py
         env:
           CORE_WEB_LIVE: '1'
+          CORE_MARKET_LIVE: '1'

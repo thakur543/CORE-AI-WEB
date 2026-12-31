@@ -142,9 +142,13 @@ try:
             answer=ask(page,'Explain quasars in detail')
             direct(answer,'black hole')
             print('Live Open Library + Wikipedia direct responses passed.')
-            if os.environ.get('CORE_MARKET_LIVE')=='1':
-                answer=ask(page,'Bitcoin price now');expect(answer).to_contain_text('Crypto · CoinGecko');expect(answer).to_contain_text('As of');print('LIVE CRYPTO',answer.inner_text().split('Sources and attribution')[0])
-                answer=ask(page,'USD to INR');expect(answer).to_contain_text('FX · Frankfurter reference rate');expect(answer).to_contain_text('Reference date');print('LIVE FX',answer.inner_text().split('Sources and attribution')[0])
+            ctx.close()
+        if os.environ.get('CORE_MARKET_LIVE')=='1':
+            ctx=browser.new_context(service_workers='block')
+            page=ctx.new_page();page.goto(url)
+            page.get_by_role('button',name='Use as guest',exact=True).click()
+            answer=ask(page,'Bitcoin price now',True);expect(answer).to_contain_text('Crypto · CoinGecko');expect(answer).to_contain_text('As of');print('LIVE CRYPTO',answer.inner_text().split('Sources and attribution')[0])
+            answer=ask(page,'USD to INR');expect(answer).to_contain_text('FX · Frankfurter reference rate');expect(answer).to_contain_text('Reference date');print('LIVE FX',answer.inner_text().split('Sources and attribution')[0])
             ctx.close()
         browser.close()
         print('Automatic unseen, linked-attribution collapse/persistence, detailed expansion, private/offline boundaries and local arithmetic passed.')
