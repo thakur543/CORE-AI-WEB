@@ -4,7 +4,7 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import functools,os,threading,subprocess
 from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
-for suite in ['live-screen-turns.cjs','live-screen-scheduling.cjs','live-local-math.cjs']:
+for suite in ['live-tiny-digits.cjs','live-screen-turns.cjs','live-screen-scheduling.cjs','live-local-math.cjs']:
     subprocess.run(['node',str(root/'tests'/suite)],check=True)
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -49,6 +49,12 @@ media="""()=>{
      ctx.fillStyle='#fff';ctx.fillRect(0,0,980,200);
      ctx.font='bold 42px Arial';ctx.fillStyle='#111';
      ctx.fillText('North '+a,30,65);ctx.fillText('South '+b,30,150);
+   };
+   window.tiny=(first,second,dark)=>{
+     ctx.fillStyle=dark?'#161920':'#fff';ctx.fillRect(0,0,980,200);
+     ctx.font='bold 12px Arial';ctx.fillStyle=dark?'#f4f5f8':'#0b1220';
+     ctx.fillText(first,40,38);ctx.fillText(second,40,95);
+     ctx.fillText('Open github.com',40,154);
    };
    window.feed=c.captureStream(10);setTimeout(()=>paint('Draft ready'),100);return feed;
  }});
@@ -234,6 +240,18 @@ try:
         }""")
         expect(el('liveWatchLines')).to_contain_text('South 71',timeout=25000)
         print('FAST changed canvas to local OCR ms',page.evaluate("Math.round(performance.now()-watchStart)"),flush=True)
+        # The initial OCR pass can confuse 97 with 67 or 29 with 20. Never
+        # let those digits reach a reply when a closer crop disagrees.
+        for a,x,b,y,dark in [('Moon',97,'Sun',45,False),('Lake',36,'River',29,True)]:
+            page.wait_for_function("coreLiveDialog.dataset.sessionState==='listening'")
+            page.evaluate("([one,two,dark])=>tiny(one,two,dark)",[f'{a} {x}',f'{b} {y}',dark])
+            page.wait_for_function("text=>CoreLiveSight.current()&&liveWatchLines.textContent.includes(text)",arg=a,timeout=24000)
+            page.evaluate("q=>say(q)",f'What is the total of {a} and {b} on my screen?')
+            page.wait_for_function("()=>liveAnswer.textContent.trim()&&!liveAnswer.hidden")
+            actual=el('liveAnswer').text_content().strip()
+            assert (actual==f'{a} {x} + {b} {y} = {x+y}.' or 'small digits' in actual or
+                    'one clear row' in actual),actual
+            print('SMALL read or clarification',actual,flush=True)
         assert page.evaluate("!opens")
         if page.evaluate("CoreLiveSession.floating()"):
             page.evaluate("""()=>{
