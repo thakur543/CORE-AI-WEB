@@ -1,0 +1,76 @@
+name: CORE Live Android integrated local Qwen action
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/core-live-android-integrated.yml', 'native/android-live/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-local-model-action:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: '76559a2ae2a098a09386e04b0a36d6bce6d0f2d7'
+          path: llama-src
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.3.13750724"
+      - name: Build package-contained executable and both APKs
+        run: |
+          ANDROID_NDK="$ANDROID_HOME/ndk/27.3.13750724" bash native/android-live/build-qwen-runtime.sh llama-src x86_64
+          gradle -p native/android-live :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :fixture:assembleDebug
+          unzip -l native/android-live/app/build/outputs/apk/debug/app-debug.apk | grep libcore_qwen_exec.so
+          ! "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions native/android-live/app/build/outputs/apk/debug/app-debug.apk | grep android.permission.INTERNET
+      - name: Verify pinned public model test assets
+        run: |
+          mkdir model
+          BASE=https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c
+          curl -fL --retry 2 --max-time 420 "$BASE/Qwen3.5-4B-Q4_K_M.gguf" -o model/model.gguf
+          curl -fL --retry 2 --max-time 420 "$BASE/mmproj-Qwen3.5-4B-Q8_0.gguf" -o model/mmproj.gguf
+          echo '217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14  model/model.gguf' | sha256sum -c -
+          echo '5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654  model/mmproj.gguf' | sha256sum -c -
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Actual Android screenshot to packaged Qwen proposal to native action
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 8192M
+          disk-size: 12G
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install native/android-live/fixture/build/outputs/apk/debug/fixture-debug.apk
+            gradle -p native/android-live :app:installDebug
+            # Test-only same-UID model provisioning. Physical users import through Android's SAF picker.
+            adb shell run-as com.coreai.live mkdir -p files/qwen
+            adb shell -T "run-as com.coreai.live sh -c 'cat > files/qwen/model.gguf'" < model/model.gguf
+            adb shell -T "run-as com.coreai.live sh -c 'cat > files/qwen/mmproj.gguf'" < model/mmproj.gguf
+            adb shell run-as com.coreai.live sha256sum files/qwen/model.gguf files/qwen/mmproj.gguf
+            gradle -p native/android-live :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.coreai.live.ModelActionFlowTest || (adb logcat -d -s CORELocalPlanner:* AndroidRuntime:E; cat native/android-live/app/build/outputs/androidTest-results/connected/debug/*.xml || true; adb shell uiautomator dump /sdcard/window.xml && adb shell cat /sdcard/window.xml || true; exit 1)
+      - name: Store instrumentation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-integrated-qwen-test-results
+          path: native/android-live/app/build/reports/androidTests/

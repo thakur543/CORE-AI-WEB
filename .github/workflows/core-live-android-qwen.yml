@@ -1,0 +1,90 @@
+name: CORE Live Android Qwen runtime feasibility
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/core-live-android-qwen.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cross-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: '76559a2ae2a098a09386e04b0a36d6bce6d0f2d7'
+          path: llama-src
+          persist-credentials: false
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Pinned NDK and official source identity
+        run: |
+          test "$(git -C llama-src rev-parse HEAD)" = "76559a2ae2a098a09386e04b0a36d6bce6d0f2d7"
+          sdkmanager "ndk;27.3.13750724"
+      - name: Compile native Android multimodal CLI
+        run: |
+          cmake -S llama-src -B android-build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.3.13750724/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="${{ matrix.abi }}" -DANDROID_PLATFORM=android-34 \
+            -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
+            -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DGGML_CPU_KLEIDIAI=OFF \
+            -DGGML_BACKEND_DL=OFF -DLLAMA_OPENSSL=OFF -DBUILD_SHARED_LIBS=OFF \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=ON \
+            -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_UI=OFF -DMTMD_VIDEO=OFF
+          cmake --build android-build --target llama-mtmd-cli --parallel 4
+          file android-build/bin/llama-mtmd-cli
+          test -x android-build/bin/llama-mtmd-cli
+      - name: Android emulator prerequisite
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download checksum-pinned public Qwen weights (test data only)
+        if: matrix.abi == 'x86_64'
+        run: |
+          mkdir model
+          BASE=https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c
+          curl -fL --retry 2 --max-time 420 "$BASE/Qwen3.5-4B-Q4_K_M.gguf" -o model/model.gguf
+          curl -fL --retry 2 --max-time 420 "$BASE/mmproj-Qwen3.5-4B-Q8_0.gguf" -o model/mmproj.gguf
+          echo '217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14  model/model.gguf' | sha256sum -c -
+          echo '5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654  model/mmproj.gguf' | sha256sum -c -
+          python -c 'import struct,zlib; w,h=320,240; chunk=lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff); rows=b"".join(b"\x00"+b"".join(bytes((20,60,235)) if 30<x<290 and 30<y<210 else bytes((245,245,245)) for x in range(w)) for y in range(h)); open("model/synthetic.png","wb").write(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))'
+      - name: Test actual local Android Qwen inference on synthetic image
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 6144M
+          disk-size: 12G
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb shell cat /proc/meminfo | head -5
+            adb shell mkdir -p /data/local/tmp/core-qwen-test
+            adb push android-build/bin/llama-mtmd-cli /data/local/tmp/core-qwen-test/
+            adb push model/model.gguf model/mmproj.gguf model/synthetic.png /data/local/tmp/core-qwen-test/
+            adb shell chmod 700 /data/local/tmp/core-qwen-test/llama-mtmd-cli
+            adb shell /data/local/tmp/core-qwen-test/llama-mtmd-cli --help > cli-help.txt
+            adb shell 'cd /data/local/tmp/core-qwen-test && MTMD_TEST_RESPONSE_MARKER=CORE_TEST_RESPONSE ./llama-mtmd-cli -m model.gguf --mmproj mmproj.gguf --image synthetic.png -p "What color is the large rectangle? Answer just one color word." -c 2048 -n 48 --temp 0 -t 4 -ngl 0 --no-mmproj-offload' > inference.log 2>&1
+            cat inference.log
+            python -c 'import re; s=open("inference.log").read(); assert "CORE_TEST_RESPONSE" in s, "No inference marker"; output=s.split("CORE_TEST_RESPONSE")[-1]; assert re.search(r"\bblue\b",output,re.I), "No verified color reply"; print("Actual Android synthetic-image Qwen reply contains expected color.")'
+      - name: Store test textual evidence (not binaries or model)
+        if: always() && matrix.abi == 'x86_64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-qwen-synthetic-evidence
+          path: |
+            cli-help.txt
+            inference.log
+          if-no-files-found: ignore

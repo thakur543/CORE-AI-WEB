@@ -1,0 +1,6 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.coreai.live.fixture'
+    compileSdk 35
+    defaultConfig { applicationId 'com.coreai.live.fixture'; minSdk 34; targetSdk 35; versionName '0.1'; versionCode 1 }
+}
