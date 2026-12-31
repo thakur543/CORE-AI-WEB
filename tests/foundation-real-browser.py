@@ -80,7 +80,7 @@ with sync_playwright() as p:
         line=page.locator('#coreLmStatusLine').inner_text(timeout=60000)
         if label!=previous:print('INSTALL',label,'|',line,flush=True);previous=label
         if 'Original foundation loaded locally' in line:break
-        if ('RETRY' in page.locator('#runtimeLabel').inner_text(timeout=60000) and not page.locator('#foundationInstall').is_disabled() and not label.startswith('Checking')):
+        if ('RETRY' in page.locator('#runtimeLabel').inner_text(timeout=60000) and not page.locator('#foundationInstall').is_disabled() and not line.startswith('Checking and loading') and not label.startswith(('Checking','Loading'))):
             raise AssertionError(f'Load failed: {label} | {line}')
         page.wait_for_timeout(2000)
     else: raise AssertionError('load deadline '+label+' | '+line)

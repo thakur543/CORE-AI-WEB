@@ -284,6 +284,7 @@
     const id=++requestNumber;
     if(inBrowser()){
       browserFailure='';
+      if(foundation()&&!loaded)status(null);
       try{
         await window.BrowserLM.select(choice.value);
         if(foundation())$('#coreLmStatusLine').textContent='Checking and loading the local 2.21B model…';
