@@ -333,3 +333,9 @@ local runtime uses [wllama 4.1.0](https://github.com/ngxson/wllama) (MIT) and
 explicit installation and verified before import. The original model and projector are
 stored in origin-private File System storage. No prompts are sent to their download
 providers. Explicit slang definitions use the existing local dictionary, not a second model. Optional public lookup remains a separate user setting.
+
+### Verified market and fresh public questions
+
+CORE AI checks supported public market questions before invoking either model. Ask `Bitcoin price in INR`, `ETH price now`, `USD to INR`, or `100 USD to INR`. Crypto snapshots are provided by [CoinGecko](https://www.coingecko.com/en/api) for non-commercial use: the provider timestamp must be within five minutes. Currency conversions use [Frankfurter](https://frankfurter.dev/) dated reference rates (not exchange tick prices); an observation older than seven days is rejected. Results show the observation date/time, not a generated estimate. The browser only sends the requested public asset ID or currency pair, never account data or a conversion amount. Keyless endpoints can throttle; failures do not invent prices. Public-news matching continues to use GDELT and labels its index times rather than claiming publication times. CORE Live checks market and fresh news questions before local inference when online lookup for that session is enabled. Screen-derived or private input stays local.
+
+US/Indian stock prices are not yet available through a licensed provider. Stock requests say the provider is unavailable, not a fake price. Real-time stock feeds may require a licensed paid service for public display; this release uses no account credentials, subscriptions, proxy, trading, or training on live market values.

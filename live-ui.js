@@ -38,6 +38,8 @@
     if(blocked||!q||window.LessonEngine.secret.test(raw)){forget();return null;}
     if(typeof CoreStudy!=='undefined'&&CoreStudy.slangAsk?.(raw)){forget();return null;}
     if(phase==='device'){
+      const market=lookup.marketRequest(original||raw);
+      if(market){forget();return {kind:'market',market};}
       const identity=window.CoreFacts.projectAnswer(original||raw);
       if(identity){
         forget();context={domain:'fact',name:'CORE AI',role:'founder'};
@@ -181,6 +183,9 @@
     }
     if(result.location)showLocation(el,current);
     if(result.notice)el.append(node('div','live-note',result.notice));
+    if(result.mode==='Crypto · CoinGecko'&&result.sources?.some(s=>s.url==='https://www.coingecko.com/en/api')){
+      const credit=node('a','live-note','Data provided by CoinGecko');credit.href='https://www.coingecko.com/en/api';credit.target='_blank';credit.rel='noopener noreferrer nofollow';credit.referrerPolicy='no-referrer';el.append(credit);
+    }
     if(result.sources?.length){
       const details=node('details','live-reference','');
       details.append(node('summary','','Sources and attribution'));
@@ -206,6 +211,10 @@
     let result;
     try{
       if(job.reply)result=job.reply;
+      else if(job.kind==='market'){
+        el.textContent='Checking the market data source…';
+        result=await lookup.marketAnswer(job.market,controller.signal,enabled);
+      }
       else if(job.kind==='fact'){
         el.textContent='Checking the subject and source…';
         result=await lookup.answerFact(job.fact,controller.signal,enabled);
