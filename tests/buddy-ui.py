@@ -10,7 +10,7 @@ class Quiet(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=ROOT))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
-KINDS=['fox','cat','panda','rabbit','penguin','robot','koala','bear','ghost','dragon']
+KINDS=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel']
 def settings(p,mobile=False):
  if mobile:
   p.locator('#navOpen').click();p.locator('#navProfile').click();p.locator('#profileSettings').click()
@@ -57,9 +57,9 @@ try:
   p.get_by_role('button',name='Use as guest',exact=True).click()
   expect(p.locator('#coreBuddy')).to_be_hidden()
   settings(p)
-  assert p.locator('#buddyGallery [data-buddy-kind]').count()==10
+  assert p.locator('#buddyGallery [data-buddy-kind]').count()==len(KINDS)
   assert p.locator('#buddyGallery [data-buddy-kind]').evaluate_all('els=>els.map(x=>x.dataset.buddyKind)')==KINDS
-  choose(p,'robot');expect(p.locator('#coreBuddy')).to_be_hidden()
+  choose(p,'sentinel');expect(p.locator('#coreBuddy')).to_be_hidden()
   enable(p)
   sprites=[]
   for kind in KINDS:
@@ -68,12 +68,30 @@ try:
    # Real computed animation, roughly 14–16 blinks per minute. At the
    # animation's narrow closed interval the eyes visibly flatten.
    assert p.locator('#coreBuddy .buddy-eyes').evaluate("""e=>{const a=e.getAnimations()[0],d=a.effect.getTiming().duration;const old=a.currentTime;a.pause();a.currentTime=d*.965;const small=Math.abs(new DOMMatrix(getComputedStyle(e).transform).d);a.currentTime=old;a.play();return d>=3800&&d<=4400&&small<.2}"""),kind
-  assert len(set(sprites))==10
+  assert len(set(sprites))==len(KINDS)
   name(p,'Mochi');p.locator('#buddyName').fill('<broken>');p.locator('#buddyNameSave').click()
   expect(p.locator('#buddyStatus')).to_contain_text('name of 1–24 characters')
   expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Mochi')
-  choose(p,'fox')
+  choose(p,'ghost')
   if os.environ.get('CORE_UI_CAPTURE'):p.locator('#buddySettings').screenshot(path=os.environ['CORE_UI_CAPTURE']+'/buddy-gallery.png')
+  home(p)
+  # Chat header is entirely gone. The sidebar still has New chat.
+  assert p.locator('#chatPanel .chat-head,#newThreadButton').count()==0
+  expect(p.locator('#navNew')).to_be_visible()
+  def centered(page,composer):
+   page.wait_for_function('''sel=>{const b=document.querySelector('#coreBuddy')?.getBoundingClientRect(),c=document.querySelector(sel)?.getBoundingClientRect();return b&&c&&b.width>0&&Math.abs((b.left+b.right)-(c.left+c.right))/2<=2&&b.bottom<=c.top+2}''',arg=composer)
+  centered(p,'#composerCard')
+  ask(p,'Hello CORE AI','answering',True)
+  centered(p,'.inline-composer')
+  # The centered buddy uses its own row, not an overlay on the transcript.
+  assert p.locator('#coreBuddy').evaluate("e=>document.querySelector('#messages').getBoundingClientRect().bottom<=e.getBoundingClientRect().top+2")
+  # Inspect actual state gestures of new personalities, including Sentinel.
+  for persona in ['rage','girl-bold','boy-hype','sentinel']:
+   settings(p);choose(p,persona);home(p)
+   for task in ['code','image','answering','research']:
+    token=p.evaluate_handle("(s)=>CoreBuddy.begin('chat',s)",task);state(p,task)
+    assert p.locator('#coreBuddy .buddy-hand-right').evaluate("e=>getComputedStyle(e).animationName!=='none'"),(persona,task)
+    p.evaluate('t=>CoreBuddy.end(t,"cancelled")',token)
   home(p)
   ask(p,'Hello CORE AI','answering',True)
   ask(p,'25 + 37','math');expect(p.locator('#messages .message.assistant').last).to_contain_text('62')
@@ -97,28 +115,31 @@ try:
    state(p,kind)
    p.evaluate('t=>CoreBuddy.end(t,"cancelled")',token);state(p,'idle')
   p.emulate_media(reduced_motion='reduce')
-  assert p.locator('#coreBuddy .buddy-eyes').evaluate('e=>getComputedStyle(e).animationName')=='none'
+  p.wait_for_function("getComputedStyle(document.querySelector('#coreBuddy .buddy-eyes')).animationName==='none'")
   p.emulate_media(reduced_motion='no-preference')
   # Turning off immediately removes the visual; logout resets guest choices.
   settings(p);enable(p,False);expect(p.locator('#coreBuddy')).to_be_hidden()
   enable(p);p.once('dialog',lambda d:d.accept());p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
   expect(p.locator('#coreBuddy')).to_be_hidden()
-  login(p,'buddy-one@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();enable(p);choose(p,'cat');name(p,'Orbit')
+  login(p,'buddy-one@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();enable(p);choose(p,'girl-spark');name(p,'Orbit')
   p.reload();p.wait_for_function('CoreProfile.buddy().saved');expect(p.locator('#coreBuddy')).to_be_visible()
-  expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','cat');expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Orbit')
+  expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','girl-spark');expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Orbit')
   settings(p);p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
   login(p,'buddy-two@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();expect(p.locator('#coreBuddy')).to_be_hidden()
   assert not external,external;assert not errors,errors
-  print('PASS desktop: ten distinct original sprites, blink cadence, opt-in/name, real chat/math/image/revision/code/Live task feedback, state fixtures, reduced motion, guest and encrypted profile isolation',flush=True)
+  print('PASS desktop: twelve expressive mood sprites, blink cadence, opt-in/name, real chat/math/image/revision/code/Live task feedback, state fixtures, reduced motion, guest and encrypted profile isolation',flush=True)
   ctx.close()
   ctx=b.new_context(**w.devices['Pixel 7'],service_workers='block');ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
   p=ctx.new_page();p.goto(url);p.get_by_role('button',name='Use as guest',exact=True).click()
-  expect(p.locator('#coreBuddy')).to_be_hidden();settings(p,True);choose(p,'dragon');enable(p);name(p,'Sprout');home(p,True)
+  expect(p.locator('#coreBuddy')).to_be_hidden();settings(p,True);choose(p,'rage');enable(p);name(p,'Ember');home(p,True)
   expect(p.locator('#coreBuddy')).to_be_visible();assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
   # Pet cannot intercept clicks; it is decorative and remains above the composer.
   assert p.locator('#coreBuddy').evaluate("e=>getComputedStyle(e).pointerEvents==='none'&&e.getBoundingClientRect().right<=innerWidth+1")
+  centered(p,'#composerCard')
   ask(p,'25 + 37','math',True)
+  centered(p,'.inline-composer')
+  assert p.locator('#coreBuddy').evaluate("e=>document.querySelector('#messages').getBoundingClientRect().bottom<=e.getBoundingClientRect().top+2")
   if os.environ.get('CORE_UI_CAPTURE'):p.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/buddy-mobile.png')
-  print('PASS mobile: opt-in, named dragon, no overflow, pointer-safe task feedback',flush=True)
+  print('PASS mobile: opt-in, named angry buddy, no overflow, pointer-safe task feedback',flush=True)
   ctx.close();b.close()
 finally:server.shutdown();server.server_close()
