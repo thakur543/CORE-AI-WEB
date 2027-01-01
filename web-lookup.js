@@ -156,7 +156,11 @@
   const utcTime=t=>new Date(t).toISOString().replace('T',' ').replace(/\.\d{3}Z$/,' UTC');
   async function marketAnswer(job,signal,online=true){
     if(!online)return marketNote(job,'Web off','Online sources are off in Runtime settings. A current market value cannot be verified offline.');
-    if(job.kind==='stock')return marketNote(job,'Stock quote · provider required','I couldn’t verify a current stock quote for '+job.subject+'. CORE AI has no licensed live stock-data provider configured; no price has been invented.');
+    if(job.kind==='stock'){
+      const symbol=window.CoreStockCards?.resolve(job.subject);
+      if(symbol)return {mode:'Stock quote · TradingView display',text:'View the TradingView quote for '+symbol+' below. '+(symbol.startsWith('BSE:')?'BSE end-of-day data, not live.':'US delayed data, not real-time.'),stockSymbol:symbol};
+      return marketNote(job,'Stock quote · provider required','I couldn’t verify a current stock quote for '+job.subject+'. This symbol has no supported display card; no price has been invented. '+(/^NSE:/i.test(job.subject)?'The free widget does not include NSE; try a supported BSE listing for its last closing quote.':'') );
+    }
     if(job.kind==='unsupported')return marketNote(job,'Market · clarification','I can check supported crypto prices (BTC, ETH, SOL, ADA, DOGE, XRP, LTC, BNB) and named currency pairs. Ask for one asset or pair, for example “Bitcoin price in INR” or “USD to INR”.');
     try{
       if(job.kind==='crypto'){

@@ -945,6 +945,7 @@
     try { voiceNotice('Speaking through your installed local device voice…'); synth.speak(utterance); } catch (_) { speaking=null; voiceNotice('Local voice output failed. Read the answer.'); }
   }
   speak.addEventListener('click', speakReply);
+  by('liveAutoLookup').addEventListener('change',()=>{if(!by('liveAutoLookup').checked)window.CoreStockCards?.unload(dialog);});
   by('coreLiveExample').addEventListener('click', () => { if(!task.value.trim()){task.value='Calculate 25 plus 37';task.dispatchEvent(new Event('input'));} task.focus(); });
   task.addEventListener('keydown',e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask.click();}
@@ -959,11 +960,16 @@
       output.append('\n',link);
     }
   }
-  function displayAnswer(text,spoken,sources){
+  function displayAnswer(text,spoken,sources,stockSymbol){
 
     replyText=text;reply.hidden=false;reply.textContent=text;speak.disabled=false;
     if(spoken&&details.hidden){answerCard.textContent=text;answerCard.hidden=false;answerCard.scrollTop=0;}
     addReferences(reply,sources);
+    if(stockSymbol){
+      const permitted=()=>view.visible()&&by('webToggleSettings')?.getAttribute('aria-pressed')==='true'&&by('liveAutoLookup')?.checked;
+      window.CoreStockCards?.render(reply,stockSymbol,permitted);
+      if(spoken&&details.hidden)window.CoreStockCards?.render(answerCard,stockSymbol,permitted);
+    }
     if(spoken&&details.hidden){
       addReferences(answerCard,sources);
       expandAnswer(false);
@@ -993,7 +999,7 @@
         void startVoice('answer');
     },450);
     try{
-      let text,sources;
+      let text,sources,stockSymbol;
       if(intent){
         if(!stream&&!sight.hasStill()){
           text=supported()?'Tap Follow screen and choose a window first.':'Tap Screenshot and select an image to read.';
@@ -1022,7 +1028,7 @@
         const answer=await desk.answer(question,answerOnly,streamText);
         if(!active())return;
         text=answer?.text?.trim()||'CORE-LM did not return a usable answer.';
-        sources=answer?.sources;
+        sources=answer?.sources;stockSymbol=answer?.stockSymbol;
         if(answer?.text)desk.record(question,answer);
       }
       if(!active())return;
@@ -1030,7 +1036,7 @@
         const first=text.split(/(?<=[.!?])\s+/)[0];text=first.length<=240?first:text.slice(0,237)+'…';
       }
       if(spoken)showNotice();
-      displayAnswer(text,spoken,sources);
+      displayAnswer(text,spoken,sources,stockSymbol);
     }catch{
       if(active()){showNotice();displayAnswer('I couldn’t finish that request. Please retry.',spoken);}
     }finally{
