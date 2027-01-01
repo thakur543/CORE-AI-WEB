@@ -71,6 +71,10 @@ def orbit_motion(page):
         page.set_viewport_size({'width':width,'height':960})
         margins=art.evaluate("""el=>{const b=el.getBoundingClientRect(),cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2,scale=b.width/el.offsetWidth,r=Math.max(...[...el.querySelectorAll('.neural-ring')].map(x=>Math.max(x.offsetWidth,x.offsetHeight)))*scale/2;return [...el.querySelectorAll('.orbit-label')].map(x=>{const z=x.getBoundingClientRect(),dx=Math.max(z.left-cx,0,cx-z.right),dy=Math.max(z.top-cy,0,cy-z.bottom);return {label:x.textContent,gap:Math.hypot(dx,dy)-r}})}""")
         assert all(x['gap']>=4 for x in margins),(width,margins)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width
+        if width>=1280:
+            assert art.bounding_box()['width']>=300
+            assert page.locator('.hero-row h1').evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')>=54
     page.set_viewport_size({'width':1440,'height':960})
     page.emulate_media(reduced_motion='reduce')
     assert rings.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
