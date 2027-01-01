@@ -66,23 +66,24 @@
   }
   function browserStatus(data) {
     const ready=Boolean(data?.loaded);
+    const v12=data?.text_adapter==='V12';
     const state=ready?(inferenceVerified?'INFERENCE OK':'READY'):(browserFailure?'RETRY':'LOADING');
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?(data.foundation?'CORE-LM · '+(data.backend_label||'local')+' · answers + code':'CORE-LM · answers + code'):offlineHelp();
-    $('#pulseModel').textContent=ready?(data.foundation?'CORE-LM 2.21B · original foundation':'CORE-LM compact preview'):'Browser engine';
+    $('#pulseModel').textContent=ready?(data.foundation?'CORE-LM 2.21B · '+(v12?'V12':'original foundation'):'CORE-LM compact preview'):'Browser engine';
     $('#pulseCaption').textContent=ready?'One selected CORE-LM loaded on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
-    $('#coreLmStatusLine').textContent=ready?(data.foundation?'Original foundation loaded locally. '+(data.backend_label||'Local')+(data.backend==='cpu'&&data.backend_reason?' ('+data.backend_reason+')':'')+(Number.isInteger(data.gpu_layers)&&data.gpu_layers>0?' · '+data.gpu_layers+' GPU layers':'')+'. No trained adapter; no model-driven device actions.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
-    $('#activeCheckpoints').textContent=ready?(data.foundation?'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id+'\n'+(data.backend_label||'Local inference'):'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
+    $('#coreLmStatusLine').textContent=ready?(data.foundation?(v12?'V12 adapter loaded locally. ':'Original foundation loaded locally. ')+(data.backend_label||'Local')+(data.backend==='cpu'&&data.backend_reason?' ('+data.backend_reason+')':'')+(Number.isInteger(data.gpu_layers)&&data.gpu_layers>0?' · '+data.gpu_layers+' GPU layers':'')+'. The model cannot control your device.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
+    $('#activeCheckpoints').textContent=ready?(data.foundation?(v12?'V12 · 65,536 trained adapter parameters\n':'')+'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id+'\n'+(data.backend_label||'Local inference'):'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
     $('#foundationPanel').hidden=!foundation();
     $('#researchTraining').textContent='One shared checkpoint runs all chat tasks. Private conversations stay separate from model training.';
     $('#researchPreview').hidden=true;
     $('#startCoreLmFromChrome').hidden=true;
     $('.local-card').classList.toggle('runtime-online',ready);
     $('#connectCoreLmButton').textContent=browserFailure?'Retry browser':'Check status';
-    choice.disabled=busy||foundationInstalling;$('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationAcceleration').disabled=!foundation()||busy||foundationInstalling;
+    choice.disabled=busy||foundationInstalling;$('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationText').value=window.CoreFoundation.textVariant();$('#foundationAcceleration').disabled=$('#foundationText').disabled=!foundation()||busy||foundationInstalling;
   }
   function status(data) {
     connected = Boolean(data && data.ok);
@@ -427,7 +428,7 @@
     const attachmentContext = media?'':buildAttachmentContext(sentAttachments);
 
     busy = true;
-    choice.disabled=true;$('#foundationAcceleration').disabled=true;
+    choice.disabled=true;$('#foundationAcceleration').disabled=$('#foundationText').disabled=true;
     $('#sendButton').disabled = true;
     $('#followupSend').disabled = true;
     $('#page-command').classList.add('chat-active');
@@ -818,7 +819,7 @@
         try{await window.CoreProfile.finish(ticket,transcript,localFollowup,drawing,sitePlan,lookupMeta);}catch{saveError();}
       }
       busy = false;
-      choice.disabled=remoteMode||foundationInstalling;$('#foundationAcceleration').disabled=!foundation()||foundationInstalling;
+      choice.disabled=remoteMode||foundationInstalling;$('#foundationAcceleration').disabled=$('#foundationText').disabled=!foundation()||foundationInstalling;
       $('#sendButton').disabled = false;
       $('#followupSend').disabled = false;
       if(current()){
@@ -1349,20 +1350,26 @@
     await window.BrowserLM.select(choice.value);
     checkRuntime(true);
   });
-  $('#foundationAcceleration').value=window.CoreFoundation.acceleration();
-  $('#foundationAcceleration').addEventListener('change',async()=>{
+  $('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationText').value=window.CoreFoundation.textVariant();
+  async function changeFoundation(event){
     if(!foundation()||busy||foundationInstalling)return;
-    foundationInstalling=true;choice.disabled=true;$('#foundationAcceleration').disabled=true;$('#foundationInstall').disabled=true;$('#foundationRemove').disabled=true;
-    try{await window.CoreFoundation.setAcceleration($('#foundationAcceleration').value);browserFailure='';resetConnection();await checkRuntime(true);}
-    finally{foundationInstalling=false;choice.disabled=busy;$('#foundationAcceleration').disabled=busy;$('#foundationInstall').disabled=false;$('#foundationRemove').disabled=false;}
-  });
+    foundationInstalling=true;choice.disabled=true;$('#foundationAcceleration').disabled=$('#foundationText').disabled=true;$('#foundationInstall').disabled=true;$('#foundationRemove').disabled=true;
+    try{
+      if(event.target.id==='foundationText')await window.CoreFoundation.setTextVariant(event.target.value);
+      else await window.CoreFoundation.setAcceleration(event.target.value);
+      browserFailure='';resetConnection();await checkRuntime(true);
+    }
+    finally{foundationInstalling=false;choice.disabled=busy;$('#foundationAcceleration').disabled=$('#foundationText').disabled=busy;$('#foundationInstall').disabled=false;$('#foundationRemove').disabled=false;}
+  }
+  $('#foundationAcceleration').addEventListener('change',changeFoundation);
+  $('#foundationText').addEventListener('change',changeFoundation);
   $('#foundationInstall').addEventListener('click',async()=>{
     if(!foundation()||foundationInstalling||busy)return;
-    const button=$('#foundationInstall');foundationInstalling=true;button.disabled=true;choice.disabled=true;$('#foundationAcceleration').disabled=true;
+    const button=$('#foundationInstall');foundationInstalling=true;button.disabled=true;choice.disabled=true;$('#foundationAcceleration').disabled=$('#foundationText').disabled=true;
     $('#foundationRemove').disabled=true;$('#foundationCancel').hidden=false;
     try{await window.CoreFoundation.stop();await window.CoreFoundation.install();resetConnection();await checkRuntime(false);}
     catch(error){$('#foundationStatus').textContent=error.message;toast(error.message);}
-    finally{foundationInstalling=false;button.disabled=false;choice.disabled=busy;$('#foundationAcceleration').disabled=busy;$('#foundationRemove').disabled=false;$('#foundationCancel').hidden=true;}
+    finally{foundationInstalling=false;button.disabled=false;choice.disabled=busy;$('#foundationAcceleration').disabled=$('#foundationText').disabled=busy;$('#foundationRemove').disabled=false;$('#foundationCancel').hidden=true;}
   });
   $('#foundationCancel').addEventListener('click',()=>window.CoreFoundation.cancelInstall());
   $('#foundationRemove').addEventListener('click',async()=>{

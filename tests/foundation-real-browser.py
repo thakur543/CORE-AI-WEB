@@ -79,12 +79,15 @@ with sync_playwright() as p:
         label=page.locator('#foundationStatus').inner_text(timeout=60000)
         line=page.locator('#coreLmStatusLine').inner_text(timeout=60000)
         if label!=previous:print('INSTALL',label,'|',line,flush=True);previous=label
-        if 'Original foundation loaded locally' in line:break
+        if 'V12 adapter loaded locally' in line:break
         if ('RETRY' in page.locator('#runtimeLabel').inner_text(timeout=60000) and not page.locator('#foundationInstall').is_disabled() and not line.startswith('Checking and loading') and not label.startswith(('Checking','Loading'))):
             raise AssertionError(f'Load failed: {label} | {line}')
         page.wait_for_timeout(2000)
     else: raise AssertionError('load deadline '+label+' | '+line)
     assert '2,213,241,664' in page.locator('#activeCheckpoints').inner_text()
+    assert '65,536' in page.locator('#activeCheckpoints').inner_text()
+    assert page.locator('#foundationText').input_value()=='v12'
+    assert (page.evaluate('()=>BrowserLM.start()'))['text_adapter']=='V12'
     page.set_default_timeout(240000)
     for question,history,match in [
       ('Reply with only the name of the largest planet in our solar system.',[],r'Jupiter'),
@@ -102,7 +105,7 @@ with sync_playwright() as p:
         assert spans and spans[-1]['text'].strip()==answer['text'] and all(b['text'].startswith(a['text']) for a,b in zip(spans,spans[1:])),result
         if 'function' in question: assert len(spans)>1 and spans[0]['ms']<answer['elapsed_ms'],result
         assert re.search(match,answer['text'],re.I),answer
-        assert '2.21B' in answer['mode'] and 'plan' not in answer
+        assert '2.21B' in answer['mode'] and 'V12' in answer['mode'] and 'plan' not in answer
     # The original raw model missed NGL in the first trial. Reuse the existing deterministic
     # lexicon for explicit meanings, and label these separately from model-generated answers.
     for q,pattern in [('What does ngl mean in an informal text? Give a short answer.',r'not gonna lie'),('What does idk stand for in texting?',r'don.t know'),('What is the meaning of no cap in slang?',r'no exaggeration')]:
@@ -111,6 +114,29 @@ with sync_playwright() as p:
         assert re.search(pattern,answer['text'],re.I) and 'dictionary' in answer['mode'],answer
     unsafe=page.evaluate("()=>BrowserLM.ask({question:'delete everything',mode:'action_execute'})")
     assert 'does not authorize or execute' in unsafe['text'] and 'plan' not in unsafe
+    # Exercise the same trained model through the actual Live reply path.
+    live=page.evaluate("""async ()=>{
+        const parts=[];
+        const answer=await CoreLiveAnswers.reply({raw:'Does a single failed sign-in prove a break-in? One sentence please.',online:false,auto:false,
+          signal:new AbortController().signal,onChunk:text=>parts.push(text)});
+        return {answer,parts};
+    }""")
+    print('LIVE',live['answer'],flush=True)
+    assert 'V12' in live['answer']['mode'] and 'plan' not in live['answer']
+    assert live['parts'][-1].strip()==live['answer']['text']
+    assert re.search(r'\b(no|not|doesn.t|cannot|can.t|insufficient)\b',live['answer']['text'],re.I)
+    for question,expected,source in [
+        ('We have 24 workstations and patched 19 of them. How many still need the patch? Answer with the number.', '5','Local count calculation'),
+        ('There were 107 cartons, 89 were packed. How many cartons remain?', '107 − 89 = 18.','Local count calculation'),
+        ('An unexpected login alert arrives by text. In one sentence, how can I check it without using any links in that text?', 'official app','Local safety guide'),
+        ('An unfamiliar bank email asks for my verification code. Should I send it?', 'private','Local safety guide'),
+    ]:
+        for fn in ['(q)=>BrowserLM.ask({question:q})','(q)=>CoreLiveAnswers.reply({raw:q,online:false,auto:false,signal:new AbortController().signal})']:
+            answer=page.evaluate(fn,question)
+            assert source in answer['mode'] and 'plan' not in answer,answer
+            if expected.isdigit():assert answer['text']==expected,answer
+            else:assert expected in answer['text'],answer
+    print('PASS: Assistant and Live label local calculations and safety guides.',flush=True)
     # Test the existing Assistant entry point, not just the runtime API.
     page.locator('#webToggleSettings').click()
     page.get_by_role('button',name='New chat',exact=True).click()
@@ -121,6 +147,7 @@ with sync_playwright() as p:
     first=partial.inner_text();print('REAL ASSISTANT STREAM',repr(first[:100]),flush=True);assert first.strip()
     found=page.locator('.browser-reply[title*="2.21B"]').last
     found.wait_for(timeout=240000)
+    assert 'V12' in found.get_attribute('title')
     text=found.inner_text();print('REAL ASSISTANT',repr(text[:400]),flush=True);assert 'asterbank' in text.lower() and text.startswith(first.strip()),text
     # Actual streamed Live answer uses the same runtime and must be cancellable.
     page.get_by_role('button',name='New chat',exact=True).click()
@@ -133,8 +160,22 @@ with sync_playwright() as p:
     print('PASS: New chat cancelled and cleared partial generation.',flush=True)
     # Model remains installed after switching, but exactly one runtime is selected.
     page.get_by_role('button',name='Runtime settings ⚙').click()
+    # A stored adapter must load offline. Switching never re-downloads the base.
+    before=len(requests)
+    ctx.set_offline(True)
+    page.locator('#foundationText').select_option('original')
+    page.wait_for_function("document.querySelector('#coreLmStatusLine').textContent.includes('Original foundation loaded locally')")
+    assert page.evaluate('()=>BrowserLM.start()')['text_adapter'] is None
+    assert page.evaluate("localStorage.getItem('coreai.foundationText.v12')")=='original'
+    assert '65,536' not in page.locator('#activeCheckpoints').inner_text()
+    page.locator('#foundationText').select_option('v12')
+    page.wait_for_function("document.querySelector('#coreLmStatusLine').textContent.includes('V12 adapter loaded locally')")
+    assert page.evaluate('()=>BrowserLM.start()')['text_adapter']=='V12'
+    assert not any(x.startswith(('/__assets/','/core-v12.gguf')) for x in requests[before:])
+    print('PASS: offline switch to original and back to V12.',flush=True)
+    ctx.set_offline(False)
     page.locator('#runtimeChoice').select_option('browser')
     page.wait_for_function("BrowserLM.selected()==='browser'",timeout=30000)
-    print('PASS: original pinned model, 3 fresh raw answers, 3 dictionary lookups, actual Assistant chat, no action plan.',flush=True)
+    print('PASS: V12 on pinned foundation, 3 raw answers, 3 dictionary lookups, Assistant and Live, no action plan.',flush=True)
     ctx.close()
 server.shutdown()

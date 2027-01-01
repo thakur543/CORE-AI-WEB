@@ -1,5 +1,5 @@
 // Original Qwen3.5-2B foundation, 4-bit language weights + BF16 vision projector.
-// No adapter, no inference API, no command authority. All asset downloads are explicit.
+// One local text runtime for Assistant and Live. Model output has no command authority.
 (() => {
   'use strict';
   const CDN='https://cdn.jsdelivr.net/npm/';
@@ -12,6 +12,12 @@
     ['mmproj.gguf',HF+'mmproj-Qwen_Qwen3.5-2B-bf16.gguf',671372864,'91ea86496a1c02d7cd32fbfa963e103d2a512fa29ca4a22dca1a9c92c3fd30d8']
   ];
   const folder='core-lm-original-2b-v1';
+  // The original install marker stays valid. The small add-on is verified separately.
+  const adapterName='core-v12.gguf',adapterBytes=131456;
+  const adapterSHA='7bbb2f3bc0132b2ddcb141440673a83e618941dc44a5e657117bc8779982a858';
+  const variantKey='coreai.foundationText.v12';
+  let textVariant='v12';
+  try{if(localStorage.getItem(variantKey)==='original')textVariant='original';}catch{}
   const total=spec.reduce((s,x)=>s+x[2],0);
   const health=Object.freeze({ok:true,loaded:true,engine:'CORE-LM',version:'2.21B foundation',chat_parameters:2213241664,
     checkpoint:'Qwen3.5-2B-Q4_K_M+BF16-vision',run_id:'original-57a1085840f4+91ea86496a1c',foundation:true});
@@ -123,6 +129,36 @@
     installing={controller,promise};
     try{return await promise;}finally{if(installing?.promise===promise)installing=null;}
   }
+  async function loadAdapter(dir,serial){
+    const valid=async file=>file.size===adapterBytes && await hashSmall(file)===adapterSHA;
+    // Serialize just the small cache write across tabs. No chat or screen data is sent.
+    return navigator.locks.request(folder+':v12',async()=>{
+      if(serial!==epoch)throw Error('Model selection changed.');
+      try{
+        const saved=await (await dir.getFileHandle(adapterName)).getFile();
+        if(await valid(saved))return saved;
+      }catch{}
+      say('Checking the V12 text adapter…');
+      const timer=new AbortController(),timeout=setTimeout(()=>timer.abort(),30000);
+      try{
+        const response=await fetch('./'+adapterName+'?v='+adapterSHA.slice(0,12),{
+          mode:'same-origin',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:timer.signal
+        });
+        if(!response.ok)throw Error('Unavailable');
+        const file=await response.blob();
+        if(!await valid(file))throw Error('Integrity mismatch');
+        if(serial!==epoch)throw Error('Model selection changed.');
+        const w=await (await dir.getFileHandle(adapterName,{create:true})).createWritable();
+        try{await w.write(file);await w.close();}
+        catch(error){try{await w.abort();}catch{}throw error;}
+        return file;
+      }catch{
+        if(serial!==epoch)throw Error('Model selection changed.');
+        const error='V12 could not be verified or saved. Retry online or choose Original in Text model.';
+        say(error);throw Error(error);
+      }finally{clearTimeout(timeout);}
+    });
+  }
   async function gpuPlan(){
     if(cpuAfterFailure)return {...perf.plan('cpu',null),reason:'WebGPU failed; same-model CPU fallback'};
     if(acceleration==='cpu')return perf.plan('cpu',null);
@@ -155,6 +191,9 @@
       const runtime=await verified(dir,spec[1],hash),wasm=await verified(dir,spec[2],hash);
       const weights=await verified(dir,spec[3],hash),vision=await verified(dir,spec[4],hash);
       if(serial!==epoch)throw Error('Model selection changed.');
+      const adapter=textVariant==='v12'?await loadAdapter(dir,serial):null;
+      if(serial!==epoch)throw Error('Model selection changed.');
+      const label=adapter?'2.21B + V12':'Original 2.21B';
       const {Wllama}=await importVerified(runtime);
       if(serial!==epoch)throw Error('Model selection changed.');
       // Browser object URLs refer only to verified local bytes.
@@ -167,10 +206,11 @@
         // Observe only the native backend layer-count diagnostic; no prompts or native logs are retained.
         const e=new Wllama({default:wasmURL},{suppressNativeLog:!chosen.layers,logger:{log:inspect,warn:inspect,error:inspect,debug:inspect}});
         e.setCompat(null);engine=e;
-        say('Loading original 2.21B model locally · '+(chosen.layers?'trying WebGPU':'CPU')+'…');
+        say('Loading '+label+' locally · '+(chosen.layers?'trying WebGPU':'CPU')+'…');
         let timer;
         try{
           await Promise.race([e.loadModel([weights,vision],{n_ctx:4096,n_parallel:1,n_batch:128,n_ubatch:64,n_gpu_layers:chosen.layers,
+            ...(adapter?{lora_adapters:[{blob:adapter,scale:1}]}:{}),
             mmproj_offload:false,n_threads:Math.max(1,Math.min(4,navigator.hardwareConcurrency||1)),reasoning:false}),
             new Promise((resolve,reject)=>timer=setTimeout(()=>reject(Error('Local model load timed out.')),chosen.layers?150000:240000))]);
           if(serial!==epoch||engine!==e||!e.isModelLoaded())throw Error('Model load cancelled or unsuccessful.');
@@ -189,8 +229,9 @@
                 throw Error('WebGPU answer check did not pass.');
             }finally{probe.abort();clearTimeout(timer);}
           }
-          engineHealth=Object.freeze({...health,backend:backend.kind,backend_label:backend.label,gpu_layers:backend.layers,backend_reason:backend.reason});
-          say('Original 2.21B foundation loaded · '+backend.label+' · local only.');
+          engineHealth=Object.freeze({...health,text_adapter:adapter?'V12':null,
+            run_id:health.run_id+(adapter?'+v12-'+adapterSHA.slice(0,12):''),backend:backend.kind,backend_label:backend.label,gpu_layers:backend.layers,backend_reason:backend.reason});
+          say(label+' loaded · '+backend.label+' · local only.');
           return engineHealth;
         }catch(error){await unload(e);throw error;}
         finally{clearTimeout(timer);}
@@ -228,12 +269,51 @@
     const text=terms.slice(0,5).map(t=>{const [meaning,usage]=CoreStudy.slangInfo(t);return t.toUpperCase()+' means “'+meaning+'”. '+usage;}).join('\n');
     return text?{text,mode:'Local slang dictionary · CORE-LM selected'}:null;
   }
+  // Narrow, text-only tools. Do not interpret screen content, attachments or code.
+  // Their outputs identify the local source instead of claiming model inference.
+  function localCheck(input){
+    if(textVariant!=='v12'||input.context||(input.mode&&input.mode!=='general'))return null;
+    const raw=String(input.question||'').trim();
+    if(raw.length>360||/[\r\n]/.test(raw))return null;
+    const q=raw.toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'');
+    const counts=remainingCount(q);
+    if(counts)return counts;
+    const help=/\b(?:how (?:do|can|should|would) (?:i|we|you)|what (?:do|should|can) (?:i|we)|should (?:i|we)|is (?:this|it) safe|how to)\b/;
+    const incoming=/\b(?:unexpected|unfamiliar|suspicious|unsolicited|strange|unrecognized|random|urgent|unknown)\b/;
+    const message=/\b(?:alert|text|notification|email|sms|message|call)\b/;
+    if(!help.test(q)||!message.test(q)||!incoming.test(q)||/\b(?:translate|rewrite|summarize|draft|debug|code example|write a|story|poem)\b/.test(q))return null;
+    const otp=/\b(?:otp|one[- ]time (?:banking )?(?:password|passcode|code)|verification code|login code)\b/.test(q);
+    const sharing=/\b(?:share|tell|send|asking for|asks for|read out|forward|give)\b/.test(q);
+    const account=/\b(?:account|log[- ]?in|sign[- ]?in|bank|banking|security|password reset)\b/.test(q);
+    if(!(otp&&sharing)&&!(account&&/\b(?:verify|check|trust|safe|genuine|real|respond|click|open|do)\b/.test(q)))return null;
+    return {text:(otp&&sharing?'Keep the code private. ':'')+
+      'Open the official app yourself or use a website or phone number you already trust to check your account. Avoid links and contact details in the message.',
+      mode:'Local safety guide · FTC'};
+  }
+  function remainingCount(q){
+    // A single total, one completed subset and a matching unfinished-work question.
+    const m=q.match(/^(?:i have|we have|there are|there were|we had|i had) (\d{1,7}) ([a-z]{2,24})[,.]? (?:and |but )?(?:(?:we |i )?(?:already )?(patched|updated|checked|verified|reviewed|tested|processed|completed|finished|fixed|shipped|packed|repaired) (\d{1,7})(?: of them)?|(\d{1,7})(?: of them)? (?:have been|were|are) (?:already )?([a-z]+))[,.]? how many (.+)$/);
+    if(!m)return null;
+    const verb=m[3]||m[6];
+    const jobs=new Map([['patched','patch'],['updated','update'],['checked','check'],['verified','verification'],['reviewed','review'],['tested','test'],['processed','processing'],['completed','completion'],['finished','finishing'],['fixed','fix'],['shipped','shipping'],['packed','packing'],['repaired','repair']]);
+    if(!jobs.has(verb))return null;
+    const question=m[7].replace(/^(?:of them )?/,'').replace(/[.?,]? (?:answer with (?:just )?the number|just the number|number only)$/,'');
+    const task=question.startsWith(m[2]+' ')?question.slice(m[2].length+1):question;
+    const needed=task.match(/^(?:still )?need (?:the |an? )?([a-z]+)$/);
+    if(!(needed&&jobs.get(verb)===needed[1])&&!/^(?:remain|are (?:still )?left|are (?:still )?pending|are left to do)$/.test(task)&&
+      !['are un'+verb,'still need to be '+verb,'are still un'+verb,'remain un'+verb].includes(task))return null;
+    const total=Number(m[1]),done=Number(m[4]||m[5]);
+    if(done>total)return {mode:'Local count calculation',text:'The completed count exceeds the total. Check both numbers.'};
+    const proof=total+' − '+done+' = '+(total-done);
+    const brief=/\b(?:the number|number only)$/.test(q);
+    return {mode:'Local count calculation',text:brief?String(total-done):proof+'.',explanation:proof};
+  }
   async function ask(input){
     if(input.intentOnly)return null;
-    if(['action','action_execute'].includes(input.mode))return {text:'The original 2.21B model answers questions but does not authorize or execute device actions. Use the reviewed Live controls or the verified local calculator.',mode:'CORE-LM 2.21B · no action executed'};
+    if(['action','action_execute'].includes(input.mode))return {text:'The 2.21B model answers questions but does not authorize or execute device actions. Use the reviewed Live controls or the verified local calculator.',mode:'CORE-LM 2.21B · no action executed'};
     if(!String(input.question||'').trim())throw Error('Enter a question.');
     if(input.signal?.aborted)throw Error('Answer cancelled.');
-    const known=vocabulary(input);if(known)return known;
+    const known=localCheck(input)||vocabulary(input);if(known)return known;
     if(active)throw Error('The local model is answering another question. Try again when it finishes.');
     const serial=epoch;
     if(input.signal?.aborted)throw Error('Answer cancelled.');
@@ -266,7 +346,7 @@
         }});
       if(serial!==epoch||controller.signal.aborted||e!==engine)throw Error('Answer cancelled.');
       if(!text.trim())throw Error('The local model returned no text.');
-      return {text:text.trim(),mode:'CORE-LM 2.21B · original foundation (local)',backend:engineHealth?.backend_label,
+      return {text:text.trim(),mode:'CORE-LM 2.21B · '+(engineHealth.text_adapter?'V12 text adapter':'original foundation')+' (local)',backend:engineHealth?.backend_label,
         first_token_ms:first,elapsed_ms:performance.now()-began,truncated:finish==='length'};
     }catch(error){
       // If GPU inference itself fails, do not silently replay partial output. The next answer
@@ -295,5 +375,12 @@
     try{localStorage.setItem('coreai.foundationAcceleration',next);}catch{}
     await stop();
   }
-  window.CoreFoundation=Object.freeze({install,start,ask,stop,remove,health,acceleration:()=>acceleration,setAcceleration,cancelAnswer:()=>active?.abort(),cancelInstall:()=>installing?.controller.abort()});
+  async function setTextVariant(value){
+    if(!['v12','original'].includes(value))throw Error('Unknown text model.');
+    if(value===textVariant)return;
+    textVariant=value;
+    try{localStorage.setItem(variantKey,value);}catch{}
+    await stop();
+  }
+  window.CoreFoundation=Object.freeze({textVariant:()=>textVariant,setTextVariant,install,start,ask,stop,remove,health,acceleration:()=>acceleration,setAcceleration,cancelAnswer:()=>active?.abort(),cancelInstall:()=>installing?.controller.abort()});
 })();
