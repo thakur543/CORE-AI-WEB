@@ -68,9 +68,16 @@
       head:S('M13 24 L17 12 L24 6 L40 6 L47 12 L51 24 L49 37 L42 46 L32 49 L22 46 L15 37Z','#9caab8','#273546')+S('M24 6 L32 10 L40 6 L42 16 L32 22 L22 16Z','#cbd3dc','#516073')+S('M13 24 L22 20 L28 24 L32 22 L36 24 L42 20 L51 24 L49 34 L39 35 L32 32 L25 35 L15 34Z','#232c38','#526677')+S('M15 34 L25 35 L32 40 L39 35 L49 34 L42 46 L32 49 L22 46Z','#b8c3cf','#536477')+S('M19 18 L23 14 M45 18 L41 14 M24 44 L28 39 M40 44 L36 39','none','#ecf2f8'),
       eyes:eyeGroup(S('M19 26 L29 28 L27 32 L20 30Z','#ff344b','#ff8a8a')+S('M45 26 L35 28 L37 32 L44 30Z','#ff344b','#ff8a8a')),
       mouth:S('M27 41 L32 43 L37 41','none','#ff4055'),noCheeks:true,extra:`<g class="buddy-reactor">${S('M26 50 L32 47 L38 50 L36 57 L28 57Z','#2d3949','#b1bfce')}${C(32,52,2.7,'#ff4355')}${C(32,52,1.1,'#ffb8bc')}</g>`}
+,
+    doom:{label:'Doom · Doctor Doom-inspired',color:'#83958d',belly:'#32594a',
+      behind:S('M13 35 Q6 43 4 58 L21 63 L32 58 L43 63 L60 58 Q58 43 51 35Z','#235d48','#14382f')+S('M13 44 L9 56 L18 58 M51 44 L55 56 L46 58','none','#4a9673'),
+      head:S('M8 31 Q8 18 20 9 L32 2 L44 9 Q56 18 56 31 L49 47 L39 44 L32 48 L25 44 L15 47Z','#236448','#15392d')+S('M13 28 Q14 17 24 11 L32 6 L40 11 Q50 17 51 28 L46 42 L42 45 L22 45 L18 42Z','#16392f','#0d3026')+S('M15 22 L24 11 L32 7 L40 11 L49 22','none','#50a981')+S('M20 21 L26 15 L38 15 L44 21 L46 29 L43 39 L38 45 L26 45 L21 39 L18 29Z','#9fadae','#263d39')+S('M20 21 L26 15 L32 18 L38 15 L44 21 L41 23 L32 21 L23 23Z','#d4dedc','#61726c')+S('M19 26 L27 24 L30 27 L27 33 L20 31Z','#233733','#5f716b')+S('M45 26 L37 24 L34 27 L37 33 L44 31Z','#233733','#5f716b')+S('M32 24 L28 34 L32 36 L36 34Z','#bfcac9','#62746e')+S('M21 34 L26 37 L26 43 M43 34 L38 37 L38 43','none','#60756e')+C(21,23,1.3,'#e2e8e6','#52675f')+C(43,23,1.3,'#e2e8e6','#52675f')+C(22,36,1.1,'#d9e1dd')+C(42,36,1.1,'#d9e1dd'),
+      eyes:eyeGroup(S('M22 27 L29 28 L27 31 L22 30Z','#dcffdc','#96d5a9')+S('M42 27 L35 28 L37 31 L42 30Z','#dcffdc','#96d5a9')),
+      mouth:S('M27 38 H37 L36 42 H28Z','#263e39','#526761')+S('M30 38 V42 M33 38 V42 M35 38 V42','none','#b7c4bd'),noCheeks:true,
+      extra:C(21,47,3.5,'#bf9555','#584b30')+C(43,47,3.5,'#bf9555','#584b30')+C(21,46.5,1.3,'#f9df9e')+C(43,46.5,1.3,'#f9df9e')+`<g class="buddy-doom-magic">${S('M8 24 L10 18 L12 24 L17 26 L12 28 L10 34 L8 28 L3 26Z','#8affb3','#287c57')}${S('M52 14 L54 9 L56 14 L61 16 L56 18 L54 23 L52 18 L47 16Z','#b7ffcf','#38835e')}${C(58,34,1.8,'#a1ffcc')}</g>`}
   };
   // Small original animated props. The same task silhouette reads clearly on
-  // all ten mascots, while each species keeps its own ears, coat and expression.
+  // all companions, while each retains its own silhouette and expression.
   const prop={
     thinking:`<g class="buddy-prop" data-prop="thinking">${C(49,16,2,'#c5b7ff')}${C(55,11,2.8,'#c5b7ff')}${R(52,1,10,6,3,'#e7dcff')}</g>`,
     answering:`<g class="buddy-prop" data-prop="answering">${S('M15 44 H49 V58 H36 L30 62 L30 58 H15Z','#edf0ff')}${R(20,48,20,2.2,1,'#8c76d9')}${R(20,53,14,2.2,1,'#b4a3ef')}${C(44,52,1.8,'#8c76d9')}</g>`,
