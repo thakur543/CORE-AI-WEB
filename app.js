@@ -66,24 +66,24 @@
   }
   function browserStatus(data) {
     const ready=Boolean(data?.loaded);
-    const v12=data?.text_adapter==='V12';
+    const adapter=data?.text_adapter;const v12=adapter==='V12',trained=adapter==='Local trained';
     const state=ready?(inferenceVerified?'INFERENCE OK':'READY'):(browserFailure?'RETRY':'LOADING');
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?(data.foundation?'CORE-LM · '+(data.backend_label||'local')+' · answers + code':'CORE-LM · answers + code'):offlineHelp();
-    $('#pulseModel').textContent=ready?(data.foundation?'CORE-LM 2.21B · '+(v12?'V12':'original foundation'):'CORE-LM compact preview'):'Browser engine';
+    $('#pulseModel').textContent=ready?(data.foundation?'CORE-LM 2.21B · '+(trained?'Local trained':v12?'V12':'original foundation'):'CORE-LM compact preview'):'Browser engine';
     $('#pulseCaption').textContent=ready?'One selected CORE-LM loaded on this device':offlineHelp();
     $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
-    $('#coreLmStatusLine').textContent=ready?(data.foundation?(v12?'V12 adapter loaded locally. ':'Original foundation loaded locally. ')+(data.backend_label||'Local')+(data.backend==='cpu'&&data.backend_reason?' ('+data.backend_reason+')':'')+(Number.isInteger(data.gpu_layers)&&data.gpu_layers>0?' · '+data.gpu_layers+' GPU layers':'')+'. The model cannot control your device.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
-    $('#activeCheckpoints').textContent=ready?(data.foundation?(v12?'V12 · 65,536 trained adapter parameters\n':'')+'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id+'\n'+(data.backend_label||'Local inference'):'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
+    $('#coreLmStatusLine').textContent=ready?(data.foundation?(trained?'Private trained adapter loaded locally. ':v12?'V12 adapter loaded locally. ':'Original foundation loaded locally. ')+(data.backend_label||'Local')+(data.backend==='cpu'&&data.backend_reason?' ('+data.backend_reason+')':'')+(Number.isInteger(data.gpu_layers)&&data.gpu_layers>0?' · '+data.gpu_layers+' GPU layers':'')+'. The model cannot control your device.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
+    $('#activeCheckpoints').textContent=ready?(data.foundation?(adapter?adapter+' · 65,536 trained adapter parameters\n':'')+'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id+'\n'+(data.backend_label||'Local inference'):'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
     $('#foundationPanel').hidden=!foundation();
     $('#researchTraining').textContent='One shared checkpoint runs all chat tasks. Private conversations stay separate from model training.';
     $('#researchPreview').hidden=true;
     $('#startCoreLmFromChrome').hidden=true;
     $('.local-card').classList.toggle('runtime-online',ready);
     $('#connectCoreLmButton').textContent=browserFailure?'Retry browser':'Check status';
-    choice.disabled=busy||foundationInstalling;$('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationText').value=window.CoreFoundation.textVariant();$('#foundationAcceleration').disabled=$('#foundationText').disabled=!foundation()||busy||foundationInstalling;
+    choice.disabled=busy||foundationInstalling;$('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationText option[value=trained]').disabled=!window.CoreProfile?.trainedAdapter();$('#foundationText').value=window.CoreFoundation.textVariant();$('#foundationAcceleration').disabled=$('#foundationText').disabled=!foundation()||busy||foundationInstalling;
   }
   function status(data) {
     connected = Boolean(data && data.ok);
@@ -455,7 +455,7 @@
         if(sentAttachments.length||remoteMode||$('#includeProjectContext')?.checked){
           answer.textContent='For dataset learning, turn off remote and project context and use a separate file or public URL in Knowledge & Memory.';
         }else{
-          answer.textContent=learnRequest.kind==='status'?window.CoreDatasetUI.status():'Review the dataset source and start a local learning job. The base model is unchanged.';
+          answer.textContent=learnRequest.kind==='status'?window.CoreDatasetUI.status():'Pair the local trainer, review the dataset source and start 2.21B adapter fine-tuning. The foundation weights stay frozen.';
           const btn=document.createElement('button');btn.className='quiet-button';btn.type='button';btn.textContent='Dataset learning';
           btn.onclick=()=>{if(current())window.CoreDatasetUI.open(learnRequest);};answer.append(btn);
           const progress=document.createElement('p');progress.setAttribute('role','status');progress.className='live-note';
@@ -1366,7 +1366,7 @@
     await window.BrowserLM.select(choice.value);
     checkRuntime(true);
   });
-  $('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationText').value=window.CoreFoundation.textVariant();
+  $('#foundationAcceleration').value=window.CoreFoundation.acceleration();$('#foundationText option[value=trained]').disabled=!window.CoreProfile?.trainedAdapter();$('#foundationText').value=window.CoreFoundation.textVariant();
   async function changeFoundation(event){
     if(!foundation()||busy||foundationInstalling)return;
     foundationInstalling=true;choice.disabled=true;$('#foundationAcceleration').disabled=$('#foundationText').disabled=true;$('#foundationInstall').disabled=true;$('#foundationRemove').disabled=true;
@@ -1413,6 +1413,7 @@
   window.CoreNav?.bind({page:setPage,drawer,chat:()=>{newThread();setPage('command');$('#promptInput').focus();}});
   $('#newThreadButton').addEventListener('click',()=>{newThread();$('#promptInput').focus();});
   window.addEventListener('coreprofile',e=>{
+    $('#foundationText option[value=trained]').disabled=!window.CoreProfile?.trainedAdapter();$('#foundationText').value=window.CoreFoundation.textVariant();
     if(!e.detail.reset)return;
     window.CoreConnections?.reset();
     if($('#page-plugins')?.classList.contains('active'))setPage('plugins');

@@ -191,9 +191,18 @@
       const runtime=await verified(dir,spec[1],hash),wasm=await verified(dir,spec[2],hash);
       const weights=await verified(dir,spec[3],hash),vision=await verified(dir,spec[4],hash);
       if(serial!==epoch)throw Error('Model selection changed.');
-      const adapter=textVariant==='v12'?await loadAdapter(dir,serial):null;
+      let adapter=null,adapterLabel=null,adapterDigest='';
+      if(textVariant==='v12'){adapter=await loadAdapter(dir,serial);adapterLabel='V12';adapterDigest=adapterSHA;}
+      else if(textVariant==='trained'){
+        const saved=window.CoreProfile?.trainedAdapter();
+        if(!saved)throw Error('No reviewed trained adapter in this profile. Choose V12 or Original.');
+        const bytes=Uint8Array.from(atob(saved.data),c=>c.charCodeAt(0));
+        adapter=new Blob([bytes],{type:'application/octet-stream'});
+        if(adapter.size!==saved.bytes||await hashSmall(adapter)!==saved.sha)throw Error('Private adapter integrity check failed.');
+        adapterLabel='Local trained';adapterDigest=saved.sha;
+      }
       if(serial!==epoch)throw Error('Model selection changed.');
-      const label=adapter?'2.21B + V12':'Original 2.21B';
+      const label=adapter?'2.21B + '+adapterLabel:'Original 2.21B';
       const {Wllama}=await importVerified(runtime);
       if(serial!==epoch)throw Error('Model selection changed.');
       // Browser object URLs refer only to verified local bytes.
@@ -215,10 +224,10 @@
             new Promise((resolve,reject)=>timer=setTimeout(()=>reject(Error('Local model load timed out.')),chosen.layers?150000:240000))]);
           if(serial!==epoch||engine!==e||!e.isModelLoaded())throw Error('Model load cancelled or unsuccessful.');
           const backend=perf.backend(chosen,offloaded);
-          if(chosen.layers&&backend.kind!=='cpu'){
+          if(chosen.layers&&backend.kind!=='cpu'||adapterLabel==='Local trained'){
             // A real, public one-word smoke probe guards against driver/backend
             // errors that return corrupted text without throwing. No user data or training.
-            clearTimeout(timer);say('Checking WebGPU answer quality locally…');
+            clearTimeout(timer);say(adapterLabel==='Local trained'?'Checking private candidate quality locally…':'Checking WebGPU answer quality locally…');
             const probe=new AbortController();
             try{
               const result=await Promise.race([
@@ -226,11 +235,11 @@
                 new Promise((resolve,reject)=>timer=setTimeout(()=>{probe.abort();reject(Error('WebGPU answer check timed out.'));},45000))
               ]);
               if(serial!==epoch||engine!==e||!perf.checkAnswer(result?.choices?.[0]?.message?.content))
-                throw Error('WebGPU answer check did not pass.');
+                throw Error(adapterLabel==='Local trained'?'Private candidate answer check did not pass. Select V12.':'WebGPU answer check did not pass.');
             }finally{probe.abort();clearTimeout(timer);}
           }
-          engineHealth=Object.freeze({...health,text_adapter:adapter?'V12':null,
-            run_id:health.run_id+(adapter?'+v12-'+adapterSHA.slice(0,12):''),backend:backend.kind,backend_label:backend.label,gpu_layers:backend.layers,backend_reason:backend.reason});
+          engineHealth=Object.freeze({...health,text_adapter:adapterLabel,
+            run_id:health.run_id+(adapter?(adapterLabel==='V12'?'+v12-':'+local-')+adapterDigest.slice(0,12):''),backend:backend.kind,backend_label:backend.label,gpu_layers:backend.layers,backend_reason:backend.reason});
           say(label+' loaded · '+backend.label+' · local only.');
           return engineHealth;
         }catch(error){await unload(e);throw error;}
@@ -272,7 +281,7 @@
   // Narrow, text-only tools. Do not interpret screen content, attachments or code.
   // Their outputs identify the local source instead of claiming model inference.
   function localCheck(input){
-    if(textVariant!=='v12'||input.context||(input.mode&&input.mode!=='general'))return null;
+    if(textVariant==='original'||input.context||(input.mode&&input.mode!=='general'))return null;
     const raw=String(input.question||'').trim();
     if(raw.length>360||/[\r\n]/.test(raw))return null;
     const q=raw.toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'');
@@ -346,7 +355,7 @@
         }});
       if(serial!==epoch||controller.signal.aborted||e!==engine)throw Error('Answer cancelled.');
       if(!text.trim())throw Error('The local model returned no text.');
-      return {text:text.trim(),mode:'CORE-LM 2.21B · '+(engineHealth.text_adapter?'V12 text adapter':'original foundation')+' (local)',backend:engineHealth?.backend_label,
+      return {text:text.trim(),mode:'CORE-LM 2.21B · '+(engineHealth.text_adapter?engineHealth.text_adapter+' text adapter':'original foundation')+' (local)',backend:engineHealth?.backend_label,
         first_token_ms:first,elapsed_ms:performance.now()-began,truncated:finish==='length'};
     }catch(error){
       // If GPU inference itself fails, do not silently replay partial output. The next answer
@@ -376,11 +385,18 @@
     await stop();
   }
   async function setTextVariant(value){
-    if(!['v12','original'].includes(value))throw Error('Unknown text model.');
+    if(!['v12','original','trained'].includes(value))throw Error('Unknown text model.');
+    if(value==='trained'&&!window.CoreProfile?.trainedAdapter())throw Error('Train and approve a local adapter first.');
     if(value===textVariant)return;
     textVariant=value;
-    try{localStorage.setItem(variantKey,value);}catch{}
+    try{localStorage.setItem(variantKey,value==='trained'?'v12':value);}catch{}
     await stop();
   }
+  window.addEventListener?.('coreprofile',e=>{
+    const saved=window.CoreProfile?.trainedAdapter();
+    if(textVariant==='trained'&&(e.detail.reset||!saved||(engineHealth?.text_adapter==='Local trained'&&!engineHealth.run_id.endsWith(saved.sha.slice(0,12))))){
+      textVariant='v12';void stop();
+    }
+  });
   window.CoreFoundation=Object.freeze({textVariant:()=>textVariant,setTextVariant,install,start,ask,stop,remove,health,acceleration:()=>acceleration,setAcceleration,cancelAnswer:()=>active?.abort(),cancelInstall:()=>installing?.controller.abort()});
 })();
