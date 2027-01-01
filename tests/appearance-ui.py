@@ -63,20 +63,38 @@ def composer_icons(page,followup=False,test_motion=False):
     input_id='followupInput' if followup else 'promptInput'
     send=page.locator('#followupSend' if followup else '#sendButton')
     mic=page.locator(f'[data-voice="{input_id}"]')
-    expect(send).to_be_visible();expect(mic).to_be_visible()
+    plus=page.locator('#followupAttachButton' if followup else '#attachButton')
+    composer=page.locator('.inline-composer' if followup else '#composerCard')
+    expect(send).to_be_visible();expect(mic).to_be_visible();expect(plus).to_be_visible()
+    expect(composer.locator('.composer-footnote,.web-notice')).to_have_count(0)
     expect(send).to_have_text('↗')
     expect(send).to_have_accessible_name('Send')
     expect(mic).to_have_accessible_name('Voice and language')
     assert mic.inner_text()=='' and mic.locator('svg rect').count()==1
-    for button in (mic,send):
+    for button in (plus,mic,send):
         box=button.bounding_box()
         assert box and abs(box['width']-44)<1 and abs(box['height']-44)<1,box
-        assert button.evaluate("el=>getComputedStyle(el).borderRadius")=='50%'
+    assert send.evaluate("el=>getComputedStyle(el).borderRadius")=='50%'
+    for bare in (plus,mic):
+        assert bare.evaluate("""el=>{const s=getComputedStyle(el);return s.borderRadius==='0px'&&s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.borderTopWidth==='0px'&&s.boxShadow==='none'}""")
     assert send.evaluate("""el=>getComputedStyle(el).backgroundColor===(()=>{const x=document.createElement('span');x.style.color='var(--ui-action)';el.append(x);const c=getComputedStyle(x).color;x.remove();return c})()""")
     assert mic.evaluate("el=>getComputedStyle(el,'::before').content")=='none'
     m,b=mic.bounding_box(),send.bounding_box()
     assert 0<=b['x']-m['x']-m['width']<=12 and abs(b['y']-m['y'])<=1,(m,b)
+    plus.click();expect(page.locator('#composerAddMenu')).to_be_visible()
+    expect(page.locator('#composerAddMenu .composer-menu-notice')).to_contain_text('Photos and video stay local')
+    expect(page.locator('#composerAddMenu .web-notice')).to_contain_text('Public questions')
+    page.wait_for_timeout(270)
+    assert plus.locator('svg').evaluate("""el=>{const s=getComputedStyle(el);return s.transitionDuration==='0.22s'&&Math.abs(new DOMMatrix(s.transform).b)>.6}""")
+    page.keyboard.press('Escape');expect(page.locator('#composerAddMenu')).to_be_hidden()
+    page.wait_for_timeout(270)
+    assert plus.locator('svg').evaluate("""el=>Math.abs(new DOMMatrix(getComputedStyle(el).transform).b)<.01""")
     if test_motion:
+        page.emulate_media(reduced_motion='reduce')
+        plus.click();expect(page.locator('#composerAddMenu')).to_be_visible()
+        assert plus.locator('svg').evaluate("""el=>{const s=getComputedStyle(el);return s.transitionDuration==='0s'&&Math.abs(new DOMMatrix(s.transform).b)>.6}""")
+        page.keyboard.press('Escape');expect(page.locator('#composerAddMenu')).to_be_hidden()
+        page.emulate_media(reduced_motion='no-preference')
         expect(send).to_be_enabled();send.hover();page.wait_for_timeout(250)
         assert send.evaluate("el=>getComputedStyle(el).transitionDuration").startswith('0.18s')
         assert send.locator('span').evaluate("el=>getComputedStyle(el).transform")!='none'

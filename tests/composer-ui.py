@@ -11,7 +11,7 @@ class Quiet(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=root))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}'
-oauth="""window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:opts=>({requestAccessToken(){opts.callback({access_token:'mock-read-only-token',expires_in:3600,scope:opts.scope})}})}}};"""
+oauth="""window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:opts=>({requestAccessToken(){setTimeout(()=>opts.callback({access_token:'mock-read-only-token',expires_in:3600,scope:opts.scope}),500)}})}}};"""
 def check_menu(page,selector):
  page.locator(selector).click();menu=page.locator('#composerAddMenu');expect(menu).to_be_visible()
  assert menu.locator('[data-attach-kind] strong').all_text_contents()==['Image','Video','Folder','Document']
@@ -62,8 +62,10 @@ try:
    page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/')
    page.get_by_role('button',name='Use as guest',exact=True).click()
    composer_bottom(page)
+   assert page.locator('#composerCard .composer-footnote,#composerCard .web-notice').count()==0
    menu=check_menu(page,'#attachButton')
    expect(menu).to_contain_text('No connected plugins')
+   expect(menu.locator('.composer-menu-notice')).to_contain_text('Photos and video stay local')
    page.keyboard.press('Escape');expect(menu).to_be_hidden()
    assert page.locator('#attachButton').evaluate('(el)=>document.activeElement===el')
    if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+f'/{device}-composer.png')
