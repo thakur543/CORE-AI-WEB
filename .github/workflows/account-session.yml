@@ -4,6 +4,10 @@ on:
     paths:
       - 'profile.js'
       - 'dataset-learning*.js'
+      - 'model-training.js'
+      - 'trainer/**'
+      - 'tests/model-training*'
+      - 'tests/fixtures/model-training.json'
       - 'tests/dataset-learning*'
       - 'tests/fixtures/dataset-learning.json'
       - 'appearance.css'
@@ -39,3 +43,4 @@ jobs:
       - run: python tests/account-session-ui.py
       - run: node --check appearance.js && python tests/appearance-ui.py
       - run: node tests/dataset-learning.cjs && python tests/dataset-learning-ui.py
+      - run: python tests/model-training-server.py && python tests/model-training-ui.py

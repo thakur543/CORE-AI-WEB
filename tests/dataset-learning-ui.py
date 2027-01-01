@@ -40,7 +40,7 @@ try:
         ctx.route('**/*',route);page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(base);open_account(page,'dataset-test@example.test')
         ans=ask(page,'Train yourself using '+source)
-        expect(page.locator('#datasetDialog')).to_be_visible()
+        expect(page.locator('#datasetDialog')).to_be_visible();page.locator('#datasetMode').select_option('reference')
         assert len(calls)==0,'Unapproved network fetch'
         expect(page.locator('#datasetURL')).to_have_value(source)
         page.locator('#datasetStart').click()
@@ -70,7 +70,7 @@ try:
         learned=page.evaluate("CoreProfile.answer('Define the amber finch in the fictional training exercise')")
         assert 'lantern-yellow bird' in learned['text']
         # Bad/conflicting source never replaces the prior trained references.
-        ask(page,'Train yourself');expect(page.locator('#datasetDialog')).to_be_visible()
+        ask(page,'Train yourself');expect(page.locator('#datasetDialog')).to_be_visible();page.locator('#datasetMode').select_option('reference')
         page.locator('#datasetFile').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'not json'})
         page.locator('#datasetRights').check();page.locator('#datasetStart').click()
         expect(page.locator('#datasetStatus')).to_contain_text('Previous dataset is unchanged',timeout=20000)
@@ -80,7 +80,7 @@ try:
         page.locator('#datasetDialog').get_by_role('button',name='Close',exact=True).click()
         assert page.evaluate("CoreProfile.datasetAnswer('What is an amber finch in the fictional training exercise?')") is None
         # A local file works while web providers are blocked/off.
-        ask(page,'Train yourself');page.locator('#datasetFile').set_input_files(str(root/'tests/fixtures/dataset-learning.json'))
+        ask(page,'Train yourself');page.locator('#datasetMode').select_option('reference');page.locator('#datasetFile').set_input_files(str(root/'tests/fixtures/dataset-learning.json'))
         page.locator('#datasetRights').check();page.locator('#datasetStart').click()
         page.wait_for_function('CoreProfile.datasetState()?.source==="Local file"',timeout=30000)
         assert len(calls)==1
@@ -96,7 +96,7 @@ try:
         mobile.route('**/*',route);page=mobile.new_page();page.goto(base)
         page.get_by_role('button',name='Use as guest',exact=True).click()
         ask(page,'Train yourself')
-        expect(page.locator('#datasetDialog')).to_be_visible()
+        expect(page.locator('#datasetDialog')).to_be_visible();page.locator('#datasetMode').select_option('reference')
         page.locator('#datasetFile').set_input_files(str(root/'tests/fixtures/dataset-learning.json'))
         page.locator('#datasetRights').check();page.locator('#datasetStart').click()
         page.wait_for_function('CoreProfile.datasetState()?.rows===3',timeout=30000)

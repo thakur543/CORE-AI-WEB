@@ -1,0 +1,11 @@
+
+# Owner-local model trainer artifacts
+.core-trainer-venv/
+.trainer-venv/
+.trainer-hf/
+.training-model/
+.trainer-test-jobs/
+.trainer-server*.log
+.trainer-last-result.json
+.run-real-training.py
+__pycache__/

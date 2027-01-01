@@ -27,6 +27,13 @@
     for(const f of v.facts){E.valid(f.label,48);E.valid(f.value,240);}
     for(const l of v.lessons)E.lesson(l.question,l.answer,l.aliases);
     for(const t of v.turns) if(typeof t.user!=='string'||typeof t.assistant!=='string'||typeof t.threadId!=='string')throw Error('Invalid history.');
+    if(v.trainedAdapter){
+      const a=v.trainedAdapter;
+      if(a.base!=='15852e8c16360a2fea060d615a32b45270f8a8fc'||!(/^[a-f0-9]{64}$/.test(a.sha||''))||
+        !Number.isInteger(a.bytes)||a.bytes<1000||a.bytes>200000||typeof a.data!=='string'||a.data.length>270000||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(a.data)||un64(a.data).length!==a.bytes||!Number.isFinite(a.time))
+        throw Error('Invalid private trained adapter.');
+    }
     if(v.datasetLearning){
       const d=v.datasetLearning;
       if(typeof d.source!=='string'||d.source.length>100||!d.source.trim()||!Number.isFinite(d.time)||d.time<0||!(/^[a-f0-9]{64}$/.test(d.digest||'')))throw Error('Invalid dataset learning state.');
@@ -411,6 +418,17 @@
   }
   // Dataset knowledge has its own bounded compartment in the encrypted vault.
   // It can never overwrite explicit user corrections or the base model.
+  function trainedAdapter(){checkTime();return data.trainedAdapter?structuredClone(data.trainedAdapter):null;}
+  async function saveTrainedAdapter(bytes,sha,owner){
+    if(!(bytes instanceof ArrayBuffer)||bytes.byteLength<1000||bytes.byteLength>200000||!(/^[a-f0-9]{64}$/.test(sha||'')))throw Error('Invalid candidate adapter.');
+    const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(actual!==sha||new TextDecoder().decode(bytes.slice(0,4))!=='GGUF')throw Error('Candidate integrity check failed.');
+    return change(d=>{
+      if(owner!==generation||!d.settings.recall)throw Error('Profile changed; candidate not saved.');
+      d.trainedAdapter={base:'15852e8c16360a2fea060d615a32b45270f8a8fc',sha,bytes:bytes.byteLength,data:b64(bytes),time:now()};
+    });
+  }
+  function clearTrainedAdapter(){return change(d=>{delete d.trainedAdapter;});}
   function datasetState(){
     checkTime();
     const d=data.datasetLearning;
@@ -432,7 +450,7 @@
   }
   function datasetAnswer(q){
     checkTime();
-    if(!data.settings.recall)return null;
+    if(!data.settings.recall||window.CoreFoundation?.textVariant()==='trained'&&window.BrowserLM?.selected()==='foundation')return null;
     // Manual reviewed answers always win; only independently invoked simple
     // questions can use the dataset reference, not a prompt received by a tool.
     if(data.lessons.filter(live).length&&new E.Classifier(data.lessons.filter(live)).match(q))return null;
@@ -615,5 +633,5 @@
       d.workspace[group]=copy;
     }).then(touch);
   }
-  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer});
+  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
 })();
