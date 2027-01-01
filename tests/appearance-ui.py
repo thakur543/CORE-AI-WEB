@@ -77,10 +77,11 @@ def orbit_motion(page):
             assert page.locator('.hero-row h1').evaluate('el=>parseFloat(getComputedStyle(el).fontSize)')>=54
     page.set_viewport_size({'width':1440,'height':960})
     page.emulate_media(reduced_motion='reduce')
-    assert rings.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
-    assert dots.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none'&&getComputedStyle(e).opacity==='1')")
+    # Media emulation is applied on a rendering frame. Poll the exact
+    # expected computed styles instead of sampling during that transition.
+    page.wait_for_function("""()=>{const r=[...document.querySelectorAll('.neural-art .neural-ring')],d=[...document.querySelectorAll('.neural-art .node')];return r.length===3&&d.length===5&&r.every(e=>getComputedStyle(e).animationName==='none')&&d.every(e=>getComputedStyle(e).animationName==='none'&&getComputedStyle(e).opacity==='1')}""",timeout=3000)
     page.emulate_media(reduced_motion='no-preference')
-    assert rings.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='core-orbit-rotate')")
+    page.wait_for_function("""()=>{const r=[...document.querySelectorAll('.neural-art .neural-ring')];return r.length===3&&r.every(e=>getComputedStyle(e).animationName==='core-orbit-rotate')}""",timeout=3000)
     print('PASS CORE orbit: continuous rotation, node dim/glow, label clearance at four viewport widths, reduced motion',flush=True)
 def contrast(page):
     # WCAG contrast for normal text and primary actions, across all modes and accents.
