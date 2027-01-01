@@ -14,18 +14,60 @@
   const cheeks=E(21,34,3,1.6,'#f4a8ab')+E(43,34,3,1.6,'#f4a8ab');
   const eyes=`<g class="buddy-eyes">${R(23,27,5,7,2.5,face)}${R(36,27,5,7,2.5,face)}${C(25,28.5,1,'#fff')}${C(38,28.5,1,'#fff')}</g>`;
   const smile=S('M29 37 Q32 40 35 37','none',face);
+  // A colorful set of personalities rather than a collection of animals.
+  // Eyes are always a separate group, so the blink survives task changes.
+  const eyeGroup=content=>`<g class="buddy-eyes">${content}</g>`;
+  const pupils=(a=face,b=a)=>eyeGroup(R(22,26,6,8,3,a)+R(36,26,6,8,3,b)+C(24,28,1.2,'#fff')+C(38,28,1.2,'#fff'));
+  const fierce=(color=face)=>eyeGroup(S('M21 26 L30 29 L28 34 L23 33Z',color,'none')+S('M43 26 L34 29 L36 34 L41 33Z',color,'none')+C(25,29.5,1,'#fff')+C(39,29.5,1,'#fff'));
+  const relaxed=eyeGroup(R(22,28,6,5,2.5,face)+R(36,28,6,5,2.5,face)+C(24,29.3,.8,'#fff')+C(38,29.3,.8,'#fff')+S('M21 27 L29 28 M35 28 L43 27','none',face));
+  const sparkling=eyeGroup(E(25,29,4.5,5.5,face)+E(39,29,4.5,5.5,face)+C(24,27.4,1.6,'#fff')+C(38,27.4,1.6,'#fff')+C(27,31,1,'#f6d28e')+C(41,31,1,'#f6d28e'));
+  const brows=(d,color=face)=>S(d,'none',color);
+  const openSmile= S('M26 36 Q32 34 38 36 Q36 44 32 44 Q28 44 26 36Z',face,'none')+E(32,41,3.2,1.5,'#fa9ca4');
+  const frown=S('M28 40 Q32 35 36 40','none',face);
+  const human=(hair,skin,style)=>{
+    const base=head(skin);
+    if(style==='long')return S('M10 22 Q10 4 32 4 Q53 4 54 25 L56 48 Q48 54 43 43 L21 43 Q16 54 8 48Z',hair)+base+S('M14 25 Q12 8 30 8 Q47 5 51 25 Q42 24 34 14 Q29 25 14 25Z',hair)+S('M12 29 L15 43 M52 29 L49 43','none','#0003');
+    if(style==='bun')return C(42,6,8,hair,outline)+base+S('M14 28 Q9 7 31 5 Q52 5 51 27 L43 21 L40 15 Q35 26 14 28Z',hair)+C(42,9,2,'#e9ba76');
+    if(style==='sweep')return base+S('M13 28 L10 17 L16 10 L15 5 L28 10 L31 3 L39 10 L50 7 L53 20 L49 28 L43 20 Q32 23 29 15 Q22 23 13 28Z',hair);
+    return base+S('M14 27 Q8 19 14 10 L23 12 L28 6 L37 11 L48 8 Q56 19 50 27 L45 18 Q29 26 19 18Z',hair);
+  };
   const designs={
-    fox:{label:'Sunshine fox',color:'#f6a453',behind:S('M45 49 Q60 31 60 44 Q63 59 48 60Z','#ee873d')+S('M56 38 Q63 38 61 48 L56 49Z','#fff4df','none'),
-      head:S('M16 26 L11 6 L27 15 Q32 12 37 15 L53 6 L48 27Z','#f6a453')+S('M15 11 L24 18 L18 21Z','#f5c0a7','none')+S('M49 11 L40 18 L46 21Z','#f5c0a7','none')+head('#f6a453')+S('M16 34 Q21 30 32 39 Q43 30 48 34 Q46 45 32 45 Q18 45 16 34Z','#fff3dd','none'),belly:'#fff3dd',mouth:C(32,36,2,'#372d3f')+smile},
-    cat:{label:'Moon kitten',color:'#ad92e9',behind:S('M45 52 Q57 57 59 44 Q59 36 55 43 Q54 50 46 47Z','#ad92e9'),head:S('M15 27 L12 8 L27 16 L38 16 L52 8 L49 27Z','#ad92e9')+S('M16 12 L23 19 L17 21Z','#f6b4c2','none')+S('M48 12 L41 19 L47 21Z','#f6b4c2','none')+head('#cbb5fb')+S('M28 14 L30 21 M36 14 L34 21 M18 25 L22 25 M42 25 L46 25','none','#9a75d8'),belly:'#eee2ff',mouth:S('M28 35 L32 38 L36 35 M32 38 Q29 41 27 38 M32 38 Q35 41 37 38','none',face)},
-    panda:{label:'Pocket panda',color:'#403849',behind:'',head:earsRound('#403849','#302936')+head('#fff8ef')+E(25,30,7.5,9,'#403849')+E(39,30,7.5,9,'#403849')+E(25,29,4.6,6.4,'#fff8ef')+E(39,29,4.6,6.4,'#fff8ef'),belly:'#fff8ef',mouth:C(32,37,2.3,face)+smile},
-    rabbit:{label:'Mochi bunny',color:'#f1d9e8',behind:C(46,52,6,'#fff4f9',outline),head:R(18,2,10,24,5,'#f1d9e8',outline)+R(36,2,10,24,5,'#f1d9e8',outline)+R(21,6,4,15,2,'#eea1c3')+R(39,6,4,15,2,'#eea1c3')+head('#fff0f5'),belly:'#fff8fa',mouth:C(32,36,1.7,'#c47a9d')+S('M29 38 Q31 40 32 38 Q34 40 36 38','none',face)},
-    penguin:{label:'Pebble penguin',color:'#557294',behind:S('M16 39 Q6 50 17 53 L20 43Z','#557294')+S('M48 39 Q58 50 47 53 L44 43Z','#557294'),head:head('#557294')+S('M17 30 Q17 18 25 20 Q32 20 32 26 Q32 20 39 20 Q47 18 47 30 Q48 45 32 45 Q16 45 17 30Z','#fff7e4','none'),belly:'#fff7e4',feet:'#f7b552',mouth:S('M28 35 L36 35 L32 40Z','#f7b552','#b87b39')},
-    robot:{label:'Pixel robot',color:'#77d5da',behind:'',head:S('M32 11 L32 5','none',outline)+C(32,4.5,3,'#f5c46a',outline)+R(10,24,7,13,2,'#92a5b0',outline)+R(47,24,7,13,2,'#92a5b0',outline)+R(15,12,34,33,7,'#77d5da',outline)+R(19,19,26,20,5,'#e7fbff')+R(19,15,7,2,1,'#bff7f6')+C(44,15,1,'#f5c46a'),belly:'#e3f8ff',mouth:S('M28 37 L36 37','none',face)},
-    koala:{label:'Cloud koala',color:'#b7becb',behind:'',head:earsRound('#9da5b4','#d6becb')+head('#cbd1dc')+E(32,34,5,7,'#65707e',outline),belly:'#f1eef2',mouth:S('M29 42 Q32 44 35 42','none',face)},
-    bear:{label:'Honey bear',color:'#bd895e',behind:'',head:earsRound('#bd895e','#e6b69b')+head('#dba779')+E(32,37,9,6,'#ffe4bb'),belly:'#ffe4bb',mouth:C(32,35,2.4,face)+smile},
     ghost:{label:'Boo spirit',color:'#d8eaff',behind:'',head:S('M13 32 Q13 10 32 10 Q51 10 51 32 L51 51 L45 47 L39 52 L32 47 L25 52 L19 47 L13 51Z','#e4f2ff')+S('M20 17 Q25 13 31 14','none','#fff'),belly:'#eef8ff',mouth:smile},
-    dragon:{label:'Sprout dragon',color:'#74cda2',behind:S('M45 48 Q58 46 53 34 L61 41 L56 52 L47 58Z','#74cda2')+S('M13 39 L6 28 L18 33Z','#a0e9c1')+S('M51 39 L58 28 L46 33Z','#a0e9c1'),head:S('M18 22 L13 9 L25 17 M46 22 L51 9 L39 17','#74cda2')+S('M25 14 L29 5 L32 14 L36 5 L39 15Z','#f6c66a')+head('#8be0b1')+S('M25 13 L32 17 L39 13','none','#54aa84'),belly:'#e5f5ae',mouth:S('M28 36 Q32 40 36 36','none',face)+C(29,35,1,'#4b906d')+C(35,35,1,'#4b906d')}
+    rage:{label:'Ember · Angry',color:'#ed684b',belly:'#ffdd84',
+      behind:S('M46 50 Q61 47 57 38 L63 40 L59 47 L51 56Z','#ec6d49')+S('M12 20 Q7 10 17 3 Q16 11 24 6 Q22 15 26 20Z','#ffb84d')+S('M40 19 Q48 13 46 4 Q58 10 53 22Z','#ffb84d'),
+      head:S('M12 25 Q8 14 19 12 L24 17 Q32 12 40 17 L45 12 Q56 14 52 25 L52 35 Q50 47 32 47 Q14 47 12 35Z','#f47e61')+S('M16 19 L21 9 L25 19 M39 19 L44 9 L48 19','#ffe3a6')+brows('M19 23 L28 26 M45 23 L36 26'),
+      eyes:fierce(),mouth:S('M25 38 Q32 33 39 38 L38 41 L26 41Z','#342536')+R(28,37,8,2.8,.8,'#fff'),extra:S('M54 28 L59 25 M54 33 L61 34','none','#ffb24c')},
+    grump:{label:'Storm · Grumpy',color:'#7884ae',belly:'#adb5d4',
+      behind:'',head:S('M11 33 Q3 27 12 20 Q8 11 22 10 Q32 0 42 10 Q56 10 53 21 Q63 29 53 38 Q51 47 32 46 Q13 47 11 33Z','#9aa4c7')+S('M13 17 Q20 15 25 14','none','#d7def0')+brows('M20 24 L30 26 M34 26 L44 24'),eyes:fierce('#32364e'),mouth:S('M26 39 H38','none',face),extra:S('M53 13 L59 4 L56 13 L62 13 L52 24 L55 16Z','#f6d16a')},
+    joy:{label:'Sunny · Happy',color:'#f8c64c',belly:'#fff0a8',
+      behind:S('M32 0 L36 9 L41 3 L44 12 L52 8 L51 20 L61 20 L56 29 L63 35 L52 39 L55 48 L45 46 L42 57 L33 51 L25 59 L22 49 L11 51 L14 42 L3 37 L10 29 L3 23 L13 18 L11 7 L20 12 L24 3 L28 10Z','#ffc85e'),
+      head:C(32,30,22,'#ffdd74',outline)+S('M17 19 Q22 12 31 12','none','#fff6bc'),eyes:sparkling,mouth:openSmile,extra:C(49,12,2.6,'#fff4b5')},
+    melancholy:{label:'Rain · Sad',color:'#80b8f1',belly:'#d6edff',behind:'',
+      head:S('M32 5 Q51 24 53 32 Q55 48 32 49 Q9 48 11 32 Q13 21 32 5Z','#a5d5ff')+S('M17 29 Q18 19 26 13','none','#f2faff')+brows('M21 24 L28 21 M36 21 L43 24'),
+      eyes:pupils('#355575'),mouth:frown,extra:`<g class="buddy-emote">${S('M44 33 Q49 40 45 43 Q40 40 44 33Z','#eefaff','#6ab8e9')}${C(17,39,1.8,'#e6f8ff')}</g>`},
+    sleepy:{label:'Luna · Sleepy',color:'#ac9ade',belly:'#e7dcff',behind:'',
+      head:head('#d4c5f6')+S('M12 25 L15 15 Q32 5 48 16 L48 25 Q32 16 12 25Z','#9d89cd')+S('M40 14 Q49 1 55 9 Q54 17 60 19 L48 23Z','#9d89cd')+C(56,18,4,'#fff0bc',outline),
+      eyes:relaxed,mouth:E(32,38,3.7,4.2,'#5b4b7d'),extra:`<g class="buddy-emote">${S('M49 4 H56 L49 10 H56 M57 0 H62 L57 5 H62','none','#cfbbff')}</g>`},
+    playful:{label:'Jinx · Playful',color:'#a981e3',belly:'#efc9ff',
+      behind:S('M45 49 Q60 49 55 39 L62 43 L57 48 Q56 59 46 58Z','#b98eea'),
+      head:S('M15 24 L9 5 L24 14 Q32 10 40 14 L55 5 L49 24 L50 34 Q47 47 32 47 Q17 47 14 34Z','#c7a1f2')+S('M12 9 L20 17 L16 20Z','#f9bfd9','none')+S('M52 9 L44 17 L48 20Z','#f9bfd9','none'),
+      eyes:eyeGroup(R(21,25,7,9,3,face)+C(23,27,1.3,'#fff')+S('M35 29 Q39 25 43 29','none',face)),mouth:S('M26 36 Q32 42 39 34 Q40 41 33 43 Q27 42 26 36Z','#4b305d','none')+E(35,41,3,1.5,'#ff9ab8')},
+    'girl-spark':{label:'Mimi · Cheerful girl',color:'#e687a9',belly:'#ffd8e9',behind:'',
+      head:human('#653c55','#ffe0c4','long')+S('M42 11 L50 5 L51 15 L60 16 L52 21 L47 17Z','#fbadce')+C(50,15,2,'#fff0bc'),
+      eyes:sparkling,mouth:openSmile,extra:S('M7 30 Q3 23 8 24 Q11 22 14 26 Q16 30 9 34Z','#ff9ebe','none')},
+    'girl-bold':{label:'Nova · Fierce girl',color:'#7e6ed9',belly:'#c6b9ff',behind:'',
+      head:human('#34324c','#d89a76','bun')+S('M16 24 L20 21 M44 21 L48 24','none','#704656'),
+      eyes:fierce('#432849'),mouth:S('M27 38 Q34 41 39 35','none','#643d43'),extra:S('M51 35 L55 28 L56 35 L62 31 L57 43Z','#efbb6d')},
+    'boy-chill':{label:'Kai · Chill boy',color:'#66b5b2',belly:'#b9e9e4',behind:'',
+      head:human('#3c3938','#e9b88c','crop')+S('M15 44 L23 40 L32 46 L41 40 L49 44','none','#d3f5ec'),
+      eyes:relaxed,mouth:smile,extra:S('M8 25 Q3 28 7 32 M55 22 Q61 25 58 30','none','#a6eddf')},
+    'boy-hype':{label:'Ace · Energetic boy',color:'#7295e6',belly:'#c3dcfb',behind:'',
+      head:human('#a96436','#ffdab5','sweep')+S('M15 19 Q31 12 49 20 L48 25 Q32 19 15 25Z','#6484d9'),
+      eyes:sparkling,mouth:openSmile,extra:S('M53 9 L55 3 L57 9 L63 11 L57 13 L55 19 L53 13 L47 11Z','#f9cb69')},
+    sentinel:{label:'Sentinel · Ultron-inspired',color:'#596b80',belly:'#283341',behind:S('M8 42 L17 36 L23 49 L16 60 L7 55Z','#637488')+S('M56 42 L47 36 L41 49 L48 60 L57 55Z','#637488'),
+      head:S('M13 24 L17 12 L24 6 L40 6 L47 12 L51 24 L49 37 L42 46 L32 49 L22 46 L15 37Z','#9caab8','#273546')+S('M24 6 L32 10 L40 6 L42 16 L32 22 L22 16Z','#cbd3dc','#516073')+S('M13 24 L22 20 L28 24 L32 22 L36 24 L42 20 L51 24 L49 34 L39 35 L32 32 L25 35 L15 34Z','#232c38','#526677')+S('M15 34 L25 35 L32 40 L39 35 L49 34 L42 46 L32 49 L22 46Z','#b8c3cf','#536477')+S('M19 18 L23 14 M45 18 L41 14 M24 44 L28 39 M40 44 L36 39','none','#ecf2f8'),
+      eyes:eyeGroup(S('M19 26 L29 28 L27 32 L20 30Z','#ff344b','#ff8a8a')+S('M45 26 L35 28 L37 32 L44 30Z','#ff344b','#ff8a8a')),
+      mouth:S('M27 41 L32 43 L37 41','none','#ff4055'),noCheeks:true,extra:`<g class="buddy-reactor">${S('M26 50 L32 47 L38 50 L36 57 L28 57Z','#2d3949','#b1bfce')}${C(32,52,2.7,'#ff4355')}${C(32,52,1.1,'#ffb8bc')}</g>`}
   };
   // Small original animated props. The same task silhouette reads clearly on
   // all ten mascots, while each species keeps its own ears, coat and expression.
@@ -46,9 +88,10 @@
     error:`<g class="buddy-prop" data-prop="error">${C(51,11,4,'#a8b1cd')}${C(56,14,4,'#a8b1cd')}${C(47,15,4,'#a8b1cd')}${R(44,14,17,4,2,'#a8b1cd')}${S('M49 20 L47 25 M56 21 L54 26','none','#a1d5f2')}</g>`
   };
   function sprite(kind,withProps=true){
-    const d=designs[kind]||designs.fox;
-    const torso=kind==='ghost'?'':body(d.color,d.belly)+paw(d.feet||d.color);
-    return `<svg class="core-buddy-art" viewBox="0 0 64 66" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><ellipse cx="32" cy="63" rx="19" ry="2.2" fill="#000" opacity=".18"/><g class="buddy-character">${d.behind}${torso}${d.head}${eyes}${cheeks}${d.mouth}</g>${withProps?Object.values(prop).join(''):''}</svg>`;
+    const d=designs[kind]||designs.ghost;
+    const torso=kind==='ghost'?'':body(d.color,d.belly)+paw(d.color);
+    const hands=kind==='ghost'?'':`<g class="buddy-hand buddy-hand-left">${E(16,47,4.5,5.5,d.color,outline)}</g><g class="buddy-hand buddy-hand-right">${E(48,47,4.5,5.5,d.color,outline)}</g>`;
+    return `<svg class="core-buddy-art" viewBox="0 0 64 66" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><ellipse cx="32" cy="63" rx="19" ry="2.2" fill="#000" opacity=".18"/><g class="buddy-character">${d.behind}${torso}${d.head}${d.eyes||eyes}${d.noCheeks?'':cheeks}${d.mouth}${d.extra||''}${hands}</g>${withProps?Object.values(prop).join(''):''}</svg>`;
   }
   window.CoreBuddyArt=Object.freeze({kinds:Object.freeze(Object.entries(designs).map(([id,d])=>Object.freeze({id,label:d.label}))),sprite});
 })();
