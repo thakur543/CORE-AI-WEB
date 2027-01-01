@@ -115,6 +115,8 @@
   function ccy(s){const v=String(s||'').trim();const code=currencies[v.toLowerCase()]||v.toUpperCase();return fiat.has(code)?code:'';}
   function marketRequest(raw){
     if(!publicText(raw))return null;
+    const research=window.CoreStockResearch?.request(raw);
+    if(research)return research;
     const input=space(raw).replace(prefix,'').replace(/[’]/g,"'").replace(/[?!.]+$/,'').trim()
       .replace(/\bright now$/i,'now').replace(/\b(?:(?:trading|quoted) at|worth) (?:today|now|currently)$/i,'price now')
       .replace(/^(?:(?:what(?:'s| is| are) (?:the )?|how much (?:is|are) (?:one )?|tell me (?:the )?|show(?: me)? (?:the )?|give me (?:the )?|check (?:the )?|please |bro )+)/i,'');
@@ -132,7 +134,7 @@
     // the words stock price. Never infer a current quote from the conversational model.
     const share=input.match(/^(?:one )?([a-z][a-z0-9 .&'-]{0,42}) (?:shares?|stock)(?: (?:now|today|currently))$/i);
     if(share)return {kind:'stock',subject:space(share[1])};
-    const exchange=input.match(/^(?:(?:current|latest|live|today's) )?(?:price|quote) (?:of|for) ([A-Za-z]{2,12}:[A-Za-z0-9.-]{1,18})(?: (?:now|today|currently))?$|^(?:(?:current|latest|live|today's) )?([A-Za-z]{2,12}:[A-Za-z0-9.-]{1,18}) (?:price|quote)(?: (?:now|today|currently))?$/i);
+    const exchange=input.match(/^(?:(?:current|latest|live|today's) )?(?:price|quote) (?:of|for) ([A-Za-z][A-Za-z0-9]{1,11}:[A-Za-z0-9.-]{1,12})(?: (?:now|today|currently))?$|^(?:(?:current|latest|live|today's) )?([A-Za-z][A-Za-z0-9]{1,11}:[A-Za-z0-9.-]{1,12}) (?:price|quote)(?: (?:now|today|currently))?$/i);
     if(exchange)return {kind:'stock',subject:(exchange[1]||exchange[2]).toUpperCase()};
     const bareStock=input.match(/^(?:(?:current|latest|live) )?([A-Z][A-Z0-9.]{0,5}) (?:price|quote)(?: (?:now|today))?$/);
     const crypto=input.match(/^(?:(?:current|latest|live|today's|crypto) )?(?:(?:price|quote) (?:of|for) )?([A-Za-z]+)(?: (?:price|quote|value))?(?: (?:in|to) ([A-Za-z ]{3,18}))?(?: (?:now|today|currently))?$/i);
@@ -155,10 +157,14 @@
   const amountText=(n,code)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:code,maximumFractionDigits:n>=1?6:10}).format(n);
   const utcTime=t=>new Date(t).toISOString().replace('T',' ').replace(/\.\d{3}Z$/,' UTC');
   async function marketAnswer(job,signal,online=true){
+    if(job.kind==='research'){
+      const symbol=online?window.CoreStockCards?.resolve(job.subject):'';
+      return {mode:'Stock research · local analysis',text:'Analyze dated, authorized market data and company financial figures below. CORE AI calculates metrics and research checks; it does not verify your inputs or issue buy/sell calls.'+(!job.subject?' For worldwide quotes, ask for an exchange-qualified symbol such as TSX:RY, XETR:SAP, ASX:BHP, BMFBOVESPA:PETR4, ADX:ALDAR or BSE:RELIANCE. Free feeds have different delays and coverage.':'')+(symbol?' '+window.CoreStockCards.description(symbol):''),stockSymbol:symbol||'',stockResearch:true};
+    }
     if(!online)return marketNote(job,'Web off','Online sources are off in Runtime settings. A current market value cannot be verified offline.');
     if(job.kind==='stock'){
       const symbol=window.CoreStockCards?.resolve(job.subject);
-      if(symbol)return {mode:'Stock quote · TradingView display',text:'View the TradingView quote for '+symbol+' below. '+(symbol.startsWith('BSE:')?'BSE end-of-day data, not live.':'US delayed data, not real-time.'),stockSymbol:symbol};
+      if(symbol)return {mode:'Stock quote · TradingView display',text:'View the TradingView quote for '+symbol+' below. '+window.CoreStockCards.description(symbol),stockSymbol:symbol};
       return marketNote(job,'Stock quote · provider required','I couldn’t verify a current stock quote for '+job.subject+'. This symbol has no supported display card; no price has been invented. '+(/^NSE:/i.test(job.subject)?'The free widget does not include NSE; try a supported BSE listing for its last closing quote.':'') );
     }
     if(job.kind==='unsupported')return marketNote(job,'Market · clarification','I can check supported crypto prices (BTC, ETH, SOL, ADA, DOGE, XRP, LTC, BNB) and named currency pairs. Ask for one asset or pair, for example “Bitcoin price in INR” or “USD to INR”.');
