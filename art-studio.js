@@ -34,7 +34,7 @@
     const nonEnglish=/(?:तस्वीर|चित्र|फोटो|image|photo|tasveer|pic)\s*(?:को\s*)?(?:बना|bana)|(?:crea|genera) (?:una )?imagen|crée une image|ارسم|画一张|生成图片/i.test(body);
     const again=/^(?:please )?(?:try again|regenerate(?: it)?|another(?: one| version| image| variation)?|one more(?: like this)?|do it again)[.!?]*$/i.test(q);
     const follow=previous?.art&&!previous.video&&(again||(/^(?:(?:please|now|then|also|and)\s+)*(?:make (?:it|that|this|the (?:image|photo|street))|same (?:street|scene|picture|image)|change (?:it|that|this|the)|remove|add|turn it|more|less|fewer|no|without|at night|with|keep|switch to|set it)\b/i.test(body)&&
-      /\b(?:cars?|traffic|vehicles?|people|crowds?|busy|busier|crowded|empty|deserted|quiet|quieter|pedestrians?|rain(?:y|ing)?|dry|night|midnight|day(?:time)?|sunset|dawn|sunrise|evening|sunny|dark|blue|neon|market|shops?|taxis?|lights?|morning|square|portrait|landscape|street|bus(?:es)?|photorealistic|realistic|lifelike|photo|studio|background|bokeh|lighting|natural light|lens|wide angle|sharper|macro|cinematic|warmer|cooler|front|back|cameras?|lenses|red|black|white|silver|pink|orange|green|yellow|purple|monochrome|black and white|caption|title|grayscale)\b|(?:9:16|16:9|1:1|4:5)/i.test(body)));
+      /\b(?:cars?|traffic|vehicles?|people|crowds?|busy|busier|crowded|empty|deserted|quiet|quieter|pedestrians?|rain(?:y|ing)?|snow(?:fall|ing|y)?|winter|summer|spring|autumn|fog|clouds?|flowers?|rainbow|dry|night|midnight|day(?:time)?|sunset|dawn|sunrise|evening|sunny|dark|blue|neon|market|shops?|taxis?|lights?|morning|square|portrait|landscape|street|bus(?:es)?|photorealistic|realistic|lifelike|photo|studio|background|bokeh|lighting|natural light|lens|wide angle|sharper|macro|cinematic|warmer|cooler|front|back|cameras?|lenses|red|black|white|silver|pink|orange|green|yellow|purple|monochrome|black and white|caption|title|grayscale)\b|(?:9:16|16:9|1:1|4:5)/i.test(body)));
     const photoBrief=/^(?:please )?(?:(?:take|give me|make|generate|render|create|shoot) )?(?:(?:a|an|the|cinematic|natural|macro|studio|close-up|photorealistic|realistic|lifelike|wide|product|beautiful|4k|high-resolution)\s+)*(?:shot|photo|portrait|photograph|headshot|picture|closeup) (?:of|showing|depicting)\b/i.test(body);
     const learned=intent?.kind==='picture'&&intent.confidence>.87&&
       /^(?:please )?(?:render|imagine|illustrate|generate|create|paint|visualize|make)\b/i.test(body)&&
@@ -91,7 +91,7 @@
     const lenses=/\b(?:one|single|1) (?:camera|lens)/.test(focus)?1:/\b(?:dual|two|2) (?:camera|lens)/.test(focus)?2:/\b(?:triple|three|3) (?:camera|lens)/.test(focus)?3:prior?.lenses||3;
     return {...editor,art:{scene,theme,finish,background,views,lenses,seed:prior&&!again?prior.seed:newSeed(),duration:Math.max(1,Math.min(12,duration)),
       intent:intent?.kind,prompt,realistic,density,people,traffic,bus,taxi,rain,market,random},
-      start:0,end:0,mute:true,unsupported:duration>12||/\b(?:photorealistic|realistic|music|audio|4k|3d|speech)\b/i.test(q),
+      start:0,end:0,mute:true,unsupported:duration>12||/\b(?:snow(?:fall|ing|y)?|winter|summer|spring|autumn|fog|flowers?|rainbow|photorealistic|realistic|music|audio|4k|3d|speech)\b/i.test(q),
       gray:editor.gray||!!(prior&&previous.gray&&!/\bcolou?r\b/i.test(q)),
       caption:/\b(?:remove|without|no) (?:the )?(?:title|text|caption)\b/i.test(q)?'':title||(prior?previous.caption:'')};
   }

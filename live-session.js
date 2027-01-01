@@ -55,6 +55,8 @@
         #coreLiveDialog[open] #liveLaunch #liveStart{min-width:61px}
         #coreLiveDialog[open] #liveAnswer,#coreLiveDialog[open] #coreLiveActionNotice{max-height:none;overflow:visible}
         #coreLiveDialog[open] [hidden]{display:none!important}
+        #livePicture>button{display:block;margin:auto;padding:4px;background:#131b2b;color:white;border:0;border-radius:8px;font:inherit;cursor:pointer}
+        #livePicture img{width:100%;max-height:55vh;object-fit:contain;display:block}
         #liveLaunch{position:sticky;top:0;z-index:3;background-color:#131b2b!important}
         @media(max-width:277px){#coreLiveDialog[open] #liveLaunch #coreLiveScreenMode{display:none}}
         @media(max-width:238px){#coreLiveDialog[open] #liveLaunch #coreLiveTaskToggle{display:none}}
@@ -73,10 +75,27 @@
         }
       };
       const controls=[...session.querySelectorAll('#liveLaunch [id],#liveMore')];
-      let answerVersion='',noticeVersion='';
+      let answerVersion='',noticeVersion='',pictureVersion=null;
+      const picture=el('livePicture'),preview=d.getElementById('livePicture');
+      function syncPicture(){
+        if(!picture||!preview)return;
+        const img=picture.querySelector('.image-result img[src]');
+        const src=img?.src?.startsWith('blob:')?img.src:'';
+        const message=picture.querySelector('[role="status"]')?.textContent||'';
+        const key=picture.hidden?'':src||message;
+        if(key===pictureVersion)return;
+        pictureVersion=key;preview.replaceChildren();preview.hidden=!key;
+        if(!key)return;
+        const button=d.createElement('button');button.type='button';
+        button.textContent=src?'Open in CORE':message;
+        if(src){const image=d.createElement('img');image.src=src;image.alt=img.alt;button.prepend(image);}
+        button.addEventListener('click',returnToPage);
+        preview.append(button);
+      }
       render=()=>{
         if(pip!==win||win.closed||!dialog.open)return;
         host.dataset.sessionState=dialog.dataset.sessionState;
+        syncPicture();
         for(const node of controls){
           const copy=d.getElementById(node.id);if(!copy)continue;
           sync(node,copy);
