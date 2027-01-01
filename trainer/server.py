@@ -1,6 +1,6 @@
 """Private loopback bridge for an explicitly owner-started CORE-LM training worker.
 Never run in public internet-facing mode. No arbitrary URL or shell execution."""
-import argparse, hashlib, hmac, json, os, re, secrets, subprocess, sys, threading, time
+import argparse, hashlib, hmac, json, os, re, secrets, signal, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from dataset import validate,MAX_BYTES
@@ -12,7 +12,7 @@ def atomic_json(p,data):
     tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
     tmp.replace(p)
 class Trainer:
-    def __init__(self,root,cache,budget=1800):
+    def __init__(self,root,cache,budget=3600):
         self.root=Path(root).resolve();self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
         self.cache=Path(cache).resolve();self.budget=max(120,min(3600,budget));self.lock=threading.RLock();self.job=None
     def status(self):
@@ -28,7 +28,7 @@ class Trainer:
             if j['status']=='running':
                 try:
                     tail=(d/'worker.log').read_text(encoding='utf-8',errors='replace').splitlines()[-10:]
-                    numeric=[s for s in tail if re.match(r'^\d+(?:\.\d+)? (?:Encoded|update|dev/replay|Foundation verified|Baseline|FINAL)\b',s)]
+                    numeric=[s for s in tail if re.match(r'^\d+(?:\.\d+)? (?:Encoded|update|dev/replay|Foundation verified|Training started|Candidate selected|Evaluated|Baseline|FINAL)\b',s)]
                     if numeric:result['progress']=numeric[-1][:180]
                 except OSError:pass
             return result
@@ -153,7 +153,7 @@ def make_handler(trainer,token,origins,port):
     return Handler
 def main():
     cli=argparse.ArgumentParser();cli.add_argument('--cache',required=True);cli.add_argument('--jobs',required=True)
-    cli.add_argument('--origin',action='append',default=[]);cli.add_argument('--budget',type=int,default=1800);args=cli.parse_args()
+    cli.add_argument('--origin',action='append',default=[]);cli.add_argument('--budget',type=int,default=3600);args=cli.parse_args()
     origins={'https://thakur543.github.io'}
     for o in args.origin:
         if not re.fullmatch(r'http://127\.0\.0\.1:\d{1,5}',o):cli.error('Additional origins must be explicit loopback development origins.')
@@ -162,8 +162,14 @@ def main():
     server=ThreadingHTTPServer(('127.0.0.1',PORT),make_handler(engine,token,origins,PORT))
     print('CORE AI private local trainer at http://127.0.0.1:39327',flush=True)
     print('Pairing token (paste only into CORE AI Dataset training settings, not into a chat): '+token,flush=True)
+    def terminate(_sig,_frame):raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM,terminate)
     try:server.serve_forever()
-    except KeyboardInterrupt:
-        if engine.job:engine.cancel(engine.job['id'])
-    finally:server.server_close()
+    except KeyboardInterrupt:pass
+    finally:
+        if engine.job and engine.job['status']=='running':
+            proc=engine.job['proc'];engine.cancel(engine.job['id'])
+            try:proc.wait(timeout=6)
+            except subprocess.TimeoutExpired:proc.kill();proc.wait(timeout=10)
+        server.server_close()
 if __name__=='__main__':main()

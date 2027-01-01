@@ -42,7 +42,7 @@ RETAIN=[
 def main():
     cli=argparse.ArgumentParser()
     cli.add_argument('--cache',required=True);cli.add_argument('--prepare',action='store_true')
-    cli.add_argument('--dataset');cli.add_argument('--out');cli.add_argument('--budget',type=int,default=1800);cli.add_argument('--parent',default=str(ROOT/'core-v12.gguf'));cli.add_argument('--parent-sha',default=V12_SHA)
+    cli.add_argument('--dataset');cli.add_argument('--out');cli.add_argument('--diagnostic',action='store_true',help='One actual non-promoting adapter update, for local hardware preflight only.');cli.add_argument('--budget',type=int,default=1800);cli.add_argument('--parent',default=str(ROOT/'core-v12.gguf'));cli.add_argument('--parent-sha',default=V12_SHA)
     args=cli.parse_args()
     if args.prepare:
         print('Preparing pinned training foundation (about 4.55 GB).',flush=True)
@@ -58,6 +58,8 @@ def main():
     import torch,gguf,numpy as np
     from torch.nn import functional as F
     from transformers import AutoTokenizer,Qwen3_5ForConditionalGeneration
+    from transformers.utils import logging as hf_logging
+    hf_logging.disable_progress_bar()
     torch.set_num_threads(min(6,os.cpu_count() or 2));torch.set_num_interop_threads(1);torch.manual_seed(743)
     device=torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
     dtype=torch.bfloat16 if device.type=='cpu' or torch.cuda.is_bf16_supported() else torch.float16
@@ -96,7 +98,7 @@ def main():
                     xx=capture['x'][0,-len(ts):];rr=capture['r'][0,-len(ts):]
                     assert torch.isfinite(xx).all() and torch.isfinite(rr).all()
                     x.append(xx.cpu().clone());r.append(rr.cpu().clone());y+=ts
-                    if (i+1)%12==0:log('Encoded',i+1,'/',len(items))
+                    if (i+1)%4==0 or i+1==len(items):log('Encoded',i+1,'/',len(items))
         finally:
             for h in hooks:h.remove()
             capture.clear()
@@ -123,33 +125,56 @@ def main():
                     res=model.generate(input_ids=ids,attention_mask=torch.ones_like(ids),max_new_tokens=48,do_sample=False,use_cache=True,pad_token_id=tok.eos_token_id)
                 text=tok.decode(res[0,ids.shape[1]:],skip_special_tokens=True).strip()
                 responses.append(text)
+                log('Evaluated',len(responses),'/',len(items))
         finally:h.remove()
         return responses
     def normal(s):return ' '.join(re.findall(r'\w+|[+\-*/=]',s.lower(),flags=re.UNICODE))
     def exact(items,answers):return [normal(r['a'])==normal(y) for r,y in zip(items,answers,strict=True)]
     def retained(answers):return [bool(re.search(r['pattern'],a,re.I)) for r,a in zip(RETAIN,answers,strict=True)]
+    def optimize_batch(batch,opt):
+        x,r,y=(v.to(device) for v in batch);opt.zero_grad(set_to_none=True)
+        d=delta(x,A,B,True)
+        with torch.no_grad():old=delta(x,a0,b0)
+        z=logits(r+d);loss=F.cross_entropy(z,y)+2*(d-old).square().mean()
+        assert torch.isfinite(loss);loss.backward();torch.nn.utils.clip_grad_norm_([A,B],1,error_if_nonfinite=True);opt.step()
+        return float(loss.detach())
+    opt=torch.optim.AdamW([A,B],lr=.00035,weight_decay=.01)
+    if args.diagnostic:
+        # Genuine pinned-foundation activations, full-vocabulary loss, and
+        # optimizer step. Never write a candidate or claim an accuracy gain.
+        tr=encode(train[:1]);before=[x.detach().clone() for x in (A,B)]
+        loss=optimize_batch(tuple(x[:32] for x in tr),opt)
+        changed=sum(int((a!=b.detach()).sum()) for a,b in zip(before,(A,B),strict=True))
+        assert changed>0
+        report={'status':'diagnostic','model_parameters':2213241664,'trainable_parameters':65536,'updates':1,'changed_weights':changed,'loss':loss,'candidate_saved':False}
+        (out/'report.json').write_text(json.dumps(report,indent=2));log('DIAGNOSTIC',report);return
+    # Train first, without reading any final generated test responses. This
+    # makes CPU progress visible and reserves the expensive final gate for
+    # a candidate that actually improves held-out loss and replay.
     tr=encode(train);replay=encode(REPLAY);dv=encode(dev)
     merged=tuple(torch.cat([x,y,y]) for x,y in zip(tr,replay))
     old_dev=score(dv,a0,b0);old_replay=score(replay,a0,b0)
-    before_test=generate(test,a0,b0);before_retain=generate(RETAIN,a0,b0)
-    initial={'status':'baseline','model_parameters':2213241664,'trainable_parameters':65536,'base_revision':REV,'parent_adapter_sha256':args.parent_sha,'train_rows':len(train),'dev_rows':len(dev),'test_rows':len(test),'retention_rows':len(RETAIN),'baseline_dev_loss':old_dev,'baseline_replay_loss':old_replay,'baseline_exact':sum(exact(test,before_test)),'baseline_retention':sum(retained(before_retain))}
+    initial={'status':'training','model_parameters':2213241664,'trainable_parameters':65536,'base_revision':REV,'parent_adapter_sha256':args.parent_sha,'train_rows':len(train),'dev_rows':len(dev),'test_rows':len(test),'retention_rows':len(RETAIN),'baseline_dev_loss':old_dev,'baseline_replay_loss':old_replay}
     (out/'report.json').write_text(json.dumps(initial,indent=2))
-    log('Baseline',initial['baseline_exact'],'/',len(test),'retention',initial['baseline_retention'],'/',len(RETAIN))
-    opt=torch.optim.AdamW([A,B],lr=.00035,weight_decay=.01)
+    log('Training started; baseline dev/replay loss',old_dev,old_replay)
     best=None;updates=0;history=[]
     for ep in range(1,4):
         for ix in torch.randperm(len(merged[-1])).split(32):
-            guard();x,r,y=(v[ix].to(device) for v in merged);opt.zero_grad(set_to_none=True)
-            d=delta(x,A,B,True)
-            with torch.no_grad():old=delta(x,a0,b0)
-            z=logits(r+d);loss=F.cross_entropy(z,y)+2*(d-old).square().mean()
-            assert torch.isfinite(loss);loss.backward();torch.nn.utils.clip_grad_norm_([A,B],1,error_if_nonfinite=True);opt.step();updates+=1
-            if updates%8==0:log('update',updates,'loss',round(float(loss.detach()),4))
+            guard();loss=optimize_batch(tuple(v[ix] for v in merged),opt);updates+=1
+            if updates==1 or updates%8==0:
+                log('update',updates,'loss',round(loss,4))
+                (out/'report.json').write_text(json.dumps({**initial,'updates':updates,'history':history},indent=2))
         dl,rl=score(dv,A,B),score(replay,A,B);history.append({'epoch':ep,'dev_loss':dl,'replay_loss':rl});log('dev/replay',dl,rl)
         if dl<old_dev-.02 and rl<=old_replay+.03 and (best is None or dl<best[0]):best=(dl,A.detach().half().float().clone(),B.detach().half().float().clone(),ep)
+        (out/'report.json').write_text(json.dumps({**initial,'updates':updates,'history':history},indent=2))
     report={**initial,'updates':updates,'history':history,'status':'rejected','reason':'No checkpoint improved validation with replay retained.'}
     if best:
         _,a,b,ep=best
+        log('Candidate selected by development loss; running actual baseline and candidate generation.')
+        (out/'report.json').write_text(json.dumps({**report,'status':'evaluating'},indent=2))
+        before_test=generate(test,a0,b0);before_retain=generate(RETAIN,a0,b0)
+        report.update(baseline_exact=sum(exact(test,before_test)),baseline_retention=sum(retained(before_retain)))
+        log('Baseline',report['baseline_exact'],'/',len(test),'retention',report['baseline_retention'],'/',len(RETAIN))
         after_test=generate(test,a,b);after_retain=generate(RETAIN,a,b)
         bt,at=exact(test,before_test),exact(test,after_test);br,ar=retained(before_retain),retained(after_retain)
         report.update(selected_epoch=ep,candidate_exact=sum(at),candidate_retention=sum(ar),
