@@ -49,6 +49,23 @@ def mode(page,theme,accent,actual=None):
     expect(page.locator('html')).to_have_attribute('data-theme',actual or theme)
 def hero_signature(page):
     return page.locator('.hero-row').evaluate("""el=>[...el.querySelectorAll('h1,em,.eyebrow,.hero-copy,.neural-art,.neural-core,.neural-ring,.node,.orbit-label')].map(x=>{const s=getComputedStyle(x),b=x.getBoundingClientRect(),moving=x.matches('.neural-ring,.node');return [x.className,x.textContent,s.fontSize,s.color,s.backgroundColor,s.borderColor,moving?s.animationName:s.transform,s.fontFamily,moving?x.offsetWidth:Math.round(b.width),moving?x.offsetHeight:Math.round(b.height)]})""")
+def settings_gear(page):
+    button=page.locator('#topSettingsButton')
+    expect(button).to_have_accessible_name('Settings')
+    expect(button).to_have_text('Settings')
+    gear=button.locator('svg.settings-gear')
+    expect(gear).to_be_visible()
+    assert gear.evaluate("e=>getComputedStyle(e).animationName==='core-settings-gear'&&getComputedStyle(e).animationIterationCount==='infinite'&&e.getAnimations().length===1")
+    before=gear.evaluate('e=>getComputedStyle(e).transform')
+    page.wait_for_timeout(240)
+    assert gear.evaluate('e=>getComputedStyle(e).transform')!=before
+    page.emulate_media(reduced_motion='reduce')
+    page.wait_for_function("getComputedStyle(document.querySelector('#topSettingsButton .settings-gear')).animationName==='none'")
+    page.emulate_media(reduced_motion='no-preference')
+    page.wait_for_function("getComputedStyle(document.querySelector('#topSettingsButton .settings-gear')).animationName==='core-settings-gear'")
+    button.click();expect(page.locator('#page-settings')).to_be_visible()
+    home(page);expect(button).to_be_visible()
+    print('PASS Settings label, rotating gear, reduced motion, and navigation',flush=True)
 def orbit_motion(page):
     # The CSS animations must run continuously, independently of theme or accents.
     art=page.locator('.neural-art');expect(art).to_be_visible()
@@ -155,6 +172,7 @@ try:
         mode(page,'dark','violet')
         composer_icons(page,test_motion=True)
         orbit_motion(page)
+        settings_gear(page)
         original=hero_signature(page)
         expect(page.locator('.right-column,.pulse-card,.workspace-extras')).to_have_count(0)
         expect(page.locator('#runtimeLabel')).to_be_visible()
