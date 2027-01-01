@@ -5,7 +5,7 @@ let reply;
 const runtime=vm.createContext({URL,URLSearchParams,AbortController,DOMException,addEventListener:()=>{},TextDecoder,Date,Intl,setTimeout,clearTimeout,
   fetch:async(url,options)=>{calls.push({url:String(url),options});return new Response(JSON.stringify(reply),{headers:{'content-type':'application/json'}});}});
 runtime.window=runtime;
-for(const file of ['facts','decoder','programs','reason','study','workbench','engine','lesson-engine','stock-cards','web-lookup','live-tools','live-answers'])
+for(const file of ['facts','decoder','programs','reason','study','workbench','engine','lesson-engine','stock-cards','stock-research','web-lookup','live-tools','live-answers'])
   vm.runInContext(fs.readFileSync(file+'.js','utf8'),runtime,{filename:file+'.js'});
 const l=runtime.CoreLookup,signal=()=>new AbortController().signal;
 function job(q,k){const j=l.marketRequest(q);assert.equal(j?.kind,k,q);return j;}
@@ -35,6 +35,24 @@ async function main(){
   assert.equal(runtime.CoreStockCards.resolve('Apple'),'NASDAQ:AAPL');
   assert.equal(runtime.CoreStockCards.resolve('BSE:RELIANCE'),'BSE:RELIANCE');
   for(const invalid of ['NSE:UNKNOWN','NSE:RELIANCE','<script>','https://example.com','constructor','NASDAQ:AAPL?x=1'])assert.equal(runtime.CoreStockCards.resolve(invalid),'');
+  const countries=[['TSX:RY','Delayed'],['XETR:SAP','End-of-day'],['ASX:BHP','Delayed'],['BMFBOVESPA:PETR4','Delayed'],['ADX:ALDAR','Delayed'],['BSE:RELIANCE','End-of-day'],['GETTEX:SAP','Real-time tier']];
+  for(const [symbol,tier] of countries){
+    const result=await l.marketAnswer(job(symbol+' price now','stock'),signal());
+    assert.equal(result.stockSymbol,symbol);assert.equal(runtime.CoreStockCards.tier(symbol),tier);
+    assert.equal((await l.marketAnswer(job(symbol+' price now','stock'),signal(),false)).stockSymbol,undefined);
+  }
+  assert.equal(runtime.CoreStockCards.resolve('BSE:123456789'),'');
+  const research=runtime.CoreStockResearch;
+  for(const prompt of ['stock market analysis','Analyze NASDAQ:AAPL','should I buy Apple stock','world stock data','analyze XETR:SAP']){
+    const r=await l.marketAnswer(job(prompt,'research'),signal(),false);
+    assert.equal(r.stockResearch,true);assert.equal(r.stockSymbol,'');
+  }
+  const inp={source:'Synthetic unit-test fixture',currency:'USD',date:'2026-12-30',priorDate:'2026-12-01',price:'120',prior:'100',eps:'6',revenue:'150',oldRevenue:'100'};
+  const checked=research.analyze(inp,new Date('2027-01-01T00:00:00Z'));
+  assert.deepEqual(Array.from(checked.metrics,m=>m.value),['20.00%','120 USD','50.00%','20.00×']);
+  assert.equal(research.analyze({...inp,eps:'-1'},new Date('2027-01-01')).metrics.at(-1).value,'Not meaningful with nonpositive earnings');
+  for(const bad of [{price:'0'},{price:'Infinity'},{source:''},{date:'2027-02-31'},{date:'2027-02-01'},{priorDate:'2026-12-31'},{oldRevenue:''},{currency:'US'}])assert.throws(()=>research.analyze({...inp,...bad},new Date('2027-01-01')));
+  console.log('PASS global exchange routing, dated research metrics and invalid inputs');
   let modelCalls=0;runtime.BrowserLM={ask:async()=>{modelCalls++;return {text:'UNVERIFIED 123'};}};
   l.reset();reply={bitcoin:{usd:38000,last_updated_at:now}};
   const live=await runtime.CoreLiveAnswers.reply({raw:'Bitcoin price now',online:true,auto:true,signal:signal()});
@@ -56,6 +74,8 @@ async function main(){
     assert.match(screen.text,/Kept local/,raw);
   }
   assert.equal(calls.length,beforeParaphrases,'unconfigured equities must never make a network request');
+  const researchLive=await runtime.CoreLiveAnswers.reply({raw:'analyze XETR:SAP',online:false,auto:false,signal:signal()});
+  assert.equal(researchLive.stockResearch,true);assert.equal(modelCalls,0);
   console.log('PASS',paraphrases.length*4,'stock quote paraphrase permission/isolation cases');
   console.log('PASS market intent routing, provenance, freshness, malformed and stale data, currency conversion, private/offline handling, and Live bypass of model guesses');
 }

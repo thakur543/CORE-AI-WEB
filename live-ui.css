@@ -38,3 +38,7 @@
 .live-reference summary:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
 
 .core-stock-card{display:block;max-width:100%;min-width:0;white-space:normal;border:1px solid currentColor;border-radius:12px;padding:10px;margin:10px 0;font-size:13px;line-height:1.45;overflow:hidden}.core-stock-note,.core-stock-status{font-size:12px;opacity:.85;margin:5px 0}.core-stock-frame{display:block;width:100%;height:145px;border:0;margin-top:8px}.core-stock-card a{display:inline-block;font-size:12px}.core-stock-card a[hidden]{display:none}
+
+.core-stock-research{margin-top:9px;white-space:normal;font-size:13px}.core-stock-research summary{cursor:pointer;font-weight:600}.stock-research-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin:9px 0}.stock-research-form label{display:flex;flex-direction:column;gap:4px;font-size:12px}.stock-research-form input,.stock-research-form select{width:100%;min-width:0;background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:7px}.stock-research-result{font-size:13px;line-height:1.5}.stock-research-result p{margin:5px 0}
+
+.stock-research-form select option{color:#111;background:#fff}

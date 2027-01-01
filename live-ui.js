@@ -183,6 +183,8 @@
     }
     if(result.location)showLocation(el,current);
     if(result.stockSymbol)window.CoreStockCards?.render(el,result.stockSymbol,()=>enabled&&current());
+    if(result.stockResearch)window.CoreStockCards?.renderPicker(el,()=>enabled&&current());
+    if(result.stockResearch||result.stockSymbol)window.CoreStockResearch?.render(el);
     if(result.notice)el.append(node('div','live-note',result.notice));
     if(result.mode==='Crypto · CoinGecko'&&result.sources?.some(s=>s.url==='https://www.coingecko.com/en/api')){
       const credit=node('a','live-note','Data provided by CoinGecko');credit.href='https://www.coingecko.com/en/api';credit.target='_blank';credit.rel='noopener noreferrer nofollow';credit.referrerPolicy='no-referrer';el.append(credit);
@@ -240,7 +242,7 @@
     // Keep source URLs out of the chat body, but retain bounded attribution in
     // the same encrypted local history record. A location button never saves coordinates.
     if(!result.location)opts.record?.([result.text,result.code,...(result.parts||[]).flatMap(p=>[p.title,p.body,p.code])].filter(Boolean).join('\n\n'),
-      {mode:result.mode,notice:result.notice||'',stockSymbol:result.stockSymbol||'',sources:(result.sources||[]).slice(0,12).map(x=>({title:String(x.title||'').slice(0,160),url:lookup.safeLink(x.url)})).filter(x=>x.url)});
+      {mode:result.mode,notice:result.notice||'',stockSymbol:result.stockSymbol||'',stockResearch:!!result.stockResearch,sources:(result.sources||[]).slice(0,12).map(x=>({title:String(x.title||'').slice(0,160),url:lookup.safeLink(x.url)})).filter(x=>x.url)});
     render(el,result,toast,current);
     return true;
   }
@@ -248,7 +250,7 @@
     if(!meta||typeof meta.mode!=='string'||!Array.isArray(meta.sources))return false;
     const sources=meta.sources.slice(0,12).filter(x=>x&&typeof x.title==='string'&&lookup.safeLink(x.url))
       .map(x=>({title:x.title.slice(0,160),url:lookup.safeLink(x.url)}));
-    render(el,{text:String(text),mode:meta.mode.slice(0,100),notice:typeof meta.notice==='string'?meta.notice.slice(0,500):'',stockSymbol:meta.stockSymbol,sources},toast,current);
+    render(el,{text:String(text),mode:meta.mode.slice(0,100),notice:typeof meta.notice==='string'?meta.notice.slice(0,500):'',stockSymbol:meta.stockSymbol,stockResearch:meta.stockResearch===true,sources},toast,current);
     return true;
   }
   window.CoreOnline=Object.freeze({handle,reset,forget,renderSaved});

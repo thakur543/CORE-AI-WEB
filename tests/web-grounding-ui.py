@@ -135,7 +135,7 @@ try:
         expect(answer).to_contain_text('9,045')
         expect(answer).to_contain_text('not a live trading quote')
         before=len(calls)
-        quotes=['AAPL stock price','aapl price now','What are Apple shares trading at today?', "What's TSLA trading at right now?",'BSE:RELIANCE price now','How much is one Apple share right now?']
+        quotes=['AAPL stock price','aapl price now','What are Apple shares trading at today?', "What's TSLA trading at right now?",'BSE:RELIANCE price now','TSX:RY price now','XETR:SAP price now','ASX:BHP price now','BMFBOVESPA:PETR4 price now','ADX:ALDAR price now','How much is one Apple share right now?']
         for prompt in quotes:
             answer=ask(page,prompt)
             expect(answer).to_contain_text('TradingView quote for')
@@ -157,6 +157,25 @@ try:
         unsupported=ask(page,'NSE:RELIANCE price now')
         expect(unsupported).to_contain_text('free widget does not include NSE')
         expect(unsupported.locator('.core-stock-card')).to_have_count(0)
+        research=ask(page,'stock market analysis')
+        expect(research).to_contain_text('Research calculator')
+        research.get_by_text('Research calculator (local)',exact=True).click()
+        form=research.locator('.stock-research-form')
+        for name,value in {'source':'Synthetic test only','currency':'USD','date':'2026-01-02','priorDate':'2026-01-01','price':'120','prior':'100','eps':'6','revenue':'150','oldRevenue':'100'}.items():
+            form.locator('[name="'+name+'"]').fill(value)
+        form.get_by_role('button',name='Analyze supplied figures').click()
+        expect(research).to_contain_text('20.00%')
+        expect(research).to_contain_text('20.00×')
+        expect(research).to_contain_text('Not independently verified')
+        form.locator('[name="price"]').fill('0')
+        form.get_by_role('button',name='Analyze supplied figures').click()
+        expect(research).to_contain_text('must be positive')
+        research.get_by_text('Browse worldwide stock exchanges',exact=True).click()
+        research.get_by_label('Exchange',exact=True).select_option('XETR')
+        research.get_by_label('Stock ticker',exact=True).fill('SAP')
+        research.get_by_role('button',name='Prepare quote card').click()
+        expect(research.locator('.core-stock-card')).to_contain_text('XETR:SAP')
+        assert len(widget_calls)==1
         # Real CORE Live entry, first with session lookup off, then opted in.
         page.keyboard.press('Control+Shift+Space')
         page.locator('#coreLiveTaskToggle').click()

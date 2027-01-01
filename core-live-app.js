@@ -960,16 +960,19 @@
       output.append('\n',link);
     }
   }
-  function displayAnswer(text,spoken,sources,stockSymbol){
+  function displayAnswer(text,spoken,sources,stockSymbol,stockResearch){
 
     replyText=text;reply.hidden=false;reply.textContent=text;speak.disabled=false;
     if(spoken&&details.hidden){answerCard.textContent=text;answerCard.hidden=false;answerCard.scrollTop=0;}
     addReferences(reply,sources);
+    const stockAllowed=()=>view.visible()&&by('webToggleSettings')?.getAttribute('aria-pressed')==='true'&&by('liveAutoLookup')?.checked;
     if(stockSymbol){
-      const permitted=()=>view.visible()&&by('webToggleSettings')?.getAttribute('aria-pressed')==='true'&&by('liveAutoLookup')?.checked;
+      const permitted=stockAllowed;
       window.CoreStockCards?.render(reply,stockSymbol,permitted);
       if(spoken&&details.hidden)window.CoreStockCards?.render(answerCard,stockSymbol,permitted);
     }
+    if(stockResearch)window.CoreStockCards?.renderPicker(reply,stockAllowed);
+    if(stockResearch||stockSymbol)window.CoreStockResearch?.render(reply);
     if(spoken&&details.hidden){
       addReferences(answerCard,sources);
       expandAnswer(false);
@@ -999,7 +1002,7 @@
         void startVoice('answer');
     },450);
     try{
-      let text,sources,stockSymbol;
+      let text,sources,stockSymbol,stockResearch;
       if(intent){
         if(!stream&&!sight.hasStill()){
           text=supported()?'Tap Follow screen and choose a window first.':'Tap Screenshot and select an image to read.';
@@ -1028,7 +1031,7 @@
         const answer=await desk.answer(question,answerOnly,streamText);
         if(!active())return;
         text=answer?.text?.trim()||'CORE-LM did not return a usable answer.';
-        sources=answer?.sources;stockSymbol=answer?.stockSymbol;
+        sources=answer?.sources;stockSymbol=answer?.stockSymbol;stockResearch=answer?.stockResearch;
         if(answer?.text)desk.record(question,answer);
       }
       if(!active())return;
@@ -1036,7 +1039,7 @@
         const first=text.split(/(?<=[.!?])\s+/)[0];text=first.length<=240?first:text.slice(0,237)+'…';
       }
       if(spoken)showNotice();
-      displayAnswer(text,spoken,sources,stockSymbol);
+      displayAnswer(text,spoken,sources,stockSymbol,stockResearch);
     }catch{
       if(active()){showNotice();displayAnswer('I couldn’t finish that request. Please retry.',spoken);}
     }finally{
