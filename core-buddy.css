@@ -2,13 +2,18 @@
    layer, timers or network calls when the feature is disabled. */
 .core-buddy-float[hidden]{display:none!important}
 .core-buddy-float{pointer-events:none;user-select:none;width:138px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;align-items:center;gap:0;isolation:isolate}
-.core-buddy-float.buddy-workspace{position:fixed;right:16px;bottom:max(90px,calc(env(safe-area-inset-bottom) + 82px));z-index:18}
-.core-buddy-figure{width:76px;height:78px;display:grid;place-items:center;filter:drop-shadow(0 5px 7px #0004)}
+.core-buddy-float.buddy-workspace{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:18}
+.core-buddy-float.buddy-workspace.buddy-composer{position:relative;inset:auto;transform:none;align-self:center;flex:none;margin:0 auto 2px;z-index:2}
+#page-command.active:not(.chat-active) #coreBuddy.buddy-composer:not([hidden]){margin-top:auto}
+#page-command.active:not(.chat-active) #coreBuddy.buddy-composer:not([hidden])+#composerCard{margin-top:0}
+#page-command.chat-active #coreBuddy.buddy-composer{margin:0 auto 1px}
+#page-command.chat-active .inline-composer:has(+ #coreBuddy){margin-top:0}
+.core-buddy-figure{width:85px;height:88px;display:grid;place-items:center;filter:drop-shadow(0 5px 7px #0004)}
 .core-buddy-art{display:block;width:100%;height:100%;overflow:visible}
 .core-buddy-caption{padding:4px 10px 6px;min-width:88px;max-width:138px;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--ui-border,#465169);border-radius:13px;background:var(--ui-surface,#131a26);box-shadow:0 4px 16px #0003;color:var(--ui-text,#edf2fb);text-align:center;line-height:1.2}
 .core-buddy-name{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .core-buddy-status{font-size:10px;color:var(--ui-muted,#c4cce0);max-width:100%}
-.core-buddy-float.buddy-in-live{width:116px;align-self:flex-end;margin:0 4px -5px 0;flex:none}
+.core-buddy-float.buddy-in-live{width:116px;align-self:center;margin:0 auto -5px;flex:none}
 .buddy-in-live .core-buddy-figure{width:62px;height:64px}
 .buddy-in-live .core-buddy-caption{background:#131b2b;color:#edf2fb;border-color:#48516a}
 .buddy-in-live .core-buddy-status{color:#bdc8e0}
@@ -33,8 +38,8 @@ body:has(dialog[open]:not(#coreLiveDialog),#composerAddMenu:not([hidden])) #core
 .core-buddy-float[data-state=error] [data-prop=error]{display:block}
 .buddy-character{transform-box:fill-box;transform-origin:center bottom;animation:buddy-breathe 3.6s ease-in-out infinite}
 .buddy-eyes{transform-box:fill-box;transform-origin:center;animation:buddy-blink 4.1s linear infinite}
-.core-buddy-float[data-kind=cat] .buddy-eyes,.core-buddy-float[data-kind=robot] .buddy-eyes{animation-duration:3.8s}
-.core-buddy-float[data-kind=koala] .buddy-eyes,.core-buddy-float[data-kind=ghost] .buddy-eyes{animation-duration:4.4s}
+.core-buddy-float[data-kind=playful] .buddy-eyes,.core-buddy-float[data-kind=sentinel] .buddy-eyes,.core-buddy-float[data-kind=boy-hype] .buddy-eyes{animation-duration:3.8s}
+.core-buddy-float[data-kind=sleepy] .buddy-eyes,.core-buddy-float[data-kind=ghost] .buddy-eyes,.core-buddy-float[data-kind=melancholy] .buddy-eyes{animation-duration:4.4s}
 /* Roughly one blink every 3.8–4.4s; the eye closes and opens in 160–220ms. */
 @keyframes buddy-blink{0%,93.5%,99%,100%{transform:scaleY(1)}96%,97%{transform:scaleY(.08)}}
 @keyframes buddy-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px) scale(1.015,.985)}}
@@ -65,27 +70,64 @@ body:has(dialog[open]:not(#coreLiveDialog),#composerAddMenu:not([hidden])) #core
 .core-buddy-float[data-state=done] .buddy-prop{animation:buddy-sparkle .65s ease-in-out 3}
 .core-buddy-float[data-state=error] .buddy-character{animation:buddy-sigh 1s ease-in-out 2}
 .core-buddy-float[data-state=error] .buddy-prop{animation:buddy-sparkle 1s ease-in-out 2}
-/* Individual idle personalities; the same real-task signals remain legible. */
-.core-buddy-float[data-kind=cat][data-state=idle] .buddy-character{animation:buddy-ponder 3s ease-in-out infinite}
-.core-buddy-float[data-kind=rabbit][data-state=idle] .buddy-character{animation:buddy-hop 2.8s ease-in-out infinite}
-.core-buddy-float[data-kind=penguin][data-state=idle] .buddy-character{animation:buddy-ponder 2.4s ease-in-out infinite}
-.core-buddy-float[data-kind=robot][data-state=idle] .buddy-character{animation:buddy-tap 2.2s ease-in-out infinite}
-.core-buddy-float[data-kind=ghost][data-state=idle] .buddy-character{animation:buddy-float 3.8s ease-in-out infinite}
-.core-buddy-float[data-kind=dragon][data-state=idle] .buddy-character{animation:buddy-hop 3.4s ease-in-out infinite}
-@keyframes buddy-hop{0%,75%,100%{transform:translateY(0)}85%{transform:translateY(-4px) scale(.98,1.025)}92%{transform:translateY(0) scale(1.025,.98)}}
+/* Each mood has distinctive body language even before a task starts. The
+   independent eye layer never pauses during task gestures. */
+.buddy-emote,.buddy-reactor,.buddy-hand{transform-box:fill-box;transform-origin:center}
+:is(.core-buddy-float[data-kind=ghost][data-state=idle],.buddy-choice[data-buddy-kind=ghost]) .buddy-character{animation:buddy-float 3.8s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=rage][data-state=idle],.buddy-choice[data-buddy-kind=rage]) .buddy-character{animation:buddy-stomp 2.6s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=grump][data-state=idle],.buddy-choice[data-buddy-kind=grump]) .buddy-character{animation:buddy-huff 3s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=joy][data-state=idle],.buddy-choice[data-buddy-kind=joy],.core-buddy-float[data-kind=boy-hype][data-state=idle],.buddy-choice[data-buddy-kind=boy-hype]) .buddy-character{animation:buddy-hop 2.7s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=melancholy][data-state=idle],.buddy-choice[data-buddy-kind=melancholy]) .buddy-character{animation:buddy-sigh 3.4s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=sleepy][data-state=idle],.buddy-choice[data-buddy-kind=sleepy]) .buddy-character{animation:buddy-nod 4.5s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=playful][data-state=idle],.buddy-choice[data-buddy-kind=playful]) .buddy-character{animation:buddy-wiggle 2.9s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=girl-spark][data-state=idle],.buddy-choice[data-buddy-kind=girl-spark]) .buddy-character{animation:buddy-float 3s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=girl-bold][data-state=idle],.buddy-choice[data-buddy-kind=girl-bold]) .buddy-character{animation:buddy-stomp 3.3s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=boy-chill][data-state=idle],.buddy-choice[data-buddy-kind=boy-chill]) .buddy-character{animation:buddy-ponder 4s ease-in-out infinite}
+:is(.core-buddy-float[data-kind=sentinel][data-state=idle],.buddy-choice[data-buddy-kind=sentinel]) .buddy-character{animation:buddy-hover-metal 3.1s ease-in-out infinite}
+:is([data-kind=sentinel],[data-buddy-kind=sentinel]) .buddy-eyes{filter:drop-shadow(0 0 1.7px #ff3b50)}
+:is([data-kind=sentinel],[data-buddy-kind=sentinel]) .buddy-reactor{animation:buddy-reactor-pulse 1.8s ease-in-out infinite;filter:drop-shadow(0 0 2px #ff3b50)}
+.buddy-emote{animation:buddy-sparkle 2.2s ease-in-out infinite}
+@keyframes buddy-hop{0%,70%,100%{transform:translateY(0)}82%{transform:translateY(-5px) scale(.98,1.035)}91%{transform:translateY(0) scale(1.035,.98)}}
 @keyframes buddy-float{0%,100%{transform:translateY(-1px) rotate(-2deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+@keyframes buddy-stomp{0%,75%,100%{transform:translateY(0)}80%{transform:translateY(-3px) rotate(-4deg)}86%{transform:translateY(0) scale(1.06,.95)}92%{transform:rotate(3deg)}}
+@keyframes buddy-huff{0%,100%{transform:scale(1)}30%{transform:scale(1.05,.96) rotate(-2deg)}65%{transform:rotate(2deg)}}
+@keyframes buddy-nod{0%,100%{transform:rotate(-2deg)}60%,80%{transform:translateY(2px) rotate(6deg)}}
+@keyframes buddy-wiggle{0%,75%,100%{transform:rotate(0)}82%{transform:rotate(-7deg)}93%{transform:rotate(7deg)}}
+@keyframes buddy-hover-metal{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes buddy-reactor-pulse{0%,100%{opacity:.7}50%{opacity:1}}
+/* Actual task gestures use the props plus separate hand motions. */
+.core-buddy-float[data-state=answering] .buddy-character{animation:buddy-ponder 2.1s ease-in-out infinite}
+.core-buddy-float[data-state=answering] .buddy-hand-right{animation:buddy-hand-wave 1.1s ease-in-out infinite}
+.core-buddy-float[data-state=writing] .buddy-hand-right{animation:buddy-hand-scribble .75s ease-in-out infinite}
+.core-buddy-float[data-state=math] .buddy-hand-right{animation:buddy-hand-press .65s ease-in-out infinite}
+.core-buddy-float[data-state=planning] .buddy-hand-left{animation:buddy-hand-press 1.1s ease-in-out infinite}
+.core-buddy-float[data-state=code] .buddy-hand{animation:buddy-hand-press .42s ease-in-out infinite alternate}
+.core-buddy-float[data-state=code] .buddy-hand-right{animation-delay:.21s}
+.core-buddy-float[data-state=image] .buddy-hand-right{animation:buddy-hand-scribble 1s ease-in-out infinite}
+.core-buddy-float[data-state=research] .buddy-character{animation:buddy-ponder 2.4s ease-in-out infinite}
+.core-buddy-float[data-state=research] .buddy-hand-right{animation:buddy-hand-wave 1.5s ease-in-out infinite}
+.core-buddy-float[data-state=files] .buddy-hand-left,.core-buddy-float[data-state=training] .buddy-hand-right{animation:buddy-hand-page 1.3s ease-in-out infinite}
+.core-buddy-float[data-state=voice] .buddy-character{animation:buddy-nod 1.7s ease-in-out infinite}
+.core-buddy-float[data-state=screen] .buddy-hand-right{animation:buddy-hand-wave 1.4s ease-in-out infinite}
+.core-buddy-float[data-state=done] .buddy-hand{animation:buddy-hand-cheer .65s ease-in-out 3}
+.core-buddy-float[data-state=error] .buddy-hand-right{animation:buddy-hand-wave 1.4s ease-in-out 2}
+@keyframes buddy-hand-wave{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(2px,-7px) rotate(20deg)}}
+@keyframes buddy-hand-scribble{0%,100%{transform:translate(2px,-2px)}50%{transform:translate(-2px,2px) rotate(-25deg)}}
+@keyframes buddy-hand-press{0%,100%{transform:translateY(-1px)}55%{transform:translateY(2px) scaleY(.9)}}
+@keyframes buddy-hand-page{0%,100%{transform:translate(0,0)}50%{transform:translate(-3px,-4px) rotate(-15deg)}}
+@keyframes buddy-hand-cheer{0%,100%{transform:translateY(0)}45%{transform:translateY(-11px) rotate(16deg)}}
 #buddySettings{grid-column:1/-1}
 .buddy-settings-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .buddy-settings-head h2{margin-top:0}
 .buddy-toggle{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:600;min-height:42px}
 .buddy-toggle input{width:18px;height:18px;accent-color:var(--ui-action)}
-.buddy-gallery{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}
+.buddy-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
 .buddy-choice{border:1px solid var(--ui-border);border-radius:15px;background:var(--ui-raised);color:var(--ui-text);min-width:0;min-height:110px;padding:7px;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;transition:background 180ms ease,border-color 180ms ease}
 .buddy-choice[aria-pressed=true]{border-color:var(--ui-accent);background:var(--ui-soft);box-shadow:0 0 0 1px var(--ui-accent)}
 .buddy-choice:hover{border-color:var(--ui-accent)}
 .buddy-choice-preview{width:66px;height:68px}
 .buddy-choice-name{font-size:12px;line-height:1.2;white-space:normal;text-align:center}
-.buddy-choice .buddy-character,.buddy-choice .buddy-eyes{animation:none}
+.buddy-choice .buddy-eyes{animation:buddy-blink 4.1s linear infinite}
 .buddy-name-row{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
 .buddy-name-row label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:150px;font-size:12px;color:var(--ui-sub)}
 .buddy-name-row input{width:100%;max-width:300px;padding:10px 12px;background:var(--ui-raised);border:1px solid var(--ui-border);border-radius:11px;color:var(--ui-text);font-size:16px}
@@ -93,7 +135,8 @@ body:has(dialog[open]:not(#coreLiveDialog),#composerAddMenu:not([hidden])) #core
 @media(max-width:760px){
   .buddy-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   .buddy-settings-head{flex-wrap:wrap;gap:3px}
-  .core-buddy-float.buddy-workspace{right:8px;bottom:max(86px,calc(env(safe-area-inset-bottom) + 82px));width:114px}
-  .buddy-workspace .core-buddy-figure{width:65px;height:67px}
+  .core-buddy-float.buddy-workspace{width:114px}
+  .buddy-workspace .core-buddy-figure{width:64px;height:66px}
 }
+@media(max-height:500px){.buddy-workspace.buddy-composer .core-buddy-figure{width:48px;height:50px}.buddy-workspace.buddy-composer .core-buddy-caption{padding:2px 7px;gap:1px}.buddy-workspace.buddy-composer .core-buddy-status{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.core-buddy-float *,.buddy-choice *{animation:none!important;transition:none!important;transform:none!important}}
