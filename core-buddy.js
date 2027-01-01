@@ -7,7 +7,7 @@
   const labels=Object.freeze({idle:'Ready to help',thinking:'Thinking',answering:'Answering',writing:'Writing',math:'Calculating',planning:'Planning',code:'Working on code',image:'Creating artwork',research:'Checking information',files:'Reading files',training:'Working on dataset',voice:'Voice session',screen:'Reading the screen',done:'Task finished',error:'Needs another try'});
   const allowed=new Set(Object.keys(labels)),channels=new Set(['chat','code','live','lookup','training','voice','livevoice','image']);
   const tasks=new Map(),signals=new Map();
-  let cfg={enabled:false,kind:'fox',name:'Buddy'},owner=-1,serial=0,settle=0,stage='idle',hosts=[],form=null,saving=false;
+  let cfg={enabled:false,kind:'ghost',name:'Buddy'},owner=-1,serial=0,settle=0,stage='idle',hosts=[],form=null,saving=false;
   const el=(type,cls,text)=>{const x=document.createElement(type);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x;};
   function host(id,cls){
     const root=el('div','core-buddy-float '+cls);root.id=id;root.hidden=true;root.setAttribute('aria-hidden','true');
@@ -54,7 +54,7 @@
     if(outcome==='cancelled'){paint('idle');return;}
     // Briefly show the appropriate work animation even for an instant local
     // calculation. This never delays the actual result or claims it is correct.
-    const delay=Math.max(0,500-(performance.now()-t.started));
+    const delay=Math.max(0,800-(performance.now()-t.started));
     const finish=()=>{if(!cfg.enabled||owner!==P.current()||currentTask())return;
       paint(outcome==='error'?'error':'done');settle=setTimeout(()=>{if(!currentTask())paint('idle');},1800);};
     if(delay){paint(t.state);settle=setTimeout(finish,delay);}else finish();
@@ -112,7 +112,22 @@
     enabled.addEventListener('change',()=>save({...cfg,enabled:enabled.checked}));
     saveBtn.addEventListener('click',()=>save({...cfg,name:name.value.trim()}));
     name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveBtn.click();}});
-    document.body.append(host('coreBuddy','buddy-workspace'));
+    const workspace=host('coreBuddy','buddy-workspace');
+    const command=document.querySelector('#page-command'),composer=document.querySelector('#composerCard'),chat=document.querySelector('#chatPanel'),inline=chat?.querySelector('.inline-composer');
+    // Reserve a small centered row immediately above the actual composer.
+    // Moving the same element preserves its nickname and current task.
+    function placeWorkspace(){
+      if(command?.classList.contains('active')){
+        if(command.classList.contains('chat-active')&&inline){if(workspace.nextElementSibling!==inline||workspace.parentElement!==chat)inline.before(workspace);}
+        else if(composer){if(workspace.nextElementSibling!==composer||workspace.parentElement!==composer.parentElement)composer.before(workspace);}
+        workspace.classList.add('buddy-composer');
+      }else{
+        if(workspace.parentElement!==document.body)document.body.append(workspace);
+        workspace.classList.remove('buddy-composer');
+      }
+    }
+    if(command)new MutationObserver(placeWorkspace).observe(command,{attributes:true,attributeFilter:['class']});
+    placeWorkspace();
     const live=document.querySelector('#coreLiveDialog');if(live)live.prepend(host('coreLiveBuddy','buddy-in-live'));
     refresh(true);
   }

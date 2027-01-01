@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-appearance2-worldstock1-v12text1-dataset2-composer2-orbit1-art1-home1-hero2-buddy1';
+const CACHE = CACHE_PREFIX + '0.19.0-appearance2-worldstock1-v12text1-dataset2-composer2-orbit1-art1-home1-hero2-buddy2';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -35,10 +35,10 @@ const SHELL = [
   "./lesson-engine.js?v=0.17.0",
   "./dataset-learning.js?v=1",
   "./dataset-learning-worker.js?v=1",
-  "./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy1",
-  "./core-buddy-art.js?v=1",
-  "./core-buddy.js?v=1",
-  "./core-buddy.css?v=1",
+  "./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy2",
+  "./core-buddy-art.js?v=2",
+  "./core-buddy.js?v=2",
+  "./core-buddy.css?v=2",
   "./core-adaptation.js?v=1",
   "./model-training.js?v=1",
   "./dataset-learning-ui.js?v=3",
@@ -82,7 +82,7 @@ const SHELL = [
   "./image-reply.js?v=0.17.0-art1-buddy1",
   "./core-code.js?v=0.17.0-live1-buddy1",
   "./navigation.js?v=0.17.0-device-session1",
-  "./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy1",
+  "./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy2",
   "./workspace-modules.js?v=0.17.0",
   "./account-ui.js?v=0.17.0-device-session1",
   "./decoder.js?v=0.17.0",
