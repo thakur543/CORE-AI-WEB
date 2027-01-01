@@ -49,6 +49,42 @@ def mode(page,theme,accent,actual=None):
     expect(page.locator('html')).to_have_attribute('data-theme',actual or theme)
 def hero_signature(page):
     return page.locator('.hero-row').evaluate("""el=>[...el.querySelectorAll('h1,em,.eyebrow,.hero-copy,.neural-art,.neural-core,.neural-ring,.node,.orbit-label')].map(x=>{const s=getComputedStyle(x),b=x.getBoundingClientRect(),moving=x.matches('.neural-ring,.node');return [x.className,x.textContent,s.fontSize,s.color,s.backgroundColor,s.borderColor,moving?s.animationName:s.transform,s.fontFamily,moving?x.offsetWidth:Math.round(b.width),moving?x.offsetHeight:Math.round(b.height)]})""")
+def mobile_alignment(page):
+    # Modern and narrow Android viewports, a tall iPhone-like viewport, and
+    # a short viewport like the browser with its keyboard visible.
+    initial=page.viewport_size
+    for width,height in [(412,753),(390,844),(360,640),(320,568),(600,900),(390,450)]:
+        page.set_viewport_size({'width':width,'height':height})
+        page.wait_for_function("document.querySelector('#page-command').classList.contains('active')&&!document.querySelector('#page-command').classList.contains('chat-active')")
+        data=page.evaluate('''()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,b:r.bottom,w:r.width,h:r.height,c:(r.left+r.right)/2}};
+        const a=rect('.neural-art'),text=rect('.hero-row>div:first-child'),hero=rect('.hero-row'),bar=rect('#composerCard'),header=rect('.topbar');
+        return {header,hero,text,bar,art:a,controls:['#navOpen','#startLiveNow','.runtime-indicator','#topSettingsButton'].map(rect),width:innerWidth,height:innerHeight,scrollWidth:document.documentElement.scrollWidth,scrollHeight:document.documentElement.scrollHeight}}''')
+        assert data['scrollWidth']<=width+1,(width,height,data)
+        controls=data['controls']
+        assert all(c['w']>0 and c['l']>=0 and c['r']<=width+1 for c in controls),(width,height,controls)
+        assert all(a['r']<=b['l']+1 for a,b in zip(controls,controls[1:])),(width,height,controls)
+        assert max((c['t']+c['b'])/2 for c in controls)-min((c['t']+c['b'])/2 for c in controls)<=2,(width,height,controls)
+        assert abs(data['text']['c']-width/2)<=2,(width,height,data)
+        assert abs(data['bar']['c']-width/2)<=2,(width,height,data)
+        assert data['hero']['b']<=data['bar']['t']+1,(width,height,data)
+        assert data['text']['t']>=data['header']['b'],(width,height,data)
+        if height>560:
+            assert data['art']['w']>0 and abs(data['art']['c']-width/2)<=2,(width,height,data)
+            assert data['art']['t']>data['text']['b'] and data['art']['b']<data['bar']['t'],(width,height,data)
+            # The text+orbit block is vertically balanced in the actual
+            # available hero area, rather than leaving a large lower gap.
+            assert abs((data['text']['t']-data['hero']['t'])-(data['hero']['b']-data['art']['b']))<=35,(width,height,data)
+        if data['scrollHeight']<=height+2:
+            assert 0<=height-data['bar']['b']<=28,(width,height,data)
+        if width==412 and height==753:
+            assert data['scrollHeight']<=height+2,(width,height,data)
+            if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-balanced-home.png')
+    page.set_viewport_size(initial)
+    page.locator('#topSettingsButton').click()
+    expect(page.locator('#page-settings')).to_be_visible()
+    expect(page.locator('#topSettingsButton')).to_have_accessible_name('Settings')
+    home(page,True)
+    print('PASS six mobile viewport sizes: aligned header, centered hero/orbit, composer and Settings gear',flush=True)
 def settings_gear(page):
     button=page.locator('#topSettingsButton')
     expect(button).to_have_accessible_name('Settings')
@@ -224,6 +260,7 @@ try:
         no_overflow(page)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-settings.png',full_page=True)
         home(page,True);no_overflow(page)
+        mobile_alignment(page)
         composer_icons(page)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-home.png')
         page.locator('#promptInput').fill('25 + 37');page.locator('#sendButton').click()
