@@ -106,6 +106,7 @@
   }
   const details=by('coreLiveDetails'), advanced=by('coreLiveAdvanced'), taskToggle=by('coreLiveTaskToggle'), quickVoice=by('coreLiveQuickVoice'), screenOptions=by('coreLiveScreenOptions'), setupOptions=by('coreLiveSetupOptions'), sessionStatus=by('coreLiveSessionStatus'), sessionHint=by('coreLiveSessionHint');
   function sessionState(){
+    window.CoreBuddy?.signal('livevoice',!!listening,'voice');
     const sharing=!!stream?.getVideoTracks().some(track=>track.readyState==='live');
     liveStart.setAttribute('aria-pressed',String(!!(handsFree||listening||talkUntil||checkingVoice)));
     by('liveStartText').textContent=handsFree||listening||talkUntil||checkingVoice?'Mute':'Start Live';
@@ -150,7 +151,7 @@
   const stopSpeaking = () => { clearTimeout(playbackLimit);if(speaking){ speaking=null; window.speechSynthesis?.cancel(); } };
   const livePicture=by('livePicture');
   const clearPicture=()=>{window.CoreImages?.closeLive?.();if(livePicture){livePicture.hidden=true;livePicture.replaceChildren();delete livePicture.dataset.spoken;}};
-  const clearReply = () => { clearPicture();desk.interrupt();taskGeneration++;more.hidden=true;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
+  const clearReply = () => { window.CoreBuddy?.cancel('live');clearPicture();desk.interrupt();taskGeneration++;more.hidden=true;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
   const announce = text => { status.textContent = text; };
   // Smartphone/PWA capture cannot operate other apps; avoid a nonfunctional screen permission prompt.
   const supported = () => !mobileExperience()&&typeof navigator.mediaDevices?.getDisplayMedia === 'function';
@@ -998,6 +999,7 @@
     guide.resetPlan();stopVoice();clearReply();
     const token=taskGeneration,active=()=>token===taskGeneration&&view.visible();
     working=true;sessionState();reply.hidden=false;ask.disabled=speak.disabled=true;
+    const buddy=window.CoreBuddy?.begin('live',picture?'image':intent?'screen':window.CoreBuddy.workKind(question));let buddyOutcome='done';
     reply.textContent=intent?'Checking the screen locally…':'CORE-LM is thinking locally…';
     if(spoken)showNotice(reply.textContent);
     // Keep normal, fast replies on one recognition turn. Only hands-free local
@@ -1015,6 +1017,7 @@
         await window.CoreImages.open(livePicture,picture,active,true,false,true);
         if(!active())return;
         replyText=livePicture.querySelector('img[src]')?'Your image is ready.':livePicture.dataset.spoken||'I could not create that image.';
+        if(!livePicture.querySelector('img[src]'))buddyOutcome='error';
         speak.disabled=false;
         if(autoSpeak.checked)speakReply();
         return;
@@ -1057,8 +1060,10 @@
       if(spoken)showNotice();
       displayAnswer(text,spoken,sources,stockSymbol,stockResearch);
     }catch{
+      buddyOutcome='error';
       if(active()){showNotice();displayAnswer('I couldn’t finish that request. Please retry.',spoken);}
     }finally{
+      window.CoreBuddy?.end(buddy,active()?buddyOutcome:'cancelled');
       clearTimeout(monitor);
       if(active()){
         if(monitoring==='answer')stopVoice();

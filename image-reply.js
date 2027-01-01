@@ -129,7 +129,7 @@
     const token=window.CoreAdapt?.generation();
     const trainable=allow&&!restoring&&window.CoreAdapt?.enabled()&&!first.demo&&first.art.scene!=='Logo';
     let drawing=null;
-    let plan=first,objectURL='',request=null,editor=null,disposed=false,blob=null;
+    let plan=first,objectURL='',request=null,editor=null,disposed=false,blob=null,buddyJob=null;
     const created=session;
     const valid=()=>!disposed&&current();
     const box=make('figure','','image-result'),pic=make('img'),bar=make('figcaption'),name=make('strong'),info=make('small');
@@ -161,7 +161,7 @@
     });
     let serviceImage=false;
     like.hidden=true;
-    const stop=button('Cancel',()=>{if(request){const job=request;request=null;job.abort();state.textContent='Image generation cancelled.';el.dataset.spoken=state.textContent;setBusy(false);}});
+    const stop=button('Cancel',()=>{if(request){const job=request;request=null;job.abort();window.CoreBuddy?.end(buddyJob,'cancelled');buddyJob=null;state.textContent='Image generation cancelled.';el.dataset.spoken=state.textContent;setBusy(false);}});
     function setBusy(active){
       like.hidden=active||!trainable||!blob||(serviceImage&&plan.ratio==='Original');
       stop.hidden=!active||!useService;again.disabled=active;
@@ -172,12 +172,13 @@
       editor?.();editor=null;panel.replaceChildren();revise.textContent='Edit';revise.setAttribute('aria-expanded','false');
     }
     function dispose(){
-      disposed=true;request?.abort();request=null;closeEditor();
+      disposed=true;request?.abort();request=null;window.CoreBuddy?.end(buddyJob,'cancelled');buddyJob=null;closeEditor();
       if(objectURL)URL.revokeObjectURL(objectURL);
       pic.removeAttribute('src');blob=null;jobs.delete(dispose);
     }
     async function render(next){
       const job=request=new AbortController();
+      const buddy=restoring?null:window.CoreBuddy?.begin('image','image');buddyJob=buddy;let buddyOutcome='error';
       const isRecent=(live?liveRecent:recent)===plan||!blob;
       setBusy(true);state.textContent='Creating your image…';
       try{
@@ -211,7 +212,7 @@
           if(sample.frame!==next.ratio)delete sample.frame;
           void window.CoreAdapt.observe(sample,token);
         }
-        pic.width=output.width;pic.height=output.height;pic.src=url;pic.hidden=false;
+        pic.width=output.width;pic.height=output.height;pic.src=url;pic.hidden=false;buddyOutcome='done';
         download.href=url;download.download='CORE-'+(output.service?'image':next.art.scene.toLowerCase())+'-'+next.art.seed+'.png';
         name.textContent=pic.alt;
         info.textContent=(output.service?'Local image model':'Local illustration')+' · '+output.width+' × '+output.height;
@@ -224,6 +225,8 @@
       }catch{
         if(valid()&&job===request)state.textContent='I couldn’t finish this image. Try a smaller resolution.';
       }finally{
+        window.CoreBuddy?.end(buddy,valid()&&request===job&&!job.signal.aborted?buddyOutcome:'cancelled');
+        if(buddyJob===buddy)buddyJob=null;
         if(request===job){request=null;setBusy(false);}
         if(valid()&&!blob)el.dataset.spoken=state.textContent;
       }

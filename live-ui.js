@@ -210,6 +210,7 @@
     const job=plan(raw,opts);
     if(!job)return false;
     const {el,toast,current}=opts,controller=new AbortController();
+    const buddy=window.CoreBuddy?.begin('lookup','research');
     pending=controller;
     let result;
     try{
@@ -227,7 +228,7 @@
         result=await (job.kind==='search'?lookup.search(job.query||raw,controller.signal):live.run(job,enabled,controller.signal));
       }
     }catch{result=note('Lookup unavailable','I couldn’t complete this lookup. Check the connection and try again.');}
-    finally{if(pending===controller)pending=null;}
+    finally{if(pending===controller)pending=null;window.CoreBuddy?.end(buddy,!current()||controller.signal.aborted?'cancelled':result?.mode==='Lookup unavailable'?'error':'done');}
     if(!current())return true;
     if(job.kind==='fact'&&!controller.signal.aborted&&result.sources?.length&&result.mode!=='Sources disagree')
       context={domain:'fact',name:job.fact.name,role:job.fact.role};
