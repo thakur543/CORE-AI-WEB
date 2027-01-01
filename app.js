@@ -397,7 +397,7 @@
     return summary;
   }
   function toolsForReply(el,question,text,ticket,valid,options={}){
-    if(!question||window.LessonEngine.secret.test(question)||window.CoreConnections?.command(question))return;
+    if(!question||window.LessonEngine.secret.test(question)||window.CoreConnections?.command(question)||window.CoreDatasetLearning?.command(question))return;
     const attribution=Array.isArray(options.lookup?.sources)?options.lookup.sources.slice(0,12).filter(x=>x&&typeof x.title==='string'&&window.CoreLookup?.safeLink(x.url)):[];
     if(attribution?.length)text+='\n\nSources and attribution:\n'+attribution.map(x=>x.title.slice(0,160)+' '+window.CoreLookup.safeLink(x.url)).join('\n');
     window.CoreMemoryUI.actions(el,{question,text,ticket,valid,canLearn:!options.special,
@@ -449,6 +449,22 @@
     const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
     answer.setAttribute('dir','auto');
     try {
+      const learnRequest=window.CoreDatasetLearning?.command(requestText);
+      if(learnRequest){
+        privateView=true;window.CoreOnline?.forget();window.CoreImages?.forget();
+        if(sentAttachments.length||remoteMode||$('#includeProjectContext')?.checked){
+          answer.textContent='For dataset learning, turn off remote and project context and use a separate file or public URL in Knowledge & Memory.';
+        }else{
+          answer.textContent=learnRequest.kind==='status'?window.CoreDatasetUI.status():'Review the dataset source and start a local learning job. The base model is unchanged.';
+          const btn=document.createElement('button');btn.className='quiet-button';btn.type='button';btn.textContent='Dataset learning';
+          btn.onclick=()=>{if(current())window.CoreDatasetUI.open(learnRequest);};answer.append(btn);
+          const progress=document.createElement('p');progress.setAttribute('role','status');progress.className='live-note';
+          const refreshDataset=()=>{if(current()&&answer.isConnected)progress.textContent=window.CoreDatasetUI.status();else window.removeEventListener('coredataset',refreshDataset);};
+          window.addEventListener('coredataset',refreshDataset);answer.append(progress);refreshDataset();
+          if(learnRequest.kind==='train'&&!retry)window.CoreDatasetUI.open(learnRequest);
+        }
+        history.push({role:'assistant',content:'',private:true});return;
+      }
       const protectedReply=CoreWorkbench.policy(requestText,attachmentContext);
       if(protectedReply){
         window.CoreOnline?.forget();privateView=true;
@@ -648,7 +664,7 @@
         return true;
       };
       if(await tool('device'))return;
-      const personal=await window.CoreProfile.answer(requestText);
+      const personal=await window.CoreProfile.answer(requestText,personalContext);
       if(!current())return;
       if(personal){
         privateView=true;

@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'profile.js'
+      - 'dataset-learning*.js'
+      - 'tests/dataset-learning*'
+      - 'tests/fixtures/dataset-learning.json'
       - 'appearance.css'
       - 'appearance.js'
       - 'tests/appearance-ui.py'
@@ -35,3 +38,4 @@ jobs:
       - run: python -m playwright install chromium --with-deps
       - run: python tests/account-session-ui.py
       - run: node --check appearance.js && python tests/appearance-ui.py
+      - run: node tests/dataset-learning.cjs && python tests/dataset-learning-ui.py

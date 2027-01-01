@@ -55,3 +55,13 @@
 #learnDialog input[type=checkbox]{width:18px;height:18px;padding:0;flex:none;margin:3px 0}
 .learn-flag strong{font-size:11px}
 .learn-page .learn-side,.learn-page .learn-item{background:#101825;border:1px solid var(--line);border-radius:13px}
+#datasetDialog{width:min(610px,calc(100% - 24px));max-height:90dvh;overflow:auto;border:1px solid var(--ui-border);border-radius:16px;padding:20px;background:var(--ui-surface);color:var(--ui-text);font-size:14px}
+#datasetDialog::backdrop{background:#0009}
+#datasetDialog h2{font-size:20px;margin:0 0 12px}
+#datasetDialog p{line-height:1.55;margin:9px 0}
+#datasetDialog label{display:block;margin:12px 0;overflow-wrap:anywhere}
+#datasetDialog input:not([type=checkbox]){display:block;max-width:100%;width:100%;padding:10px 6px;border:1px solid var(--ui-border);background:var(--ui-raised);color:var(--ui-text);border-radius:7px;margin-top:5px}
+#datasetDialog input[type=checkbox]{accent-color:var(--ui-action)}
+#datasetDialog small{color:var(--ui-muted)}
+#datasetStatus{font-weight:600;border:1px solid var(--ui-border);padding:10px;border-radius:10px}
+#datasetDialog .learn-controls{display:flex;flex-wrap:wrap;gap:8px}

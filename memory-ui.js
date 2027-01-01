@@ -130,6 +130,7 @@
       flag('auto','Learn from chats','Save simple facts. Use an explicit preference, a helpful rating or two consistent chats for a website theme or coding language. Applies only here.',s.settings.auto,!s.settings.recall)+
       flag('history','Save chats','Keep conversations encrypted in this browser, including image requests and web results. Files, private tools and sensitive details are excluded. No automatic training.',s.settings.history,!s.profile)+
       '<p>Try “Remember my project is CORE AI” and ask “What is my project?” in a new thread. Use Feedback below a reply to save a correction.</p></section>'+
+      '<section class="learn-side"><h3>Dataset learning</h3><p id="datasetSummary">'+esc(window.CoreDatasetUI?.status()||'Local dataset knowledge')+'</p><p>Train from a permitted public JSON, JSONL or CSV file. The local answer classifier learns in a background worker; foundation weights are unchanged.</p>'+controls('dataset','Train dataset',true)+'</section>'+
       '<section class="learn-side"><h3>Lesson exchange</h3><p>Review one shared lesson at a time. Use Export on a general answer to share it yourself. Facts and chats stay private.</p>'+
       controls('import','Review lesson file')+'<input type="file" id="learnFile" accept=".json" hidden></section>'+
       '<section class="learn-side"><h3>Local storage</h3><p>'+size(bytes(s))+' before encryption. Facts and answers use '+size(bytes([s.facts,s.lessons]))+'. Chats use '+size(bytes(s.turns))+'.</p><small id="learnQuota"></small><p>Browser storage can be cleared or evicted. Back up your profile regularly. Local and hosted pages have separate storage.</p>'+
@@ -257,6 +258,7 @@
       if(action==='lock')await leaveSession();
       if(action==='backup')download('CORE-AI-encrypted-backup.json',await P.backup());
       if(action==='import')$('#learnFile').click();
+      if(action==='dataset')window.CoreDatasetUI?.open();
       if(action==='new'||action==='edit')tab==='facts'?editFact(row):editLesson(row);
       if(action==='teach')editLesson({question:row.user,answer:row.assistant});
       if(action==='share')share(row);
@@ -284,6 +286,7 @@
     }
     refresh();
   });
+  window.addEventListener('coredataset',()=>{const n=$('#datasetSummary');if(n)n.textContent=window.CoreDatasetUI.status();});
   window.CoreMemoryUI=Object.freeze({render,attach,actions,refresh,note,profile});
   refresh();
 })();

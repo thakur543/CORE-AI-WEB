@@ -27,6 +27,11 @@
     for(const f of v.facts){E.valid(f.label,48);E.valid(f.value,240);}
     for(const l of v.lessons)E.lesson(l.question,l.answer,l.aliases);
     for(const t of v.turns) if(typeof t.user!=='string'||typeof t.assistant!=='string'||typeof t.threadId!=='string')throw Error('Invalid history.');
+    if(v.datasetLearning){
+      const d=v.datasetLearning;
+      if(typeof d.source!=='string'||d.source.length>100||!d.source.trim()||!Number.isFinite(d.time)||d.time<0||!(/^[a-f0-9]{64}$/.test(d.digest||'')))throw Error('Invalid dataset learning state.');
+      window.CoreDatasetLearning.verify(d);
+    }
     if(v.workspace){
       for(const [group,rows] of Object.entries(v.workspace)){
         if(!['agents','plugins','servers'].includes(group)||!Array.isArray(rows)||
@@ -194,7 +199,7 @@
   }
   function memoryLock(restoring=false){
     generation++;clearTimeout(timer);timerEnd=0;
-    data=fresh();account=null;emit(true,restoring);
+    data=fresh();account=null;window.CoreDatasetLearning?.clear();emit(true,restoring);
   }
   function checkTime(){if(timerEnd&&now()>=timerEnd)memoryLock();}
   function publish(id,revision){bus?.postMessage({id,revision});if(account?.sid)signal();}
@@ -404,6 +409,35 @@
       return Promise.reject(Error('Choose a supported theme and accent colour.'));
     return change(d=>{d.settings.appearance={mode:value.mode,accent:value.accent};});
   }
+  // Dataset knowledge has its own bounded compartment in the encrypted vault.
+  // It can never overwrite explicit user corrections or the base model.
+  function datasetState(){
+    checkTime();
+    const d=data.datasetLearning;
+    return d?{source:d.source,time:d.time,digest:d.digest,rows:d.rows.length,metrics:structuredClone(d.metrics),paused:!data.settings.recall}:null;
+  }
+  function datasetInstall(result,source,owner,digest){
+    const checked=window.CoreDatasetLearning.verify(result);
+    if(typeof source!=='string'||!source.trim()||source.length>100||!/^[a-zA-Z0-9 ._-]+$/.test(source))throw Error('Invalid dataset source label.');
+    if(!/^[a-f0-9]{64}$/.test(digest||''))throw Error('Invalid dataset checksum.');
+    return change(d=>{
+      if(owner!==generation||!d.settings.recall)throw Error('The profile changed or memory was paused; dataset was not installed.');
+      d.datasetLearning={...checked,source,time:now(),digest};
+      window.CoreDatasetLearning.clear();
+      return true;
+    });
+  }
+  function datasetReset(){
+    return change(d=>{delete d.datasetLearning;window.CoreDatasetLearning.clear();});
+  }
+  function datasetAnswer(q){
+    checkTime();
+    if(!data.settings.recall)return null;
+    // Manual reviewed answers always win; only independently invoked simple
+    // questions can use the dataset reference, not a prompt received by a tool.
+    if(data.lessons.filter(live).length&&new E.Classifier(data.lessons.filter(live)).match(q))return null;
+    return window.CoreDatasetLearning.match(data.datasetLearning,q);
+  }
   function configure(name,value){
     if(!['auto','recall','history'].includes(name)) throw Error('Unknown setting.');
     return change(d=>{d.settings[name]=Boolean(value);});
@@ -528,7 +562,7 @@
       turns.forEach(t=>{t.starred=value;});
     });
   }
-  async function answer(question){
+  async function answer(question,allowDataset=true){
     checkTime();
     const s=data,intent=E.intent(question),scope=account?'in your private profile':'for this tab only';
     const local=(text,source='Local memory',extra={})=>({text,source,...extra});
@@ -561,7 +595,7 @@
       const name=s.facts.find(f=>live(f)&&f.label==='name');
       if(name)return local('Hi, '+name.value+'! What would you like to work on?');
     }
-    return hit?local(hit.row.answer,hit.route,{lesson:hit.row}):null;
+    return hit?local(hit.row.answer,hit.route,{lesson:hit.row}):(allowDataset?datasetAnswer(question):null);
   }
   // Keep per-user agent instructions and tool definitions inside the same vault.
   // Never assign old unowned workspace rows to the next person to log in.
@@ -581,5 +615,5 @@
       d.workspace[group]=copy;
     }).then(touch);
   }
-  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star});
+  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer});
 })();
