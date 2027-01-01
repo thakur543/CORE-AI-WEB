@@ -417,11 +417,12 @@
     return change(d=>{d.settings.appearance={mode:value.mode,accent:value.accent};});
   }
   // Optional buddy appearance is profile data, never a model prompt or lesson.
-  const buddyKinds=['fox','cat','panda','rabbit','penguin','robot','koala','bear','ghost','dragon'];
+  const buddyKinds=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel'];
+  const legacyBuddyKinds=Object.freeze({fox:'joy',cat:'playful',panda:'sleepy',rabbit:'joy',penguin:'melancholy',robot:'sentinel',koala:'sleepy',bear:'grump',dragon:'rage'});
   const validBuddyName=n=>typeof n==='string'&&n.trim()===n&&n.length>0&&Array.from(n).length<=24&&!/[\p{C}<>]/u.test(n);
   function buddy(value){
     checkTime();const old=data.settings.buddy||{};
-    if(value===undefined)return {enabled:old.enabled===true,kind:buddyKinds.includes(old.kind)?old.kind:'fox',name:validBuddyName(old.name)?old.name:'Buddy',saved:!!account};
+    if(value===undefined)return {enabled:old.enabled===true,kind:buddyKinds.includes(old.kind)?old.kind:(Object.hasOwn(legacyBuddyKinds,old.kind)?legacyBuddyKinds[old.kind]:'ghost'),name:validBuddyName(old.name)?old.name:'Buddy',saved:!!account};
     if(!value||typeof value.enabled!=='boolean'||!buddyKinds.includes(value.kind)||!validBuddyName(value.name))
       return Promise.reject(Error('Choose a buddy and enter a name of 1–24 characters.'));
     const next={enabled:value.enabled,kind:value.kind,name:value.name};
