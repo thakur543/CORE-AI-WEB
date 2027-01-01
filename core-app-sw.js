@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-appearance2-worldstock1-v12text1-dataset2-composer2-orbit1-art1-home1-hero2-buddy2-settings1-mobile1';
+const CACHE = CACHE_PREFIX + '0.19.0-appearance2-worldstock1-v12text1-dataset2-composer2-orbit1-art1-home1-hero2-buddy2-settings1-mobile1-doom1';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -35,10 +35,10 @@ const SHELL = [
   "./lesson-engine.js?v=0.17.0",
   "./dataset-learning.js?v=1",
   "./dataset-learning-worker.js?v=1",
-  "./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy2",
-  "./core-buddy-art.js?v=2",
+  "./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3",
+  "./core-buddy-art.js?v=3",
   "./core-buddy.js?v=2",
-  "./core-buddy.css?v=2",
+  "./core-buddy.css?v=3",
   "./core-adaptation.js?v=1",
   "./model-training.js?v=1",
   "./dataset-learning-ui.js?v=3",
