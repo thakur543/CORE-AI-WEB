@@ -486,3 +486,65 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
   .main-area .composer-mic svg,.main-area .composer-mic:is(:hover,:active) svg{transition:none;transform:none}
   body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic svg{animation:none;opacity:1}
 }
+
+/* A larger, balanced first impression. Container-relative sizes follow the
+   available workspace rather than the screen size (including the sidebar). */
+#page-command .hero-row{
+  container-type:inline-size;
+  gap:clamp(16px,3vw,36px);
+  padding-block:22px;
+}
+#page-command .hero-row>div:first-child{min-width:0;flex:1 1 auto}
+#page-command .hero-row .eyebrow{font-size:12px;font-size:clamp(10px,1.35cqi,13px);line-height:1.5;letter-spacing:.14em}
+#page-command .hero-row .eyebrow-line{width:26px}
+#page-command .hero-row h1{font-size:56px;font-size:clamp(36px,6.6cqi,68px);line-height:1.08;letter-spacing:-.045em;margin:15px 0 13px}
+#page-command .hero-row .hero-copy{font-size:16px;font-size:clamp(14px,1.7cqi,17px);line-height:1.65}
+#page-command .hero-row .neural-art{
+  --art-size:300px;--art-size:clamp(200px,34cqi,350px);
+  width:var(--art-size);height:calc(var(--art-size) * 196 / 238);
+  flex:0 0 auto;transform:none;margin-right:0;
+}
+#page-command .neural-art .ring-a{width:calc(var(--art-size)*150/238);height:calc(var(--art-size)*150/238)}
+#page-command .neural-art .ring-b{width:calc(var(--art-size)*195/238);height:calc(var(--art-size)*83/238)}
+#page-command .neural-art .ring-c{width:calc(var(--art-size)*206/238);height:calc(var(--art-size)*106/238)}
+#page-command .neural-art .neural-core{
+  width:calc(var(--art-size)*70/238);height:calc(var(--art-size)*70/238);
+  border-radius:calc(var(--art-size)*22/238);
+  font-size:calc(var(--art-size)*14/238);letter-spacing:calc(var(--art-size)*2/238);
+}
+#page-command .neural-art .node{width:calc(var(--art-size)*7/238);height:calc(var(--art-size)*7/238)}
+#page-command .neural-art .node-a{top:calc(var(--art-size)*28/238);left:calc(var(--art-size)*66/238)}
+#page-command .neural-art .node-b{right:calc(var(--art-size)*22/238);top:calc(var(--art-size)*75/238)}
+#page-command .neural-art .node-c{bottom:calc(var(--art-size)*30/238);left:calc(var(--art-size)*72/238)}
+#page-command .neural-art .node-d{top:calc(var(--art-size)*53/238);right:calc(var(--art-size)*58/238);width:calc(var(--art-size)*4/238);height:calc(var(--art-size)*4/238)}
+#page-command .neural-art .node-e{bottom:calc(var(--art-size)*55/238);right:calc(var(--art-size)*47/238)}
+#page-command .neural-art .orbit-label{font-size:calc(var(--art-size)*7.5/238);letter-spacing:calc(var(--art-size)*1.2/238)}
+#page-command .neural-art .label-a{top:calc(var(--art-size)*-17/238);right:calc(var(--art-size)*20/238)}
+#page-command .neural-art .label-b{bottom:calc(var(--art-size)*-5/238);left:calc(var(--art-size)*4/238)}
+#page-command .neural-art .label-c{bottom:calc(var(--art-size)*-5/238);right:calc(var(--art-size)*4/238)}
+/* A centered, pill-shaped composer keeps the previous compact height.
+   A 32px radius also remains comfortable when the text field grows. */
+#page-command #composerCard{
+  width:min(86%,780px);margin-inline:auto;border-radius:32px;
+  padding-inline:12px;
+}
+#page-command.chat-active .inline-composer{width:min(100%,812px);margin-inline:auto}
+#page-command .inline-composer-row{border-radius:32px;padding-inline:12px}
+@media(max-width:1050px){
+  #page-command #composerCard{width:min(94%,780px)}
+}
+@media(max-width:760px){
+  #page-command .hero-row{padding-block:12px;gap:20px}
+  #page-command .hero-row h1{font-size:clamp(36px,10cqi,46px)}
+  #page-command .hero-row .hero-copy{font-size:15px}
+  #page-command #composerCard{width:100%;border-radius:31px;padding-inline:10px}
+  #page-command .inline-composer-row{border-radius:31px;padding-inline:10px}
+}
+/* Larger phone viewports have room for the orbit between the title and
+   the bottom bar. On short phones the animation remains out of the way. */
+@media(max-width:760px) and (min-height:720px){
+  #page-command .hero-row{flex-direction:column;align-items:flex-start}
+  #page-command.active:not(.chat-active) .hero-row .neural-art{
+    display:grid;--art-size:min(250px,72cqi);margin:12px auto 0;
+  }
+}
