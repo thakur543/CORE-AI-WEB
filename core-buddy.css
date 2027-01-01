@@ -140,3 +140,14 @@ body:has(dialog[open]:not(#coreLiveDialog),#composerAddMenu:not([hidden])) #core
 }
 @media(max-height:500px){.buddy-workspace.buddy-composer .core-buddy-figure{width:48px;height:50px}.buddy-workspace.buddy-composer .core-buddy-caption{padding:2px 7px;gap:1px}.buddy-workspace.buddy-composer .core-buddy-status{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.core-buddy-float *,.buddy-choice *{animation:none!important;transition:none!important;transform:none!important}}
+
+/* Doom's cape and emerald energy animate independently of its blink and
+   each real-task prop. This is original decorative art, not a new engine. */
+:is(.core-buddy-float[data-kind=doom][data-state=idle],.buddy-choice[data-buddy-kind=doom]) .buddy-character{animation:buddy-doom-hover 3.2s ease-in-out infinite}
+:is([data-kind=doom],[data-buddy-kind=doom]) .buddy-eyes{filter:drop-shadow(0 0 1.7px #a2ffba);animation-duration:4.15s}
+.buddy-doom-magic{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 2px #6affad);animation:buddy-doom-magic 2.4s ease-in-out infinite}
+.core-buddy-float[data-kind=doom]:not([data-state=idle]) .buddy-doom-magic{animation-duration:1.2s}
+.core-buddy-float[data-kind=doom][data-state=done] .buddy-doom-magic{animation-duration:.65s}
+@keyframes buddy-doom-hover{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
+@keyframes buddy-doom-magic{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.buddy-doom-magic{animation:none!important;transform:none!important}}
