@@ -112,6 +112,8 @@
     return q.replace(/^(?:can you |could you |please )?(?:tell me |give me )?(?:the )?(?:current )?time (?:over )?in /i,'time in ');
   }
   async function reply({raw,history=[],last,online=false,auto=false,isolated=false,signal,onChunk}){
+    const datasetRequest=window.CoreDatasetLearning?.command(raw);
+    if(datasetRequest)return {text:isolated?'Dataset learning requires a separate request in Assistant, without screen content.':datasetRequest.kind==='status'?(window.CoreDatasetUI?.status()||'Open Dataset learning in Assistant.'):'Open Knowledge & Memory → Dataset learning in Assistant to review the source and start training. Screen or voice instructions cannot start a background job.',mode:'Local dataset learning'};
     const text=tidy(raw),requested=explicit.test(text),subject=text.replace(explicit,'');
     const market=lookup.marketRequest(subject);
     const clean=!isolated&&!/[\n\r]/.test(raw)&&(market?lookup.publicText(subject):publicSubject(subject,requested));
@@ -155,6 +157,10 @@
     }
     if(clean&&!network&&/\b(?:news|headlines|breaking|latest updates?|stock price|crypto price|exchange rate)\b/i.test(subject))return {text:'I cannot verify current information while online lookup is disabled.'};
     let answer;
+    if(!requested&&!isolated){
+      const learned=window.CoreProfile?.datasetAnswer(q);
+      if(learned)return {text:learned.text+'\n'+learned.source,mode:'Local dataset reference'};
+    }
     if(!requested){
       const extra=window.CoreCompose?.reply(q,last?.context)||window.CoreApex?.reply(q,last?.context)
         ||window.CoreCodeExtras?.solve(q,last?.example);
