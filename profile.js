@@ -416,6 +416,17 @@
       return Promise.reject(Error('Choose a supported theme and accent colour.'));
     return change(d=>{d.settings.appearance={mode:value.mode,accent:value.accent};});
   }
+  // Optional buddy appearance is profile data, never a model prompt or lesson.
+  const buddyKinds=['fox','cat','panda','rabbit','penguin','robot','koala','bear','ghost','dragon'];
+  const validBuddyName=n=>typeof n==='string'&&n.trim()===n&&n.length>0&&Array.from(n).length<=24&&!/[\p{C}<>]/u.test(n);
+  function buddy(value){
+    checkTime();const old=data.settings.buddy||{};
+    if(value===undefined)return {enabled:old.enabled===true,kind:buddyKinds.includes(old.kind)?old.kind:'fox',name:validBuddyName(old.name)?old.name:'Buddy',saved:!!account};
+    if(!value||typeof value.enabled!=='boolean'||!buddyKinds.includes(value.kind)||!validBuddyName(value.name))
+      return Promise.reject(Error('Choose a buddy and enter a name of 1–24 characters.'));
+    const next={enabled:value.enabled,kind:value.kind,name:value.name};
+    return change(d=>{d.settings.buddy=next;});
+  }
   // Dataset knowledge has its own bounded compartment in the encrypted vault.
   // It can never overwrite explicit user corrections or the base model.
   function trainedAdapter(){checkTime();return data.trainedAdapter?structuredClone(data.trainedAdapter):null;}
@@ -648,5 +659,5 @@
       return true;
     });
   }
-  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
+  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,buddy,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
 })();

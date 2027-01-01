@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="./app-install.css?v=1">
 <link rel="stylesheet" href="./core-live-app.css?v=17">
 <link rel="stylesheet" href="./appearance.css?v=7">
+<link rel="stylesheet" href="./core-buddy.css?v=1">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -214,6 +215,14 @@
         <p id="appearanceNote">Guest changes last for this session. Your local account can save its own preferences.</p>
         <p id="appearanceStatus" role="status" aria-live="polite"></p>
       </section>
+      <section id="buddySettings" class="settings-card settings-card-wide" aria-labelledby="buddyTitle">
+        <div class="buddy-settings-head"><div><h2 id="buddyTitle">CORE Buddy</h2><p>Pick a tiny animated companion for your workspace. It reacts to task types. It never stores your prompts, answers or files.</p></div>
+          <label class="buddy-toggle"><input type="checkbox" id="buddyEnabled"> Enable buddy</label>
+        </div>
+        <div id="buddyGallery" class="buddy-gallery" role="group" aria-label="Choose your buddy"></div>
+        <div class="buddy-name-row"><label for="buddyName">Buddy name<input id="buddyName" maxlength="48" placeholder="Buddy" autocomplete="off"></label><button type="button" class="quiet-button" id="buddyNameSave">Save name</button></div>
+        <p id="buddyStorageNote"></p><p id="buddyStatus" role="status" aria-live="polite"></p>
+      </section>
       <div class="settings-card settings-card-wide account-settings">
         <h2>Account</h2>
         <div class="privacy-choice session-row"><div><strong id="sessionHeading">Guest session</strong>
@@ -320,10 +329,12 @@
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
 <script src="./dataset-learning.js?v=1"></script>
-<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1"></script>
+<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy1"></script>
+<script src="./core-buddy-art.js?v=1"></script>
+<script src="./core-buddy.js?v=1"></script>
 <script src="./core-adaptation.js?v=1"></script>
 <script src="./model-training.js?v=1"></script>
-<script src="./dataset-learning-ui.js?v=2"></script>
+<script src="./dataset-learning-ui.js?v=3"></script>
 <script src="./appearance.js?v=1"></script>
 <script src="./auth-config.js?v=0.17.0"></script>
 <script src="./accounts.js?v=0.17.0-device-session1"></script>
@@ -350,7 +361,7 @@
 <script src="./salesforce.js?v=0.17.0"></script>
 <script src="./compose-code.js?v=0.17.0"></script>
 <script src="./media-editor.js?v=0.17.0-live1"></script>
-<script src="./live-ui.js?v=0.19.0-worldstock1"></script>
+<script src="./live-ui.js?v=0.19.0-worldstock1-buddy1"></script>
 <dialog id="voiceDialog" aria-labelledby="voiceTitle">
   <div class="task-heading"><h2 id="voiceTitle">Voice &amp; language</h2><button class="quiet-button" type="button" id="voiceClose">Close ×</button></div>
   <label for="voiceLang">Input and reply language</label>
@@ -364,12 +375,12 @@
 <div id="voiceBar" hidden><span id="voiceState" role="status"></span><button id="voiceStop" class="quiet-button">End voice</button></div>
 <script src="./connections.js?v=0.17.0-composer1"></script>
 <script src="./languages.js?v=0.17.0"></script>
-<script src="./voice.js?v=0.17.0"></script>
+<script src="./voice.js?v=0.17.0-buddy1"></script>
 <script src="./street.js?v=0.17.0"></script>
 <script src="./art-studio.js?v=0.17.0-art1"></script>
 <script src="./brand-art.js?v=0.17.0"></script>
-<script src="./image-reply.js?v=0.17.0-art1"></script>
-<script src="./core-code.js?v=0.17.0-live1"></script>
+<script src="./image-reply.js?v=0.17.0-art1-buddy1"></script>
+<script src="./core-code.js?v=0.17.0-live1-buddy1"></script>
 <script src="./navigation.js?v=0.17.0-device-session1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
   <div id="coreLiveDetails" class="core-live-details" hidden>
@@ -526,7 +537,7 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
-<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1"></script>
+<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy1"></script>
 <script src="./workspace-modules.js?v=0.17.0"></script>
 <script src="./account-ui.js?v=0.17.0-device-session1"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">
@@ -547,6 +558,6 @@
 <script src="./live-workflows.js?v=2"></script>
 <script src="./live-guide.js?v=7"></script>
 <script src="./live-session.js?v=5"></script>
-<script src="./core-live-app.js?v=24"></script>
+<script src="./core-live-app.js?v=25"></script>
 </body>
 </html>

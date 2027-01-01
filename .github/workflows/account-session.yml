@@ -13,6 +13,9 @@ on:
       - 'appearance.css'
       - 'connections.js'
       - 'tests/composer-ui.py'
+      - 'core-buddy*.js'
+      - 'core-buddy.css'
+      - 'tests/buddy-ui.py'
       - 'appearance.js'
       - 'tests/appearance-ui.py'
       - 'accounts.js'
@@ -43,6 +46,7 @@ jobs:
       - run: python -m pip install playwright==1.51.0
       - run: python -m playwright install chromium --with-deps
       - run: python tests/account-session-ui.py
+      - run: node --check core-buddy-art.js && node --check core-buddy.js && python tests/buddy-ui.py
       - run: node --check appearance.js && node --check connections.js && python tests/appearance-ui.py && python tests/composer-ui.py
       - run: node tests/dataset-learning.cjs && python tests/dataset-learning-ui.py
       - run: python tests/model-training-server.py && python tests/model-training-ui.py

@@ -152,5 +152,5 @@
   document.addEventListener('click',e=>{
     if(e.target.closest('#webToggleSettings')&&job&&controller&&!networkEnabled())stop('Online sources disabled.');
   });
-  window.CoreDatasetUI=Object.freeze({open,status});
+  window.CoreDatasetUI=Object.freeze({open,status,running:()=>!!job});
 })();

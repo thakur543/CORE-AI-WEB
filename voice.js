@@ -11,6 +11,7 @@
     $('voiceState').textContent=text;
   }
   function controls(){
+    window.CoreBuddy?.signal('voice',!!mode,'voice');
     $('voiceBar').hidden=!mode;
     $('voiceStop').textContent=mode==='dictate'?'Cancel':'End voice';
   }

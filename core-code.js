@@ -107,9 +107,10 @@
       const t=tasks.find(t=>t.status==='Queued');
       if(!t)return;
       busy=true;update(t,'Working');
-      try{const state=await run(t);if(valid(t))update(t,state);}
-      catch{if(valid(t)){t.result.textContent='Could not complete this request. Try a smaller task or check the browser runtime.';update(t,'Check failed');}}
-      finally{if(t.generation===generation){busy=false;next();}}
+      const buddy=window.CoreBuddy?.begin('code',t.file?'files':t.live?.kind==='media'?'image':'code');let buddyOutcome='done';
+      try{const state=await run(t);if(valid(t))update(t,state);if(state==='Check failed')buddyOutcome='error';}
+      catch{buddyOutcome='error';if(valid(t)){t.result.textContent='Could not complete this request. Try a smaller task or check the browser runtime.';update(t,'Check failed');}}
+      finally{window.CoreBuddy?.end(buddy,valid(t)?buddyOutcome:'cancelled');if(t.generation===generation){busy=false;next();}}
     }
     function add(prompt,file=null,restored=false,site=null,live=null){
       if(!prompt.trim()||prompt.length>4000||tasks.length>=20){toast('Use a task of 1–4,000 characters. This board holds up to 20 tasks.');return;}

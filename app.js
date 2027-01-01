@@ -445,6 +445,8 @@
     selectedPlugin='';renderPluginSelection();
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
+    const buddy=window.CoreBuddy?.begin('chat',chosenPlugin?'research':sentAttachments.length?'files':window.CoreBuddy.workKind(requestText,selectedMode));
+    let buddyOutcome='done';
     let language=null,privateView=!!sentAttachments.length,corrected=false;
     let ticket,transcript='',localFollowup=false,drawing=null,sitePlan=null,lookupMeta=null,learned='';
     const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
@@ -468,6 +470,7 @@
       }
       const learnRequest=window.CoreDatasetLearning?.command(requestText);
       if(learnRequest){
+        window.CoreBuddy?.phase(buddy,'files');
         privateView=true;window.CoreOnline?.forget();window.CoreImages?.forget();
         if(sentAttachments.length||remoteMode||$('#includeProjectContext')?.checked){
           answer.textContent='For dataset learning, turn off remote and project context and use a separate file or public URL in Knowledge & Memory.';
@@ -556,6 +559,7 @@
         CoreWorkbench.documents(requestText,attachmentContext)||CoreWorkbench.diagnostic(requestText)||CoreWorkbench.writing(requestText)||CoreWorkbench.translate(requestText));
       const connection=!localInput&&window.CoreConnections?.command(requestText);
       if(connection){
+        window.CoreBuddy?.phase(buddy,'research');
         window.CoreImages?.forget();privateView=true;
         window.CoreOnline?.forget();
         answer.textContent='';
@@ -570,6 +574,7 @@
         if(!current())return;
       }
       if(localInput){
+        if(localInput.language||localInput.code)window.CoreBuddy?.phase(buddy,'code');
         window.CoreOnline?.forget();
         displayBrowserReply(answer,localInput);
         if(!sentAttachments.length)transcript=localInput.text;
@@ -620,6 +625,7 @@
       if(media)window.CoreImages?.forget();
       const edit=(!media&&window.CoreImages?.parse(requestText,language?.intent,chat||{}))||window.CoreMedia?.parse(requestText,window.CoreMedia?.kind(media));
       if(edit){
+        window.CoreBuddy?.phase(buddy,'image');
         window.CoreOnline?.forget();
         if(edit.ask){answer.textContent=transcript=edit.ask;}
         else if(window.LessonEngine.secret.test(requestText))answer.textContent='Remove sensitive details before editing a file.';
@@ -628,6 +634,7 @@
           drawing=await window.CoreImages.open(answer,edit,current,!remoteMode&&!$('#includeProjectContext')?.checked);
           transcript=answer.dataset.spoken||answer.textContent||'Image request';
           if(drawing)transcript=transcript.split('. Download the PNG')[0];
+          if(!answer.querySelector('img[src]'))buddyOutcome='error';
         }else if(edit.art?.scene==='Custom'){
           answer.textContent='I can animate a street, city, forest, desert, mountains, ocean, planet or abstract design. This subject is outside the available scenes.';
           transcript=answer.textContent;
@@ -646,6 +653,7 @@
         site={...site,dark:prefs.theme==='dark'};learned='Applied your '+prefs.theme+' theme preference.';
       }
       if(site){
+        window.CoreBuddy?.phase(buddy,'code');
         window.CoreOnline?.forget();
         let summary;
         if(sentAttachments.length){
@@ -811,6 +819,7 @@
       if(!current())return;
       if(url===runtimeUrl('/generate')) { verifiedRun=modelKey(h); inferenceVerified=true; status(h); }
     } catch (e) {
+      buddyOutcome='error';
       if(!current())return;
       let message = e.message || 'CORE-LM request failed.';
       if(e.name==='TimeoutError') message='Generation timed out. Check Runtime settings and retry.';
@@ -844,6 +853,7 @@
       toast(message);
     }
     finally {
+      window.CoreBuddy?.end(buddy,current()?buddyOutcome:'cancelled');
       delete answer.dataset.streaming;answer.removeAttribute('aria-busy');
       if(current()&&transcript&&!privateView&&!window.LessonEngine.secret.test(message+' '+transcript)&&!sentAttachments.length&&!$('#includeProjectContext')?.checked){
         userTurn.turn={user:message,assistant:transcript,drawing,site:sitePlan,lookup:lookupMeta};
@@ -1282,6 +1292,7 @@
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
       if(member!==window.CoreProfile.current())return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
+      window.CoreBuddy?.cancel('chat');window.CoreBuddy?.cancel('image');
       window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
       history = [];
       attachments.splice(0);renderAttachments();selectedPlugin='';selectedMode='general';updateModeUi();renderPluginSelection();
@@ -1465,6 +1476,7 @@
     catch(error) { toast(error.message); }
   });
   function newThread(){
+    window.CoreBuddy?.cancel('chat');window.CoreBuddy?.cancel('image');
     window.BrowserLM.cancelAnswer();window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     window.CoreNav?.select(threadId);
