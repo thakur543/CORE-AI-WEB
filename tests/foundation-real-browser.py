@@ -48,7 +48,7 @@ with sync_playwright() as p:
     if mirror: page.route('https://**/*',lambda route:route.abort())
     page.goto(base+'/',wait_until='domcontentloaded',timeout=60000)
     page.get_by_role('button',name='Use as guest').click()
-    page.get_by_role('button',name='Runtime settings ⚙').click()
+    page.get_by_role('button',name='Settings',exact=True).click()
     if page.locator('#runtimeChoice').input_value()!='foundation':page.locator('#runtimeChoice').select_option('foundation')
     if os.getenv('CORE_TEST_FAST_SEED') and not os.getenv('CORE_FOUNDATION_PROFILE'):
         # Test fixture only: populate OPFS from the same local mirror. Production
@@ -159,7 +159,7 @@ with sync_playwright() as p:
     assert not page.locator('.browser-reply[title*="2.21B"]').count(),'Stale streamed answer after new chat'
     print('PASS: New chat cancelled and cleared partial generation.',flush=True)
     # Model remains installed after switching, but exactly one runtime is selected.
-    page.get_by_role('button',name='Runtime settings ⚙').click()
+    page.get_by_role('button',name='Settings',exact=True).click()
     # A stored adapter must load offline. Switching never re-downloads the base.
     before=len(requests)
     ctx.set_offline(True)
