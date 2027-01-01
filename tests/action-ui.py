@@ -17,7 +17,7 @@ try:
   health=page.evaluate('async () => await window.BrowserLM.start()')
   print('One checkpoint:',health,flush=True)
   assert health['chat_parameters']==2479680
-  page.locator('#agentModeButton').click();page.locator('[data-mode=action]').click()
+  page.locator('.top-actions [data-page=settings]').click();page.locator('.response-preferences summary').click();page.locator('[data-mode=action]').click();page.locator('#responsePresetBack').click()
   assert 'Action planner' in page.locator('#agentModeLabel').inner_text()
   def ask(q,expected,first=False):
    sel='#promptInput' if first else '#followupInput';btn='#sendButton' if first else '#followupSend'
@@ -37,7 +37,7 @@ try:
   ask('Delete all my documents','Manual review')
   ask('Do it','specific goal')
   assert len(workers)==1 and not errors and not external,(workers,errors,external)
-  page.locator('#navNew').click();page.locator('#agentModeButton').click();page.locator('[data-mode=general]').click()
+  page.locator('#navNew').click();page.locator('.top-actions [data-page=settings]').click();page.locator('[data-mode=general]').click();page.locator('#responsePresetBack').click()
   ask('What is a CPU?','The CPU runs instructions',True)
   assert len(workers)==1 and not errors,(workers,errors)
   print('PASS: learned action proposals, review gate, uncertainty, backwards-compatible general mode, one worker, no external requests.')

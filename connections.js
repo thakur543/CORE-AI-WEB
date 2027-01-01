@@ -12,9 +12,11 @@
   let pending=null,clientId='';
   try{clientId=localStorage.getItem('core.google.client')||'';}catch{}
   const valid=id=>/^\d{4,30}-[a-z0-9_-]{8,100}\.apps\.googleusercontent\.com$/i.test(id);
+  const changed=()=>window.dispatchEvent(new Event("coreconnections"));
+  function connected(){return Object.keys(services).filter(k=>tokens.get(k)?.until>Date.now()).map(k=>({key:k,title:services[k].title}));}
   function clear(k){
     const record=tokens.get(k);
-    if(record){clearTimeout(record.timer);record.abort.abort();tokens.delete(k);}
+    if(record){clearTimeout(record.timer);record.abort.abort();tokens.delete(k);changed();}
     for(const item of outputs){
       if(!item.root.isConnected){outputs.delete(item);continue;}
       if(item.k===k){item.list.replaceChildren();item.query.value='';item.refresh();}
@@ -55,7 +57,7 @@
     clear(k);
     tokens.set(k,{token:data.token,until:Date.now()+ttl*1000,timer:setTimeout(()=>clear(k),ttl*1000),abort:new AbortController()});
     for(const item of outputs){if(item.root.isConnected)item.refresh();}
-    status.textContent='Connected for this session. Choose Search to read results here.';
+    status.textContent='Connected for this session. Choose Search to read results here.';changed();
   });
   async function queryAPI(k,term,record,request=fetch){
     const google='https://www.googleapis.com/calendar/v3/calendars/primary/events';
@@ -79,7 +81,7 @@
       return [header('subject')||'(no subject)',[header('from'),header('date')].filter(Boolean).join(' · ')];
     }));
   }
-  function panel(where,k,term=''){
+  function panel(where,k,term='',options={}){
     const service=services[k],root=make('section'),title=make('h3',service.title),status=make('p'),list=make('div'),query=make('input');
     root.className='connection-card';status.setAttribute('role','status');list.className='connection-results';
     query.type='search';query.autocomplete='off';query.placeholder=k==='gmail'?'e.g. is:unread':'Optional event title';query.value=term;query.maxLength=140;
@@ -121,6 +123,7 @@
     for(const x of outputs)if(!x.root.isConnected)outputs.delete(x);
     outputs.add({k,root,list,query,refresh});
     if(term&&!tokens.has(k))setup.open=true;
+    if(options.autoSearch&&tokens.get(k)?.until>Date.now())search.click();
   }
   function mount(){
     const host=document.querySelector('#services');
@@ -132,6 +135,22 @@
     if(!key||/^(?:what is|explain|how (?:do|can) i (?:write|code))/i.test(q))return null;
     return {key,term:q.match(/\b(?:for|matching|about)\s+(.+)/i)?.[1]?.slice(0,140)||(/\bunread\b/i.test(q)?'is:unread':'')};
   }
+  // Selected connections route only the user's explicit read-only question.
+  // This is a bounded metadata search, not an LLM answering from private bodies.
+  function selectedCommand(k,q){
+    if(!services[k]||typeof q!=='string')return null;
+    const text=q.trim().slice(0,400);
+    if(!text||/[\n\r{}`]/.test(text)||/^(?:(?:please|can you|could you|would you)\s+)*(?:send|forward|delete|trash|archive|mark as read|reply to|schedule|reschedule|cancel|create|edit|modify|invite|book)\b/i.test(text))return {key:k,unsupported:true};
+    let term=text.match(/\b(?:for|matching|about|containing|with subject)\s+(.+)/i)?.[1]?.replace(/[?!.]+$/,'').trim()||'';
+    if(k==='gmail'){
+      const direct=text.match(/(?:^|\s)((?:from|to|subject|is|in|after|before|label):[^\n\r]+)/i);
+      if(direct)term=direct[1].replace(/[?!.]+$/,'');
+      else if(/\bunread\b/i.test(text))term=['is:unread',term].filter(Boolean).join(' ');
+      else if(!term&&/\b(?:inbox|emails?|messages?|mail)\b/i.test(text))term='in:inbox';
+    }
+    const supported=!!term||/\b(?:show|find|search|list|read|check|next|upcoming|what|any|when|who|meeting|event|calendar|schedule|appointment)\b/i.test(text);
+    return {key:k,term:term.slice(0,140),autoSearch:supported};
+  }
   window.addEventListener('pagehide',reset);
-  window.CoreConnections=Object.freeze({mount,panel,command,reset,queryAPI});
+  window.CoreConnections=Object.freeze({mount,panel,command,reset,queryAPI,connected,selectedCommand});
 })();

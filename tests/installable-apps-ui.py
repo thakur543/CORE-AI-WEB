@@ -1,7 +1,7 @@
 """Browser smoke: desktop and Android emulated viewport, cached workspace offline."""
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-import functools, threading
+import functools, threading, os
 from playwright.sync_api import sync_playwright,expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +13,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 url = 'http://127.0.0.1:' + str(server.server_port) + '/'
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=['--no-sandbox','--disable-dev-shm-usage'])
+        browser = p.chromium.launch(headless=True, args=['--no-sandbox','--disable-dev-shm-usage'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
         for device in ['desktop','mobile']:
             options = {} if device == 'desktop' else p.devices['Pixel 7']
             ctx = browser.new_context(**options)
@@ -41,8 +41,14 @@ try:
             page.get_by_role('button', name='Use as guest', exact=True).click()
             health = page.evaluate('async () => await window.BrowserLM.start()')
             assert health['chat_parameters'] == 3856154, health
-            page.locator('#agentModeButton').click()
+            if device=='mobile':
+                page.locator('#navOpen').click()
+                page.locator('#navProfile').click()
+                page.locator('#profileSettings').click()
+            else:page.locator('.top-actions [data-page=settings]').click()
+            page.locator('.response-preferences summary').click()
             page.locator('[data-mode=action]').click()
+            page.locator('#responsePresetBack').click()
             page.locator('#promptInput').fill('Calculate 25 plus 37')
             page.locator('#sendButton').click()
             page.get_by_role('button',name='Run local calculator',exact=True).click()

@@ -138,8 +138,7 @@
     writing: {label:'Writing assistant', instruction:'You are CORE AI in writing mode. Produce clear, natural writing in the requested tone while preserving the intended meaning.'},
     action: {label:'Action planner · preview', instruction:'Select a supported tool and propose a plan. Only user-confirmed local calculations may execute.'},
   };
-  let selectedMode = localStorage.getItem('coreai.assistantMode') || 'general';
-  if (!MODE_PRESETS[selectedMode]) selectedMode = 'general';
+  let selectedMode = 'general', selectedPlugin = '';
   const attachments = [];
   const ATTACHMENT_EXTENSIONS = new Set(['.txt','.md','.markdown','.csv','.json','.js','.cjs','.mjs','.ts','.tsx','.jsx','.py','.html','.htm','.css','.scss','.xml','.yml','.yaml','.toml','.sql','.log','.sh','.ps1','.bat','.cmd']);
   const MAX_ATTACHMENT_FILE_BYTES = 256 * 1024;
@@ -215,13 +214,20 @@
   function updateModeUi() {
     const config = MODE_PRESETS[selectedMode] || MODE_PRESETS.general;
     const label = $('#agentModeLabel');
-    const button = $('#agentModeButton');
-    if (label) label.textContent = config.label;
-    if (button) button.title = config.label + ' is a response-style preset, not a different model.';
-    document.querySelectorAll('#agentModeMenu [data-mode]').forEach(item => item.classList.toggle('selected', item.dataset.mode === selectedMode));
+    if (label) label.textContent = selectedMode==='general'?'Automatic':config.label;
+    document.querySelectorAll('#responsePresets [data-mode]').forEach(item => item.setAttribute('aria-pressed',String(item.dataset.mode===selectedMode)));
   }
-  async function addAttachments(fileList) {
-    const files = Array.from(fileList || []);
+  async function addAttachments(fileList, folder=false) {
+    const owner=window.CoreProfile.current(),thread=threadId;
+    const valid=()=>owner===window.CoreProfile.current()&&thread===threadId;
+    const allFiles=Array.from(fileList || []);
+    // Directory picker includes only files the user explicitly selects. Do not
+    // read hidden directories, credentials, binary or oversized files.
+    const files=folder?allFiles.filter(f=>{
+      const path=f.webkitRelativePath||f.name;
+      return path.split('/').every(part=>part&&!part.startsWith('.')&&!/^(?:node_modules|__pycache__|credentials|secrets|passwords|private[-_]?key)(?:[._-]|$)/i.test(part))&&ATTACHMENT_EXTENSIONS.has(f.name.slice(f.name.lastIndexOf('.')).toLowerCase())&&f.size<=MAX_ATTACHMENT_FILE_BYTES;
+    }).slice(0,Math.max(0,5-attachments.length)):allFiles;
+    if(folder&&!files.length){toast('No supported text documents in this folder, or the five-file limit is reached.');return;}
     if (!files.length) return;
     if(files.some(f=>window.CoreMedia?.kind(f))){
       if(files.length!==1||attachments.length){toast('Choose one photo or video on its own.');return;}
@@ -250,6 +256,7 @@
       }
       try {
         const content = await file.text();
+        if(!valid())return;
         if (content.includes('\0')) {
           toast(file.name + ': this appears to be a binary file and cannot be attached as text.');
           continue;
@@ -261,7 +268,7 @@
       }
     }
     renderAttachments();
-    if (added) toast(added + ' text file' + (added === 1 ? '' : 's') + ' attached. File contents are read locally.');
+    if (added) toast(added + ' text file' + (added === 1 ? '' : 's') + ' attached locally.'+(folder&&allFiles.length>added?' Other folder files were skipped (unsupported, hidden, oversized or over the limit).':''));
   }
   function buildAttachmentContext(items) {
     let remaining = MAX_ATTACHMENT_CONTEXT_CHARS;
@@ -415,6 +422,8 @@
     const input = $(inputId);
     const message = retry?.question||input.value.trim();
     const sentAttachments = retry?[]:attachments.slice();
+    const chosenPlugin=retry?'':selectedPlugin;
+    closeComposerMenu();
     if ((!message && !sentAttachments.length) || busy) return;
     const media=sentAttachments.find(a=>a.media)?.media;
     let requestText = message || (media?'Edit this '+(window.CoreMedia.kind(media)==='video'?'video':'photo'):'Please review and summarize the attached file.');
@@ -442,6 +451,7 @@
     append('user',displayText);
     if(!retry)input.value = '';
     attachments.splice(0, sentAttachments.length);
+    selectedPlugin='';renderPluginSelection();
     renderAttachments();
     const answer = append('assistant','Checking local memory…');
     let language=null,privateView=!!sentAttachments.length,corrected=false;
@@ -449,6 +459,22 @@
     const saveError=()=>{if(current())toast('Chat not saved. Check your profile and available device storage.');};
     answer.setAttribute('dir','auto');
     try {
+      if(chosenPlugin){
+        if(history.at(-1)===userTurn)history.pop();
+        privateView=true;window.CoreImages?.forget();window.CoreOnline?.forget();
+        const request=window.CoreConnections?.selectedCommand(chosenPlugin,requestText);
+        answer.textContent='';
+        if(sentAttachments.length||$('#includeProjectContext')?.checked||remoteMode||window.LessonEngine.secret.test(requestText)){
+          answer.textContent='Remove attachments, project context, remote mode and sensitive details before using a connected plugin.';
+        }else if(!window.CoreConnections?.connected().some(x=>x.key===chosenPlugin)){
+          answer.textContent='That plugin is not connected anymore. Reconnect it in Plugins and send your question again.';
+        }else if(!request||request.unsupported){
+          answer.textContent='This connected plugin is read-only. You can search email metadata or view upcoming calendar events; sending, editing, deleting and other changes are not supported.';
+        }else window.CoreConnections.panel(answer,request.key,request.term,{autoSearch:request.autoSearch});
+        // Unlike ordinary chat, selected private plugin queries/results never
+        // enter the saved conversation or later model context.
+        return;
+      }
       const learnRequest=window.CoreDatasetLearning?.command(requestText);
       if(learnRequest){
         privateView=true;window.CoreOnline?.forget();window.CoreImages?.forget();
@@ -820,7 +846,7 @@
       if(!current())return;
       answer.classList.add('error');
       answer.textContent = message;
-      if(!sentAttachments.length && !window.LessonEngine.intent(requestText) && !window.LessonEngine.secret.test(requestText)){
+      if(!chosenPlugin&&!sentAttachments.length && !window.LessonEngine.intent(requestText) && !window.LessonEngine.secret.test(requestText)){
         window.CoreMemoryUI.attach(answer,requestText,'',null);
       }
       transcript=message;
@@ -1240,6 +1266,7 @@
       toast('That workspace is not available in this browser build.');
       return;
     }
+    closeComposerMenu();
     document.querySelectorAll('.page-view').forEach(element => element.classList.toggle('active', element === target));
     document.querySelectorAll('[data-page]').forEach(element => element.classList.toggle('active', element.dataset.page === page));
     const labels = {command:'ASSISTANT',code:'CORE CODE',projects:'PROJECTS',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',sessions:'RECENT SESSIONS',starred:'STARRED SESSIONS',settings:'SYSTEM SETTINGS'};
@@ -1266,7 +1293,7 @@
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
       window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
       history = [];
-      attachments.splice(0);renderAttachments();
+      attachments.splice(0);renderAttachments();selectedPlugin='';selectedMode='general';updateModeUi();renderPluginSelection();
       $('#promptInput').value='';$('#followupInput').value='';
       threadId = items[0].threadId || threadKey || newThreadId();
       $('#messages').replaceChildren();
@@ -1313,35 +1340,80 @@
     }
   });
 
-  function chooseAttachments() { $('#attachmentInput')?.click(); }
-  $('#attachButton')?.addEventListener('click', chooseAttachments);
-  $('#followupAttachButton')?.addEventListener('click', chooseAttachments);
-  $('#attachmentInput')?.addEventListener('change', async event => {
-    await addAttachments(event.target.files);
-    event.target.value = '';
-  });
-  $('#agentModeButton')?.addEventListener('click', event => {
-    event.stopPropagation();
-    const menu = $('#agentModeMenu');
-    if (!menu) return;
-    menu.hidden = !menu.hidden;
-    $('#agentModeButton').setAttribute('aria-expanded', String(!menu.hidden));
-  });
-  $('#agentModeMenu')?.addEventListener('click', event => {
-    const option = event.target.closest('[data-mode]');
-    if (!option || !MODE_PRESETS[option.dataset.mode]) return;
-    selectedMode = option.dataset.mode;
-    localStorage.setItem('coreai.assistantMode', selectedMode);
-    $('#agentModeMenu').hidden = true;
-    $('#agentModeButton').setAttribute('aria-expanded','false');
-    updateModeUi();
-  });
-  document.addEventListener('click', event => {
-    if (!event.target.closest('.mode-picker')) {
-      const menu = $('#agentModeMenu');
-      if (menu) menu.hidden = true;
-      $('#agentModeButton')?.setAttribute('aria-expanded','false');
+  const addMenu=$('#composerAddMenu');
+  let menuAnchor=null;
+  const ACCEPTS={image:'.png,.jpg,.jpeg,.webp',video:'.mp4,.webm,.mov,.ogv',document:[...ATTACHMENT_EXTENSIONS].join(',')};
+  function renderPluginSelection(){
+    const live=window.CoreConnections?.connected()||[];
+    const name=live.find(x=>x.key===selectedPlugin)?.title;
+    for(const selector of ['#promptPluginSlot','#chatPluginSlot']){
+      const host=$(selector);if(!host)continue;host.replaceChildren();
+      if(!selectedPlugin)continue;
+      const chip=document.createElement('span');chip.className='attachment-chip';
+      const title=document.createElement('span');title.textContent=(name||({gmail:'Gmail',calendar:'Google Calendar'}[selectedPlugin]||'Plugin'))+(name?' · next message':' · reconnect needed');
+      const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remove selected plugin');
+      remove.onclick=()=>{selectedPlugin='';renderPluginSelection();};chip.append(title,remove);host.append(chip);
     }
+  }
+  function renderConnectedMenu(){
+    const host=$('#composerConnectedPlugins');host.replaceChildren();
+    const connected=window.CoreConnections?.connected()||[];
+    if(!connected.length){const p=document.createElement('div');p.className='no-connected';p.textContent='No connected plugins';host.append(p);return;}
+    for(const item of connected){
+      const button=document.createElement('button');button.type='button';button.dataset.pluginKey=item.key;
+      const icon=document.createElement('span');icon.className='composer-menu-icon';icon.setAttribute('aria-hidden','true');icon.textContent=item.key==='gmail'?'✉':'▦';
+      const labels=document.createElement('span'),name=document.createElement('strong'),note=document.createElement('small');
+      name.textContent=item.title;note.textContent='Read-only · use for next message';labels.append(name,note);button.append(icon,labels);host.append(button);
+    }
+  }
+  function positionComposerMenu(){
+    if(!menuAnchor||addMenu.hidden)return;
+    const a=menuAnchor.getBoundingClientRect(),m=addMenu.getBoundingClientRect(),pad=10;
+    addMenu.style.left=Math.max(pad,Math.min(a.left,innerWidth-m.width-pad))+'px';
+    // Prefer opening upward beside the near-bottom composer; clamp to viewport.
+    addMenu.style.top=Math.max(pad,Math.min(a.top-m.height-8,innerHeight-m.height-pad))+'px';
+  }
+  function closeComposerMenu(focus=false){
+    if(!addMenu)return;
+    const anchor=menuAnchor;addMenu.hidden=true;menuAnchor=null;
+    anchor?.setAttribute('aria-expanded','false');
+    if(focus&&anchor?.isConnected)anchor.focus();
+  }
+  function openComposerMenu(anchor){
+    if(menuAnchor===anchor&&!addMenu.hidden){closeComposerMenu(true);return;}
+    closeComposerMenu();menuAnchor=anchor;renderConnectedMenu();addMenu.hidden=false;
+    anchor.setAttribute('aria-expanded','true');positionComposerMenu();addMenu.querySelector('button')?.focus();
+  }
+  for(const id of ['#attachButton','#followupAttachButton'])$(id).addEventListener('click',()=>openComposerMenu($(id)));
+  addMenu.addEventListener('click',event=>{
+    const attach=event.target.closest('[data-attach-kind]'),plugin=event.target.closest('[data-plugin-key]');
+    if(attach){
+      const kind=attach.dataset.attachKind;closeComposerMenu();
+      if(selectedPlugin){toast('Remove the selected plugin before attaching a file.');return;}
+      const input=kind==='folder'?$('#folderAttachmentInput'):$('#attachmentInput');
+      if(kind==='folder'&&!('webkitdirectory' in input)){toast('This browser cannot select folders. Choose individual documents instead.');return;}
+      if(kind!=='folder'){input.accept=ACCEPTS[kind];input.multiple=kind==='document';}
+      input.value='';input.click();
+    }else if(plugin){
+      if(attachments.length){closeComposerMenu();toast('Remove attachments before selecting a connected plugin.');return;}
+      if(!window.CoreConnections?.connected().some(x=>x.key===plugin.dataset.pluginKey)){closeComposerMenu();toast('Reconnect this plugin first.');return;}
+      const currentInput=menuAnchor?.id==='followupAttachButton'?'#followupInput':'#promptInput';
+      selectedPlugin=plugin.dataset.pluginKey;renderPluginSelection();closeComposerMenu();$(currentInput).focus();
+    }else if(event.target.closest('#composerManagePlugins')){closeComposerMenu();setPage('plugins');}
+  });
+  window.addEventListener('resize',positionComposerMenu);
+  window.addEventListener('scroll',positionComposerMenu,true);
+  window.addEventListener('coreconnections',()=>{renderPluginSelection();if(!addMenu.hidden){renderConnectedMenu();positionComposerMenu();}});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!addMenu.hidden){event.preventDefault();closeComposerMenu(true);}});
+  $('#attachmentInput').addEventListener('change',async event=>{await addAttachments(event.target.files);event.target.value='';});
+  $('#folderAttachmentInput').addEventListener('change',async event=>{await addAttachments(event.target.files,true);event.target.value='';});
+  $('#responsePresets').addEventListener('click',event=>{
+    const option=event.target.closest('[data-mode]');if(!option||!MODE_PRESETS[option.dataset.mode]||busy)return;
+    selectedMode=option.dataset.mode;updateModeUi();
+  });
+  $('#responsePresetBack').addEventListener('click',()=>{setPage('command');});
+  document.addEventListener('click', event => {
+    if(!event.target.closest('#composerAddMenu,#attachButton,#followupAttachButton'))closeComposerMenu();
     const remove = event.target.closest('[data-remove-attachment]');
     if (remove) {
       const index = attachments.findIndex(item => item.id === remove.dataset.removeAttachment);
@@ -1350,7 +1422,7 @@
     }
   });
   updateModeUi();
-  renderAttachments();
+  renderAttachments();renderPluginSelection();
   document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => {
     if(b.id==='navProfile'&&!window.CoreProfile.view().profile&&window.CoreAccountUI){drawer(false);window.CoreAccountUI.open();return;}
     setPage(b.dataset.page);
@@ -1406,7 +1478,7 @@
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
     window.CoreNav?.select(threadId);
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
-    attachments.splice(0, attachments.length); renderAttachments();
+    attachments.splice(0, attachments.length); renderAttachments();selectedPlugin='';selectedMode='general';updateModeUi();renderPluginSelection();closeComposerMenu();
     $('#chatTitle').textContent='New conversation';
     $('#promptInput').value=''; $('#followupInput').value='';
   }
@@ -1415,7 +1487,7 @@
   window.addEventListener('coreprofile',e=>{
     $('#foundationText option[value=trained]').disabled=!window.CoreProfile?.trainedAdapter();$('#foundationText').value=window.CoreFoundation.textVariant();
     if(!e.detail.reset)return;
-    window.CoreConnections?.reset();
+    window.CoreConnections?.reset();selectedMode='general';updateModeUi();selectedPlugin='';renderPluginSelection();
     if($('#page-plugins')?.classList.contains('active'))setPage('plugins');
     newThread();
     for(const name of ['sessions','starred']){
@@ -1425,7 +1497,7 @@
     remoteMode=false;remoteBase='';remoteToken='';
     $('#remotePairOutput').textContent=''; $('#remoteUrlInput').value='';
     $('#researchOutput')?.replaceChildren(); if($('#researchInput')) $('#researchInput').value='';
-    $('#attachmentInput').value='';
+    $('#attachmentInput').value='';$('#folderAttachmentInput').value='';
     updateRemoteUi();resetConnection();
     // Project handles, searches and drafts belong only to this unlocked session.
     if(projectRootHandle||activeFileHandle)closeProject(true);
