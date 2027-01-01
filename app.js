@@ -71,9 +71,6 @@
     $('#runtimeLabel').textContent='BROWSER · '+state;
     $('#engineStatus').textContent=state;
     $('#engineSub').textContent=ready?(data.foundation?'CORE-LM · '+(data.backend_label||'local')+' · answers + code':'CORE-LM · answers + code'):offlineHelp();
-    $('#pulseModel').textContent=ready?(data.foundation?'CORE-LM 2.21B · '+(trained?'Local trained':v12?'V12':'original foundation'):'CORE-LM compact preview'):'Browser engine';
-    $('#pulseCaption').textContent=ready?'One selected CORE-LM loaded on this device':offlineHelp();
-    $('#pulseProvider').textContent='IN BROWSER';
     $('#coreLmEndpointText').textContent='On this device · no loopback connection';
     $('#coreLmStatusLine').textContent=ready?(data.foundation?(trained?'Private trained adapter loaded locally. ':v12?'V12 adapter loaded locally. ':'Original foundation loaded locally. ')+(data.backend_label||'Local')+(data.backend==='cpu'&&data.backend_reason?' ('+data.backend_reason+')':'')+(Number.isInteger(data.gpu_layers)&&data.gpu_layers>0?' · '+data.gpu_layers+' GPU layers':'')+'. The model cannot control your device.':'CORE-LM verified. Answers, technical topics and code use the same model.'):offlineHelp();
     $('#activeCheckpoints').textContent=ready?(data.foundation?(adapter?adapter+' · 65,536 trained adapter parameters\n':'')+'Original 2.21B foundation · 2,213,241,664 source model parameters\n4-bit language weights + BF16 vision projector · '+data.run_id+'\n'+(data.backend_label||'Local inference'):'Browser · '+Number(data.chat_parameters).toLocaleString('en-US')+' parameters\nCORE-LM · '+data.run_id):'';
@@ -107,11 +104,6 @@
       ? 'Local inference service is not responding.'
       : (!loaded ? 'Server online · no active checkpoint found'
         : (inferenceVerified ? 'CORE-LM has completed a chat generation successfully.' : 'Checkpoint found · first chat request has not yet been verified.'));
-    $('#pulseModel').textContent = !connected ? 'Not connected' : (!loaded ? 'CORE-LM waiting for checkpoint' : 'CORE-LM server online');
-    $('#pulseCaption').textContent = !connected
-      ? (integrated() ? 'Check the CORE AI terminal on port 39326' : 'Check the selected service')
-      : (!loaded ? 'An active checkpoint is required' : (inferenceVerified ? 'A chat generation has succeeded in this session' : 'Checkpoint detected; testing inference on first message'));
-    $('#pulseProvider').textContent = remoteMode ? 'CORE-LM · REMOTE' : 'CORE-LM · LOOPBACK';
     const statusLine = $('#coreLmStatusLine');
     if (statusLine) statusLine.textContent = !connected
       ? 'OFFLINE · The local inference endpoint is not responding.'
@@ -125,7 +117,6 @@
     if (runtimeStatusButton) runtimeStatusButton.textContent = connected ? 'CORE-LM connected ✓' : 'Check status';
     if(paired){
       $('#engineSub').textContent='CORE-LM '+data.version+' · answers + code';
-      $('#pulseModel').textContent='CORE-LM '+data.version;
       if(runtimeLabel) runtimeLabel.textContent='0.9.5 · '+(inferenceVerified?'INFERENCE OK':'READY');
     }
     if(!connected && statusLine) statusLine.textContent=offlineHelp();
