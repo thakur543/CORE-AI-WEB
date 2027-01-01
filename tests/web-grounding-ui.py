@@ -131,8 +131,24 @@ try:
         expect(answer).to_contain_text('9,045')
         expect(answer).to_contain_text('not a live trading quote')
         before=len(calls)
-        answer=ask(page,'AAPL stock price')
-        expect(answer).to_contain_text('no licensed live stock-data provider')
+        quotes=['AAPL stock price','aapl price now','What are Apple shares trading at today?', "What's TSLA trading at right now?",'NSE:RELIANCE price now','How much is one Apple share right now?']
+        for prompt in quotes:
+            answer=ask(page,prompt)
+            expect(answer).to_contain_text('no licensed live stock-data provider')
+        # Real CORE Live entry, first with session lookup off, then opted in.
+        page.keyboard.press('Control+Shift+Space')
+        page.locator('#coreLiveTaskToggle').click()
+        for auto in (False,True):
+            if auto:
+                page.locator('#coreLiveAdvanced > summary').click()
+                page.locator('#liveLookup > summary').click()
+                page.locator('#liveAutoLookup').check()
+            for prompt in quotes:
+                page.locator('#coreLiveTask').fill(prompt)
+                page.locator('#coreLiveAsk').click()
+                expect(page.locator('#coreLiveReply')).to_contain_text('no licensed live stock-data provider' if auto else 'cannot be verified offline',timeout=30000)
+        page.locator('#coreLiveClose').click()
+        expect(page.locator('#coreLiveDialog')).to_be_hidden()
         assert len(calls)==before
         # A missing primary feed must not cause made-up news or a topic leak to a fallback.
         answer=ask(page,'Latest India news')
@@ -158,6 +174,9 @@ try:
         page.wait_for_function('CoreProfile.view().profile')
         answer=ask(page,'Bitcoin price in INR today',True)
         expect(answer).to_contain_text('cannot be verified offline')
+        for prompt in quotes:
+            answer=ask(page,prompt)
+            expect(answer).to_contain_text('cannot be verified offline')
         ask(page,'Latest NASA headlines')
         ask(page,'Explain Zorvian prism in detail')
         assert len(calls)==before
