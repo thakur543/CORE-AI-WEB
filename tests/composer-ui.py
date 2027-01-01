@@ -62,8 +62,10 @@ try:
    page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/')
    page.get_by_role('button',name='Use as guest',exact=True).click()
    composer_bottom(page)
+   assert page.locator('#composerCard .composer-footnote,#composerCard .web-notice').count()==0
    menu=check_menu(page,'#attachButton')
    expect(menu).to_contain_text('No connected plugins')
+   expect(menu.locator('.composer-menu-notice')).to_contain_text('Photos and video stay local')
    page.keyboard.press('Escape');expect(menu).to_be_hidden()
    assert page.locator('#attachButton').evaluate('(el)=>document.activeElement===el')
    if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+f'/{device}-composer.png')

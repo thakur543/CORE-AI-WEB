@@ -286,6 +286,12 @@
   flex:0 0 auto;width:44px;height:44px;min-width:44px;min-height:44px;
   padding:0;border-radius:50%;margin:0;line-height:1;align-self:center;
 }
+/* Icon-only voice control: keep a 44px accessible hit area without a visible circle. */
+.main-area .composer-mic.talk,
+.main-area .composer-mic.talk:is(:hover,:active,:focus-visible){
+  border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ui-sub);
+}
+.main-area .composer-mic.talk:is(:hover,:active,:focus-visible){color:var(--ui-accent)}
 .main-area .composer-mic.talk::before{content:none}
 .main-area .composer-mic svg{display:block;flex:none}
 .main-area .composer-send.send-button{
@@ -323,8 +329,31 @@
 #page-command .composer-card textarea{min-height:56px;height:auto}
 #page-command .composer-card .composer-bottom{display:flex;flex-direction:row;align-items:center;justify-content:space-between}
 #page-command .composer-tools,#page-command .send-controls{width:auto;flex-wrap:nowrap;align-items:center}
-.main-area .composer-plus.tool-chip{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;margin:0;line-height:1}
-.composer-plus[aria-expanded=true]{background:var(--ui-soft);border-color:var(--ui-accent);color:var(--ui-accent)}
+/* The plus is a bare symbol, not a circular button. Rotate to × to identify
+   the open state, with a quick spring-like press/return on either composer. */
+.main-area .composer-plus.tool-chip{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;line-height:1;
+  border:0;border-radius:0;background:transparent;color:var(--ui-sub);box-shadow:none;
+}
+.main-area .composer-plus.tool-chip:is(:hover,:active,:focus-visible,[aria-expanded=true]){
+  border:0;background:transparent;color:var(--ui-accent);box-shadow:none;
+}
+.main-area .composer-plus svg{
+  display:block;flex:none;transform-origin:center;transform:rotate(0deg) scale(1);
+  transition:transform 220ms cubic-bezier(.22,.85,.32,1.15);
+}
+.main-area .composer-plus[aria-expanded=true] svg{transform:rotate(45deg) scale(1)}
+@media(hover:hover) and (pointer:fine){
+  .main-area .composer-plus:not([aria-expanded=true]):hover svg{transform:rotate(0deg) scale(1.12)}
+}
+.main-area .composer-plus:not([aria-expanded=true]):active svg{transform:rotate(0deg) scale(.88)}
+.main-area .composer-plus[aria-expanded=true]:active svg{transform:rotate(45deg) scale(.88)}
+@media(prefers-reduced-motion:reduce){
+  .main-area .composer-plus svg{transition:none}
+  .main-area .composer-plus:not([aria-expanded=true]):is(:hover,:active) svg{transform:rotate(0deg)}
+  .main-area .composer-plus[aria-expanded=true]:active svg{transform:rotate(45deg)}
+}
 .composer-add-menu{position:fixed;z-index:145;width:min(300px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:15px;padding:7px;box-shadow:0 14px 42px #0005;color:var(--ui-text);font-size:14px}
 .composer-add-menu[hidden]{display:none}
 .composer-menu-heading{font-size:11px;font-weight:650;color:var(--ui-muted);padding:8px 10px 5px;letter-spacing:.04em;text-transform:uppercase}
@@ -335,6 +364,9 @@
 .composer-menu-icon{display:grid;place-items:center;width:27px;height:27px;flex:none;border-radius:7px;background:var(--ui-soft);color:var(--ui-accent);font-size:19px}
 .composer-add-menu strong,.composer-add-menu small{display:block;line-height:1.35}
 .composer-add-menu strong{font-size:13px;font-weight:600}.composer-add-menu small{font-size:11px;color:var(--ui-muted);margin-top:3px}
+.composer-menu-notice{border-top:1px solid var(--ui-border);margin:5px 4px 0;padding:9px 6px 4px;color:var(--ui-muted);font-size:11px;line-height:1.4}
+.composer-menu-notice span{display:block}
+.composer-menu-notice .web-notice{margin-top:4px}
 .composer-add-menu .no-connected{padding:7px 10px;color:var(--ui-muted);font-size:12px}
 .composer-plugin-slot:not(:empty){display:flex;gap:6px;margin-top:6px;margin-bottom:3px}
 .composer-plugin-slot .attachment-chip{display:inline-flex;align-items:center;gap:6px}

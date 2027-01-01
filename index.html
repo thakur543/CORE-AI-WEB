@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
 <link rel="stylesheet" href="./core-live-app.css?v=17">
-<link rel="stylesheet" href="./appearance.css?v=3">
+<link rel="stylesheet" href="./appearance.css?v=4">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -120,7 +120,6 @@
               <div class="send-controls"><button type="button" data-voice="promptInput" class="talk composer-mic" aria-label="Voice and language" title="Voice and language"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button><button type="button" class="send-button composer-send" id="sendButton" aria-label="Send" title="Send"><span aria-hidden="true">↗</span></button></div>
             </div>
             <div class="attachment-list" id="attachmentList" aria-live="polite"></div><div class="composer-plugin-slot" id="promptPluginSlot" aria-live="polite"></div>
-            <div class="composer-footnote">Photos and video stay local. Up to five text documents; excerpts go to the selected engine.<span class="web-notice"></span></div>
           </div>
 
           <div class="chat-panel hidden" id="chatPanel">
@@ -134,7 +133,6 @@
                 <button type="button" data-voice="followupInput" class="talk composer-mic" aria-label="Voice and language" title="Voice and language"><svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg></button>
                 <button type="button" class="send-button composer-send" id="followupSend" aria-label="Send" title="Send"><span aria-hidden="true">↗</span></button>
               </div>
-              <div class="composer-footnote">Photos and video stay local. Text documents include up to 1,800 characters.<span class="web-notice"></span></div>
             </div>
           </div>
         </div>
@@ -318,6 +316,7 @@
   <div class="composer-menu-heading composer-plugin-heading">Connected plugins</div>
   <div id="composerConnectedPlugins"></div>
   <button type="button" id="composerManagePlugins"><span class="composer-menu-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span><span><strong>Manage plugins</strong><small>Connect or disconnect an account</small></span></button>
+  <div class="composer-menu-notice"><span>Photos and video stay local. Up to five text documents; excerpts go to the selected engine.</span><span class="web-notice"></span></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="wmDialog" aria-label="Workspace actions"></dialog>
