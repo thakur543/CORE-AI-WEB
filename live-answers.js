@@ -165,7 +165,7 @@
       const extra=window.CoreCompose?.reply(q,last?.context)||window.CoreApex?.reply(q,last?.context)
         ||window.CoreCodeExtras?.solve(q,last?.example);
       if(extra?.text)return extra;
-      try{answer=await window.BrowserLM.ask({question:q,history,mode:'general',live:true,...(window.BrowserLM.selected?.()==='foundation'?{signal,onChunk}: {})});}catch{check();}
+      try{answer=await window.BrowserLM.ask({question:q,history,mode:'general',live:true,noLearning:isolated,...(window.BrowserLM.selected?.()==='foundation'?{signal,onChunk}: {})});}catch{check();}
       check();
       const missed=!answer?.text||answer.mode==='Needs more information'||answer.topic==='help'
         ||/^(?:I can explain programming concepts|I (?:can’t|couldn’t) find a reliable match)/i.test(answer.text)

@@ -742,7 +742,7 @@
           if(near)box.scrollTop=box.scrollHeight;
         };
         const onProgress=p=>{if(current()&&foundation()&&!painted)answer.textContent='Reading context locally… '+p+'%';};
-        const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous,
+        const result=await window.BrowserLM.ask({question:requestText,mode:selectedMode,context,history:previous,noLearning:!!(sentAttachments.length||remoteMode||$('#includeProjectContext')?.checked),
           ...(streaming?{onChunk,onProgress}:{})});
         delete answer.dataset.streaming;answer.removeAttribute('aria-busy');
         if(!current()||!inBrowser())return;

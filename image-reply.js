@@ -5,17 +5,20 @@
   const setting=document.querySelector('#imageLocal');
   const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
   const button=(text,fn)=>{const b=make('button',text,'quiet-button');b.type='button';b.onclick=fn;return b;};
-  let recent=null,useService=false,session=0;
+  let recent=null,liveRecent=null,liveDispose=null,useService=false,session=0;
+  function closeLive(end=false){
+    liveDispose?.();liveDispose=null;
+    if(end)liveRecent=null;
+  }
   const forget=()=>{recent=null;};
-  function reset(){forget();for(const dispose of [...jobs])dispose();}
+  function reset(){forget();closeLive(true);for(const dispose of [...jobs])dispose();}
   function change(next){
     for(const request of pending)request.abort();
-    session++;useService=next;
+    session++;useService=next;liveRecent=null;
     if(setting){
       setting.textContent=next?'Enabled':'Disabled';
       setting.setAttribute('aria-pressed',String(next));
     }
-    if(!next)for(const request of pending)request.abort();
     forget();
   }
   if(setting)setting.onclick=()=>change(!useService);
@@ -28,7 +31,16 @@
     if(brand)return brand;
     const restored=context?.last?.drawing;
     const previous=prior||(restored&&{...restored,art:{...restored.art,prompt:''}});
-    return window.CoreArt.parse(q,intent,previous?.art?.scene==='Logo'?null:previous);
+    const plan=window.CoreArt.parse(q,intent,previous?.art?.scene==='Logo'?null:previous);
+    return window.CoreAdapt?.prepare(plan,q,plan?.art?.prompt?.includes('\nRevision: ')||previous&&plan?.art?.prompt===previous.art.prompt)||plan;
+  }
+  // Keep Live and Assistant image follow-ups in separate, ephemeral sessions.
+  function parseLive(q){
+    const prior=liveRecent;liveRecent=null;
+    if(!q||q.length>800||/[\r\n]|https?:|@|\b(?:tap|click|type into|open|launch|download|email|send|upload|post to|paste|screenshot|screen|file|attachment|record|execute|install|delete|search|find|website|then|ignore)\b/i.test(q)||window.LessonEngine.secret.test(q))return;
+    const plan=window.CoreArt.parse(q,null,prior);
+    if(!plan?.art||plan.video)return;
+    return window.CoreAdapt?.prepare(plan,q,!!prior&&(plan.art.prompt===prior.art.prompt||plan.art.prompt.includes('\nRevision: ')))||plan;
   }
   function label(a){
     if(a.scene==='Logo')return a.brand+' · logo';
@@ -68,7 +80,7 @@
   }
   // Use only a fixed loopback service, never an endpoint taken from chat or the network.
   function brief(plan){
-    const prompt=plan.art.prompt;
+    const prompt=plan.art.prompt+(plan.art.learnedLight?' · '+plan.art.learnedLight+' lighting':'');
     const note=plan.art.realistic?'\nPhotographic rendering with natural textures, realistic depth, coherent light and physically plausible shadows.':'';
     return prompt+note+(prompt.includes('\nRevision: ')?'\nUse the latest revision for any changed details. Preserve the other instructions.':'');
   }
@@ -80,10 +92,10 @@
     const dim=v=>Math.max(384,Math.min(896,Math.round(v/64)*64));
     const address='http://127.0.0.1:7860/sdapi/v1/txt2img';
     const res=await request(address,{
-      method:'POST',signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',
+      method:'POST',signal,targetAddressSpace:'loopback',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({prompt:q,width:dim(640*Math.sqrt(aspect)),height:dim(640/Math.sqrt(aspect)),steps:22,
-        seed:-1,batch_size:1,n_iter:1,send_images:true,save_images:false,do_not_save_samples:true,do_not_save_grid:true})
+        seed:Number.isInteger(plan.art.seed)?plan.art.seed>>>0:-1,batch_size:1,n_iter:1,send_images:true,save_images:false,do_not_save_samples:true,do_not_save_grid:true})
     });
     if(!res.ok||Number(res.headers.get('content-length'))>24000000)throw Error('No local response');
     const raw=(await res.json()).images?.[0];
@@ -96,7 +108,7 @@
     let source,service=false,failed=false;
     if(allow&&useService&&plan.art.scene!=='Logo'&&!plan.demo){
       pending.add(controller);
-      const timer=setTimeout(()=>controller.abort(),90000);
+      const timer=setTimeout(()=>controller.abort(),150000);
       try{
         const file=await requestImage(plan,controller.signal);
         source=await createImageBitmap(file);
@@ -113,7 +125,9 @@
     try{return {...await png(source,service?{...plan,caption:''}:plan),service,failed};}
     finally{if(service)source.close();else source.width=source.height=1;}
   }
-  async function open(el,first,current,allow=true,restoring=false){
+  async function open(el,first,current,allow=true,restoring=false,live=false){
+    const token=window.CoreAdapt?.generation();
+    const trainable=allow&&!restoring&&window.CoreAdapt?.enabled()&&!first.demo&&first.art.scene!=='Logo';
     let drawing=null;
     let plan=first,objectURL='',request=null,editor=null,disposed=false,blob=null;
     const created=session;
@@ -135,8 +149,21 @@
       const next=window.CoreArt.vary(plan);
       await render(next);
     });
+    const like=button('Learn this look',async()=>{
+      if(!valid()||like.disabled||!blob||created!==session)return;
+      const sample={};
+      if(['Day','Sunset','Night','Blue','Violet'].includes(plan.art.theme)&&!serviceImage)sample.light=plan.art.theme;
+      if(['16:9','9:16','1:1','4:3','4:5','3:2'].includes(plan.ratio))sample.frame=plan.ratio;
+      if(!Object.keys(sample).length)return;
+      like.disabled=true;
+      const saved=await window.CoreAdapt.observe(sample,token);
+      if(valid())like.textContent=saved?'Preference learned':'Learning paused';
+    });
+    let serviceImage=false;
+    like.hidden=true;
     const stop=button('Cancel',()=>{if(request){const job=request;request=null;job.abort();state.textContent='Image generation cancelled.';el.dataset.spoken=state.textContent;setBusy(false);}});
     function setBusy(active){
+      like.hidden=active||!trainable||!blob||(serviceImage&&plan.ratio==='Original');
       stop.hidden=!active||!useService;again.disabled=active;
       actions.hidden=!blob&&!active;download.hidden=revise.hidden=again.hidden=!blob;
       bar.hidden=!blob&&!active;
@@ -151,11 +178,12 @@
     }
     async function render(next){
       const job=request=new AbortController();
-      const isRecent=recent===plan||!blob;
+      const isRecent=(live?liveRecent:recent)===plan||!blob;
       setBusy(true);state.textContent='Creating your image…';
       try{
         const output=await image(next,job,allow);
         if(!valid()||job!==request)return;
+        if(created!==session){state.textContent='Image settings changed. Send your prompt again.';return;}
         if(!output.blob){
           state.textContent=output.failed?'The local image service did not return an image. Your prompt stayed on this device.':
             'I can’t illustrate this subject accurately with the built-in tools yet. I can draw street scenes, skylines, mountains, forests, deserts, oceans, planets, phones and gold rings. For realistic or custom images, enable a local image model in Runtime settings.';
@@ -164,7 +192,11 @@
         const url=URL.createObjectURL(output.blob);
         closeEditor();if(objectURL)URL.revokeObjectURL(objectURL);
         objectURL=url;blob=output.blob;
-        if(!restoring&&isRecent&&(!recent||recent===plan))recent=next;
+        if(!restoring&&isRecent){
+          if(live){if(!liveRecent||liveRecent===plan)liveRecent=next;}
+          else if(!recent||recent===plan)recent=next;
+        }
+        serviceImage=output.service;like.disabled=false;like.textContent='Learn this look';
         // Persist the local renderer settings only. Drop the original and revised prompts.
         if(!output.service){
           const {prompt,intent,...art}=next.art;
@@ -172,6 +204,13 @@
         }
         plan=next;
         pic.alt=output.service?'Generated image':label(next.art);
+        if(trainable&&next===first&&session===created){
+          const text=next.art.prompt.split('\nRevision: ').at(-1);
+          const sample=window.CoreAdapt.imageChoices(text);
+          if(!output.service&&sample.light!==next.art.theme)delete sample.light;
+          if(sample.frame!==next.ratio)delete sample.frame;
+          void window.CoreAdapt.observe(sample,token);
+        }
         pic.width=output.width;pic.height=output.height;pic.src=url;pic.hidden=false;
         download.href=url;download.download='CORE-'+(output.service?'image':next.art.scene.toLowerCase())+'-'+next.art.seed+'.png';
         name.textContent=pic.alt;
@@ -190,11 +229,11 @@
       }
     }
     state.setAttribute('role','status');pic.hidden=true;
-    meta.append(name,info);actions.append(again,revise,download,stop);bar.append(meta,actions);box.append(pic,state,bar);
+    meta.append(name,info);actions.append(again,revise,download,like,stop);bar.append(meta,actions);box.append(pic,state,bar);
     el.classList.add('media-reply','image-reply');el.replaceChildren(box,panel);
-    jobs.add(dispose);
+    jobs.add(dispose);if(live)liveDispose=dispose;
     await render(first);
     return drawing;
   }
-  window.CoreImages=Object.freeze({open,parse,forget,reset,illustrate,requestImage,brief});
+  window.CoreImages=Object.freeze({open,parse,parseLive,closeLive,forget,reset,illustrate,requestImage,brief});
 })();

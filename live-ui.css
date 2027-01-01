@@ -42,3 +42,12 @@
 .core-stock-research{margin-top:9px;white-space:normal;font-size:13px}.core-stock-research summary{cursor:pointer;font-weight:600}.stock-research-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;margin:9px 0}.stock-research-form label{display:flex;flex-direction:column;gap:4px;font-size:12px}.stock-research-form input,.stock-research-form select{width:100%;min-width:0;background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:7px}.stock-research-result{font-size:13px;line-height:1.5}.stock-research-result p{margin:5px 0}
 
 .stock-research-form select option{color:#111;background:#fff}
+
+/* The generated picture sits below the same microphone bar, including voice-only sessions. */
+#coreLiveDialog #livePicture:not([hidden]){display:block;width:min(100%,340px);max-height:42dvh;overflow:auto;overscroll-behavior:contain;pointer-events:auto;border-radius:14px}
+#coreLiveDialog #livePicture .image-result img{width:100%;max-height:24dvh;object-fit:contain}
+#coreLiveDialog #livePicture .image-result p:not(:empty){margin:0;padding:10px 12px;color:#dae5fa;font-size:13px}
+#coreLiveDialog #livePicture .image-result figcaption{padding:8px 10px;gap:6px}
+#coreLiveDialog #livePicture .image-actions{display:flex;gap:4px;flex-wrap:wrap}
+#coreLiveDialog #livePicture .image-actions :is(a,button){font:inherit;font-size:12px;min-height:32px;padding:5px 8px;color:#f0f4ff;background:#243044;border:1px solid #485875;border-radius:8px}
+#coreLiveDialog #livePicture .image-actions :focus-visible{outline:2px solid #88f8e5}

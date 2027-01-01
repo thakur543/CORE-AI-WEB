@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="./workspace-modules.css?v=0.17.0">
 <link rel="stylesheet" href="./learning.css?v=0.17.0-dataset1">
 <link rel="stylesheet" href="./site-ui.css?v=0.17.0">
-<link rel="stylesheet" href="./live-ui.css?v=0.17.0-worldstock1">
+<link rel="stylesheet" href="./live-ui.css?v=0.17.0-worldstock1-art1">
 <link rel="stylesheet" href="./studio.css?v=0.17.0">
 <link rel="stylesheet" href="./navigation.css?v=0.17.0-device-session1">
 <link rel="stylesheet" href="./accounts.css?v=0.17.0-device-session1">
@@ -280,7 +280,7 @@
         </div>
         <div class="privacy-choice">
           <div><strong>Local image service · optional</strong>
-            <p>Built-in illustrations work automatically. Enable this only if you run a compatible text-to-image service on this device. For this tab, new image briefs go to 127.0.0.1:7860, including related image edits. Files and other chat messages stay out of the request. Your service may keep logs.</p>
+            <p>Illustrations work here without setup. For custom images in Assistant and Live, run the optional CORE image generator on this computer (2.9 GB of model files), then enable it for this tab. Image prompts, seeds and revisions go to 127.0.0.1:7860. Files, screens and chat history stay out of requests. Other compatible services may keep logs.</p>
           </div>
           <button type="button" class="web-toggle" id="imageLocal" aria-label="Use local image service" aria-pressed="false">Disabled</button>
         </div>
@@ -291,6 +291,17 @@
         <div class="local-engine-sub runtime-auto-note">One shared model on this device.</div>
       </div>
         <h3>Training and privacy</h3>
+        <div class="privacy-choice">
+          <div><strong>Learn my preferences</strong>
+            <p>Assistant and Live can learn from repeated requests for short or detailed answers, lighting and image shapes. Only numeric preferences stay in this profile or guest tab. This setting does not train on screens, files or the model’s replies.</p>
+            <p id="adaptStatus" role="status">Off</p>
+            <div class="runtime-actions">
+              <button type="button" class="secondary-button" id="adaptUndo" disabled>Undo last update</button>
+              <button type="button" class="secondary-button" id="adaptReset" disabled>Reset learning</button>
+            </div>
+          </div>
+          <button type="button" class="web-toggle" id="adaptToggle" aria-label="Learn my preferences" aria-pressed="false">Off</button>
+        </div>
         <p id="researchTraining">The live workspace uses one CORE-LM checkpoint. Experimental candidates remain offline and are not loaded into chat.</p>
         <p class="companion-install-note">Use Knowledge &amp; Memory to control saved preferences.</p>
         <div id="researchPreview" hidden></div>
@@ -323,7 +334,8 @@
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
 <script src="./dataset-learning.js?v=1"></script>
-<script src="./profile.js?v=0.17.0-appearance2-dataset2"></script>
+<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1"></script>
+<script src="./core-adaptation.js?v=1"></script>
 <script src="./model-training.js?v=1"></script>
 <script src="./dataset-learning-ui.js?v=2"></script>
 <script src="./appearance.js?v=1"></script>
@@ -335,8 +347,8 @@
 <script src="./workbench.js?v=0.17.0"></script>
 <script src="./context.js?v=0.17.0"></script>
 <script src="./core-foundation-performance.js?v=1"></script>
-<script src="./core-foundation.js?v=6"></script>
-<script src="./browser-runtime.js?v=0.19.0-foundation4"></script>
+<script src="./core-foundation.js?v=7"></script>
+<script src="./browser-runtime.js?v=0.19.0-foundation4-art1"></script>
 <script src="./site-plan.js?v=0.17.0-live1"></script>
 <script src="./site-art.js?v=0.17.0"></script>
 <script src="./site-styles.js?v=0.17.0"></script>
@@ -368,9 +380,9 @@
 <script src="./languages.js?v=0.17.0"></script>
 <script src="./voice.js?v=0.17.0"></script>
 <script src="./street.js?v=0.17.0"></script>
-<script src="./art-studio.js?v=0.17.0"></script>
+<script src="./art-studio.js?v=0.17.0-art1"></script>
 <script src="./brand-art.js?v=0.17.0"></script>
-<script src="./image-reply.js?v=0.17.0"></script>
+<script src="./image-reply.js?v=0.17.0-art1"></script>
 <script src="./core-code.js?v=0.17.0-live1"></script>
 <script src="./navigation.js?v=0.17.0-device-session1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
@@ -512,6 +524,7 @@
       <button type="button" id="coreLiveTaskToggle" aria-expanded="false" aria-controls="coreLiveDetails" aria-label="Type a task" title="Type a task"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15.5h8"/></svg></button>
       <button type="button" id="coreLiveClose" aria-label="Stop and close CORE Live" title="Stop and close CORE Live">Stop</button>
     </div>
+    <div hidden id="livePicture" aria-label="CORE Live image"></div>
     <output id="liveAnswer" class="core-live-action-notice" hidden></output>
     <button id="liveMore" type="button" aria-controls="liveAnswer" aria-expanded="false" hidden>Show more</button>
     <div id="coreLiveActionNotice" class="core-live-action-notice" hidden><span id="coreLiveActionMessage" role="status" aria-live="polite"></span><div class="core-live-action-buttons"><a id="coreLiveOpenFallback" target="_blank" rel="noopener noreferrer" hidden>Open website</a><button type="button" id="liveConfirm" hidden>Approve</button><button type="button" id="liveReject" hidden>Cancel</button><button type="button" id="liveEnableReader" hidden>Get reader &amp; follow · 7 MB</button><button type="button" id="coreLiveRetryScreen" hidden>Retry screen</button><button type="button" id="coreLiveQuickPack" hidden>Get voice pack</button><button type="button" id="coreLiveVoiceSetup" hidden>Enable English · 47 MB</button><a id="coreLiveCompanionFallback" href="https://github.com/thakur543/CORE-AI-WEB/blob/main/docs/architecture/CORE-LIVE-NATIVE-OVERLAY.md" target="_blank" rel="noopener noreferrer" hidden>Native setup</a></div></div>
@@ -527,7 +540,7 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
-<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1"></script>
+<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1"></script>
 <script src="./workspace-modules.js?v=0.17.0"></script>
 <script src="./account-ui.js?v=0.17.0-device-session1"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">
@@ -540,14 +553,14 @@
 <script src="./app-install.js?v=1"></script>
 <script src="./core-offline-voice.js?v=3"></script>
 <script src="./live-reader.js?v=4"></script>
-<script src="./live-answers.js?v=6"></script>
+<script src="./live-answers.js?v=7"></script>
 <script src="./live-workspace.js?v=9"></script>
 <script src="./live-screen-questions.js?v=3"></script>
 <script src="./live-sight.js?v=7"></script>
 <script src="./live-ink.js?v=2"></script>
 <script src="./live-workflows.js?v=2"></script>
 <script src="./live-guide.js?v=7"></script>
-<script src="./live-session.js?v=4"></script>
-<script src="./core-live-app.js?v=23"></script>
+<script src="./live-session.js?v=5"></script>
+<script src="./core-live-app.js?v=24"></script>
 </body>
 </html>

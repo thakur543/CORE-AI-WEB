@@ -148,7 +148,9 @@
   const ask = by('coreLiveAsk'), reply = by('coreLiveReply'), speak = by('coreLiveSpeak'), autoSpeak = by('coreLiveAutoSpeak'), voiceStatus = by('coreLiveVoiceStatus'), pack = by('coreLiveVoicePack');
   const voiceNotice = text => { voiceStatus.textContent = text; };
   const stopSpeaking = () => { clearTimeout(playbackLimit);if(speaking){ speaking=null; window.speechSynthesis?.cancel(); } };
-  const clearReply = () => { desk.interrupt();taskGeneration++;more.hidden=true;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
+  const livePicture=by('livePicture');
+  const clearPicture=()=>{window.CoreImages?.closeLive?.();if(livePicture){livePicture.hidden=true;livePicture.replaceChildren();delete livePicture.dataset.spoken;}};
+  const clearReply = () => { clearPicture();desk.interrupt();taskGeneration++;more.hidden=true;answerCard.hidden=true;answerCard.textContent=''; working=false; ask.disabled=false; replyText=''; reply.textContent='';reply.hidden=true; by('liveFollowups').hidden=true; speak.disabled=true; stopSpeaking(); sessionState(); };
   const announce = text => { status.textContent = text; };
   // Smartphone/PWA capture cannot operate other apps; avoid a nonfunctional screen permission prompt.
   const supported = () => !mobileExperience()&&typeof navigator.mediaDevices?.getDisplayMedia === 'function';
@@ -186,6 +188,7 @@
     voiceDisabled(false);updateOfflineControls();sessionState();
   };
   const reset = ({clearTask = true} = {}) => {
+    window.CoreImages?.closeLive?.(true);
     screenPick=false;view.detach();disarm();talk.checked=false;listenPlans.checked=false;guide.reset();stopStream(); stopVoice(); hideStage(); clearReply(); pack.hidden=true; voiceNotice('Voice requires browser on-device recognition and an installed language pack. Text always works.');
     pickingFile=false;deferredFile=null;pickGeneration++;desk.clear();
     if (clearTask) { task.value = ''; autoSpeak.checked = false; } showNotice();refreshCapabilities();sessionState();
@@ -985,7 +988,10 @@
     if(!question){if(!spoken){reply.hidden=false;reply.textContent='Write a task first.';task.focus();}return;}
     const intent=view.screenIntent(question,spoken);
     if(!intent?.metric)sight.forgetQuestion();
-    if(!answerOnly&&!intent&&guide.inspect(question)){
+    const isolatedArt=answerOnly||!!intent||!!stream||sight.hasStill()||desk.hasAttachment()||sight.watching()||desk.mask(question)!==question;
+    if(isolatedArt)window.CoreImages?.closeLive?.(true);
+    const picture=!isolatedArt&&livePicture&&window.CoreImages?.parseLive?.(question);
+    if(!picture&&!answerOnly&&!intent&&guide.inspect(question)){
       if(spoken)return runDirect(question,correct);
       disarm();stopVoice();clearReply();guide.review(question);return;
     }
@@ -1003,6 +1009,16 @@
     },450);
     try{
       let text,sources,stockSymbol,stockResearch;
+      if(picture){
+        // An explicit image request never supplies a screen, file, transcript or action plan.
+        reply.hidden=true;livePicture.hidden=false;showNotice();
+        await window.CoreImages.open(livePicture,picture,active,true,false,true);
+        if(!active())return;
+        replyText=livePicture.querySelector('img[src]')?'Your image is ready.':livePicture.dataset.spoken||'I could not create that image.';
+        speak.disabled=false;
+        if(autoSpeak.checked)speakReply();
+        return;
+      }
       if(intent){
         if(!stream&&!sight.hasStill()){
           text=supported()?'Tap Follow screen and choose a window first.':'Tap Screenshot and select an image to read.';

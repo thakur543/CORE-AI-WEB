@@ -200,7 +200,7 @@
   const emit=(reset,restoring=false)=>window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset,restoring}}));
   function touch(){
     if(account?.sid){clearTimeout(timer);timerEnd=0;return;}
-    if(!account&&!data.turns.length&&!data.facts.length&&!data.lessons.length&&!data.workspace)return;
+    if(!account&&!data.turns.length&&!data.facts.length&&!data.lessons.length&&!data.workspace&&!data.settings.adaptation)return;
     if(timerEnd&&now()>=timerEnd){memoryLock();return;}
     clearTimeout(timer);timerEnd=now()+IDLE;timer=setTimeout(memoryLock,IDLE);
   }
@@ -633,5 +633,20 @@
       d.workspace[group]=copy;
     }).then(touch);
   }
-  window.CoreProfile=Object.freeze({current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
+  function adaptation(action,sample,token){
+    checkTime();
+    const module=window.CoreAdapt;
+    if(!module)throw Error('Preference learning is unavailable.');
+    if(action===undefined){
+      const model=module.read(data.settings.adaptation);
+      return {...model,enabled:model.enabled&&data.settings.recall,paused:!data.settings.recall,saved:!!account};
+    }
+    if(token!==undefined&&token!==generation)return Promise.resolve(false);
+    return change(d=>{
+      if(action==='clear')delete d.settings.adaptation;
+      else d.settings.adaptation=module.update(d.settings.adaptation,action,sample,d.settings.recall);
+      return true;
+    });
+  }
+  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
 })();
