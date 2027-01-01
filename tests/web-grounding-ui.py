@@ -51,12 +51,16 @@ def direct(answer,token):
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
-        calls=[]
+        calls=[]; widget_calls=[]
         ctx=browser.new_context(service_workers='block')
         page=ctx.new_page()
         def fixtures(route):
             parsed=urlparse(route.request.url)
             if parsed.hostname=='127.0.0.1': return route.continue_()
+            if parsed.hostname=='s3.tradingview.com':
+                widget_calls.append(parsed.path)
+                assert parsed.path=='/external-embedding/embed-widget-single-quote.js' and not parsed.query
+                return route.fulfill(status=200,content_type='application/javascript',body="document.querySelector('.tradingview-widget-container__widget').textContent='TEST DISPLAY ONLY';")
             params=parse_qs(parsed.query)
             if parsed.hostname in {'en.wikipedia.org','openlibrary.org','api.mwmbl.org','www.wikidata.org','api.stackexchange.com','api.gdeltproject.org','api.coingecko.com','api.frankfurter.dev','www.nasa.gov'}: calls.append((parsed.hostname,params))
             def result(data):
@@ -131,10 +135,28 @@ try:
         expect(answer).to_contain_text('9,045')
         expect(answer).to_contain_text('not a live trading quote')
         before=len(calls)
-        quotes=['AAPL stock price','aapl price now','What are Apple shares trading at today?', "What's TSLA trading at right now?",'NSE:RELIANCE price now','How much is one Apple share right now?']
+        quotes=['AAPL stock price','aapl price now','What are Apple shares trading at today?', "What's TSLA trading at right now?",'BSE:RELIANCE price now','How much is one Apple share right now?']
         for prompt in quotes:
             answer=ask(page,prompt)
-            expect(answer).to_contain_text('no licensed live stock-data provider')
+            expect(answer).to_contain_text('TradingView quote for')
+            expect(answer.get_by_role('button',name='Show stock quote')).to_be_visible()
+        assert not widget_calls
+        # Compact mobile layout and manual third-party load, without saving a value.
+        page.set_viewport_size({'width':393,'height':852})
+        assert answer.locator('.core-stock-card').evaluate('(e)=>e.getBoundingClientRect().width<=window.innerWidth')
+        answer.get_by_role('button',name='Show stock quote').click()
+        frame=answer.locator('iframe.core-stock-frame')
+        expect(frame).to_have_attribute('sandbox','allow-scripts allow-same-origin')
+        assert frame.get_attribute('src').startswith('data:text/html;charset=utf-8,')
+        assert frame.content_frame.locator('body').evaluate("()=>{try{void parent.document;return false}catch{return location.origin==='null'}}")
+        expect(frame.content_frame.locator('.tradingview-widget-container__widget')).to_have_text('TEST DISPLAY ONLY')
+        assert len(widget_calls)==1
+        answer.get_by_role('button',name='Hide stock quote').click()
+        expect(frame).to_have_count(0)
+        page.set_viewport_size({'width':1280,'height':900})
+        unsupported=ask(page,'NSE:RELIANCE price now')
+        expect(unsupported).to_contain_text('free widget does not include NSE')
+        expect(unsupported.locator('.core-stock-card')).to_have_count(0)
         # Real CORE Live entry, first with session lookup off, then opted in.
         page.keyboard.press('Control+Shift+Space')
         page.locator('#coreLiveTaskToggle').click()
@@ -146,7 +168,14 @@ try:
             for prompt in quotes:
                 page.locator('#coreLiveTask').fill(prompt)
                 page.locator('#coreLiveAsk').click()
-                expect(page.locator('#coreLiveReply')).to_contain_text('no licensed live stock-data provider' if auto else 'cannot be verified offline',timeout=30000)
+                expect(page.locator('#coreLiveReply')).to_contain_text('TradingView quote for' if auto else 'cannot be verified offline',timeout=30000)
+        assert len(widget_calls)==1
+        page.locator('#coreLiveReply').get_by_role('button',name='Show stock quote').click()
+        live_frame=page.locator('#coreLiveReply iframe')
+        expect(live_frame.content_frame.locator('.tradingview-widget-container__widget')).to_have_text('TEST DISPLAY ONLY')
+        assert len(widget_calls)==2
+        page.locator('#liveAutoLookup').uncheck()
+        expect(live_frame).to_have_count(0)
         page.locator('#coreLiveClose').click()
         expect(page.locator('#coreLiveDialog')).to_be_hidden()
         assert len(calls)==before

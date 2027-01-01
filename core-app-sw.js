@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-appearance1-quotes2';
+const CACHE = CACHE_PREFIX + '0.19.0-appearance1-stockcard1';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -14,7 +14,7 @@ const SHELL = [
   "./live-workflows.js?v=2",
   "./live-guide.js?v=7",
   "./live-session.js?v=4",
-  "./core-live-app.js?v=21",
+  "./core-live-app.js?v=22",
   "./core-offline-voice.js?v=3",
   "./manifest.webmanifest",
   "./assets/core-ai-mark.svg",
@@ -28,7 +28,7 @@ const SHELL = [
   "./workspace-modules.css?v=0.17.0",
   "./learning.css?v=0.17.0",
   "./site-ui.css?v=0.17.0",
-  "./live-ui.css?v=0.17.0-lookup1",
+  "./live-ui.css?v=0.17.0-stockcard1",
   "./studio.css?v=0.17.0",
   "./navigation.css?v=0.17.0-device-session1",
   "./accounts.css?v=0.17.0-device-session1",
@@ -56,13 +56,14 @@ const SHELL = [
   "./site-build.js?v=0.17.0-live1",
   "./site-ui.js?v=0.17.0",
   "./facts.js?v=0.17.0",
-  "./web-lookup.js?v=0.19.0-quotes2",
+  "./stock-cards.js?v=1",
+  "./web-lookup.js?v=0.19.0-stockcard1",
   "./live-tools.js?v=0.17.0",
   "./code-extras.js?v=0.17.0",
   "./salesforce.js?v=0.17.0",
   "./compose-code.js?v=0.17.0",
   "./media-editor.js?v=0.17.0-live1",
-  "./live-ui.js?v=0.19.0-market1",
+  "./live-ui.js?v=0.19.0-stockcard1",
   "./connections.js?v=0.17.0",
   "./languages.js?v=0.17.0",
   "./voice.js?v=0.17.0",
