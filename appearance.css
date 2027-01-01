@@ -554,3 +554,73 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
 #topSettingsButton:hover .settings-gear,#topSettingsButton:focus-visible .settings-gear{color:var(--ui-accent)}
 @keyframes core-settings-gear{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#topSettingsButton .settings-gear{animation:none;transform:none}}
+
+
+/* Mobile layout: use the actual dynamic viewport, center the complete hero
+   in the available space above the composer, and allow short screens/drafts
+   to scroll instead of letting a fixed element overlap the orbit or controls. */
+@media(max-width:760px){
+  .topbar{gap:6px;min-height:56px;align-items:center;justify-content:space-between}
+  .topbar #navOpen{flex:0 0 auto;min-height:44px;padding:7px 9px;font-size:12px;white-space:nowrap}
+  .topbar .top-actions{flex:1 1 auto;justify-content:flex-end;align-items:center;gap:6px;min-width:0}
+  .topbar .top-actions #startLiveNow{min-height:44px;padding:7px 9px;gap:5px;font-size:12px}
+  .topbar .top-actions #startLiveNow img{width:18px;height:18px}
+  .topbar .top-actions .runtime-indicator{flex:0 1 auto;min-width:0;max-width:140px;padding:7px 6px;gap:4px;white-space:nowrap;overflow:hidden}
+  .runtime-indicator .runtime-indicator-dot{flex:none}
+  #runtimeLabel{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #topSettingsButton{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:12px}
+  #topSettingsButton .settings-label{display:none}
+  #topSettingsButton .settings-gear{margin:0;width:20px;height:20px}
+  .main-area:has(#page-command.active:not(.chat-active)){
+    min-height:100dvh;display:flex;flex-direction:column;
+    padding-bottom:max(12px,env(safe-area-inset-bottom));
+  }
+  .main-area:has(#page-command.active:not(.chat-active))>.topbar{flex:none}
+  .main-area:has(#page-command.active:not(.chat-active))>.app-footer{display:none}
+  #page-command.active:not(.chat-active){
+    flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+  }
+  #page-command.active:not(.chat-active) .command-layout{
+    display:flex;flex:1 1 auto;flex-direction:column;padding:0;min-height:0;
+  }
+  #page-command.active:not(.chat-active) .main-column{
+    display:flex;flex:1 1 auto;flex-direction:column;min-height:0;width:100%;
+  }
+  #page-command.active:not(.chat-active) .hero-row{
+    flex:1 0 auto;min-height:0;flex-direction:column;justify-content:center;
+    align-items:center;text-align:center;gap:clamp(22px,3.8dvh,34px);
+    padding-block:clamp(20px,3.6dvh,34px);margin:0;
+  }
+  #page-command.active:not(.chat-active) .hero-row>div:first-child{
+    width:min(100%,440px);flex:0 0 auto;min-width:0;text-align:center;
+  }
+  #page-command .hero-row .eyebrow{display:flex;justify-content:center;align-items:center;gap:8px;line-height:1.5;font-size:clamp(10px,2.8cqi,12px)}
+  #page-command .hero-row .eyebrow-line{flex:0 0 18px;width:18px;margin:0}
+  #page-command .hero-row h1{font-size:clamp(34px,10.6cqi,48px);line-height:1.12;margin:12px 0 10px}
+  #page-command .hero-row .hero-copy{font-size:clamp(13px,3.8cqi,16px);line-height:1.55}
+  #page-command.active:not(.chat-active) .hero-row .neural-art{
+    display:grid;--art-size:clamp(148px,min(70cqi,34dvh),265px);
+    margin:8px auto 12px;transform:none;
+  }
+  #page-command.active:not(.chat-active) #composerCard{
+    width:min(100%,610px);margin-inline:auto;margin-top:auto;margin-bottom:0;flex:none;
+  }
+  #page-command.active:not(.chat-active) #coreBuddy.buddy-composer:not([hidden]){
+    margin-top:0; margin-bottom:5px;
+  }
+  #page-command.active:not(.chat-active) #coreBuddy.buddy-composer:not([hidden])+#composerCard{margin-top:0}
+  #page-command.chat-active .inline-composer{width:min(100%,610px);margin-inline:auto}
+  #page-command .compact-composer-row,#page-command .inline-composer-row{align-items:center}
+}
+@media(max-width:360px){
+  .topbar{gap:4px}
+  .topbar #navOpen{padding-inline:7px;font-size:11px}
+  .topbar .top-actions{gap:4px}
+  .topbar .top-actions #startLiveNow{font-size:11px;padding-inline:7px}
+  .topbar .top-actions .runtime-indicator{padding-inline:5px;font-size:8px}
+}
+@media(max-width:760px) and (max-height:560px){
+  #page-command.active:not(.chat-active) .hero-row{padding-block:18px;gap:12px}
+  #page-command.active:not(.chat-active) .hero-row .neural-art{display:none}
+  #page-command .hero-row h1{font-size:clamp(30px,9cqi,39px)}
+}
