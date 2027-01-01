@@ -11,7 +11,7 @@ class Quiet(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=root))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}'
-## The synthetic callback is asynchronous, like real OAuth; allow the click to\n## finish before the opener closes the authorization popup.\noauth="""window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:opts=>({requestAccessToken(){setTimeout(()=>opts.callback({access_token:'mock-read-only-token',expires_in:3600,scope:opts.scope}),500)}})}}};"""
+oauth="""window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:opts=>({requestAccessToken(){setTimeout(()=>opts.callback({access_token:'mock-read-only-token',expires_in:3600,scope:opts.scope}),500)}})}}};"""
 def check_menu(page,selector):
  page.locator(selector).click();menu=page.locator('#composerAddMenu');expect(menu).to_be_visible()
  assert menu.locator('[data-attach-kind] strong').all_text_contents()==['Image','Video','Folder','Document']
