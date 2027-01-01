@@ -159,7 +159,7 @@
   async function marketAnswer(job,signal,online=true){
     if(job.kind==='research'){
       const symbol=online?window.CoreStockCards?.resolve(job.subject):'';
-      return {mode:'Stock research · local analysis',text:'Analyze dated, authorized market data and company financial figures below. CORE AI calculates metrics and research checks; it does not verify your inputs or issue buy/sell calls.'+(!job.subject?' For worldwide quotes, ask for an exchange-qualified symbol such as TSX:RY, XETR:SAP, ASX:BHP, BMFBOVESPA:PETR4, ADX:ALDAR or BSE:RELIANCE. Free feeds have different delays and coverage.':'')+(symbol?' '+window.CoreStockCards.description(symbol):''),stockSymbol:symbol||'',stockResearch:true};
+      return {mode:'Stock research · local analysis',text:'Analyze dated, authorized market data and company financial figures below. CORE AI calculates metrics and research checks; it does not verify your inputs or issue buy/sell calls.'+(!job.subject?' For worldwide quotes, ask for an exchange-qualified symbol such as TSX:RY, XETR:SAP, ASX:BHP, BMFBOVESPA:PETR4, EGX:COMI or BSE:RELIANCE. Free feeds have different delays and coverage.':'')+(symbol?' '+window.CoreStockCards.description(symbol):''),stockSymbol:symbol||'',stockResearch:true};
     }
     if(!online)return marketNote(job,'Web off','Online sources are off in Runtime settings. A current market value cannot be verified offline.');
     if(job.kind==='stock'){
