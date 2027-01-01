@@ -25,6 +25,16 @@ def composer_bottom(page):
  assert page.locator('#agentModeButton,#agentModeMenu').count()==0
  assert page.locator('#composerCard [data-mode]').count()==0
  assert page.evaluate("""()=>{const h=document.querySelector('.hero-row').getBoundingClientRect(),c=document.querySelector('#composerCard').getBoundingClientRect();return c.top>=h.bottom&&c.bottom<=innerHeight+2&&c.bottom>=innerHeight-155}"""),page.locator('#composerCard').bounding_box()
+ assert page.locator('.right-column,.pulse-card,.workspace-extras,.composer-top').count()==0
+ expect(page.locator('#promptInput')).to_have_attribute('placeholder','Work with CORE AI…')
+ assert page.evaluate("""()=>{const c=document.querySelector('#composerCard').getBoundingClientRect(),l=document.querySelector('.command-layout').getBoundingClientRect();return c.width>=l.width-2&&c.height<=(innerWidth<=380?115:80)}"""),page.locator('#composerCard').bounding_box()
+ assert page.evaluate("""()=>{const a=document.querySelector('.neural-art'),l=document.querySelector('.command-layout').getBoundingClientRect();return getComputedStyle(a).display==='none'||a.getBoundingClientRect().right>=l.right-24}""")
+ # Long drafts grow without widening the composer, then collapse when cleared.
+ start=page.locator('#composerCard').bounding_box()['height']
+ page.locator('#promptInput').fill('First line\nSecond line\nThird line')
+ assert page.locator('#composerCard').bounding_box()['height']>start
+ page.locator('#promptInput').fill('')
+ assert abs(page.locator('#composerCard').bounding_box()['height']-start)<2
  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
 def connect(page,kind):
  card=page.locator('#services .connection-card').filter(has=page.get_by_role('heading',name=kind,exact=True))

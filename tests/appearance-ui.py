@@ -95,7 +95,9 @@ def composer_icons(page,followup=False,test_motion=False):
     plus=page.locator('#followupAttachButton' if followup else '#attachButton')
     composer=page.locator('.inline-composer' if followup else '#composerCard')
     expect(send).to_be_visible();expect(mic).to_be_visible();expect(plus).to_be_visible()
-    expect(composer.locator('.composer-footnote,.web-notice')).to_have_count(0)
+    expect(composer.locator('.composer-footnote,.web-notice,.composer-top')).to_have_count(0)
+    expect(page.locator('#'+input_id)).to_have_attribute('placeholder','Work with CORE AI…')
+    expect(page.locator('#'+input_id)).to_have_accessible_name('Work with CORE AI')
     expect(send).to_have_text('↗')
     expect(send).to_have_accessible_name('Send')
     expect(mic).to_have_accessible_name('Voice and language')
@@ -132,6 +134,10 @@ def composer_icons(page,followup=False,test_motion=False):
         assert send.locator('span').evaluate("el=>getComputedStyle(el).transform")=='none'
         page.emulate_media(reduced_motion='no-preference')
     mic.click();expect(page.locator('#voiceDialog')).to_be_visible()
+    assert mic.locator('svg').evaluate("el=>getComputedStyle(el).animationName")=='core-mic-breathe'
+    page.emulate_media(reduced_motion='reduce')
+    assert mic.locator('svg').evaluate("el=>getComputedStyle(el).animationName")=='none'
+    page.emulate_media(reduced_motion='no-preference')
     expect(page.locator('#voiceBar')).to_be_hidden()
     page.locator('#voiceClose').click();expect(page.locator('#voiceDialog')).to_be_hidden()
 try:
@@ -145,11 +151,8 @@ try:
         composer_icons(page,test_motion=True)
         orbit_motion(page)
         original=hero_signature(page)
-        expect(page.locator('.workspace-extras summary')).to_have_text('Workspace details')
-        expect(page.locator('.workspace-extras')).not_to_have_attribute('open','')
-        page.locator('.workspace-extras summary').click()
-        expect(page.locator('.workspace-extras .plugin-summary')).to_be_visible()
-        page.locator('.workspace-extras summary').click()
+        expect(page.locator('.right-column,.pulse-card,.workspace-extras')).to_have_count(0)
+        expect(page.locator('#runtimeLabel')).to_be_visible()
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/home-dark.png')
         settings(page)
         for theme in ('dark','light'):
