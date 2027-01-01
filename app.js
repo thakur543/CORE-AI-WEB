@@ -433,7 +433,6 @@
     $('#followupSend').disabled = true;
     $('#page-command').classList.add('chat-active');
     $('#chatPanel').classList.remove('hidden');
-    if (!history.length) $('#chatTitle').textContent = requestText.slice(0,46) + (requestText.length > 46 ? '…' : '');
     const member=window.CoreProfile.current(), thread=threadId;
     const current=()=>member===window.CoreProfile.current() && thread===threadId;
     const userTurn={role:'user',content:userHistoryText,private:true};
@@ -1301,7 +1300,6 @@
       $('#messages').replaceChildren();
       $('#chatPanel').classList.remove('hidden');
       $('#page-command').classList.add('chat-active');
-      $('#chatTitle').textContent = String(items[0].user || 'Saved conversation').slice(0,46);
       setPage('command');
       let match;
       for (const item of items) {
@@ -1482,11 +1480,9 @@
     window.CoreNav?.select(threadId);
     $('#chatPanel').classList.add('hidden'); $('#page-command').classList.remove('chat-active');
     attachments.splice(0, attachments.length); renderAttachments();selectedPlugin='';selectedMode='general';updateModeUi();renderPluginSelection();closeComposerMenu();
-    $('#chatTitle').textContent='New conversation';
     $('#promptInput').value=''; $('#followupInput').value='';
   }
   window.CoreNav?.bind({page:setPage,drawer,chat:()=>{newThread();setPage('command');$('#promptInput').focus();}});
-  $('#newThreadButton').addEventListener('click',()=>{newThread();$('#promptInput').focus();});
   window.addEventListener('coreprofile',e=>{
     $('#foundationText option[value=trained]').disabled=!window.CoreProfile?.trainedAdapter();$('#foundationText').value=window.CoreFoundation.textVariant();
     if(!e.detail.reset)return;
