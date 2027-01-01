@@ -548,3 +548,9 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
     display:grid;--art-size:min(250px,72cqi);margin:12px auto 0;
   }
 }
+
+/* Header Settings: animate only the decorative gear, not the button or its hit target. */
+#topSettingsButton .settings-gear{display:inline-block;vertical-align:-3px;margin-left:7px;transform-origin:center;transform-box:fill-box;animation:core-settings-gear 8s linear infinite}
+#topSettingsButton:hover .settings-gear,#topSettingsButton:focus-visible .settings-gear{color:var(--ui-accent)}
+@keyframes core-settings-gear{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#topSettingsButton .settings-gear{animation:none;transform:none}}
