@@ -19,7 +19,7 @@ try:
   page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('worker',lambda w:workers.append(w.url))
   page.goto(url+'/',wait_until='domcontentloaded');page.get_by_role('button',name='Use as guest',exact=True).click()
   health=page.evaluate('async()=>await window.BrowserLM.start()');assert health['chat_parameters']==3633280,health
-  page.locator('#agentModeButton').click();page.locator('[data-mode=action]').click()
+  page.locator('.top-actions [data-page=settings]').click();page.locator('.response-preferences summary').click();page.locator('[data-mode=action]').click();page.locator('#responsePresetBack').click()
   def ask(prompt,expected,first=False):
    input_sel='#promptInput' if first else '#followupInput';button='#sendButton' if first else '#followupSend'
    before=page.locator('#messages .message.assistant').count()

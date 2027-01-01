@@ -314,3 +314,43 @@
   .main-area .composer-send.send-button,.main-area .composer-send span{transition:none;transform:none}
   .main-area .composer-send:not(:disabled):is(:hover,:active),.main-area .composer-send:not(:disabled):is(:hover,:active) span{transform:none}
 }
+
+/* A bottom-aligned empty-chat composer. Hero and artwork keep all original
+   sizes, positioning within the hero, colour tokens and markup. */
+#page-command.active:not(.chat-active) .command-layout{min-height:calc(100dvh - 138px)}
+#page-command.active:not(.chat-active) .main-column{display:flex;flex-direction:column;min-width:0}
+#page-command.active:not(.chat-active) #composerCard{margin-top:auto;margin-bottom:12px}
+#page-command .composer-card textarea{min-height:56px;height:auto}
+#page-command .composer-card .composer-bottom{display:flex;flex-direction:row;align-items:center;justify-content:space-between}
+#page-command .composer-tools,#page-command .send-controls{width:auto;flex-wrap:nowrap;align-items:center}
+.main-area .composer-plus.tool-chip{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;margin:0;line-height:1}
+.composer-plus[aria-expanded=true]{background:var(--ui-soft);border-color:var(--ui-accent);color:var(--ui-accent)}
+.composer-add-menu{position:fixed;z-index:145;width:min(300px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:15px;padding:7px;box-shadow:0 14px 42px #0005;color:var(--ui-text);font-size:14px}
+.composer-add-menu[hidden]{display:none}
+.composer-menu-heading{font-size:11px;font-weight:650;color:var(--ui-muted);padding:8px 10px 5px;letter-spacing:.04em;text-transform:uppercase}
+.composer-plugin-heading{border-top:1px solid var(--ui-border);margin-top:5px;padding-top:11px}
+.composer-add-menu button{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:0;border-radius:9px;padding:9px 10px;min-height:44px;background:transparent;color:var(--ui-text)}
+.composer-add-menu button:is(:hover,:focus-visible){background:var(--ui-hover);outline:none}
+.composer-add-menu button:focus-visible{box-shadow:inset 0 0 0 2px var(--ui-accent)}
+.composer-menu-icon{display:grid;place-items:center;width:27px;height:27px;flex:none;border-radius:7px;background:var(--ui-soft);color:var(--ui-accent);font-size:19px}
+.composer-add-menu strong,.composer-add-menu small{display:block;line-height:1.35}
+.composer-add-menu strong{font-size:13px;font-weight:600}.composer-add-menu small{font-size:11px;color:var(--ui-muted);margin-top:3px}
+.composer-add-menu .no-connected{padding:7px 10px;color:var(--ui-muted);font-size:12px}
+.composer-plugin-slot:not(:empty){display:flex;gap:6px;margin-top:6px;margin-bottom:3px}
+.composer-plugin-slot .attachment-chip{display:inline-flex;align-items:center;gap:6px}
+#responsePresets{display:flex;flex-wrap:wrap;gap:8px}
+#responsePresets button[aria-pressed=true]{background:var(--ui-soft);color:var(--ui-accent);border-color:var(--ui-accent)}
+.response-preferences{padding:12px;border:1px solid var(--ui-border);border-radius:12px;margin:12px 0}
+.response-preferences summary{cursor:pointer;font-size:14px;color:var(--ui-sub);font-weight:600}
+@media(max-width:1050px){
+  #page-command.active:not(.chat-active) .command-layout{min-height:0}
+  #page-command.active:not(.chat-active) .main-column{min-height:calc(100dvh - 110px)}
+  #page-command.active:not(.chat-active) #composerCard{margin-bottom:0}
+}
+@media(max-width:760px){
+  #page-command.active:not(.chat-active) .main-column{min-height:calc(100dvh - 108px)}
+  #page-command.active:not(.chat-active) .command-layout{padding-bottom:8px}
+  #page-command .composer-card textarea{min-height:48px}
+  #page-command .composer-card .composer-bottom{gap:6px}
+  #page-command .composer-card .composer-tools{padding:0}
+}
