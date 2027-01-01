@@ -48,7 +48,36 @@ def mode(page,theme,accent,actual=None):
     expect(page.locator('html')).to_have_attribute('data-accent',accent)
     expect(page.locator('html')).to_have_attribute('data-theme',actual or theme)
 def hero_signature(page):
-    return page.locator('.hero-row').evaluate("""el=>[...el.querySelectorAll('h1,em,.eyebrow,.hero-copy,.neural-art,.neural-core,.neural-ring,.node,.orbit-label')].map(x=>{const s=getComputedStyle(x),b=x.getBoundingClientRect();return [x.className,x.textContent,s.fontSize,s.color,s.backgroundColor,s.borderColor,s.transform,s.fontFamily,Math.round(b.width),Math.round(b.height)]})""")
+    return page.locator('.hero-row').evaluate("""el=>[...el.querySelectorAll('h1,em,.eyebrow,.hero-copy,.neural-art,.neural-core,.neural-ring,.node,.orbit-label')].map(x=>{const s=getComputedStyle(x),b=x.getBoundingClientRect(),moving=x.matches('.neural-ring,.node');return [x.className,x.textContent,s.fontSize,s.color,s.backgroundColor,s.borderColor,moving?s.animationName:s.transform,s.fontFamily,moving?x.offsetWidth:Math.round(b.width),moving?x.offsetHeight:Math.round(b.height)]})""")
+def orbit_motion(page):
+    # The CSS animations must run continuously, independently of theme or accents.
+    art=page.locator('.neural-art');expect(art).to_be_visible()
+    rings=page.locator('.neural-ring')
+    dots=page.locator('.neural-art .node')
+    expect(rings).to_have_count(3);expect(dots).to_have_count(5)
+    assert rings.evaluate_all("""els=>els.every(e=>{const s=getComputedStyle(e);return s.animationName==='core-orbit-rotate'&&s.animationTimingFunction==='linear'&&s.animationIterationCount==='infinite'&&e.getAnimations().length===1})""")
+    assert dots.evaluate_all("""els=>els.every(e=>{const s=getComputedStyle(e);return s.animationName==='core-node-breathe'&&s.animationIterationCount==='infinite'&&e.getAnimations().length===1})""")
+    # Check actual changing transforms, not merely existence of keyframes.
+    before=rings.evaluate_all("els=>els.map(e=>getComputedStyle(e).transform)")
+    page.wait_for_timeout(350)
+    after=rings.evaluate_all("els=>els.map(e=>getComputedStyle(e).transform)")
+    assert all(a!=b for a,b in zip(before,after)),(before,after)
+    # Freeze/pick representative animation phases to verify that each node dims
+    # and brightens at its actual endpoints.
+    assert dots.evaluate_all("""els=>els.every(e=>{const a=e.getAnimations()[0],d=a.effect.getTiming().duration,delay=a.effect.getTiming().delay;a.pause();a.currentTime=delay+2*d+1;const dim=+getComputedStyle(e).opacity;a.currentTime=delay+3*d-1;const bright=+getComputedStyle(e).opacity;a.play();return dim<=.45&&bright>=.98})""")
+    # Label rectangles must clear the full swept radius, not merely the first
+    # frame. Check each desktop/tablet layout and both fixed theme variants.
+    for width in (1440,1280,1024,820):
+        page.set_viewport_size({'width':width,'height':960})
+        margins=art.evaluate("""el=>{const b=el.getBoundingClientRect(),cx=(b.left+b.right)/2,cy=(b.top+b.bottom)/2,scale=b.width/el.offsetWidth,r=Math.max(...[...el.querySelectorAll('.neural-ring')].map(x=>Math.max(x.offsetWidth,x.offsetHeight)))*scale/2;return [...el.querySelectorAll('.orbit-label')].map(x=>{const z=x.getBoundingClientRect(),dx=Math.max(z.left-cx,0,cx-z.right),dy=Math.max(z.top-cy,0,cy-z.bottom);return {label:x.textContent,gap:Math.hypot(dx,dy)-r}})}""")
+        assert all(x['gap']>=4 for x in margins),(width,margins)
+    page.set_viewport_size({'width':1440,'height':960})
+    page.emulate_media(reduced_motion='reduce')
+    assert rings.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none')")
+    assert dots.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='none'&&getComputedStyle(e).opacity==='1')")
+    page.emulate_media(reduced_motion='no-preference')
+    assert rings.evaluate_all("els=>els.every(e=>getComputedStyle(e).animationName==='core-orbit-rotate')")
+    print('PASS CORE orbit: continuous rotation, node dim/glow, label clearance at four viewport widths, reduced motion',flush=True)
 def contrast(page):
     # WCAG contrast for normal text and primary actions, across all modes and accents.
     pairs=page.evaluate("""()=>{let s=getComputedStyle(document.documentElement);return ['--ui-text','--ui-sub','--ui-muted','--ui-accent'].map(k=>[s.getPropertyValue(k).trim(),s.getPropertyValue('--ui-surface').trim()]).concat([['#ffffff',s.getPropertyValue('--ui-action').trim()]])}""")
@@ -114,6 +143,7 @@ try:
         page.goto(url);page.get_by_role('button',name='Use as guest',exact=True).click()
         mode(page,'dark','violet')
         composer_icons(page,test_motion=True)
+        orbit_motion(page)
         original=hero_signature(page)
         expect(page.locator('.workspace-extras summary')).to_have_text('Workspace details')
         expect(page.locator('.workspace-extras')).not_to_have_attribute('open','')
