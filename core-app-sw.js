@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-appearance1-worldstock1-v12text1';
+const CACHE = CACHE_PREFIX + '0.19.0-appearance2-worldstock1-v12text1';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -35,7 +35,7 @@ const SHELL = [
   "./lesson-engine.js?v=0.17.0",
   "./profile.js?v=0.17.0-appearance1",
   "./appearance.js?v=1",
-  "./appearance.css?v=1",
+  "./appearance.css?v=2",
   "./auth-config.js?v=0.17.0",
   "./accounts.js?v=0.17.0-device-session1",
   "./memory-ui.js?v=0.17.0-device-session1",

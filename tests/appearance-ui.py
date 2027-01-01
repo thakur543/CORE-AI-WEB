@@ -59,6 +59,34 @@ def contrast(page):
         l,h=sorted((lum(a),lum(b)));assert (h+.05)/(l+.05)>=4.5,(a,b)
 def no_overflow(page):
     assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),page.evaluate('[document.documentElement.scrollWidth,innerWidth]')
+def composer_icons(page,followup=False,test_motion=False):
+    input_id='followupInput' if followup else 'promptInput'
+    send=page.locator('#followupSend' if followup else '#sendButton')
+    mic=page.locator(f'[data-voice="{input_id}"]')
+    expect(send).to_be_visible();expect(mic).to_be_visible()
+    expect(send).to_have_text('↗')
+    expect(send).to_have_accessible_name('Send')
+    expect(mic).to_have_accessible_name('Voice and language')
+    assert mic.inner_text()=='' and mic.locator('svg rect').count()==1
+    for button in (mic,send):
+        box=button.bounding_box()
+        assert box and abs(box['width']-44)<1 and abs(box['height']-44)<1,box
+        assert button.evaluate("el=>getComputedStyle(el).borderRadius")=='50%'
+    assert send.evaluate("""el=>getComputedStyle(el).backgroundColor===(()=>{const x=document.createElement('span');x.style.color='var(--ui-action)';el.append(x);const c=getComputedStyle(x).color;x.remove();return c})()""")
+    assert mic.evaluate("el=>getComputedStyle(el,'::before').content")=='none'
+    m,b=mic.bounding_box(),send.bounding_box()
+    assert 0<=b['x']-m['x']-m['width']<=12 and abs(b['y']-m['y'])<=1,(m,b)
+    if test_motion:
+        expect(send).to_be_enabled();send.hover();page.wait_for_timeout(250)
+        assert send.evaluate("el=>getComputedStyle(el).transitionDuration").startswith('0.18s')
+        assert send.locator('span').evaluate("el=>getComputedStyle(el).transform")!='none'
+        page.emulate_media(reduced_motion='reduce')
+        assert send.evaluate("el=>getComputedStyle(el).transitionDuration")=='0s'
+        assert send.locator('span').evaluate("el=>getComputedStyle(el).transform")=='none'
+        page.emulate_media(reduced_motion='no-preference')
+    mic.click();expect(page.locator('#voiceDialog')).to_be_visible()
+    expect(page.locator('#voiceBar')).to_be_hidden()
+    page.locator('#voiceClose').click();expect(page.locator('#voiceDialog')).to_be_hidden()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'],**({'executable_path':os.environ['CHROMIUM_PATH']} if os.environ.get('CHROMIUM_PATH') else {}))
@@ -67,6 +95,7 @@ try:
         page=ctx.new_page();errors=[];page.on('pageerror',lambda err:errors.append(str(err)))
         page.goto(url);page.get_by_role('button',name='Use as guest',exact=True).click()
         mode(page,'dark','violet')
+        composer_icons(page,test_motion=True)
         original=hero_signature(page)
         expect(page.locator('.workspace-extras summary')).to_have_text('Workspace details')
         expect(page.locator('.workspace-extras')).not_to_have_attribute('open','')
@@ -85,11 +114,13 @@ try:
         select(page,'uiTheme','light');select(page,'uiAccent','blue')
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/settings-light.png')
         home(page);assert hero_signature(page)==original
+        composer_icons(page)
         no_overflow(page)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/home-light.png')
         # Existing chat, source attribution and Live control remain usable in light mode.
         page.locator('#promptInput').fill('25 + 37');page.locator('#sendButton').click()
         expect(page.locator('.message.assistant').last).to_contain_text('62',timeout=30000)
+        composer_icons(page,followup=True,test_motion=True)
         page.locator('#followupInput').fill('Now subtract 5');page.locator('#followupSend').click()
         expect(page.locator('.message.assistant').last).to_contain_text('57',timeout=30000)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/chat-light.png')
@@ -119,9 +150,12 @@ try:
         no_overflow(page)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-settings.png',full_page=True)
         home(page,True);no_overflow(page)
+        composer_icons(page)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-home.png')
         page.locator('#promptInput').fill('25 + 37');page.locator('#sendButton').click()
         expect(page.locator('.message.assistant').last).to_contain_text('62',timeout=30000);no_overflow(page)
+        composer_icons(page,followup=True)
+        if os.environ.get('CORE_UI_CAPTURE'):page.locator('.inline-composer-row').screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-composer.png')
         print('PASS Pixel 7 viewport: profile menu settings, theme, home, chat and no horizontal overflow',flush=True)
         mobile.close();browser.close()
 finally:server.shutdown()

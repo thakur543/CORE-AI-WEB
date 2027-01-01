@@ -278,3 +278,39 @@
 .workspace-extras .side-panel-section{padding-block:12px}
 .workspace-extras .quote-card{margin-top:7px}
 @media(max-width:1050px){.workspace-extras{align-self:start}}
+
+/* Keep both chat composers compact, preserving the selected accent and existing buttons' behavior. */
+.main-area .composer-mic.talk,
+.main-area .composer-send.send-button{
+  display:inline-flex;align-items:center;justify-content:center;
+  flex:0 0 auto;width:44px;height:44px;min-width:44px;min-height:44px;
+  padding:0;border-radius:50%;margin:0;line-height:1;align-self:center;
+}
+.main-area .composer-mic.talk::before{content:none}
+.main-area .composer-mic svg{display:block;flex:none}
+.main-area .composer-send.send-button{
+  font-size:23px;font-weight:650;
+  transition:transform 180ms cubic-bezier(.2,.75,.35,1),filter 180ms ease,
+    box-shadow 180ms ease,opacity 180ms ease;
+}
+.main-area .composer-send span{display:block;transition:transform 180ms cubic-bezier(.2,.75,.35,1)}
+.main-area .composer-send:disabled{filter:none;transform:none;box-shadow:none}
+.main-area .composer-send:not(:disabled):active{transform:scale(.94)}
+.main-area .composer-send:not(:disabled):active span{transform:translate(1px,-1px)}
+.send-controls{justify-content:flex-end}
+@media(hover:hover) and (pointer:fine){
+  .main-area .composer-send:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 4px 13px color-mix(in srgb,var(--ui-action) 35%,transparent)}
+  .main-area .composer-send:not(:disabled):hover span{transform:translate(2px,-2px)}
+  .main-area .composer-send:not(:disabled):active{transform:scale(.94)}
+}
+@media(max-width:760px) and (min-height:521px){
+  .inline-composer-row{grid-template-columns:auto minmax(0,1fr) auto auto}
+  .inline-composer-row #followupInput{grid-area:1/1/2/-1}
+  .inline-composer-row #followupAttachButton{grid-area:2/1}
+  .inline-composer-row .composer-mic{grid-area:2/3}
+  .inline-composer-row #followupSend{grid-area:2/4}
+}
+@media(prefers-reduced-motion:reduce){
+  .main-area .composer-send.send-button,.main-area .composer-send span{transition:none;transform:none}
+  .main-area .composer-send:not(:disabled):is(:hover,:active),.main-area .composer-send:not(:disabled):is(:hover,:active) span{transform:none}
+}
