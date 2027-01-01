@@ -261,12 +261,12 @@
           <p>When enabled, public questions may go to Wikidata, Wikipedia, Free Dictionary API, Mwmbl, GDELT, Open-Meteo or Stack Exchange. Never include private details. Saved memories, project context, attachments and media edits are excluded. This preference stays in this browser.</p></div>
           <button type="button" class="web-toggle" id="webToggleSettings" aria-pressed="true">Enabled</button>
         </div>
-        <p>Choose one active CORE-LM on this device for chat, code and technical explanations. The original 2.21B foundation is available as an optional one-time local installation.</p>
+        <p>Choose one active CORE-LM on this device for chat, code and technical explanations. The optional 2.21B model runs locally in Assistant and CORE Live.</p>
         <div class="runtime-actions">
           <label>Inference engine
             <select id="runtimeChoice">
               <option value="browser">Browser · CORE-LM compact preview</option>
-              <option value="foundation">Browser · CORE-LM 2.21B original foundation</option>
+              <option value="foundation">Browser · CORE-LM 2.21B</option>
             </select>
           </label>
           <button class="secondary-button" id="connectCoreLmButton">Check status</button>
@@ -276,8 +276,11 @@
         <div class="runtime-status-line" id="coreLmStatusLine" role="status">Checking local service…</div>
         <p id="activeCheckpoints"></p>
         <div class="privacy-choice" id="foundationPanel" hidden>
-          <div><strong>Original CORE-LM 2.21B foundation</strong>
-          <p>One-time download about 2.1 GB from Hugging Face and verified runtime files; inference stays on this device. The language weights are 4-bit, paired with the original vision projector. No V11R adapter or device-control authority. Current Chrome/Edge and adequate RAM/storage required.</p>
+          <div><strong>CORE-LM 2.21B</strong>
+          <p>One-time download of about 2.1 GB from Hugging Face and the runtime provider. Use a current Chrome or Edge browser with enough memory and storage. The model can answer questions but cannot control your device.</p>
+          <label for="foundationText">Text model</label>
+          <select id="foundationText"><option value="v12">V12 · trained adapter</option><option value="original">Original · Qwen3.5-2B</option></select>
+          <p>V12 adds a 132 KB download for questions about online safety, fraud, finance and consent. Switching keeps your existing 2.21B download. Live prices and news use online sources when enabled.</p>
           <label for="foundationAcceleration">Acceleration</label>
           <select id="foundationAcceleration"><option value="auto">Auto · local WebGPU if available</option><option value="cpu">CPU only</option><option value="gpu">Try full WebGPU (experimental)</option></select>
           <p>Auto tries the device GPU and falls back to CPU with the same model if needed. Full WebGPU may be slower on unsupported or software adapters. Answers show as they are generated.</p>
@@ -328,7 +331,7 @@
 <script src="./workbench.js?v=0.17.0"></script>
 <script src="./context.js?v=0.17.0"></script>
 <script src="./core-foundation-performance.js?v=1"></script>
-<script src="./core-foundation.js?v=4"></script>
+<script src="./core-foundation.js?v=5"></script>
 <script src="./browser-runtime.js?v=0.19.0-foundation4"></script>
 <script src="./site-plan.js?v=0.17.0-live1"></script>
 <script src="./site-art.js?v=0.17.0"></script>
@@ -520,7 +523,7 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
-<script src="./app.js?v=0.19.0-foundation4"></script>
+<script src="./app.js?v=0.19.0-foundation5"></script>
 <script src="./workspace-modules.js?v=0.17.0"></script>
 <script src="./account-ui.js?v=0.17.0-device-session1"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">

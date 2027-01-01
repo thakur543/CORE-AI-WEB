@@ -299,20 +299,41 @@ Use the **CORE AI Web 0.8.5 Auto-Start and Navigation Fix** patch ZIP. Run `APPL
 The local bridge log is `%LOCALAPPDATA%\\CORE-AI\\wsl-controller.log`. The browser still requires the PC to be on, signed in and connected to the internet. If the local helper is not installed, browser security prevents the GitHub Pages website from starting WSL directly.
 
 
-### Original CORE-LM 2.21B local foundation (optional)
-Runtime settings → **Browser · CORE-LM 2.21B original foundation** → **Install / repair 2.21B**.
+### CORE-LM 2.21B with V12 (optional)
+
+Open **Runtime settings → Browser · CORE-LM 2.21B**. On first use, choose **Install / repair 2.21B**.
+Under **Text model**, V12 is the default for this foundation. Assistant and browser CORE Live
+share one runtime. Select **Original · Qwen3.5-2B** to switch back without reinstalling.
+Existing compact users stay on compact.
+
+V12 trains 65,536 rank-8 LoRA parameters at the final text feed-forward projection.
+It uses 135 selected examples about defensive security, fraud prevention, financial literacy
+and consent, plus 38 everyday examples. The foundation stays frozen. Prices, headlines and
+private conversation history are excluded from training. Use online lookup for fresh data.
+This is a small adaptation and can still give short, incomplete or incorrect answers.
+V12 labels two local helpers separately. A count calculator handles a supported total
+and completed subset. The account-alert guide draws on FTC advice on
+[phishing](https://consumer.ftc.gov/articles/how-recognize-avoid-phishing-scams) and
+[verification codes](https://consumer.ftc.gov/consumer-alerts/2024/03/whats-verification-code-why-would-someone-ask-me-it).
+Neither helper accesses an account or sends the question online.
+Native applications and device permissions are unchanged.
+
+On the first V12 load, the browser retrieves `core-v12.gguf` (131,456 bytes) from this site.
+It checks the file size and SHA-256 and stores the adapter alongside the base for offline use.
+If verification fails, retry online or select Original. Removing the local 2.21B model also removes the cached adapter.
+
+
 The web client downloads about 2.08 GB only after the user clicks Install. Current Chromium
 with WebAssembly JSPI, secure private browser storage, sufficient quota, and at least 4 GB
 reported memory are required; 8 GB or more is preferable. Select **Auto · local WebGPU if available** (default), **CPU only**, or
 **Try full WebGPU (experimental)** under Acceleration. Auto skips known software adapters;
 it tries GPU offload on suitable hardware and falls back to the same local model on CPU
 if initialization or a local synthetic one-word answer smoke check fails. Runtime settings display detected/offload-confirmed backend
-information, not a guaranteed GPU speed. CPU-only browsers still run the same original
-foundation. The Assistant and read-only CORE Live answers now stream generated text rather
+information, not a guaranteed GPU speed. CPU-only browsers still run the selected text model. The Assistant and read-only CORE Live answers now stream generated text rather
 than wait for completion; partial text is cancelled/discarded on Stop/new chat and is not
 used as an action instruction. The browser may spend time loading the model and processing
 the prompt before the first token. Device GPU support/speed varies; no browser flags are
-required. No new model download is required for an existing verified installation.
+required. Existing verified installations reuse the full foundation.
 The compact 0.19.0 checkpoint is retained as an explicit alternative for smaller devices;
 switching terminates the previous model, and no silent model downgrade occurs. The chosen
 model is stored only on this browser. Removing the original model removes its private
@@ -323,7 +344,7 @@ original 2,213,241,664-parameter multimodal foundation. The browser uses the pin
 [bartowski GGUF conversion](https://huggingface.co/bartowski/Qwen_Qwen3.5-2B-GGUF/tree/7d26695454df6de5fbcce2e58681e62dae06ce43)
 with Q4_K_M language weights and a BF16 vision projector. Quantization changes numeric
 precision and the GGUF representation; the UI labels the source model size, not a new
-trained tensor count. This is the original foundation, **not** a trained V11R adapter.
+trained tensor count. V12 is a separate adapter trained from scratch on this foundation.
 The website only exposes text generation from it; it does not gain device-control or
 automatic vision action authority. Supported tool workflows remain separately reviewed.
 
