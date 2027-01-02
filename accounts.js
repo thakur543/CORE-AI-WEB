@@ -26,9 +26,9 @@
     return value;
   }
   const mask=(type,v)=>type==='email'?v[0].toUpperCase()+'•••@'+v.split('@')[1].slice(0,24):'Phone ••• '+v.slice(-3);
-  function identify(scope,label){
+  function identify(scope,label,legacyScope=null){
     const ref=Object.freeze({label});
-    fields.set(ref,{scope,label,time:Date.now(),generation:window.CoreProfile.current()});
+    fields.set(ref,{scope,label,legacyScope,time:Date.now(),generation:window.CoreProfile.current()});
     return ref;
   }
   function local(type,input){
@@ -127,5 +127,73 @@
       return proof(await request('/token?grant_type=pkce',{auth_code:code,code_verifier:verifier}),provider);
     })();
   }
-  window.CoreAccounts=Object.freeze({enabled,local,saveHere,sendCode,verify,oauth,finish});
+  // Firebase Auth is loaded only after explicit selection. No Firestore,
+  // Storage, Analytics or admin credential is included in the web client.
+  const firebaseCfg=window.CoreFirebaseConfig||{};
+  const firebaseEnabled=!!(firebaseCfg.apiKey&&firebaseCfg.projectId&&firebaseCfg.authDomain&&firebaseCfg.appId);
+  let firebasePromise;
+  async function loadFirebase(){
+    if(!firebaseEnabled)throw Error('Online account sign-in is not configured.');
+    if(!window.isSecureContext)throw Error('Use a secure HTTPS browser for online sign-in.');
+    if(!firebasePromise)firebasePromise=(async()=>{
+      const [app,api]=await Promise.all([
+        import('https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js')
+      ]);
+      const auth=api.getAuth(app.initializeApp(firebaseCfg,'core-ai-auth'));
+      await api.setPersistence(auth,api.inMemoryPersistence);
+      return {api,auth};
+    })().catch(()=>{firebasePromise=null;throw Error('Could not load online sign-in. Check your internet connection and retry.');});
+    return firebasePromise;
+  }
+  function authError(error){
+    const code=error?.code||'';
+    const messages={
+      'auth/email-already-in-use':'An account already exists. Sign in or reset its password.',
+      'auth/invalid-credential':'Incorrect email or password.',
+      'auth/user-disabled':'This online account has been restricted. Contact CORE AI support.',
+      'auth/too-many-requests':'Too many attempts. Please wait and try again.',
+      'auth/network-request-failed':'Cannot reach online sign-in. Check your connection.',
+      'auth/popup-closed-by-user':'Google sign-in was cancelled.',
+      'auth/popup-blocked':'Allow the Google sign-in popup and try again.',
+      'auth/account-exists-with-different-credential':'Use your original sign-in method for this email.',
+      'auth/weak-password':'Choose a stronger account password.',
+      'auth/invalid-email':'Enter a valid email address.'
+    };
+    return Error(messages[code]||'Online sign-in could not be completed. Try again.');
+  }
+  async function online(action,email,password,valid=()=>true){
+    const {api,auth}=await loadFirebase();
+    if(!valid())throw stale();
+    let result;
+    try{
+      if(action==='reset'){
+        await api.sendPasswordResetEmail(auth,normalize('email',email));
+        return {message:'If that account exists, a password reset email has been requested.'};
+      }
+      if(action==='google')result=await api.signInWithPopup(auth,new api.GoogleAuthProvider());
+      else if(action==='create')result=await api.createUserWithEmailAndPassword(auth,normalize('email',email),password);
+      else if(action==='login')result=await api.signInWithEmailAndPassword(auth,normalize('email',email),password);
+      else throw stale();
+      if(!valid())throw stale();
+      // Firebase returns an authenticated user from the configured project,
+      // never trust an email typed into the form as an account identity.
+      const user=result.user;
+      if(!user?.emailVerified){
+        try{await api.sendEmailVerification(user);}
+        catch{return {message:'Email is not verified. Please check your inbox or try again later.'};}
+        return {message:'Verification email sent. Open it, then sign in again.'};
+      }
+      if(!user.uid||user.uid.length>128||/\s/.test(user.uid)||!user.email)throw stale();
+      const address=normalize('email',user.email);
+      return {ref:identify('verified:firebase:'+firebaseCfg.projectId+':'+user.uid,mask('email',address),'email:'+address)};
+    }catch(e){if(action==='reset'&&e?.code==='auth/user-not-found')return {message:'If that account exists, a password reset email has been requested.'};throw authError(e);}
+    finally{await api.signOut(auth).catch(()=>{});}
+  }
+  async function hasStorage(ref){
+    const id=fields.get(ref);
+    if(!id||Date.now()-id.time>validTime||window.CoreProfile.current()!==id.generation)throw stale();
+    return window.CoreProfile.hasAccount(id.scope);
+  }
+  window.CoreAccounts=Object.freeze({enabled,local,saveHere,sendCode,verify,oauth,finish,firebaseEnabled,loadFirebase,online,hasStorage});
 })();

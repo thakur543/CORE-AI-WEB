@@ -270,12 +270,13 @@
   function open(name,pass,action,backup=null){
     return unlock(name,pass,action,backup,null,false);
   }
-  async function openAccount({scope,label},pass,action,backup,allowed,remember=false){
+  async function hasAccount(scope){return !!(await get(await ident("",scope)));}
+  async function openAccount({scope,label,legacyScope},pass,action,backup,allowed,remember=false){
     if(allowed!==true)throw Error('Allow local storage to open an account.');
     if(!/^(?:email|phone|verified):[^\s]{5,320}$/u.test(scope)||!label)throw Error('Check the sign-in details.');
-    return unlock(label,pass,action,backup,scope,remember===true);
+    return unlock(label,pass,action,backup,scope,remember===true,legacyScope);
   }
-  async function unlock(name,pass,action,backup,scope,remember) {
+  async function unlock(name,pass,action,backup,scope,remember,legacyScope=null) {
     if(!['create','unlock','restore'].includes(action))throw Error('Choose an account action.');
     name=E.clean(name);
     if(!name||name.length>50||!pass||pass.length>512)throw Error('Enter a profile name and passphrase.');
@@ -297,10 +298,21 @@
         if(scope&&!restore&&!existing)throw Error('No matching account in this browser. Check the sign-in method, create an account or restore a backup.');
         if(restore&&existing)throw Error('This profile already exists. Restore in a fresh browser profile to avoid overwriting it.');
         const r=restore?backup:existing;
-        const result=await decode(r,id,pass);
-        next={id,name,salt:r.salt,key:result.key,revision:r.revision};
-        state=result.data;
-        if(restore){ensure(g);await replace(id,null,r);}
+        // Migrate only an explicitly supplied encrypted backup matching the
+        // verified email's former local account. Never overwrite either vault.
+        if(restore&&legacyScope&&r?.id!==id&&r?.id===await ident("",legacyScope)){
+          const result=await decode(r,r.id,pass);
+          const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+          next={id,name,salt,key:await derive(pass,salt)};
+          state=result.data;
+          const migrated=await seal(next,state);
+          ensure(g);await replace(id,null,migrated);next.revision=migrated.revision;
+        }else{
+          const result=await decode(r,id,pass);
+          next={id,name,salt:r.salt,key:result.key,revision:r.revision};
+          state=result.data;
+          if(restore){ensure(g);await replace(id,null,r);}
+        }
       }
       if(remember&&canRemember()){
         const record=await sealSession(next);ensure(g);
@@ -660,5 +672,5 @@
       return true;
     });
   }
-  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,buddy,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
+  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,hasAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,buddy,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
 })();
