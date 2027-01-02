@@ -714,8 +714,8 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
   --glass-ease:cubic-bezier(.2,.85,.28,1);
   --glass-lens:radial-gradient(circle closest-side at center,
     #ffffff79 0%,#e9f3ff9c 62%,#f9fcffc2 86%,#ffffffed 94%,#ffffff00 100%);
-  --glass-reflection:radial-gradient(ellipse at 37% 23%,
-    #fffffffb 0%,#ffffffd9 13%,#ffffff50 36%,#ffffff00 59%);
+  --glass-reflection:radial-gradient(circle 8px at 40% 32%,
+    #fffffffb 0%,#ffffffd9 13%,#ffffff50 48%,#ffffff00 100%);
   --glass-depth:radial-gradient(ellipse closest-side,
     #00000045 0%,#00000031 75%,#00000000 100%);
   --glass-track:linear-gradient(167deg,#ffffff5c 0%,#ffffff10 29%,#ffffff00 50%,#00000016 72%,#ffffff29 100%);
@@ -780,11 +780,17 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
 :root body :is(.primary-button,.secondary-button,.quiet-button,.help-button,
 .wm-card button,#accountDialog button,#learnDialog button,#wmDialog button,#voiceDialog button,.core-live-controls button):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle):not(.acc-link):not([aria-pressed]):not([hidden]){
   background-image:linear-gradient(160deg,#ffffff33 0%,#ffffff0b 38%,#ffffff00 61%,#00000013 100%);
+  background-color:color-mix(in srgb,var(--ui-raised) 72%,transparent);
   box-shadow:inset 0 1px 1px #ffffff42,inset 0 -1px 1px #0000001a,0 3px 7px #00000017;
   border-radius:14px;
   -webkit-backdrop-filter:blur(8px) saturate(150%);backdrop-filter:blur(8px) saturate(150%);
   transition:box-shadow .24s ease,scale .24s var(--glass-ease),filter .2s ease,border-color .2s ease,background-color .24s ease;
 }
+/* Tinted primary actions and the neutral Live overlay keep their meanings. */
+:root body :is(.primary-button,.wm-card .primary-button,#accountDialog .primary-button,#learnDialog .primary-button,#wmDialog .primary-button,#voiceDialog .primary-button,.core-live-controls .primary-button):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle):not(.acc-link):not([aria-pressed]):not([hidden]){
+  background-color:var(--ui-action);
+}
+#coreLiveDialog .core-live-controls button:not([aria-pressed]):not([hidden]){background-color:#ffffff14}
 :root body :is(.primary-button,.secondary-button,.quiet-button,.help-button,
 .wm-card button,#accountDialog button,#learnDialog button,#wmDialog button,#voiceDialog button,.core-live-controls button):not(:disabled):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle):not(.acc-link):not([aria-pressed]):not([hidden]):active{
   scale:.965;box-shadow:inset 0 1px 4px #0003,0 1px 2px #0002;
