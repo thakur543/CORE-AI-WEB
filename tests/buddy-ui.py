@@ -11,7 +11,7 @@ class Quiet(LocalAccountFixtureHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=ROOT))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
-KINDS=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom','thor']
+KINDS=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom','thor','spiderman','ironman']
 def settings(p,mobile=False):
  if mobile:
   p.locator('#navOpen').click();p.locator('#navProfile').click();p.locator('#profileSettings').click()
@@ -114,7 +114,7 @@ try:
   # The centered buddy uses its own row, not an overlay on the transcript.
   assert p.locator('#coreBuddy').evaluate("e=>document.querySelector('#messages').getBoundingClientRect().bottom<=e.getBoundingClientRect().top+2")
   # Inspect actual state gestures of personalities, including Sentinel and Doom.
-  for persona in ['rage','girl-bold','boy-hype','sentinel','doom','thor']:
+  for persona in ['rage','girl-bold','boy-hype','sentinel','doom','thor','spiderman','ironman']:
    settings(p);choose(p,persona);home(p)
    for task in ['code','image','answering','research']:
     token=p.evaluate_handle("(s)=>CoreBuddy.begin('chat',s)",task);state(p,task)
@@ -130,12 +130,29 @@ try:
   assert p.locator('#coreBuddy .buddy-thor-hammer').evaluate("e=>getComputedStyle(e).animationName==='buddy-thor-charge'")
   p.evaluate('t=>CoreBuddy.end(t,"done")',token);state(p,'done')
   assert p.locator('#coreBuddy .buddy-thor-hammer').evaluate("e=>getComputedStyle(e).animationName==='buddy-thor-victory'")
+  settings(p);choose(p,'spiderman');home(p);state(p,'idle')
+  for part in ['.buddy-spider-thread','.buddy-spider-web']:expect(p.locator('#coreBuddy '+part)).to_be_visible()
+  assert p.locator('#coreBuddy .buddy-character').evaluate("e=>getComputedStyle(e).animationName==='buddy-spider-swing'")
+  token=p.evaluate_handle("()=>CoreBuddy.begin('chat','code')");state(p,'code')
+  assert p.locator('#coreBuddy .buddy-spider-web').evaluate("e=>getComputedStyle(e).animationName==='buddy-spider-weave'")
+  p.evaluate('t=>CoreBuddy.end(t,"done")',token);state(p,'done')
+  assert p.locator('#coreBuddy .buddy-character').evaluate("e=>getComputedStyle(e).animationName==='buddy-spider-celebrate'")
+  p.emulate_media(reduced_motion='reduce')
+  p.wait_for_function("getComputedStyle(document.querySelector('#coreBuddy .buddy-spider-web')).animationName==='none'")
+  p.emulate_media(reduced_motion='no-preference')
   ask(p,'Hello CORE AI','answering',True)
   ask(p,'25 + 37','math');expect(p.locator('#messages .message.assistant').last).to_contain_text('62')
   ask(p,'Draw a square mountain lake at night','image');expect(p.locator('#messages .image-result img')).to_be_visible()
   # Real image New version triggers its own animation, without another chat send.
   p.get_by_role('button',name='New version',exact=True).click();state(p,'image');state(p,'done')
-  # Actual Core Code task and its lifecycle.
+  # Actual Core Code task and its lifecycle, with Iron Man.
+  settings(p);choose(p,'ironman');home(p);state(p,'idle')
+  for part in ['.buddy-iron-reactor','.buddy-iron-thrusters','.buddy-iron-palm']:expect(p.locator('#coreBuddy '+part)).to_be_visible()
+  assert p.locator('#coreBuddy .buddy-character').evaluate("e=>getComputedStyle(e).animationName==='buddy-iron-hover'")
+  token=p.evaluate_handle("()=>CoreBuddy.begin('chat','code')");state(p,'code')
+  assert p.locator('#coreBuddy .buddy-iron-reactor').evaluate("e=>getComputedStyle(e).animationName==='buddy-iron-charge'")
+  p.evaluate('t=>CoreBuddy.end(t,"done")',token);state(p,'done')
+  assert p.locator('#coreBuddy .buddy-character').evaluate("e=>getComputedStyle(e).animationName==='buddy-iron-boost'")
   p.locator('#navDrawer [data-page=code]').click()
   p.locator('#taskInput').fill('Write a Python function to reverse a string')
   p.locator('#taskRun').click();state(p,'code')
@@ -153,34 +170,42 @@ try:
    p.evaluate('t=>CoreBuddy.end(t,"cancelled")',token);state(p,'idle')
   p.emulate_media(reduced_motion='reduce')
   p.wait_for_function("getComputedStyle(document.querySelector('#coreBuddy .buddy-eyes')).animationName==='none'")
-  assert p.locator('#coreBuddy .buddy-thor-lightning').evaluate("e=>getComputedStyle(e).animationName==='none'")
+  assert p.locator('#coreBuddy .buddy-iron-reactor').evaluate("e=>getComputedStyle(e).animationName==='none'")
   p.emulate_media(reduced_motion='no-preference')
   # Turning off immediately removes the visual; logout resets guest choices.
   settings(p);enable(p,False);expect(p.locator('#coreBuddy')).to_be_hidden()
   enable(p);p.once('dialog',lambda d:d.accept());p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
   expect(p.locator('#coreBuddy')).to_be_hidden()
-  login(p,'buddy-one@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();enable(p);choose(p,'thor');name(p,'Thunder')
+  login(p,'buddy-one@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();enable(p);choose(p,'ironman');name(p,'Tony')
   home(p);ask(p,'25 + 37','math',True)
   r=drag_buddy(p,1200,300);saved=p.evaluate('CoreProfile.buddy().position')
   assert r['x']>900
   # Save position alongside the encrypted profile, not the shared web storage.
   p.reload();p.wait_for_function('CoreProfile.buddy().saved');expect(p.locator('#coreBuddy')).to_be_visible()
-  expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','thor');expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Thunder')
+  expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','ironman');expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Tony')
   expect(p.locator('#messages .message.assistant').last).to_contain_text('62')
   assert p.evaluate('CoreProfile.buddy().position')==saved
   expect(p.locator('#coreBuddy')).to_have_class(__import__('re').compile('buddy-positioned'))
   p.set_viewport_size({'width':420,'height':640})
+  # Resize is dispatched asynchronously. Wait for the same bounds the user sees
+  # after the viewport event, rather than sampling mid-resize.
+  p.wait_for_function("()=>{const r=document.querySelector('#coreBuddy').getBoundingClientRect();return r.x>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1}")
   rect=p.locator('#coreBuddy').bounding_box();assert rect['x']>=0 and rect['x']+rect['width']<=421 and rect['y']+rect['height']<=641,rect
   p.set_viewport_size({'width':1440,'height':850})
   settings(p);p.locator('#buddyResetPosition').click();p.wait_for_function('CoreProfile.buddy().position===null')
   p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
   login(p,'buddy-two@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();expect(p.locator('#coreBuddy')).to_be_hidden();assert p.evaluate('CoreProfile.buddy().position') is None
+  enable(p);choose(p,'spiderman');name(p,'Peter')
+  home(p);ask(p,'25 + 37','math',True);p.reload()
+  p.wait_for_function('CoreProfile.buddy().saved');expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','spiderman')
+  expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Peter')
+  expect(p.locator('#messages .message.assistant').last).to_contain_text('62')
   assert not external,external;assert not errors,errors
-  print('PASS desktop: fourteen expressive mood sprites including Thor, blink cadence, opt-in/name, real chat/math/image/revision/code/Live task feedback, state fixtures, reduced motion, guest and encrypted profile isolation',flush=True)
+  print('PASS desktop: sixteen expressive mood sprites including Spider-Man and Iron Man, blink cadence, opt-in/name, real chat/math/image/revision/code/Live task feedback, state fixtures, reduced motion, guest and encrypted profile isolation',flush=True)
   ctx.close()
   ctx=b.new_context(**w.devices['Pixel 7'],service_workers='block');ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
   p=ctx.new_page();p.goto(url);p.get_by_role('button',name='Use as guest',exact=True).click()
-  expect(p.locator('#coreBuddy')).to_be_hidden();settings(p,True);choose(p,'thor');enable(p);name(p,'Thor');home(p,True)
+  expect(p.locator('#coreBuddy')).to_be_hidden();settings(p,True);choose(p,'ironman');enable(p);name(p,'Iron Man');home(p,True)
   expect(p.locator('#coreBuddy')).to_be_visible();assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
   # Only the figure/caption accepts drag gestures, not its transparent outer area.
   assert p.locator('#coreBuddy').evaluate("e=>getComputedStyle(e).pointerEvents==='none'&&e.getBoundingClientRect().right<=innerWidth+1")
@@ -189,10 +214,14 @@ try:
   r=drag_buddy(p,60,140,touch=True);assert r['x']<50 and r['y']<140,r
   settings(p,True);p.locator('#buddyResetPosition').click();p.wait_for_function('CoreProfile.buddy().position===null');home(p,True)
   centered(p,'#composerCard')
+  settings(p,True);choose(p,'spiderman');name(p,'Spider-Man');home(p,True)
+  r=drag_buddy(p,60,140,touch=True);assert r['x']<50 and r['y']<140,r
+  settings(p,True);p.locator('#buddyResetPosition').click();p.wait_for_function('CoreProfile.buddy().position===null');home(p,True)
+  centered(p,'#composerCard')
   ask(p,'25 + 37','math',True)
   centered(p,'.inline-composer')
   assert p.locator('#coreBuddy').evaluate("e=>document.querySelector('#messages').getBoundingClientRect().bottom<=e.getBoundingClientRect().top+2")
   if os.environ.get('CORE_UI_CAPTURE'):p.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/buddy-mobile.png')
-  print('PASS mobile: opt-in, named Thor buddy, no overflow, pointer-safe task feedback',flush=True)
+  print('PASS mobile: opt-in, named Iron Man buddy, no overflow, pointer-safe task feedback',flush=True)
   ctx.close();b.close()
 finally:server.shutdown();server.server_close()

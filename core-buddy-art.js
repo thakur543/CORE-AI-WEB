@@ -87,6 +87,32 @@
         S('M29 44 L32 47 L35 44 M31 51 L33 51','none','#7291aa')+
         `<g class="buddy-thor-hammer">${R(51,31,3.8,18,1.2,'#9a643f','#513c37')}${S('M51 36 L55 39 M51 41 L55 44','none','#ddae78')}${S('M48 22 L58 22 L63 25 V33 L59 36 H48 L45 32 V25Z','#8d9fb2','#35445b')}${S('M48 23 H58 L61 26 H47Z','#dce8f5','#6c7e93')}${S('M47 27 V32 L50 34 H58','none','#c6d6e8')}${C(52.8,49,1.7,'#d4a46a','#69452f')}</g>`+
         `<g class="buddy-thor-lightning">${S('M58 1 L53 12 L58 12 L53 20 L63 9 H58 L62 1Z','#b9f8ff','#439cf3')}${S('M5 13 L2 21 L7 21 L3 30 L12 19 H7 L11 13Z','#a7ecff','#4894e3')}${C(61,40,1.5,'#b8f5ff')}${C(7,35,1.3,'#efffff')}</g>` }
+,
+    spiderman:{label:'Spider-Man · Web Slinger',color:'#df4357',belly:'#2d69b4',noCheeks:true,
+      behind:`<g class="buddy-spider-thread">${S('M47 1 Q56 5 57 12 L58 25 L50 42','none','#dbe9fb')}${S('M52 8 L60 10 M54 13 L61 16','none','#9cb9dc')}${C(47,1,1.4,'#e5f4ff')}</g>`+
+        S('M14 39 L22 36 L25 55 L17 61 L10 53Z','#245da5','#28364e')+S('M50 39 L42 36 L39 55 L47 61 L54 53Z','#245da5','#28364e'),
+      head:S('M13 24 Q13 8 32 7 Q51 8 51 24 L50 34 Q48 47 32 49 Q16 47 14 34Z','#e94355','#632c46')+
+        `<path d="M32 8 V48 M23 10 Q29 22 32 33 Q35 22 41 10 M15 17 Q24 23 32 33 Q40 23 49 17 M14 31 Q25 29 32 33 Q39 29 50 31 M20 41 L32 33 L44 41 M19 12 Q32 19 45 12 M15 19 Q32 26 49 19 M14 28 Q32 36 50 28 M17 38 Q32 43 47 38 M24 45 Q32 47 40 45" fill="none" stroke="#713248" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round"/>`+
+        S('M18 16 Q20 12 25 12','none','#ff9b97'),
+      eyes:eyeGroup(S('M17 23 Q23 24 30 32 Q28 38 22 36 Q17 33 17 23Z','#f5fbff','#252e46')+S('M47 23 Q41 24 34 32 Q36 38 42 36 Q47 33 47 23Z','#f5fbff','#252e46')),
+      mouth:'',extra:S('M22 46 L28 44 L32 47 L36 44 L42 46 L43 53 L39 60 H25 L21 53Z','#316ab5','#283752')+
+        S('M29 48 L32 47 L35 48 L36 53 L32 56 L28 53Z','#ec4356','#4c3041')+S('M30 49 L26 47 M34 49 L38 47 M30 51 L25 51 M34 51 L39 51 M30 53 L26 56 M34 53 L38 56','none','#352e45')+
+        `<g class="buddy-spider-web">${S('M11 45 L5 40 L7 34 L13 33 L18 38 L17 44Z','#c0e6ff','#7da8d1')}${S('M11 45 L10 32 M5 40 L18 38 M7 34 L17 44','none','#f3fbff')}${S('M10 38 L15 47','none','#ffffff')}</g>`},
+    ironman:{label:'Iron Man · Armored Genius',color:'#b62e42',belly:'#792637',noCheeks:true,
+      behind:`<g class="buddy-iron-thrusters">${S('M17 56 L22 64 L27 56Z','#a9faff','#4fa6e6')}${S('M37 56 L42 64 L47 56Z','#a9faff','#4fa6e6')}${S('M20 57 L22 61 L24 57 M40 57 L42 61 L44 57','none','#fff')}</g>`+
+        S('M9 40 L18 35 L24 44 L18 58 L8 53Z','#bd3547','#642c3b')+S('M55 40 L46 35 L40 44 L46 58 L56 53Z','#bd3547','#642c3b'),
+      head:S('M12 24 L16 12 L23 6 L41 6 L48 12 L52 24 L49 37 L42 47 L32 50 L22 47 L15 37Z','#b93445','#692f3d')+
+        S('M20 12 L27 10 L32 14 L37 10 L44 12 L48 24 L45 34 L40 39 L39 44 L25 44 L24 39 L19 34 L16 24Z','#e4b45a','#896337')+
+        S('M20 12 L27 10 L32 14 L37 10 L44 12 L43 18 L32 19 L21 18Z','#f5d88b','#b08847')+
+        S('M16 24 L21 23 L27 24 L32 23 L37 24 L43 23 L48 24 L46 31 L36 33 L32 30 L28 33 L18 31Z','#36394a','#90673c')+
+        S('M19 34 L24 39 L25 44 L32 47 L39 44 L40 39 L45 34 L41 37 L37 41 L27 41 L23 37Z','#c49348','#95713e')+
+        S('M17 16 L20 13 M44 13 L47 16 M20 34 L24 36 M44 34 L40 36','none','#ffdc92'),
+      eyes:eyeGroup(S('M19 26 L28 27 L27 30 L20 29Z','#d2faff','#67c7f5')+S('M45 26 L36 27 L37 30 L44 29Z','#d2faff','#67c7f5')),
+      mouth:S('M27 42 L32 41 L37 42','none','#503d37'),
+      extra:S('M21 46 L26 44 L32 47 L38 44 L43 46 L45 53 L39 59 H25 L19 53Z','#b52d41','#612638')+
+        S('M21 46 L26 44 L29 48 L24 51Z','#e5ba66','#936438')+S('M43 46 L38 44 L35 48 L40 51Z','#e5ba66','#936438')+
+        `<g class="buddy-iron-reactor">${C(32,52,5.4,'#405367','#b0d6f1')}${C(32,52,3.6,'#78dfff','#357da7')}${C(32,52,1.9,'#edffff')}</g>`+
+        `<g class="buddy-iron-palm">${C(54,45,4.2,'#76d9ff','#35789e')}${C(54,45,2,'#edffff')}${S('M57 39 L60 36 M60 45 H63 M57 50 L60 53','none','#a8eeff')}</g>`}
 
   };
   // Small original animated props. The same task silhouette reads clearly on
