@@ -1370,21 +1370,26 @@
   }
   function positionComposerMenu(){
     if(!menuAnchor||addMenu.hidden)return;
-    const a=menuAnchor.getBoundingClientRect(),m=addMenu.getBoundingClientRect(),pad=10;
+    const a=menuAnchor.getBoundingClientRect(),pad=10,gap=8;
+    // Keep the overlay outside the composer. On short viewports let the menu
+    // scroll within the available space rather than moving the conversation.
+    const above=Math.max(0,a.top-pad-gap),below=Math.max(0,innerHeight-a.bottom-pad-gap);
+    const up=above>=120||above>=below,room=up?above:below;
+    addMenu.style.maxHeight=Math.max(1,Math.min(room,innerHeight-2*pad))+'px';
+    const m=addMenu.getBoundingClientRect();
     addMenu.style.left=Math.max(pad,Math.min(a.left,innerWidth-m.width-pad))+'px';
-    // Prefer opening upward beside the near-bottom composer; clamp to viewport.
-    addMenu.style.top=Math.max(pad,Math.min(a.top-m.height-8,innerHeight-m.height-pad))+'px';
+    addMenu.style.top=Math.max(pad,Math.min(up?a.top-m.height-gap:a.bottom+gap,innerHeight-m.height-pad))+'px';
   }
   function closeComposerMenu(focus=false){
     if(!addMenu)return;
     const anchor=menuAnchor;addMenu.hidden=true;menuAnchor=null;
     anchor?.setAttribute('aria-expanded','false');
-    if(focus&&anchor?.isConnected)anchor.focus();
+    if(focus&&anchor?.isConnected)anchor.focus({preventScroll:true});
   }
   function openComposerMenu(anchor){
     if(menuAnchor===anchor&&!addMenu.hidden){closeComposerMenu(true);return;}
     closeComposerMenu();menuAnchor=anchor;renderConnectedMenu();addMenu.hidden=false;
-    anchor.setAttribute('aria-expanded','true');positionComposerMenu();addMenu.querySelector('button')?.focus();
+    anchor.setAttribute('aria-expanded','true');positionComposerMenu();addMenu.querySelector('button')?.focus({preventScroll:true});
   }
   for(const id of ['#attachButton','#followupAttachButton'])$(id).addEventListener('click',()=>openComposerMenu($(id)));
   addMenu.addEventListener('click',event=>{
@@ -1400,7 +1405,7 @@
       if(attachments.length){closeComposerMenu();toast('Remove attachments before selecting a connected plugin.');return;}
       if(!window.CoreConnections?.connected().some(x=>x.key===plugin.dataset.pluginKey)){closeComposerMenu();toast('Reconnect this plugin first.');return;}
       const currentInput=menuAnchor?.id==='followupAttachButton'?'#followupInput':'#promptInput';
-      selectedPlugin=plugin.dataset.pluginKey;renderPluginSelection();closeComposerMenu();$(currentInput).focus();
+      selectedPlugin=plugin.dataset.pluginKey;renderPluginSelection();closeComposerMenu();$(currentInput).focus({preventScroll:true});
     }else if(event.target.closest('#composerManagePlugins')){closeComposerMenu();setPage('plugins');}
   });
   window.addEventListener('resize',positionComposerMenu);

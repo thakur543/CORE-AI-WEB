@@ -12,12 +12,40 @@ server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=root))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}'
 oauth="""window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:opts=>({requestAccessToken(){setTimeout(()=>opts.callback({access_token:'mock-read-only-token',expires_in:3600,scope:opts.scope}),500)}})}}};"""
+def geometry(page,selector):
+ # All values are CSS pixels. Compare the actual composer and viewport rather
+ # than only checking that the floating menu remains visible.
+ return page.evaluate('''sel=>{const button=document.querySelector(sel),bar=button.closest('#composerCard,.inline-composer'),r=bar.getBoundingClientRect(),b=button.getBoundingClientRect(),messages=document.querySelector('#messages');
+ return [r.x,r.y,r.width,r.height,b.x,b.y,scrollX,scrollY,document.documentElement.scrollHeight,messages.scrollTop,messages.clientHeight]}''',selector)
+def unchanged(before,after):
+ assert max(abs(a-b) for a,b in zip(before,after))<=1,(before,after)
 def check_menu(page,selector):
- page.locator(selector).click();menu=page.locator('#composerAddMenu');expect(menu).to_be_visible()
+ button=page.locator(selector);button.scroll_into_view_if_needed()
+ before=geometry(page,selector)
+ button.click();menu=page.locator('#composerAddMenu');expect(menu).to_be_visible()
+ unchanged(before,geometry(page,selector))
  assert menu.locator('[data-attach-kind] strong').all_text_contents()==['Image','Video','Folder','Document']
  assert page.locator(selector).get_attribute('aria-expanded')=='true'
  assert page.evaluate("""()=>{const b=document.querySelector('#composerAddMenu').getBoundingClientRect();return b.left>=0&&b.top>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1}""")
+ # With enough space above, the menu is scrollable without covering the +.
+ assert page.evaluate('''sel=>{const a=document.querySelector(sel).getBoundingClientRect(),m=document.querySelector('#composerAddMenu').getBoundingClientRect();return a.top<138||m.bottom<=a.top-7}''',selector)
  return menu
+def stable_cycle(page,selector):
+ button=page.locator(selector);button.scroll_into_view_if_needed()
+ before=geometry(page,selector)
+ buddy=page.locator('#coreBuddy')
+ buddy_enabled=page.evaluate('CoreProfile.buddy().enabled')
+ if buddy_enabled:
+  expect(buddy).to_be_visible();h=buddy.evaluate('e=>e.getBoundingClientRect().height')
+ menu=check_menu(page,selector)
+ if buddy_enabled:
+  expect(buddy).to_be_hidden()
+  assert abs(buddy.evaluate('e=>e.getBoundingClientRect().height')-h)<=1
+ page.keyboard.press('Escape');expect(menu).to_be_hidden()
+ unchanged(before,geometry(page,selector));expect(button).to_be_focused()
+ menu=check_menu(page,selector)
+ button.click();expect(menu).to_be_hidden()
+ unchanged(before,geometry(page,selector))
 def remove_file(page):
  page.locator('#attachmentList [data-remove-attachment]:visible').first.click()
 def composer_bottom(page):
@@ -72,6 +100,23 @@ try:
    page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/')
    page.get_by_role('button',name='Use as guest',exact=True).click()
    composer_bottom(page)
+   # Regression: showing + previously removed the enabled buddy's flex row,
+   # producing a 142–158px desktop jump, or scrolling the phone viewport.
+   stable_cycle(page,'#attachButton')
+   page.evaluate("CoreProfile.buddy({enabled:true,kind:'ghost',name:'Fixture buddy'})")
+   expect(page.locator('#coreBuddy')).to_be_visible()
+   original=page.viewport_size
+   sizes=[(1280,720),(1024,600),(1440,900)] if device=='desktop' else [(390,844),(360,640),(390,450)]
+   for width,height in sizes:
+    page.set_viewport_size({'width':width,'height':height})
+    stable_cycle(page,'#attachButton')
+   page.set_viewport_size(original)
+   page.locator('#promptInput').fill('A draft that should stay in place')
+   stable_cycle(page,'#attachButton')
+   expect(page.locator('#promptInput')).to_have_value('A draft that should stay in place')
+   page.locator('#promptInput').fill('')
+   page.evaluate("CoreProfile.buddy({enabled:false,kind:'ghost',name:'Fixture buddy'})")
+   expect(page.locator('#coreBuddy')).to_be_hidden()
    assert page.locator('#composerCard .composer-footnote,#composerCard .web-notice').count()==0
    menu=check_menu(page,'#attachButton')
    expect(menu).to_contain_text('No connected plugins')
@@ -120,6 +165,14 @@ try:
    assert 'is%3Aunread' in calls[0] and len(calls)==2
    assert page.evaluate('CoreProfile.view().turns.length')==0
    expect(page.locator('#chatPluginSlot')).to_be_empty()
+   # Same geometry guarantee in an ongoing conversation, with and without Buddy.
+   stable_cycle(page,'#followupAttachButton')
+   page.evaluate("CoreProfile.buddy({enabled:true,kind:'ghost',name:'Fixture buddy'})")
+   expect(page.locator('#coreBuddy')).to_be_visible()
+   for width,height in sizes:
+    page.set_viewport_size({'width':width,'height':height})
+    stable_cycle(page,'#followupAttachButton')
+   page.set_viewport_size(original)
    menu=check_menu(page,'#followupAttachButton');menu.locator('[data-plugin-key=calendar]').click()
    page.locator('#followupInput').fill('What is my next meeting?');page.locator('#followupSend').click()
    expect(page.locator('#messages .connection-results').last).to_contain_text('Mock meeting',timeout=15000)
@@ -141,7 +194,7 @@ try:
    expect(page.locator('#messages .message.assistant').last).to_contain_text('62',timeout=30000)
    assert not errors,errors
    assert not unexpected,unexpected
-   print(f'PASS {device}: bottom composer, actual typed file pickers, directory filter, private selected Gmail/calendar fixtures, disconnect, read-only and general chat',flush=True)
+   print(f'PASS {device}: stable composer with/without Buddy, six viewport checks, actual typed file pickers, directory filter, private selected Gmail/calendar fixtures, disconnect, read-only and general chat',flush=True)
    ctx.close()
   b.close()
 finally:server.shutdown();server.server_close()

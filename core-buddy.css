@@ -18,9 +18,11 @@
 .buddy-in-live .core-buddy-caption{background:#131b2b;color:#edf2fb;border-color:#48516a}
 .buddy-in-live .core-buddy-status{color:#bdc8e0}
 body:has(#coreLiveDialog[open]) #coreBuddy{display:none!important}
-/* Hide the workspace buddy during modal permission/setup flows and when the
-   + menu is open, so the character can never cover controls to approve. */
-body:has(dialog[open]:not(#coreLiveDialog),#composerAddMenu:not([hidden])) #coreBuddy{display:none!important}
+/* The floating buddy must not obscure permissions or the attachment menu.
+   During a + menu interaction keep its composer row in layout: removing the
+   row changes the auto margins and makes the conversation bar jump. */
+body:has(dialog[open]:not(#coreLiveDialog)) #coreBuddy{display:none!important}
+body:has(#composerAddMenu:not([hidden])) #coreBuddy:not([hidden]){visibility:hidden!important}
 .buddy-prop{display:none;transform-box:fill-box;transform-origin:center}
 .core-buddy-float[data-state=thinking] [data-prop=thinking],
 .core-buddy-float[data-state=answering] [data-prop=answering],
