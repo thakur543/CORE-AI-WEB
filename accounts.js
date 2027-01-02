@@ -190,10 +190,28 @@
     }catch(e){if(action==='reset'&&e?.code==='auth/user-not-found')return {message:'If that account exists, a password reset email has been requested.'};throw authError(e);}
     finally{await api.signOut(auth).catch(()=>{});}
   }
+  // A fresh password sign-in must identify exactly the active local vault.
+  // The new address is not trusted until Firebase verifies it and the user signs in again.
+  async function changeOnlineEmail(currentEmail,password,newEmail,valid=()=>true){
+    const g=window.CoreProfile.current(),newAddress=normalize('email',newEmail),oldAddress=normalize('email',currentEmail);
+    if(newAddress===oldAddress)throw Error('Choose a different email address.');
+    const {api,auth}=await loadFirebase();
+    const active=()=>valid()&&g===window.CoreProfile.current();
+    if(!active())throw stale();
+    try{
+      const {user}=await api.signInWithEmailAndPassword(auth,oldAddress,password);
+      if(!active()||!user?.emailVerified||!user.uid||!await window.CoreProfile.matchesAccount('verified:firebase:'+firebaseCfg.projectId+':'+user.uid)||!active())
+        throw Error('Sign in with the same verified account as this profile.');
+      await api.verifyBeforeUpdateEmail(user,newAddress);
+      if(!active())throw stale();
+      return 'Verification email sent. Open it, then log out and sign in using the new email. Your existing vault and chats stay intact.';
+    }catch(e){if(e?.code)throw authError(e);throw e;}
+    finally{await api.signOut(auth).catch(()=>{});}
+  }
   async function hasStorage(ref){
     const id=fields.get(ref);
     if(!id||Date.now()-id.time>validTime||window.CoreProfile.current()!==id.generation)throw stale();
     return window.CoreProfile.hasAccount(id.scope);
   }
-  window.CoreAccounts=Object.freeze({enabled,local,saveHere,sendCode,verify,oauth,finish,firebaseEnabled,loadFirebase,online,hasStorage});
+  window.CoreAccounts=Object.freeze({enabled,local,saveHere,sendCode,verify,oauth,finish,firebaseEnabled,loadFirebase,online,changeOnlineEmail,hasStorage});
 })();
