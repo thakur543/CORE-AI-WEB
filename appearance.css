@@ -702,3 +702,98 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
 .system-option input{margin:0;accent-color:var(--ui-action)}
 .system-option:has(input:checked){color:var(--ui-accent)}
 @media(max-width:620px){.profile-editor .background-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.profile-editor .background-option{min-height:100px}.background-option .background-preview{height:59px}}
+
+/* Liquid glass controls — true native checkbox/pressed states remain the source
+   of truth. No event interception, changed consent, or separate saved state. */
+:root{
+  --glass-on:var(--ui-action);
+  --glass-off:color-mix(in srgb,var(--ui-sub) 28%,var(--ui-inset));
+  --glass-rim:color-mix(in srgb,var(--ui-sub) 48%,transparent);
+  --glass-thumb:radial-gradient(ellipse at 35% 23%,#fff 0%,#f8fbff 36%,#d9e1ed 73%,#8f9bb2 94%,#ffffff20 100%);
+  --glass-ease:cubic-bezier(.22,.8,.24,1);
+}
+#coreLiveDialog{--glass-on:#426e7b;--glass-off:#363b43;--glass-rim:#9aa9bc80}
+:root body input[type=checkbox],
+:is(#accountDialog,#learnDialog,#wmDialog,#coreLiveDialog,#datasetDialog,.app-shell) input[type=checkbox]{
+  appearance:none;-webkit-appearance:none;
+  box-sizing:border-box;display:inline-block;vertical-align:middle;flex:none;
+  width:52px;min-width:52px;max-width:52px;height:30px;min-height:30px;
+  margin:0 8px 0 0;padding:0;border:1px solid var(--glass-rim);border-radius:999px;
+  background-color:var(--glass-off);
+  background-image:var(--glass-thumb),linear-gradient(155deg,#ffffff55 0%,#ffffff12 40%,#00000025 100%);
+  background-size:24px 24px,100% 100%;background-position:2px center,center;
+  background-repeat:no-repeat;
+  box-shadow:inset 0 1px 2px #ffffff55,inset 0 -2px 4px #00000025,0 2px 6px #00000022;
+  transition:background-position .32s var(--glass-ease),background-color .25s ease,box-shadow .2s ease,border-color .2s ease;
+  cursor:pointer;
+}
+:root body input[type=checkbox]:checked,
+:is(#accountDialog,#learnDialog,#wmDialog,#coreLiveDialog,#datasetDialog,.app-shell) input[type=checkbox]:checked{
+  background-color:var(--glass-on);background-position:calc(100% - 2px) center,center;
+  border-color:color-mix(in srgb,var(--glass-on) 65%,white);
+}
+:root body input[type=checkbox]:not(:disabled):active{
+  box-shadow:inset 0 1px 3px #0004,0 0 0 4px color-mix(in srgb,var(--glass-on) 22%,transparent);
+}
+:root body input[type=checkbox]:disabled{opacity:.45;cursor:not-allowed}
+:root body input[type=checkbox]:focus-visible,.main-area .web-toggle:focus-visible{
+  outline:2px solid var(--ui-accent);outline-offset:3px;
+}
+#accountDialog .acc-remember input,.buddy-toggle input,.learn-flag input{margin:0}
+:root body label:has(>input[type=checkbox]):not([hidden]){cursor:pointer}
+#coreLiveDialog label:has(>input[type=checkbox]):not([hidden]){line-height:1.6}
+#coreLiveDialog label>input[type=checkbox]{margin-block:4px}
+
+/* Existing enable/disable buttons retain their text and aria-pressed, with
+   an actual sliding glass thumb. Text is intentionally kept for clarity. */
+.main-area .web-toggle{
+  position:relative;display:inline-flex;justify-content:flex-start;align-items:center;gap:0;
+  min-height:44px;min-width:126px;padding:8px 12px 8px 65px;
+  border:1px solid var(--ui-border);border-radius:999px;
+  font-size:12px;font-weight:650;letter-spacing:0;white-space:nowrap;
+  color:var(--ui-sub);background-color:var(--ui-surface);
+  transition:background-color .2s ease,border-color .2s ease;
+}
+.main-area .web-toggle::before,.main-area .web-toggle::after{
+  content:"";position:absolute;top:50%;pointer-events:none;box-sizing:border-box;
+}
+.main-area .web-toggle::before{
+  left:7px;width:52px;height:30px;transform:translateY(-50%);border-radius:999px;
+  border:1px solid var(--glass-rim);
+  background:linear-gradient(155deg,#ffffff55,#ffffff12 40%,#00000025),var(--glass-off);
+  box-shadow:inset 0 1px 2px #ffffff55,inset 0 -2px 4px #00000025,0 2px 6px #0003;
+  transition:background-color .25s ease,border-color .2s ease;
+}
+.main-area .web-toggle::after{
+  left:10px;height:24px;width:24px;transform:translateY(-50%);border-radius:50%;
+  background:var(--glass-thumb);box-shadow:0 2px 4px #0004;
+  transition:transform .32s var(--glass-ease);
+}
+.main-area .web-toggle[aria-pressed=true]::before{
+  background-color:var(--glass-on);border-color:color-mix(in srgb,var(--glass-on) 65%,white);
+}
+.main-area .web-toggle[aria-pressed=true]::after{transform:translate(22px,-50%)}
+.main-area .web-toggle:disabled{opacity:.45;cursor:not-allowed}
+/* Ordinary command buttons get a subtle glass glint and press feedback, not
+   misleading on/off semantics. Leave the hero, icon-only composer and Stop
+   controls unchanged. */
+:root body :is(.primary-button,.secondary-button,.quiet-button,.help-button):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle){
+  box-shadow:inset 0 1px 0 #ffffff24,0 2px 5px #00000014;
+  transition:box-shadow .2s ease,scale .18s var(--glass-ease),filter .18s ease,border-color .18s ease;
+}
+:root body :is(.primary-button,.secondary-button,.quiet-button,.help-button):not(:disabled):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle):active{
+  scale:.97;box-shadow:inset 0 1px 4px #0003;
+}
+@media(prefers-reduced-motion:reduce){
+  :root body input[type=checkbox],:is(#accountDialog,#learnDialog,#wmDialog,#coreLiveDialog,#datasetDialog,.app-shell) input[type=checkbox],.main-area .web-toggle,.main-area .web-toggle::before,.main-area .web-toggle::after,
+  :root body :is(.primary-button,.secondary-button,.quiet-button,.help-button):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle){transition:none}
+  :root body :is(.primary-button,.secondary-button,.quiet-button,.help-button):not(:disabled):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle):active{scale:none}
+}
+@media(forced-colors:active){
+  :root body input[type=checkbox],:is(#accountDialog,#learnDialog,#wmDialog,#coreLiveDialog,#datasetDialog,.app-shell) input[type=checkbox]{
+    appearance:auto;-webkit-appearance:auto;background:initial;box-shadow:none;border:initial;
+    width:20px;min-width:20px;max-width:20px;height:20px;min-height:20px;
+  }
+  .main-area .web-toggle{padding-inline:12px;border:1px solid ButtonText}
+  .main-area .web-toggle::before,.main-area .web-toggle::after{display:none}
+}
