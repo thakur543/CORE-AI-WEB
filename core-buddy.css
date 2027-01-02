@@ -1,20 +1,20 @@
 /* All companion art is CSS/SVG, local and inexpensive. No extra compositor
    layer, timers or network calls when the feature is disabled. */
 .core-buddy-float[hidden]{display:none!important}
-.core-buddy-float{pointer-events:none;user-select:none;width:138px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;align-items:center;gap:0;isolation:isolate}
+.core-buddy-float{pointer-events:none;user-select:none;width:118px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;align-items:center;gap:0;isolation:isolate}
 .core-buddy-float.buddy-workspace{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:18}
 .core-buddy-float.buddy-workspace.buddy-composer{position:relative;inset:auto;transform:none;align-self:center;flex:none;margin:0 auto 2px;z-index:2}
 #page-command.active:not(.chat-active) #coreBuddy.buddy-composer:not([hidden]){margin-top:auto}
 #page-command.active:not(.chat-active) #coreBuddy.buddy-composer:not([hidden])+#composerCard{margin-top:0}
 #page-command.chat-active #coreBuddy.buddy-composer{margin:0 auto 1px}
 #page-command.chat-active .inline-composer:has(+ #coreBuddy){margin-top:0}
-.core-buddy-figure{width:85px;height:88px;display:grid;place-items:center;filter:drop-shadow(0 5px 7px #0004)}
+.core-buddy-figure{width:70px;height:73px;display:grid;place-items:center;filter:drop-shadow(0 5px 7px #0004)}
 .core-buddy-art{display:block;width:100%;height:100%;overflow:visible}
-.core-buddy-caption{padding:4px 10px 6px;min-width:88px;max-width:138px;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--ui-border,#465169);border-radius:13px;background:var(--ui-surface,#131a26);box-shadow:0 4px 16px #0003;color:var(--ui-text,#edf2fb);text-align:center;line-height:1.2}
+.core-buddy-caption{padding:4px 10px 6px;min-width:82px;max-width:118px;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--ui-border,#465169);border-radius:13px;background:var(--ui-surface,#131a26);box-shadow:0 4px 16px #0003;color:var(--ui-text,#edf2fb);text-align:center;line-height:1.2}
 .core-buddy-name{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .core-buddy-status{font-size:10px;color:var(--ui-muted,#c4cce0);max-width:100%}
-.core-buddy-float.buddy-in-live{width:116px;align-self:center;margin:0 auto -5px;flex:none}
-.buddy-in-live .core-buddy-figure{width:62px;height:64px}
+.core-buddy-float.buddy-in-live{width:104px;align-self:center;margin:0 auto -5px;flex:none}
+.buddy-in-live .core-buddy-figure{width:55px;height:57px}
 .buddy-in-live .core-buddy-caption{background:#131b2b;color:#edf2fb;border-color:#48516a}
 .buddy-in-live .core-buddy-status{color:#bdc8e0}
 body:has(#coreLiveDialog[open]) #coreBuddy{display:none!important}
@@ -137,10 +137,10 @@ body:has(#composerAddMenu:not([hidden])) #coreBuddy:not([hidden]){visibility:hid
 @media(max-width:760px){
   .buddy-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
   .buddy-settings-head{flex-wrap:wrap;gap:3px}
-  .core-buddy-float.buddy-workspace{width:114px}
-  .buddy-workspace .core-buddy-figure{width:64px;height:66px}
+  .core-buddy-float.buddy-workspace{width:102px}
+  .buddy-workspace .core-buddy-figure{width:54px;height:56px}
 }
-@media(max-height:500px){.buddy-workspace.buddy-composer .core-buddy-figure{width:48px;height:50px}.buddy-workspace.buddy-composer .core-buddy-caption{padding:2px 7px;gap:1px}.buddy-workspace.buddy-composer .core-buddy-status{font-size:9px}}
+@media(max-height:500px){.buddy-workspace .core-buddy-figure{width:44px;height:46px}.buddy-workspace.buddy-composer .core-buddy-caption{padding:2px 7px;gap:1px}.buddy-workspace.buddy-composer .core-buddy-status{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.core-buddy-float *,.buddy-choice *{animation:none!important;transition:none!important;transform:none!important}}
 
 /* Doom's cape and emerald energy animate independently of its blink and
@@ -153,3 +153,11 @@ body:has(#composerAddMenu:not([hidden])) #coreBuddy:not([hidden]){visibility:hid
 @keyframes buddy-doom-hover{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg)}}
 @keyframes buddy-doom-magic{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
 @media(prefers-reduced-motion:reduce){.buddy-doom-magic{animation:none!important;transform:none!important}}
+
+/* Drag a smaller Buddy without creating a full-screen pointer-blocking layer.
+   The chosen position is independent of chat layout; all permissions still
+   appear over it and the + menu hides it without removing the default row. */
+#coreBuddy .core-buddy-figure,#coreBuddy .core-buddy-caption{pointer-events:auto;touch-action:none;cursor:grab}
+#coreBuddy .core-buddy-figure:focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px;border-radius:12px}
+#coreBuddy.buddy-workspace.buddy-positioned{position:fixed;bottom:auto;transform:none;margin:0;z-index:46}
+#coreBuddy.buddy-dragging :is(.core-buddy-figure,.core-buddy-caption){cursor:grabbing}
