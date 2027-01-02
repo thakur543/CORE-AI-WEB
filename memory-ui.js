@@ -239,7 +239,18 @@
   panel.addEventListener('change',async e=>{
     try{
       if(e.target.dataset.setting){
-        await P.configure(e.target.dataset.setting,e.target.checked);render();
+        const generation=P.current();
+        await P.configure(e.target.dataset.setting,e.target.checked);
+        if(generation===P.current()){
+          // Preserve the live native switch and its spring animation instead
+          // of destroying/replacing every memory control after a preference.
+          const current=P.view();
+          for(const input of panel.querySelectorAll('input[data-setting]')){
+            const name=input.dataset.setting;
+            input.checked=!!current.settings[name];
+            input.disabled=name==='auto'?!current.settings.recall:name==='history'?!current.profile:false;
+          }
+        }
       }else if(e.target.id==='learnFile'&&e.target.files.length){
         const generation=P.current();
         const row=E.inspect(await loadFile(e.target,32000));e.target.value='';
