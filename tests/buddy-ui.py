@@ -11,7 +11,7 @@ class Quiet(LocalAccountFixtureHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=ROOT))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
-KINDS=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom']
+KINDS=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom','thor']
 def settings(p,mobile=False):
  if mobile:
   p.locator('#navOpen').click();p.locator('#navProfile').click();p.locator('#profileSettings').click()
@@ -114,14 +114,22 @@ try:
   # The centered buddy uses its own row, not an overlay on the transcript.
   assert p.locator('#coreBuddy').evaluate("e=>document.querySelector('#messages').getBoundingClientRect().bottom<=e.getBoundingClientRect().top+2")
   # Inspect actual state gestures of personalities, including Sentinel and Doom.
-  for persona in ['rage','girl-bold','boy-hype','sentinel','doom']:
+  for persona in ['rage','girl-bold','boy-hype','sentinel','doom','thor']:
    settings(p);choose(p,persona);home(p)
    for task in ['code','image','answering','research']:
     token=p.evaluate_handle("(s)=>CoreBuddy.begin('chat',s)",task);state(p,task)
     assert p.locator('#coreBuddy .buddy-hand-right').evaluate("e=>getComputedStyle(e).animationName!=='none'"),(persona,task)
     p.evaluate('t=>CoreBuddy.end(t,"cancelled")',token)
-  home(p)
+  settings(p);choose(p,'doom');home(p)
   assert p.locator('#coreBuddy .buddy-doom-magic').evaluate("e=>getComputedStyle(e).animationName==='buddy-doom-magic'")
+  settings(p);choose(p,'thor');home(p)
+  for part in ['.buddy-thor-cape','.buddy-thor-hammer','.buddy-thor-lightning']:
+   expect(p.locator('#coreBuddy '+part)).to_be_visible()
+  assert p.locator('#coreBuddy .buddy-thor-lightning').evaluate("e=>getComputedStyle(e).animationName==='buddy-thor-glow'")
+  token=p.evaluate_handle("()=>CoreBuddy.begin('chat','code')");state(p,'code')
+  assert p.locator('#coreBuddy .buddy-thor-hammer').evaluate("e=>getComputedStyle(e).animationName==='buddy-thor-charge'")
+  p.evaluate('t=>CoreBuddy.end(t,"done")',token);state(p,'done')
+  assert p.locator('#coreBuddy .buddy-thor-hammer').evaluate("e=>getComputedStyle(e).animationName==='buddy-thor-victory'")
   ask(p,'Hello CORE AI','answering',True)
   ask(p,'25 + 37','math');expect(p.locator('#messages .message.assistant').last).to_contain_text('62')
   ask(p,'Draw a square mountain lake at night','image');expect(p.locator('#messages .image-result img')).to_be_visible()
@@ -145,18 +153,19 @@ try:
    p.evaluate('t=>CoreBuddy.end(t,"cancelled")',token);state(p,'idle')
   p.emulate_media(reduced_motion='reduce')
   p.wait_for_function("getComputedStyle(document.querySelector('#coreBuddy .buddy-eyes')).animationName==='none'")
+  assert p.locator('#coreBuddy .buddy-thor-lightning').evaluate("e=>getComputedStyle(e).animationName==='none'")
   p.emulate_media(reduced_motion='no-preference')
   # Turning off immediately removes the visual; logout resets guest choices.
   settings(p);enable(p,False);expect(p.locator('#coreBuddy')).to_be_hidden()
   enable(p);p.once('dialog',lambda d:d.accept());p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
   expect(p.locator('#coreBuddy')).to_be_hidden()
-  login(p,'buddy-one@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();enable(p);choose(p,'doom');name(p,'Victor')
+  login(p,'buddy-one@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();enable(p);choose(p,'thor');name(p,'Thunder')
   home(p);ask(p,'25 + 37','math',True)
   r=drag_buddy(p,1200,300);saved=p.evaluate('CoreProfile.buddy().position')
   assert r['x']>900
   # Save position alongside the encrypted profile, not the shared web storage.
   p.reload();p.wait_for_function('CoreProfile.buddy().saved');expect(p.locator('#coreBuddy')).to_be_visible()
-  expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','doom');expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Victor')
+  expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','thor');expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Thunder')
   expect(p.locator('#messages .message.assistant').last).to_contain_text('62')
   assert p.evaluate('CoreProfile.buddy().position')==saved
   expect(p.locator('#coreBuddy')).to_have_class(__import__('re').compile('buddy-positioned'))
@@ -167,11 +176,11 @@ try:
   p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
   login(p,'buddy-two@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();expect(p.locator('#coreBuddy')).to_be_hidden();assert p.evaluate('CoreProfile.buddy().position') is None
   assert not external,external;assert not errors,errors
-  print('PASS desktop: thirteen expressive mood sprites, blink cadence, opt-in/name, real chat/math/image/revision/code/Live task feedback, state fixtures, reduced motion, guest and encrypted profile isolation',flush=True)
+  print('PASS desktop: fourteen expressive mood sprites including Thor, blink cadence, opt-in/name, real chat/math/image/revision/code/Live task feedback, state fixtures, reduced motion, guest and encrypted profile isolation',flush=True)
   ctx.close()
   ctx=b.new_context(**w.devices['Pixel 7'],service_workers='block');ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(url) else r.abort())
   p=ctx.new_page();p.goto(url);p.get_by_role('button',name='Use as guest',exact=True).click()
-  expect(p.locator('#coreBuddy')).to_be_hidden();settings(p,True);choose(p,'doom');enable(p);name(p,'Doom');home(p,True)
+  expect(p.locator('#coreBuddy')).to_be_hidden();settings(p,True);choose(p,'thor');enable(p);name(p,'Thor');home(p,True)
   expect(p.locator('#coreBuddy')).to_be_visible();assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
   # Only the figure/caption accepts drag gestures, not its transparent outer area.
   assert p.locator('#coreBuddy').evaluate("e=>getComputedStyle(e).pointerEvents==='none'&&e.getBoundingClientRect().right<=innerWidth+1")
@@ -184,6 +193,6 @@ try:
   centered(p,'.inline-composer')
   assert p.locator('#coreBuddy').evaluate("e=>document.querySelector('#messages').getBoundingClientRect().bottom<=e.getBoundingClientRect().top+2")
   if os.environ.get('CORE_UI_CAPTURE'):p.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/buddy-mobile.png')
-  print('PASS mobile: opt-in, named Doom buddy, no overflow, pointer-safe task feedback',flush=True)
+  print('PASS mobile: opt-in, named Thor buddy, no overflow, pointer-safe task feedback',flush=True)
   ctx.close();b.close()
 finally:server.shutdown();server.server_close()
