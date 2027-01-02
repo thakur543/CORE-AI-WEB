@@ -161,6 +161,40 @@ def contrast(page):
         l,h=sorted((lum(a),lum(b)));assert (h+.05)/(l+.05)>=4.5,(a,b)
 def no_overflow(page):
     assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),page.evaluate('[document.documentElement.scrollWidth,innerWidth]')
+def glass_controls(page,mobile=False):
+    page.locator('#topSettingsButton').click()
+    buddy=page.locator('#buddyEnabled')
+    expect(buddy).to_be_visible()
+    assert buddy.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===52&&e.offsetHeight===30")
+    initial=buddy.is_checked()
+    buddy.click()
+    expect(buddy).to_be_checked(checked=not initial)
+    expect(buddy).to_be_enabled()
+    page.wait_for_timeout(350)
+    assert buddy.evaluate("e=>getComputedStyle(e).backgroundPosition").startswith('calc(100% - 2px)') if not initial else True
+    buddy.focus();page.keyboard.press('Space')
+    expect(buddy).to_be_checked(checked=initial)
+    expect(buddy).to_be_enabled()
+    for key in ['webToggleSettings','imageLocal']:
+        button=page.locator('#'+key)
+        before=button.get_attribute('aria-pressed')
+        button.click();expect(button).to_have_attribute('aria-pressed','false' if before=='true' else 'true')
+        page.wait_for_timeout(350)
+        expected='matrix(1, 0, 0, 1, 22, -12)' if before=='false' else 'matrix(1, 0, 0, 1, 0, -12)'
+        assert button.evaluate("e=>getComputedStyle(e,'::after').transform")==expected
+        button.click();expect(button).to_have_attribute('aria-pressed',before)
+    # The third switch has its original enable/pause policy; do not override it.
+    assert page.locator('#adaptToggle').evaluate("e=>getComputedStyle(e,'::before').width")== '52px'
+    page.emulate_media(reduced_motion='reduce')
+    assert buddy.evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
+    assert page.locator('#webToggleSettings').evaluate("e=>getComputedStyle(e,'::after').transitionDuration")=='0s'
+    page.emulate_media(reduced_motion='no-preference')
+    no_overflow(page)
+    if os.environ.get('CORE_UI_CAPTURE'):
+        page.locator('#webToggleSettings').scroll_into_view_if_needed()
+        page.screenshot(path=os.environ['CORE_UI_CAPTURE']+('/glass-mobile.png' if mobile else '/glass-desktop.png'))
+    home(page,mobile)
+    print('PASS liquid glass: real switches, keyboard, state restoration and reduced motion',flush=True)
 def composer_icons(page,followup=False,test_motion=False):
     input_id='followupInput' if followup else 'promptInput'
     send=page.locator('#followupSend' if followup else '#sendButton')
@@ -224,6 +258,7 @@ try:
         composer_icons(page,test_motion=True)
         orbit_motion(page)
         settings_gear(page)
+        glass_controls(page)
         original=hero_signature(page)
         expect(page.locator('.right-column,.pulse-card,.workspace-extras')).to_have_count(0)
         expect(page.locator('#runtimeLabel')).to_be_visible()
@@ -258,6 +293,12 @@ try:
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/chat-light.png')
         page.keyboard.press('Control+Shift+Space');expect(page.locator('#coreLiveDialog')).to_be_visible()
         assert page.locator('#coreLiveDialog').evaluate('el=>getComputedStyle(el).colorScheme')=='dark'
+        page.locator('#coreLiveTaskToggle').click()
+        page.locator('#coreLiveAdvanced > summary').click()
+        page.locator('#livePersonal summary').click()
+        review=page.locator('#liveReview');expect(review).to_be_visible()
+        assert review.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===52")
+        old_review=review.is_checked();review.click();expect(review).to_be_checked(checked=not old_review);review.click();expect(review).to_be_checked(checked=old_review)
         page.locator('#coreLiveClose').click()
         settings(page);page.locator('#appearanceReset').click();mode(page,'dark','violet');expect(page.locator('#accentSelectedName')).to_have_text('Violet')
         select(page,'uiTheme','light');select(page,'uiAccent','rose')
@@ -303,6 +344,7 @@ try:
         settings(page,True);select(page,'uiTheme','lights-out');select(page,'uiAccent','blue');mode(page,'lights-out','blue')
         no_overflow(page)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-settings.png',full_page=True)
+        glass_controls(page,True)
         home(page,True);no_overflow(page)
         mobile_alignment(page)
         composer_icons(page)
