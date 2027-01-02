@@ -5,7 +5,8 @@ import functools, threading, os, hashlib, re
 from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
-class Quiet(SimpleHTTPRequestHandler):
+from local_account_fixture import LocalAccountFixtureHandler
+class Quiet(LocalAccountFixtureHandler):
     def log_message(self,*args): pass
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=root))
 threading.Thread(target=server.serve_forever,daemon=True).start()

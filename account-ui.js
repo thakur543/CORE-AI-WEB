@@ -60,20 +60,22 @@
     button('otp','Send a code by email or SMS','link')+'<small>The provider handles sign-in. Chats stay on this device.</small>':
     '<details><summary>Google, GitHub and verification codes</summary><p>This site has no identity provider yet. Google, GitHub, email codes and SMS are unavailable. Use a local account or continue as a guest.</p></details>';
   function welcome(action='unlock'){
+    // The public Firebase deployment has a single online entry point.
+    if(A.firebaseEnabled)return online(action==='create'?'create':'login');
     active=null;previous=null;
     const create=action==='create',restore=action==='restore';
     const title=create?'Create a local account':restore?'Restore your chats':'Sign in to CORE AI';
     const caption=restore?'Use the same login method and passphrase you used for the encrypted backup.':
       'Device-only sign-in uses your '+(choice==='email'?'email':'phone number')+' as a local username. It cannot find accounts on other devices.';
     const secret=create?'Choose a unique passphrase. There’s no reset if you lose it.':'Use your CORE AI passphrase for this browser.';
-    render(heading(title,caption)+(!create&&!restore&&A.firebaseEnabled?button('online','Sign in or register with an online account','primary')+'<small>Same identity on every device. Chats stay on each device.</small><div class="acc-divider">Device-only account</div>':'')+toggle()+idField()+passField(create)+
+    render(heading(title,caption)+toggle()+idField()+passField(create)+
       (restore?'<label>Encrypted backup<input type="file" id="accountFile" accept=".json" required></label>':'')+
       '<small>'+secret+'</small>'+submit(restore?'Continue with backup':create?'Continue':'Sign in')+
       button(create||restore?'login':'new',create||restore?'Back to sign in':'Create a local account','link')+
       (create||restore?'':providers())+
       '<div class="acc-guest">'+button('guest','Use as guest')+'<small>Guest chats disappear when you close or reload this tab, end the session or reach the idle limit.</small></div>'+
       (create||restore?'':'<div class="acc-links">'+button('restore','Restore backup','link')+button('legacy','Use profile name','link')+'</div>'),
-      {...select(()=>welcome(action)),new:()=>welcome('create'),login:()=>welcome(),restore:()=>welcome('restore'),guest,legacy,online:()=>online(),
+      {...select(()=>welcome(action)),new:()=>welcome('create'),login:()=>welcome(),restore:()=>welcome('restore'),guest,legacy,
        google:v=>social('google',v),github:v=>social('github',v),otp:()=>otp()},
       async valid=>{
         const ref=A.local(choice,$('#accountKey').value);
@@ -81,18 +83,19 @@
       });
   }
   function online(action='login'){
+    active=null;previous=null;
     const create=action==='create';
-    render(heading(create?'Register CORE AI account':'Sign in on any device',
-      'Firebase verifies your email or Google account. Your chats, files and local vault passphrase never go to Firebase.')+
+    render(heading(create?'Register CORE AI account':'Sign in to CORE AI',
+      'Use your email or Google account on any device. Your chats and encrypted storage stay private on this device.')+
       '<label>Email address<input required id="onlineEmail" type="email" maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"></label>'+
       '<label>Account password<input required id="onlinePass" type="password" maxlength="128" minlength="12" autocomplete="'+(create?'new-password':'current-password')+'" placeholder="At least 12 characters"></label>'+
       submit(create?'Create online account':'Sign in')+
       button(create?'login':'register',create?'Already registered? Sign in':'Register a new account','link')+
       (!create?button('reset','Forgot account password?','link'):'')+
       '<div class="acc-divider">Or</div>'+button('googleOnline','Continue with Google')+
-      '<small>On a new device, create a private local vault or restore an encrypted backup. Device-only data is never automatically synced.</small>'+
-      button('back','Back to device-only sign-in','link')+button('guest','Use as guest'),
-      {login:()=>online(),register:()=>online('create'),back:()=>welcome(),guest,
+      '<small>On a new device, create a private local vault or restore an encrypted backup. Chats are not automatically synced.</small>'+
+      button('guest','Use as guest'),
+      {login:()=>online(),register:()=>online('create'),guest,
        googleOnline:valid=>performOnline('google','','',valid),
        reset:valid=>performOnline('reset',$('#onlineEmail').value,'',valid)},
       async valid=>{
@@ -100,9 +103,7 @@
         $('#onlinePass').value='';
         await performOnline(action,email,pass,valid);
       });
-    // Prefetch only after the user has opted into the online sign-in screen.
-    const id=step;
-    A.loadFirebase().catch(e=>{if(id===step&&d.open)note(e.message);});
+    // Load Firebase only when the user selects an online authentication action.
   }
   async function performOnline(action,email,pass,valid){
     const result=await A.online(action,email,pass,valid);
@@ -112,7 +113,8 @@
   }
   async function chooseVerified(ref,valid=()=>true){
     const exists=await A.hasStorage(ref);
-    if(valid())verified(ref,exists?'unlock':'create');
+    const legacy=!exists&&await A.hasLegacyStorage(ref);
+    if(valid())verified(ref,exists?'unlock':'create',legacy);
   }
   async function social(provider,valid){
     if(hasGuest()&&!confirm('Leaving for sign-in will clear this guest workspace. Save any edits first. Continue?'))return;
@@ -132,14 +134,15 @@
           });
       });
   }
-  function verified(ref,action='unlock'){
-    const create=action==='create',restore=action==='restore';
-    render(heading('Identity verified',create?'This is a new device vault. Choose a local passphrase, or restore your encrypted backup below. Your account password and local vault passphrase are separate.':'Unlock your encrypted records in this browser. Your local passphrase stays on this device.')+
+  function verified(ref,action='unlock',legacy=false){
+    const create=action==='create',restore=action==='restore',migrate=action==='migrate';
+    render(heading('Identity verified',create?'This is a new device vault. Choose a local passphrase, or restore your encrypted backup below. Your account password and local vault passphrase are separate.':migrate?'Enter the passphrase from your older local account to copy its encrypted records into this verified account. The original vault stays intact.':'Unlock your encrypted records in this browser. Your local passphrase stays on this device.')+
       '<strong id="maskedId"></strong>'+passField(create)+(restore?'<label>Backup<input type="file" id="accountFile" accept=".json" required></label>':'')+
-      submit(create?'Create private storage':restore?'Restore':'Unlock')+button('new',create||restore?'Unlock existing storage':'Create storage on this device','link')+
+      submit(create?'Create private storage':restore?'Restore':migrate?'Recover existing data':'Unlock')+button('new',create||restore||migrate?'Unlock existing storage':'Create storage on this device','link')+
+      (legacy&&!migrate?button('migrate','Recover older local data','link'):'')+
       (!restore?button('backup','Restore encrypted backup','link'):'')+button('cancel','Cancel','link'),
-      {new:()=>verified(ref,create||restore?'unlock':'create'),backup:()=>verified(ref,'restore'),cancel:()=>welcome()},
-      valid=>prepare(ref,action,valid,()=>verified(ref,action)));
+      {new:()=>verified(ref,create||restore||migrate?'unlock':'create',legacy),backup:()=>verified(ref,'restore',legacy),migrate:()=>verified(ref,'migrate',legacy),cancel:()=>welcome()},
+      valid=>prepare(ref,action,valid,()=>verified(ref,action,legacy)));
     $('#maskedId').textContent=ref.label;
   }
   async function prepare(ref,action,valid,back){

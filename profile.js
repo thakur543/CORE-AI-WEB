@@ -277,7 +277,7 @@
     return unlock(label,pass,action,backup,scope,remember===true,legacyScope);
   }
   async function unlock(name,pass,action,backup,scope,remember,legacyScope=null) {
-    if(!['create','unlock','restore'].includes(action))throw Error('Choose an account action.');
+    if(!['create','unlock','restore','migrate'].includes(action))throw Error('Choose an account action.');
     name=E.clean(name);
     if(!name||name.length>50||!pass||pass.length>512)throw Error('Enter a profile name and passphrase.');
     if(action==='create'&&pass.length<12)throw Error('Use at least 12 characters for the passphrase.');
@@ -294,12 +294,14 @@
         const r=await seal(next,state);
         ensure(g); await replace(id,null,r);next.revision=r.revision;
       }else{
-        const restore=action==='restore';
+        const migrate=action==='migrate',restore=action==='restore'||migrate;
+        if(migrate&&(!scope?.startsWith('verified:firebase:')||!legacyScope||existing))throw Error('Recover only into a new verified vault.');
         if(scope&&!restore&&!existing)throw Error('No matching account in this browser. Check the sign-in method, create an account or restore a backup.');
         if(restore&&existing)throw Error('This profile already exists. Restore in a fresh browser profile to avoid overwriting it.');
-        const r=restore?backup:existing;
-        // Migrate only an explicitly supplied encrypted backup matching the
-        // verified email's former local account. Never overwrite either vault.
+        const r=migrate?await get(await ident('',legacyScope)):restore?backup:existing;
+        if(migrate&&!r)throw Error('No older matching local data found.');
+        // Migrate only an explicitly selected legacy vault or backup matching
+        // the verified email, with the original passphrase. Never overwrite either vault.
         if(restore&&legacyScope&&r?.id!==id&&r?.id===await ident("",legacyScope)){
           const result=await decode(r,r.id,pass);
           const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
