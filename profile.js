@@ -455,19 +455,22 @@
   // temporary and never assigned to the next person who signs in.
   const appearanceModes=['dark','light','dim','lights-out','system'], appearanceAccents=['violet','blue','emerald','rose','amber','graphite'];
   const validGlass=value=>Number.isInteger(value)&&value>=0&&value<=100;
+  // The old 35% default was saved even when a user only changed the theme.
+  // Move that legacy default to clear; keep explicitly different choices.
+  const savedGlass=old=>validGlass(old.glass)&&(old.glassVersion===2||old.glass!==35)?old.glass:0;
   function appearance(value){
     checkTime();
     const old=data.settings.appearance||{};
     if(value===undefined)return {
       mode:appearanceModes.includes(old.mode)?old.mode:'dark',
       accent:appearanceAccents.includes(old.accent)?old.accent:'violet',
-      glass:validGlass(old.glass)?old.glass:35,
+      glass:savedGlass(old),
       saved:!!account
     };
     if(!value||!appearanceModes.includes(value.mode)||!appearanceAccents.includes(value.accent))
       return Promise.reject(Error('Choose a supported theme and accent colour.'));
     if(value.glass!==undefined&&!validGlass(value.glass))return Promise.reject(Error('Glass tint must be between 0 and 100.'));
-    return change(d=>{const prior=d.settings.appearance||{};d.settings.appearance={mode:value.mode,accent:value.accent,glass:value.glass??(validGlass(prior.glass)?prior.glass:35)};});
+    return change(d=>{const prior=d.settings.appearance||{};d.settings.appearance={mode:value.mode,accent:value.accent,glass:value.glass??savedGlass(prior),glassVersion:2};});
   }
   // Optional buddy appearance is profile data, never a model prompt or lesson.
   const buddyKinds=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom'];

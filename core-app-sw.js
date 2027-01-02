@@ -1,6 +1,6 @@
 // CORE AI app shell: bump this revision whenever the static workspace changes.
 const CACHE_PREFIX = 'core-ai-install:' + self.registration.scope + ':';
-const CACHE = CACHE_PREFIX + '0.19.0-appearance2-worldstock1-v12text1-dataset2-composer2-orbit1-art1-home1-hero2-buddy2-settings1-mobile1-doom1-firebase1-personal2-accent1-background1-glass4';
+const CACHE = CACHE_PREFIX + '0.19.0-appearance2-worldstock1-v12text1-dataset2-composer2-orbit1-art1-home1-hero2-buddy2-settings1-mobile1-doom1-firebase1-personal2-accent1-background1-glass5';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = [
   "./index.html",
@@ -35,16 +35,16 @@ const SHELL = [
   "./lesson-engine.js?v=0.17.0",
   "./dataset-learning.js?v=1",
   "./dataset-learning-worker.js?v=1",
-  "./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1-background1-glass1",
+  "./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1-background1-glass2",
   "./core-buddy-art.js?v=3",
   "./core-buddy.js?v=2",
   "./core-buddy.css?v=3",
   "./core-adaptation.js?v=1",
   "./model-training.js?v=1",
   "./dataset-learning-ui.js?v=3",
-  "./appearance.js?v=5",
+  "./appearance.js?v=6",
   "./personal-profile.js?v=1",
-  "./appearance.css?v=17",
+  "./appearance.css?v=18",
   "./auth-config.js?v=0.17.0-firebase1",
   "./accounts.js?v=0.17.0-firebase1-personal1",
   "./memory-ui.js?v=0.17.0-dataset2-glass1",
