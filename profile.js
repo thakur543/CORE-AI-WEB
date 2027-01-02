@@ -454,17 +454,20 @@
   // Appearance belongs to the same encrypted local account. Guest choices are
   // temporary and never assigned to the next person who signs in.
   const appearanceModes=['dark','light','dim','lights-out','system'], appearanceAccents=['violet','blue','emerald','rose','amber','graphite'];
+  const validGlass=value=>Number.isInteger(value)&&value>=0&&value<=100;
   function appearance(value){
     checkTime();
     const old=data.settings.appearance||{};
     if(value===undefined)return {
       mode:appearanceModes.includes(old.mode)?old.mode:'dark',
       accent:appearanceAccents.includes(old.accent)?old.accent:'violet',
+      glass:validGlass(old.glass)?old.glass:35,
       saved:!!account
     };
     if(!value||!appearanceModes.includes(value.mode)||!appearanceAccents.includes(value.accent))
       return Promise.reject(Error('Choose a supported theme and accent colour.'));
-    return change(d=>{d.settings.appearance={mode:value.mode,accent:value.accent};});
+    if(value.glass!==undefined&&!validGlass(value.glass))return Promise.reject(Error('Glass tint must be between 0 and 100.'));
+    return change(d=>{const prior=d.settings.appearance||{};d.settings.appearance={mode:value.mode,accent:value.accent,glass:value.glass??(validGlass(prior.glass)?prior.glass:35)};});
   }
   // Optional buddy appearance is profile data, never a model prompt or lesson.
   const buddyKinds=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom'];
