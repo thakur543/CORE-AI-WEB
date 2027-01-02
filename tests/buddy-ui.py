@@ -40,6 +40,24 @@ def ask(p,q,kind,first=False):
  p.locator(field).fill(q);p.locator(button).click()
  state(p,kind);p.wait_for_function('(b)=>!document.querySelector(b).disabled',arg=button,timeout=30000)
  state(p,'done')
+def drag_buddy(p,x,y,touch=False):
+ buddy=p.locator('#coreBuddy');handle=buddy.locator('.core-buddy-figure')
+ expect(handle).to_be_visible();r=handle.bounding_box()
+ sx,sy=r['x']+r['width']/2,r['y']+r['height']/2
+ if touch:
+  session=p.context.new_cdp_session(p)
+  session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':sx,'y':sy}]})
+  for i in range(1,9):
+   session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':sx+(x-sx)*i/8,'y':sy+(y-sy)*i/8}]})
+  session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  session.detach()
+ else:
+  p.mouse.move(sx,sy);p.mouse.down();p.mouse.move(x,y,steps=8);p.mouse.up()
+ p.wait_for_function("CoreProfile.buddy().position!==null")
+ expect(buddy).to_have_class(__import__('re').compile('buddy-positioned'))
+ rect=buddy.bounding_box()
+ assert rect['x']>=0 and rect['y']>=0 and rect['x']+rect['width']<=p.evaluate('innerWidth')+1 and rect['y']+rect['height']<=p.evaluate('innerHeight')+1,rect
+ return rect
 def login(p,email,create=True):
  if create:p.get_by_role('button',name='Create a local account',exact=True).click()
  p.locator('#accountKey').fill(email);p.locator('#accountPass').fill('synthetic buddy test passphrase')
@@ -81,6 +99,15 @@ try:
   expect(p.locator('#navNew')).to_be_visible()
   def centered(page,composer):
    page.wait_for_function('''sel=>{const b=document.querySelector('#coreBuddy')?.getBoundingClientRect(),c=document.querySelector(sel)?.getBoundingClientRect();return b&&c&&b.width>0&&Math.abs((b.left+b.right)-(c.left+c.right))/2<=2&&b.bottom<=c.top+2}''',arg=composer)
+  centered(p,'#composerCard')
+  assert p.locator('#coreBuddy .core-buddy-figure').bounding_box()['width']==70
+  r=drag_buddy(p,56,116)
+  assert r['x']<50 and r['y']<140,r
+  # Keyboard can move the same buddy; Home restores the default dock.
+  handle=p.locator('#coreBuddy .core-buddy-figure')
+  handle.focus();handle.press('ArrowRight')
+  p.wait_for_function('CoreProfile.buddy().position.x>0')
+  handle.press('Home');p.wait_for_function('CoreProfile.buddy().position===null')
   centered(p,'#composerCard')
   ask(p,'Hello CORE AI','answering',True)
   centered(p,'.inline-composer')
@@ -124,10 +151,21 @@ try:
   enable(p);p.once('dialog',lambda d:d.accept());p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
   expect(p.locator('#coreBuddy')).to_be_hidden()
   login(p,'buddy-one@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();enable(p);choose(p,'doom');name(p,'Victor')
+  home(p);ask(p,'25 + 37','math',True)
+  r=drag_buddy(p,1200,300);saved=p.evaluate('CoreProfile.buddy().position')
+  assert r['x']>900
+  # Save position alongside the encrypted profile, not the shared web storage.
   p.reload();p.wait_for_function('CoreProfile.buddy().saved');expect(p.locator('#coreBuddy')).to_be_visible()
   expect(p.locator('#coreBuddy')).to_have_attribute('data-kind','doom');expect(p.locator('#coreBuddy .core-buddy-name')).to_have_text('Victor')
-  settings(p);p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
-  login(p,'buddy-two@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();expect(p.locator('#coreBuddy')).to_be_hidden()
+  expect(p.locator('#messages .message.assistant').last).to_contain_text('62')
+  assert p.evaluate('CoreProfile.buddy().position')==saved
+  expect(p.locator('#coreBuddy')).to_have_class(__import__('re').compile('buddy-positioned'))
+  p.set_viewport_size({'width':420,'height':640})
+  rect=p.locator('#coreBuddy').bounding_box();assert rect['x']>=0 and rect['x']+rect['width']<=421 and rect['y']+rect['height']<=641,rect
+  p.set_viewport_size({'width':1440,'height':850})
+  settings(p);p.locator('#buddyResetPosition').click();p.wait_for_function('CoreProfile.buddy().position===null')
+  p.locator('#settingsLogout').click();expect(p.locator('#accountDialog')).to_be_visible()
+  login(p,'buddy-two@example.test');settings(p);assert not p.locator('#buddyEnabled').is_checked();expect(p.locator('#coreBuddy')).to_be_hidden();assert p.evaluate('CoreProfile.buddy().position') is None
   assert not external,external;assert not errors,errors
   print('PASS desktop: thirteen expressive mood sprites, blink cadence, opt-in/name, real chat/math/image/revision/code/Live task feedback, state fixtures, reduced motion, guest and encrypted profile isolation',flush=True)
   ctx.close()
@@ -135,8 +173,12 @@ try:
   p=ctx.new_page();p.goto(url);p.get_by_role('button',name='Use as guest',exact=True).click()
   expect(p.locator('#coreBuddy')).to_be_hidden();settings(p,True);choose(p,'doom');enable(p);name(p,'Doom');home(p,True)
   expect(p.locator('#coreBuddy')).to_be_visible();assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
-  # Pet cannot intercept clicks; it is decorative and remains above the composer.
+  # Only the figure/caption accepts drag gestures, not its transparent outer area.
   assert p.locator('#coreBuddy').evaluate("e=>getComputedStyle(e).pointerEvents==='none'&&e.getBoundingClientRect().right<=innerWidth+1")
+  centered(p,'#composerCard')
+  assert p.locator('#coreBuddy .core-buddy-figure').bounding_box()['width']==54
+  r=drag_buddy(p,60,140,touch=True);assert r['x']<50 and r['y']<140,r
+  settings(p,True);p.locator('#buddyResetPosition').click();p.wait_for_function('CoreProfile.buddy().position===null');home(p,True)
   centered(p,'#composerCard')
   ask(p,'25 + 37','math',True)
   centered(p,'.inline-composer')
