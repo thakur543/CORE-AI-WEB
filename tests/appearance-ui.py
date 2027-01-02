@@ -21,8 +21,12 @@ def settings(page,mobile=False):
     assert page.locator('#page-settings .appearance-settings').count()==0
     if mobile:page.locator('#navOpen').click()
     page.locator('#navProfile').click()
+    display=page.locator('#navName').inner_text()
+    expect(page.locator('#profileEdit')).to_have_text(display)
+    assert page.locator('#profileMenu').get_by_text(display,exact=True).count()==1
     page.locator('#profileEdit').click()
     expect(page.locator('#page-profile')).to_be_visible()
+    expect(page.locator('#personalProfileTitle')).to_have_text(display)
     expect(page.locator('#appearanceTitle')).to_have_text('Appearance')
 def home(page,mobile=False):
     if mobile:page.locator('#navOpen').click()
@@ -253,11 +257,13 @@ try:
         page.locator('#personalSave').click()
         expect(page.locator('#personalStatus')).to_have_text('Profile saved.')
         expect(page.locator('#navName')).to_have_text('Fixture Profile')
+        expect(page.locator('#personalProfileTitle')).to_have_text('Fixture Profile')
         expect(page.locator('#navAvatar img')).to_be_visible()
         assert page.evaluate("CoreProfile.personal().photo.startsWith('data:image/jpeg;base64,')")
         assert page.evaluate("CoreProfile.personal().signInEmail==='appearance-one@example.test'")
         page.reload();page.wait_for_function('CoreProfile.appearance().saved');mode(page,'light','emerald')
         expect(page.locator('#navName')).to_have_text('Fixture Profile')
+        expect(page.locator('#personalProfileTitle')).to_have_text('Fixture Profile')
         expect(page.locator('#navAvatar img')).to_be_visible()
         settings(page)
         expect(page.locator('#personalEmail')).to_have_value('contact@example.test')

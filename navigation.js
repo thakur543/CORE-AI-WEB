@@ -17,7 +17,7 @@
     ['Knowledge & Memory','memory','profile account email phone login sign in log out logout sign out end guest session lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
     ['MCP Connections','mcp','servers model context protocol'],
     ['Starred','starred','favorites bookmarks star saved chats'],
-    ['Edit profile','profile','name email avatar photo theme appearance colour'],
+    ['Profile','profile','edit profile name email avatar photo theme appearance colour'],
     ['Runtime settings','settings','engines models browser inference status desktop core lm local legacy system'],
     ['Voice & language','voice','translation speech dictate microphone audio hands free voice chat'],
     ['Google apps','plugins','gmail calendar email inbox search messages google drive connections oauth'],
@@ -102,6 +102,7 @@
       const avatar=$('#navAvatar'),details=P.personal(),display=details.name||'Guest';
       $('#navName').textContent=display;
       $('#profileMenuName').textContent=display;
+      $('#personalProfileTitle').textContent=display;
       profileButton.setAttribute('aria-label',display+' account menu');
       profileButton.title=display+' · Account menu';
       $('#navUnlock').hidden=!!state.profile;

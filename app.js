@@ -1271,7 +1271,7 @@
     closeComposerMenu();
     document.querySelectorAll('.page-view').forEach(element => element.classList.toggle('active', element === target));
     document.querySelectorAll('[data-page]').forEach(element => element.classList.toggle('active', element.dataset.page === page));
-    const labels = {command:'ASSISTANT',code:'CORE CODE',projects:'PROJECTS',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',sessions:'RECENT SESSIONS',starred:'STARRED SESSIONS',settings:'SYSTEM SETTINGS',profile:'EDIT PROFILE'};
+    const labels = {command:'ASSISTANT',code:'CORE CODE',projects:'PROJECTS',agents:'AGENT STUDIO',plugins:'PLUGIN HUB',memory:'KNOWLEDGE & MEMORY',mcp:'MCP CONNECTIONS',sessions:'RECENT SESSIONS',starred:'STARRED SESSIONS',settings:'SYSTEM SETTINGS',profile:'PROFILE'};
     const breadcrumb = $('#pageCrumb');
     if (breadcrumb) breadcrumb.textContent = labels[page] || 'ASSISTANT';
     const onPageChange = window.CoreWorkspace?.onPageChange;
