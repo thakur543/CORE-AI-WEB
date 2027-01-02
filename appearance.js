@@ -18,13 +18,13 @@
     if(focus)trigger.focus({preventScroll:true});
   }
   function paintTint(value){
-    const n=Number.isInteger(value)&&value>=0&&value<=100?value:35;
+    const n=Number.isInteger(value)&&value>=0&&value<=100?value:0;
     root.dataset.glassTint=String(n);
-    root.style.setProperty('--liquid-opacity',`${38+n*.54}%`);
-    root.style.setProperty('--liquid-readable-opacity',`${60+n*.35}%`);
-    root.style.setProperty('--liquid-edge-opacity',`${86+n*.12}%`);
-    root.style.setProperty('--liquid-blur',`${(2+n*.14).toFixed(2)}px`);
-    root.style.setProperty('--liquid-live-opacity',String(n<=35?.12+n*.002:.19+(n-35)*.006));
+    root.style.setProperty('--liquid-opacity',`${n*.92}%`);
+    root.style.setProperty('--liquid-readable-opacity',`${n*.95}%`);
+    root.style.setProperty('--liquid-edge-opacity',`${n*.98}%`);
+    root.style.setProperty('--liquid-blur',`${(n*.16).toFixed(2)}px`);
+    root.style.setProperty('--liquid-live-opacity',String(n*.0058));
     root.style.setProperty('--glass-slider-progress',`${n}%`);
     tint.value=String(n);tintValue.textContent=n===0?'Clear':n===100?'Tinted':n+'% tinted';
     tint.setAttribute('aria-valuetext',tintValue.textContent);
@@ -74,7 +74,7 @@
     clearTimeout(tintTimer);const owner=profile.current();
     tintTimer=setTimeout(()=>{if(owner===profile.current())void save(selected.mode,selected.accent,Number(tint.value));},140);
   });
-  reset.addEventListener('click',()=>{closeAccent();void save('dark','violet',35);});
+  reset.addEventListener('click',()=>{closeAccent();void save('dark','violet',0);});
   media.addEventListener('change',()=>{if(selected?.mode==='system')refresh();});
   window.addEventListener('coreprofile',e=>{if(e.detail?.reset){clearTimeout(tintTimer);status.textContent='';closeAccent();}refresh();});
   refresh();
