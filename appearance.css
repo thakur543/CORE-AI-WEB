@@ -2,10 +2,10 @@
    CORE Live floating overlay retain their original colour tokens. */
 :root {
   color-scheme: dark;
-  --ui-canvas:#080b12; --ui-sidebar:#0c0f16; --ui-surface:#111823;
-  --ui-raised:#172131; --ui-inset:#0c121c; --ui-hover:#212b3a;
+  --ui-canvas:#0a0a0b; --ui-sidebar:#0d0d0f; --ui-surface:#141416;
+  --ui-raised:#1d1d20; --ui-inset:#0e0e10; --ui-hover:#29292d;
   --ui-text:#edf2fb; --ui-sub:#adbacd; --ui-muted:#8f9eb4;
-  --ui-border:#303d51; --ui-danger:#ffafb8; --ui-good:#89d9b8;
+  --ui-border:#343438; --ui-danger:#ffafb8; --ui-good:#89d9b8;
   --ui-accent:#b6a5ff; --ui-action:#6652bd;
   --ui-soft:color-mix(in srgb,var(--ui-accent) 13%,var(--ui-surface));
   --bg:var(--ui-canvas); --panel:var(--ui-surface); --line:var(--ui-border);
@@ -30,7 +30,18 @@
 :root[data-theme=light][data-accent=rose]{--ui-accent:#9a2c5f;--ui-action:#9a2c5f}
 :root[data-theme=light][data-accent=amber]{--ui-accent:#804d08;--ui-action:#804d08}
 :root[data-theme=light][data-accent=graphite]{--ui-accent:#47576c;--ui-action:#47576c}
-:root[data-theme=light] body{background:var(--ui-canvas)}
+/* Background choice changes the entire application canvas, independently of accent. */
+:root[data-theme=dim]{
+  --ui-canvas:#15202b;--ui-sidebar:#17232f;--ui-surface:#1b2935;
+  --ui-raised:#243442;--ui-inset:#101a24;--ui-hover:#30414f;
+  --ui-text:#edf2fb;--ui-sub:#c5d1df;--ui-muted:#a8b7c8;--ui-border:#405363;
+}
+:root[data-theme=lights-out]{
+  --ui-canvas:#000000;--ui-sidebar:#000000;--ui-surface:#09090b;
+  --ui-raised:#151517;--ui-inset:#000000;--ui-hover:#222226;
+  --ui-text:#f7f7fa;--ui-sub:#c8c8cf;--ui-muted:#a7a7b1;--ui-border:#3a3a40;
+}
+:root body{background:var(--ui-canvas)}
 /* Keep the original headline, artwork, colours, typography and responsive sizing.
    On light mode its original dark backdrop is retained as an isolated island. */
 .hero-row{
@@ -672,3 +683,22 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
 .accent-dropdown .accent-option:has(input:checked){background:var(--ui-soft)}
 .accent-dropdown .accent-swatch{width:22px;height:22px;box-shadow:inset 0 0 0 1px #ffffff35}
 @media(prefers-reduced-motion:reduce){.accent-dropdown .accent-chevron{transition:none}}
+
+/* Reference-inspired four background cards; the optional device preference is separate. */
+.profile-editor .background-options{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.profile-editor .background-option{overflow:hidden;position:relative;gap:0;padding:0;background:var(--preview-bg);color:var(--preview-fg);border:2px solid var(--preview-border);border-radius:13px;min-height:106px;text-align:start}
+.background-option.preview-light{--preview-bg:#fdfdfd;--preview-fg:#101820;--preview-border:#dcdde1;--preview-bar:#dedfe3;--preview-mark:#101820;--preview-divider:#e8e8eb}
+.background-option.preview-dim{--preview-bg:#15202b;--preview-fg:#f3f5f7;--preview-border:#42525e;--preview-bar:#394954;--preview-mark:#f5f7f9;--preview-divider:#2e3a44}
+.background-option.preview-dark{--preview-bg:#0a0a0b;--preview-fg:#f5f5fa;--preview-border:#303035;--preview-bar:#29292c;--preview-mark:#fafafa;--preview-divider:#1e1e22}
+.background-option.preview-lights-out{--preview-bg:#000000;--preview-fg:#ffffff;--preview-border:#303035;--preview-bar:#242424;--preview-mark:#fff;--preview-divider:#1b1b1b}
+.profile-editor .background-option:has(input:checked){background:var(--preview-bg);border-color:var(--ui-accent);box-shadow:0 0 0 1px var(--ui-accent)}
+.profile-editor .background-option:hover{transform:none}
+.background-option .background-preview{height:66px;display:flex;align-items:flex-end;gap:5px;padding:10px 12px;border-bottom:1px solid var(--preview-divider)}
+.background-preview i,.background-preview b{height:9px;border-radius:4px;background:var(--preview-bar);width:44px;max-width:48%}
+.background-preview b{background:var(--preview-mark);width:27px;max-width:30%}
+.background-option .background-name{padding:10px 12px;font-size:13px;font-weight:600;min-height:37px}
+.background-option .background-name::after{display:none}
+.system-option{display:flex;align-items:center;gap:9px;color:var(--ui-sub);margin-top:12px;font-size:13px;cursor:pointer;min-height:36px}
+.system-option input{margin:0;accent-color:var(--ui-action)}
+.system-option:has(input:checked){color:var(--ui-accent)}
+@media(max-width:620px){.profile-editor .background-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.profile-editor .background-option{min-height:100px}.background-option .background-preview{height:59px}}
