@@ -112,13 +112,13 @@ try:
         assert 'https://' not in webturn['assistant'],webturn
         assert webturn['lookup']['sources'][0]['url']=='https://openlibrary.org/works/OL59800W'
         assert not webturn['local']
-        # Reload/reopen through the Recents UI, without re-querying any engine.
+        # Reload restores the saved conversation without re-querying any engine.
         page.reload()
         expect(page.locator('#accountDialog')).not_to_be_visible(timeout=30000)
         page.wait_for_function('CoreProfile.view().profile && CoreProfile.view().turns.length>=3')
         before=len(calls)
         expect(page.locator('#recentHistory .recent-chat').first).to_be_visible(timeout=30000)
-        page.locator('#recentHistory .recent-chat').first.click()
+        expect(page.locator('#followupInput')).to_be_visible(timeout=30000)
         restored=page.locator('.message.assistant').last
         direct(restored,'Ursula K. Le Guin')
         assert len(calls)==before,(before,calls)
@@ -221,7 +221,10 @@ try:
         page.reload()
         expect(page.locator('#accountDialog')).not_to_be_visible(timeout=30000)
         page.wait_for_function('CoreProfile.view().profile')
-        answer=ask(page,'Bitcoin price in INR today',True)
+        # Refresh reopens the exact saved conversation; the offline query
+        # belongs to its follow-up composer, not a new empty chat.
+        expect(page.locator('#followupInput')).to_be_visible(timeout=30000)
+        answer=ask(page,'Bitcoin price in INR today')
         expect(answer).to_contain_text('cannot be verified offline')
         for prompt in quotes:
             answer=ask(page,prompt)
