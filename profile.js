@@ -200,7 +200,7 @@
   const emit=(reset,restoring=false)=>window.dispatchEvent(new CustomEvent('coreprofile',{detail:{reset,restoring}}));
   function touch(){
     if(account?.sid){clearTimeout(timer);timerEnd=0;return;}
-    if(!account&&!data.turns.length&&!data.facts.length&&!data.lessons.length&&!data.workspace&&!data.settings.adaptation)return;
+    if(!account&&!data.turns.length&&!data.facts.length&&!data.lessons.length&&!data.workspace&&!data.settings.adaptation&&!data.settings.personal&&!data.settings.appearance)return;
     if(timerEnd&&now()>=timerEnd){memoryLock();return;}
     clearTimeout(timer);timerEnd=now()+IDLE;timer=setTimeout(memoryLock,IDLE);
   }
@@ -314,6 +314,15 @@
           if(restore){ensure(g);await replace(id,null,r);}
         }
       }
+      const authEmail=scope?.startsWith('email:')?scope.slice(6):scope?.startsWith('verified:firebase:')&&legacyScope?.startsWith('email:')?legacyScope.slice(6):'';
+      if(authEmail){
+        const identity={kind:scope.startsWith('verified:')?'verified':'local',email:authEmail};
+        if(state.settings.identity?.email!==identity.email||state.settings.identity?.kind!==identity.kind){
+          state.settings.identity=identity;
+          const updated=await seal(next,state);ensure(g);
+          await replace(id,next.revision,updated);next.revision=updated.revision;
+        }
+      }
       if(remember&&canRemember()){
         const record=await sealSession(next);ensure(g);
         try{
@@ -412,6 +421,35 @@
     if(value===undefined)return account&&data.settings.liveOptions?sanitize(data.settings.liveOptions):null;
     if(!account)return Promise.reject(Error('Unlock a local account first.'));
     return change(d=>{if(value)d.settings.liveOptions=sanitize(value);else delete d.settings.liveOptions;});
+  }
+  // Display details are encrypted independently of the stable vault identifier.
+  const cleanProfileEmail=value=>{
+    const email=String(value||'').trim().toLowerCase();
+    if(email&&(email.length>254||!/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/u.test(email)))throw Error('Enter a complete email address.');
+    return email;
+  };
+  const cleanPhoto=value=>{
+    if(!value)return '';
+    if(typeof value!=='string'||value.length>370000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))throw Error('Choose a supported profile photo.');
+    return value;
+  };
+  function personal(value){
+    checkTime();
+    const old=data.settings.personal||{}, identity=data.settings.identity||{};
+    if(value===undefined){
+      let email='',photo='';
+      try{email=cleanProfileEmail(old.email??identity.email);photo=cleanPhoto(old.photo);}catch{}
+      return {name:typeof old.name==='string'?old.name.slice(0,50):account?.name||'Guest',email,photo,signInEmail:typeof identity.email==='string'?identity.email:'',online:identity.kind==='verified',saved:!!account};
+    }
+    const name=String(value.name||'').trim();
+    if(!name||name.length>50||/[\x00-\x1f\x7f]/.test(name))return Promise.reject(Error('Enter a profile name of 1–50 characters.'));
+    const email=cleanProfileEmail(value.email),photo=cleanPhoto(value.photo);
+    return change(d=>{d.settings.personal={name,email,photo};});
+  }
+  async function matchesAccount(scope){
+    const g=current(),id=account?.id;
+    if(!id)return false;
+    return await ident('',scope)===id&&g===current()&&account?.id===id;
   }
   // Appearance belongs to the same encrypted local account. Guest choices are
   // temporary and never assigned to the next person who signs in.
@@ -672,5 +710,5 @@
       return true;
     });
   }
-  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,hasAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,buddy,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
+  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,hasAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,personal,matchesAccount,buddy,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
 })();
