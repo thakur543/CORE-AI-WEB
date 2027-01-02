@@ -1,11 +1,12 @@
 """Real browser persistent-profile lifecycle and menu, using synthetic accounts only."""
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
-import functools,tempfile,threading
+import functools,tempfile,threading,os
 from playwright.sync_api import sync_playwright,expect
 
 ROOT=Path(__file__).resolve().parents[1]
-class Quiet(SimpleHTTPRequestHandler):
+from local_account_fixture import LocalAccountFixtureHandler
+class Quiet(LocalAccountFixtureHandler):
     def log_message(self,*_):pass
 server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=ROOT))
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -100,7 +101,7 @@ try:
     with sync_playwright() as p:
         with tempfile.TemporaryDirectory(prefix='core-profile-browser-') as path:
             def start():
-                return p.chromium.launch_persistent_context(path,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+                return p.chromium.launch_persistent_context(path,headless=True,executable_path=os.getenv("CHROMIUM_PATH") or None,args=['--no-sandbox','--disable-dev-shm-usage'])
             ctx=start()
             try:
                 page=ctx.pages[0]
@@ -172,7 +173,7 @@ try:
                 assert health['chat_parameters']==3856154,health
                 print('PASS unchanged actual normal CORE-LM parameter count',flush=True)
             finally:ctx.close()
-        browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+        browser=p.chromium.launch(headless=True,executable_path=os.getenv("CHROMIUM_PATH") or None,args=['--no-sandbox','--disable-dev-shm-usage'])
         mobile=browser.new_context(**p.devices['Pixel 7'])
         page=mobile.new_page();page.goto(url)
         page.get_by_role('button',name='Use as guest',exact=True).click()
