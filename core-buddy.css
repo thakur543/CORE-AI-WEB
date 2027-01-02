@@ -180,3 +180,30 @@ body:has(#composerAddMenu:not([hidden])) #coreBuddy:not([hidden]){visibility:hid
 @keyframes buddy-thor-victory{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(-20deg) translateY(-4px)}}
 @keyframes buddy-thor-glow{0%,100%{opacity:.44;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){.buddy-thor-cape,.buddy-thor-hammer,.buddy-thor-lightning{animation:none!important;transform:none!important}}
+
+/* Original mini web-slinger and armored genius. Work props, normal blinks,
+   user-chosen position and reduced-motion behavior remain independent. */
+:is(.core-buddy-float[data-kind=spiderman][data-state=idle],.buddy-choice[data-buddy-kind=spiderman]) .buddy-character{animation:buddy-spider-swing 3s ease-in-out infinite}
+:is([data-kind=spiderman],[data-buddy-kind=spiderman]) .buddy-eyes{animation-duration:3.95s}
+.buddy-spider-thread{transform-box:fill-box;transform-origin:top center;animation:buddy-spider-thread 3s ease-in-out infinite}
+.buddy-spider-web{transform-box:fill-box;transform-origin:bottom right;animation:buddy-spider-web 2.7s ease-in-out infinite}
+.core-buddy-float[data-kind=spiderman]:is([data-state=code],[data-state=research],[data-state=image],[data-state=files]) .buddy-spider-web{animation:buddy-spider-weave 1.25s ease-in-out infinite}
+.core-buddy-float[data-kind=spiderman][data-state=done] .buddy-character{animation:buddy-spider-celebrate .9s ease-in-out 2}
+@keyframes buddy-spider-swing{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-3px)}}
+@keyframes buddy-spider-thread{0%,100%{transform:rotate(-4deg);opacity:.65}50%{transform:rotate(4deg);opacity:1}}
+@keyframes buddy-spider-web{0%,100%{opacity:.55;transform:scale(.85)}50%{opacity:.95;transform:scale(1)}}
+@keyframes buddy-spider-weave{0%,100%{opacity:.6;transform:scale(.7) rotate(-5deg)}50%{opacity:1;transform:scale(1.16) rotate(6deg)}}
+@keyframes buddy-spider-celebrate{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-6deg)}}
+:is(.core-buddy-float[data-kind=ironman][data-state=idle],.buddy-choice[data-buddy-kind=ironman]) .buddy-character{animation:buddy-iron-hover 3s ease-in-out infinite}
+:is([data-kind=ironman],[data-buddy-kind=ironman]) .buddy-eyes{filter:drop-shadow(0 0 1.4px #7ee8ff);animation-duration:4.1s}
+.buddy-iron-reactor,.buddy-iron-palm{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 2px #68ccff);animation:buddy-iron-glow 2.8s ease-in-out infinite}
+.buddy-iron-thrusters{transform-box:fill-box;transform-origin:top center;filter:drop-shadow(0 0 2px #68ccff);animation:buddy-iron-thrust 1.8s ease-in-out infinite}
+.core-buddy-float[data-kind=ironman]:is([data-state=code],[data-state=math],[data-state=research],[data-state=thinking]) .buddy-iron-reactor{animation:buddy-iron-charge 1.45s ease-in-out infinite}
+.core-buddy-float[data-kind=ironman]:not([data-state=idle]) .buddy-iron-palm{animation-duration:1.7s}
+.core-buddy-float[data-kind=ironman][data-state=done] .buddy-character{animation:buddy-iron-boost 1.3s ease-in-out infinite}
+@keyframes buddy-iron-hover{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes buddy-iron-glow{0%,100%{opacity:.67;transform:scale(.92)}50%{opacity:1;transform:scale(1.04)}}
+@keyframes buddy-iron-charge{0%,100%{opacity:.7;transform:scale(.92)}50%{opacity:1;transform:scale(1.16)}}
+@keyframes buddy-iron-thrust{0%,100%{opacity:.35;transform:scaleY(.75)}50%{opacity:.9;transform:scaleY(1.15)}}
+@keyframes buddy-iron-boost{0%,100%{transform:translateY(-1px)}50%{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){.buddy-spider-thread,.buddy-spider-web,.buddy-iron-reactor,.buddy-iron-palm,.buddy-iron-thrusters{animation:none!important;transform:none!important}}
