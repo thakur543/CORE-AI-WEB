@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
 <link rel="stylesheet" href="./core-live-app.css?v=17">
-<link rel="stylesheet" href="./appearance.css?v=16">
+<link rel="stylesheet" href="./appearance.css?v=17">
 <link rel="stylesheet" href="./core-buddy.css?v=3">
 </head>
 <body>
@@ -237,6 +237,14 @@
             </div>
           </details>
         </fieldset>
+        <fieldset class="appearance-field glass-appearance">
+          <legend>Liquid Glass</legend>
+          <div class="glass-preview" aria-hidden="true"><span class="glass-preview-shape"></span><div class="glass-preview-material"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8"/><circle cx="12" cy="12" r="3"/></svg> <strong>Glass preview</strong></div></div>
+          <label class="glass-range-heading" for="glassTint"><span>Glass appearance</span><output id="glassTintValue" for="glassTint">35% tinted</output></label>
+          <input type="range" id="glassTint" min="0" max="100" step="1" value="35" aria-label="Glass tint" aria-describedby="glassTintHelp">
+          <div class="glass-range-labels" aria-hidden="true"><span>Clear</span><span>Tinted</span></div>
+          <p id="glassTintHelp">Adjust transparency across CORE AI's glass controls and navigation. Changes save locally with your profile.</p>
+        </fieldset>
         <p id="appearanceNote">Guest changes last for this session. Your local account can save its own preferences.</p>
         <p id="appearanceStatus" role="status" aria-live="polite"></p>
       </section>
@@ -356,13 +364,13 @@
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
 <script src="./dataset-learning.js?v=1"></script>
-<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1-background1"></script>
+<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1-background1-glass1"></script>
 <script src="./core-buddy-art.js?v=3"></script>
 <script src="./core-buddy.js?v=2"></script>
 <script src="./core-adaptation.js?v=1"></script>
 <script src="./model-training.js?v=1"></script>
 <script src="./dataset-learning-ui.js?v=3"></script>
-<script src="./appearance.js?v=4"></script>
+<script src="./appearance.js?v=5"></script>
 <script src="./personal-profile.js?v=1"></script>
 <script src="./auth-config.js?v=0.17.0-firebase1"></script>
 <script src="./accounts.js?v=0.17.0-firebase1-personal1"></script>

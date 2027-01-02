@@ -7,20 +7,34 @@
   const status=document.getElementById('appearanceStatus');
   const note=document.getElementById('appearanceNote');
   const reset=document.getElementById('appearanceReset');
+  const tint=document.getElementById('glassTint'),tintValue=document.getElementById('glassTintValue');
   const options=[...card.querySelectorAll('input[type=radio]')];
   const dropdown=document.getElementById('accentDropdown'),trigger=document.getElementById('accentTrigger');
   const swatch=document.getElementById('accentSelectedSwatch'),accentName=document.getElementById('accentSelectedName');
-  let pending=false, selected;
+  let pending=false, selected, tintTimer=0;
   function closeAccent(focus=false){
     if(!dropdown.open)return;
     dropdown.open=false;
     if(focus)trigger.focus({preventScroll:true});
+  }
+  function paintTint(value){
+    const n=Number.isInteger(value)&&value>=0&&value<=100?value:35;
+    root.dataset.glassTint=String(n);
+    root.style.setProperty('--liquid-opacity',`${38+n*.54}%`);
+    root.style.setProperty('--liquid-readable-opacity',`${60+n*.35}%`);
+    root.style.setProperty('--liquid-edge-opacity',`${86+n*.12}%`);
+    root.style.setProperty('--liquid-blur',`${(2+n*.14).toFixed(2)}px`);
+    root.style.setProperty('--liquid-live-opacity',String(n<=35?.12+n*.002:.19+(n-35)*.006));
+    root.style.setProperty('--glass-slider-progress',`${n}%`);
+    tint.value=String(n);tintValue.textContent=n===0?'Clear':n===100?'Tinted':n+'% tinted';
+    tint.setAttribute('aria-valuetext',tintValue.textContent);
   }
   function paint(prefs){
     selected=prefs;
     root.dataset.theme=prefs.mode==='system'?(media.matches?'light':'dark'):prefs.mode;
     root.dataset.accent=prefs.accent;
     root.dataset.themeMode=prefs.mode;
+    paintTint(prefs.glass);
     document.querySelector('meta[name=theme-color]').content=({light:'#f4f6f9',dim:'#15202b',dark:'#0a0a0b','lights-out':'#000000'})[root.dataset.theme]||'#0a0a0b';
     for(const input of options)input.checked=input.value===(input.name==='uiTheme'?prefs.mode:prefs.accent);
     const accent=options.find(input=>input.name==='uiAccent'&&input.value===prefs.accent);
@@ -29,16 +43,17 @@
     note.textContent=prefs.saved?'Your appearance preferences are saved in your encrypted local account.':'Guest changes last for this session. Sign in to save personal preferences.';
   }
   function refresh(){paint(profile.appearance());}
-  async function save(mode,accent){
+  async function save(mode,accent,glass=Number(tint.value)){
     if(pending)return;
+    clearTimeout(tintTimer);
     const member=profile.current();
-    pending=true;status.textContent='';for(const el of [...options,reset])el.disabled=true;
-    paint({...selected,mode,accent});
+    pending=true;status.textContent='';for(const el of [...options,reset,tint])el.disabled=true;
+    paint({...selected,mode,accent,glass});
     try{
-      await profile.appearance({mode,accent});
+      await profile.appearance({mode,accent,glass});
       if(member===profile.current())status.textContent='Appearance updated.';
     }catch(error){if(member===profile.current())status.textContent='Could not save this preference. '+(error.message||'Try again.');}
-    finally{pending=false;for(const el of [...options,reset])el.disabled=false;refresh();}
+    finally{pending=false;for(const el of [...options,reset,tint])el.disabled=false;refresh();}
   }
   for(const input of options)input.addEventListener('change',()=>{
     if(input.checked)void save(input.name==='uiTheme'?input.value:selected.mode,input.name==='uiAccent'?input.value:selected.accent);
@@ -54,9 +69,14 @@
     }
   });
   document.addEventListener('pointerdown',e=>{if(!dropdown.contains(e.target))closeAccent();});
-  reset.addEventListener('click',()=>{closeAccent();void save('dark','violet');});
+  tint.addEventListener('input',()=>paintTint(Number(tint.value)));
+  tint.addEventListener('change',()=>{
+    clearTimeout(tintTimer);const owner=profile.current();
+    tintTimer=setTimeout(()=>{if(owner===profile.current())void save(selected.mode,selected.accent,Number(tint.value));},140);
+  });
+  reset.addEventListener('click',()=>{closeAccent();void save('dark','violet',35);});
   media.addEventListener('change',()=>{if(selected?.mode==='system')refresh();});
-  window.addEventListener('coreprofile',e=>{if(e.detail?.reset){status.textContent='';closeAccent();}refresh();});
+  window.addEventListener('coreprofile',e=>{if(e.detail?.reset){clearTimeout(tintTimer);status.textContent='';closeAccent();}refresh();});
   refresh();
 })();
 
@@ -97,7 +117,10 @@
       for(const [k,v] of Object.entries({href:canvas.toDataURL('image/png'),x:'0',y:'0',width:'1',height:'1',preserveAspectRatio:'none',result:'lens-map'}))image.setAttribute(k,v);
       const displacement=document.createElementNS(ns,'feDisplacementMap');
       for(const [k,v] of Object.entries({in:'SourceGraphic',in2:'lens-map',scale:'.15',xChannelSelector:'R',yChannelSelector:'G'}))displacement.setAttribute(k,v);
-      filter.append(image,displacement);defs.append(filter);svg.append(defs);document.body.append(svg);
+      filter.append(image,displacement);defs.append(filter);
+      const surface=filter.cloneNode(true);surface.id='core-glass-surface-refraction';
+      surface.querySelector('feDisplacementMap').setAttribute('scale','.055');
+      defs.append(surface);svg.append(defs);document.body.append(svg);
       document.documentElement.dataset.glassRefraction='true';
     }catch{/* A blur/saturation lens remains available on older browsers. */}
   }
@@ -167,6 +190,44 @@
     },true);
     window.addEventListener('coreprofile',()=>{for(const control of document.querySelectorAll(selector))sync(control);});
     reduced.addEventListener('change',()=>{if(reduced.matches)for(const visual of [...active])visual.motion?.cancel();});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+
+// Adaptive scrolling glass chrome. One passive, frame-coalesced listener keeps
+// text legible at scroll edges. Pointer sheen is decorative and never takes focus.
+(() => {
+  'use strict';
+  const header=document.querySelector('.topbar'),root=document.documentElement;
+  const messages=document.querySelector('#chatPanel .messages');
+  let queued=false;
+  function update(){
+    queued=false;
+    const chat=messages&&messages.closest('#page-command')?.classList.contains('chat-active')&&messages.closest('#page-command')?.classList.contains('active');
+    const top=!!chat&&messages.scrollTop>4;
+    const bottom=!!chat&&messages.scrollHeight-messages.clientHeight-messages.scrollTop>4;
+    header.dataset.glassScrolled=String(window.scrollY>8||top);
+    if(messages){messages.dataset.glassTop=String(top);messages.dataset.glassBottom=String(bottom);}
+  }
+  function schedule(){if(!queued){queued=true;requestAnimationFrame(update);}}
+  window.addEventListener('scroll',schedule,{passive:true});
+  document.addEventListener('scroll',schedule,{passive:true,capture:true});
+  window.addEventListener('resize',schedule,{passive:true});
+  if(messages&&window.MutationObserver)new MutationObserver(schedule).observe(messages,{childList:true,subtree:true});
+  if(header&&window.MutationObserver)new MutationObserver(schedule).observe(document.querySelector('#page-command'),{attributes:true,attributeFilter:['class']});
+  const targets=['#startLiveNow','#topSettingsButton','#navOpen','#liveStart'];
+  function pointer(e){
+    if(e.pointerType!=='mouse'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const el=e.currentTarget,r=el.getBoundingClientRect();
+    el.style.setProperty('--liquid-light-x',Math.round((e.clientX-r.left)/Math.max(1,r.width)*100)+'%');
+    el.style.setProperty('--liquid-light-y',Math.round((e.clientY-r.top)/Math.max(1,r.height)*100)+'%');
+  }
+  function init(){
+    for(const selector of targets){const el=document.querySelector(selector);if(!el)continue;
+      el.addEventListener('pointermove',pointer,{passive:true});
+      el.addEventListener('pointerleave',()=>{el.style.removeProperty('--liquid-light-x');el.style.removeProperty('--liquid-light-y');});
+    }
+    schedule();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
