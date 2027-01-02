@@ -165,36 +165,49 @@ def glass_controls(page,mobile=False):
     page.locator('#topSettingsButton').click()
     buddy=page.locator('#buddyEnabled')
     expect(buddy).to_be_visible()
-    assert buddy.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===52&&e.offsetHeight===30")
+    # Compare the actual computed optical paint, not just the class names.
+    paint="""e=>{const s=getComputedStyle(e);return [s.width,s.height,s.borderRadius,s.backgroundImage,s.backgroundSize,s.backgroundPosition,s.backgroundColor,s.borderColor,s.boxShadow,s.backdropFilter,s.transitionDuration,s.transitionTimingFunction]}"""
     initial=buddy.is_checked()
-    buddy.click()
-    expect(buddy).to_be_checked(checked=not initial)
-    expect(buddy).to_be_enabled()
-    page.wait_for_timeout(350)
-    assert buddy.evaluate("e=>getComputedStyle(e).backgroundPosition").startswith('calc(100% - 2px)') if not initial else True
+    if initial: buddy.click();expect(buddy).not_to_be_checked();expect(buddy).to_be_enabled()
+    page.wait_for_timeout(450)
+    off=buddy.evaluate(paint)
+    assert buddy.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===58&&e.offsetHeight===34")
+    assert off[9]=='blur(10px) saturate(1.75)',off
+    buddy.click();expect(buddy).to_be_checked();expect(buddy).to_be_enabled()
+    page.wait_for_timeout(500)
+    on=buddy.evaluate(paint)
+    assert on[5].startswith('calc(100% - 3px)'),on
+    assert on[6]!=off[6]
     buddy.focus();page.keyboard.press('Space')
-    expect(buddy).to_be_checked(checked=initial)
-    expect(buddy).to_be_enabled()
+    expect(buddy).not_to_be_checked();expect(buddy).to_be_enabled()
+    if initial:buddy.click();expect(buddy).to_be_checked();expect(buddy).to_be_enabled()
     for key in ['webToggleSettings','imageLocal']:
         button=page.locator('#'+key)
         before=button.get_attribute('aria-pressed')
-        button.click();expect(button).to_have_attribute('aria-pressed','false' if before=='true' else 'true')
-        page.wait_for_timeout(350)
-        expected='matrix(1, 0, 0, 1, 22, -12)' if before=='false' else 'matrix(1, 0, 0, 1, 0, -12)'
-        assert button.evaluate("e=>getComputedStyle(e,'::after').transform")==expected
-        button.click();expect(button).to_have_attribute('aria-pressed',before)
-    # The third switch has its original enable/pause policy; do not override it.
-    assert page.locator('#adaptToggle').evaluate("e=>getComputedStyle(e,'::before').width")== '52px'
+        for value in ['false','true']:
+            if button.get_attribute('aria-pressed')!=value:button.click()
+            expect(button).to_have_attribute('aria-pressed',value)
+            page.wait_for_timeout(500)
+            assert button.evaluate(paint)==(on if value=='true' else off),(key,value,button.evaluate(paint),on if value=='true' else off)
+            assert button.evaluate("e=>getComputedStyle(e,'::before').content")== 'none'
+        if button.get_attribute('aria-pressed')!=before:button.click()
+        expect(button).to_have_attribute('aria-pressed',before)
+    # The preference switch has its original enable/pause policy.
+    page.wait_for_timeout(500)
+    adapt=page.locator('#adaptToggle')
+    assert adapt.evaluate(paint)==(on if adapt.get_attribute('aria-pressed')=='true' else off)
     page.emulate_media(reduced_motion='reduce')
     assert buddy.evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
-    assert page.locator('#webToggleSettings').evaluate("e=>getComputedStyle(e,'::after').transitionDuration")=='0s'
+    assert page.locator('#webToggleSettings').evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
     page.emulate_media(reduced_motion='no-preference')
     no_overflow(page)
     if os.environ.get('CORE_UI_CAPTURE'):
         page.locator('#webToggleSettings').scroll_into_view_if_needed()
         page.screenshot(path=os.environ['CORE_UI_CAPTURE']+('/glass-mobile.png' if mobile else '/glass-desktop.png'))
+        page.locator('#buddyEnabled').scroll_into_view_if_needed()
+        page.screenshot(path=os.environ['CORE_UI_CAPTURE']+('/buddy-glass-mobile.png' if mobile else '/buddy-glass-desktop.png'))
     home(page,mobile)
-    print('PASS liquid glass: real switches, keyboard, state restoration and reduced motion',flush=True)
+    print('PASS identical liquid-glass paint, state tint, motion, keyboard and reduced motion',flush=True)
 def composer_icons(page,followup=False,test_motion=False):
     input_id='followupInput' if followup else 'promptInput'
     send=page.locator('#followupSend' if followup else '#sendButton')
@@ -297,7 +310,7 @@ try:
         page.locator('#coreLiveAdvanced > summary').click()
         page.locator('#livePersonal summary').click()
         review=page.locator('#liveReview');expect(review).to_be_visible()
-        assert review.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===52")
+        assert review.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===58")
         old_review=review.is_checked();review.click();expect(review).to_be_checked(checked=not old_review);review.click();expect(review).to_be_checked(checked=old_review)
         page.locator('#coreLiveClose').click()
         settings(page);page.locator('#appearanceReset').click();mode(page,'dark','violet');expect(page.locator('#accentSelectedName')).to_have_text('Violet')
