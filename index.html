@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
 <link rel="stylesheet" href="./core-live-app.css?v=17">
-<link rel="stylesheet" href="./appearance.css?v=12">
+<link rel="stylesheet" href="./appearance.css?v=13">
 <link rel="stylesheet" href="./core-buddy.css?v=3">
 </head>
 <body>
@@ -215,12 +215,14 @@
       </section>
       <section class="settings-card settings-card-wide appearance-settings" aria-labelledby="appearanceTitle">
         <div class="appearance-heading"><div><h2 id="appearanceTitle">Appearance</h2><p>Choose a look you love. Changes preview instantly and save automatically.</p></div><button type="button" class="quiet-button" id="appearanceReset">Reset to default</button></div>
-        <fieldset class="appearance-field"><legend>Theme</legend>
-          <div class="theme-options">
-            <label class="theme-option"><input type="radio" name="uiTheme" value="dark" checked><span class="theme-preview preview-dark" aria-hidden="true"><i></i><b></b><em></em></span><span>Dark</span></label>
-            <label class="theme-option"><input type="radio" name="uiTheme" value="light"><span class="theme-preview preview-light" aria-hidden="true"><i></i><b></b><em></em></span><span>Light</span></label>
-            <label class="theme-option"><input type="radio" name="uiTheme" value="system"><span class="theme-preview preview-system" aria-hidden="true"><i></i><b></b><em></em></span><span>System</span></label>
+        <fieldset class="appearance-field"><legend>Background</legend>
+          <div class="theme-options background-options">
+            <label class="theme-option background-option preview-light"><input type="radio" name="uiTheme" value="light"><span class="background-preview" aria-hidden="true"><i></i><b></b></span><span class="background-name">Light</span></label>
+            <label class="theme-option background-option preview-dim"><input type="radio" name="uiTheme" value="dim"><span class="background-preview" aria-hidden="true"><i></i><b></b></span><span class="background-name">Dim</span></label>
+            <label class="theme-option background-option preview-dark"><input type="radio" name="uiTheme" value="dark" checked><span class="background-preview" aria-hidden="true"><i></i><b></b></span><span class="background-name">Dark</span></label>
+            <label class="theme-option background-option preview-lights-out"><input type="radio" name="uiTheme" value="lights-out"><span class="background-preview" aria-hidden="true"><i></i><b></b></span><span class="background-name">Lights out</span></label>
           </div>
+          <label class="system-option"><input type="radio" name="uiTheme" value="system"><span>Use device theme (System)</span></label>
         </fieldset>
         <fieldset class="appearance-field"><legend id="accentLegend">Accent colour</legend>
           <details id="accentDropdown" class="accent-dropdown">
@@ -354,13 +356,13 @@
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
 <script src="./dataset-learning.js?v=1"></script>
-<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1"></script>
+<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1-background1"></script>
 <script src="./core-buddy-art.js?v=3"></script>
 <script src="./core-buddy.js?v=2"></script>
 <script src="./core-adaptation.js?v=1"></script>
 <script src="./model-training.js?v=1"></script>
 <script src="./dataset-learning-ui.js?v=3"></script>
-<script src="./appearance.js?v=2"></script>
+<script src="./appearance.js?v=3"></script>
 <script src="./personal-profile.js?v=1"></script>
 <script src="./auth-config.js?v=0.17.0-firebase1"></script>
 <script src="./accounts.js?v=0.17.0-firebase1-personal1"></script>
