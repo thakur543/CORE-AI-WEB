@@ -453,7 +453,7 @@
   }
   // Appearance belongs to the same encrypted local account. Guest choices are
   // temporary and never assigned to the next person who signs in.
-  const appearanceModes=['dark','light','system'], appearanceAccents=['violet','blue','emerald','rose','amber','graphite'];
+  const appearanceModes=['dark','light','dim','lights-out','system'], appearanceAccents=['violet','blue','emerald','rose','amber','graphite'];
   function appearance(value){
     checkTime();
     const old=data.settings.appearance||{};
