@@ -34,9 +34,20 @@ def home(page,mobile=False):
     expect(page.locator('.hero-row')).to_be_visible()
 def select(page,name,value):
     inp=page.locator(f'input[name={name}][value={value}]')
+    if name=='uiAccent':
+        expect(page.locator('#accentDropdown')).not_to_have_attribute('open','')
+        page.locator('#accentTrigger').click()
+        expect(page.locator('#accentDropdown')).to_have_attribute('open','')
+        expect(page.locator('#accentDropdown .accent-option')).to_have_count(6)
+        swatch=inp.locator('..').locator('.accent-swatch').evaluate('e=>getComputedStyle(e).backgroundColor')
     inp.locator('..').click()
     expect(inp).to_be_checked()
     page.wait_for_function("!document.querySelector('#appearanceReset').disabled")
+    if name=='uiAccent':
+        expect(page.locator('#accentDropdown')).not_to_have_attribute('open','')
+        expect(page.locator('#accentSelectedSwatch')).to_have_attribute('data-swatch',value)
+        expect(page.locator('#accentSelectedName')).to_have_text(value.title())
+        assert page.locator('#accentSelectedSwatch').evaluate('e=>getComputedStyle(e).backgroundColor')==swatch
 def sign_in(page,email,create):
     expect(page.locator('#accountDialog')).to_be_visible()
     if create:page.get_by_role('button',name='Create a local account',exact=True).click()
@@ -222,6 +233,10 @@ try:
             select(page,'uiTheme',theme)
             for accent in ACCENTS:
                 select(page,'uiAccent',accent);mode(page,theme,accent);contrast(page)
+        page.locator('#accentTrigger').focus();page.keyboard.press('Enter')
+        expect(page.locator('#accentDropdown')).to_have_attribute('open','')
+        page.keyboard.press('Escape');expect(page.locator('#accentDropdown')).not_to_have_attribute('open','')
+        expect(page.locator('#accentTrigger')).to_be_focused()
         select(page,'uiTheme','system');mode(page,'system','graphite','light')
         page.emulate_media(color_scheme='dark');mode(page,'system','graphite','dark')
         page.emulate_media(color_scheme='light');mode(page,'system','graphite','light')
@@ -241,7 +256,7 @@ try:
         page.keyboard.press('Control+Shift+Space');expect(page.locator('#coreLiveDialog')).to_be_visible()
         assert page.locator('#coreLiveDialog').evaluate('el=>getComputedStyle(el).colorScheme')=='dark'
         page.locator('#coreLiveClose').click()
-        settings(page);page.locator('#appearanceReset').click();mode(page,'dark','violet')
+        settings(page);page.locator('#appearanceReset').click();mode(page,'dark','violet');expect(page.locator('#accentSelectedName')).to_have_text('Violet')
         select(page,'uiTheme','light');select(page,'uiAccent','rose')
         page.locator('#topSettingsButton').click();page.once('dialog',lambda d:d.accept());page.locator('#settingsLogout').click()
         expect(page.locator('#accountDialog')).to_be_visible();mode(page,'dark','violet')
