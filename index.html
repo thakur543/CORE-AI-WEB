@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="./core-live-app.css?v=17">
 <link rel="stylesheet" href="./appearance.css?v=18">
 <link rel="stylesheet" href="./core-buddy.css?v=7">
+<link rel="stylesheet" href="./core-bot.css?v=1">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -45,6 +46,7 @@
         <button type="button" class="nav-item" id="navNew"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M17 3l4 4M9 15l4-1L22 5l-3-3-9 9z"/></svg>New chat</button>
         <button type="button" class="nav-item" id="navFind" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10.5a7 7 0 1 0-14 0 7 7 0 1 0 14 0M15 16l6 6"/></svg>Universal search<span class="nav-key" aria-hidden="true">Ctrl K</span></button>
         <button type="button" class="nav-item" data-page="code"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Core Code</button>
+        <button type="button" class="nav-item" data-page="bot"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="13" rx="5"/><path d="M12 3v3M8 11h.01M16 11h.01M9 15h6M2 12v3M22 12v3"/></svg>CORE Bot</button>
         <button type="button" class="nav-item" data-page="plugins"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8M7.5 5.5l9 5"/></svg>Plugins</button>
         <button type="button" class="nav-item" id="navMore" aria-controls="morePanel" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0m12 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0m12 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>More<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
         <button type="button" class="nav-item" id="coreInstallApp" aria-haspopup="dialog">Install CORE AI</button>
@@ -185,6 +187,26 @@
             <div id="projectIntelResults" class="project-intel-results" aria-live="polite"></div>
           </section>
         <div class="notice-card"><span class="notice-icon">⛨</span><div><b>Safety boundary</b><p>Saving writes only to the file you opened inside the folder you selected. CORE AI does not run code, scripts or terminal commands in this browser workspace.</p></div></div>
+      </div>
+    </section>
+    <section class="page-view" id="page-bot">
+      <div class="content-page core-bot-workspace">
+        <div class="page-intro bot-intro"><div class="eyebrow">YOUR BACKGROUND ASSISTANT</div><h1>CORE <em>Bot</em></h1><p>Give CORE Bot a task and go about your day. Scheduled work runs on the server, even when you close CORE AI.</p><span class="bot-status-pill" id="botConnectionBadge">Owner pilot · Not connected</span></div>
+        <section class="bot-card" aria-labelledby="botAccessHeading">
+          <h2 id="botAccessHeading">Connect CORE Bot</h2><p class="bot-note">Use the private owner key you created in Cloudflare. It stays in this tab's memory and is never saved to your CORE AI chats or profile. This release is for the owner only.</p>
+          <form id="botConnectForm" class="bot-access-row"><label class="bot-sr" for="botOwnerKey">Private owner key</label><input id="botOwnerKey" type="password" maxlength="512" autocomplete="off" placeholder="Private owner key" required><button type="submit" class="primary-button" id="botConnect">Connect</button></form>
+          <button type="button" class="secondary-button" id="botDisconnect" hidden>Disconnect</button>
+        </section>
+        <div id="botConnectedPanel" hidden>
+          <section class="bot-card" aria-labelledby="botNewHeading"><h2 id="botNewHeading">What should I do for you?</h2><p class="bot-note">Try “Remind me to review my project in 30 minutes” or “Watch GitHub releases for cloudflare/workers-sdk every 2 hours”.</p>
+            <form id="botPromptForm"><label class="bot-sr" for="botPrompt">Background task request</label><textarea id="botPrompt" rows="3" maxlength="280" placeholder="Ask CORE Bot to schedule something…" required></textarea><div class="bot-actions"><button type="submit" class="primary-button">Plan task ↗</button><button type="button" id="botManualToggle" class="secondary-button" aria-expanded="false" aria-controls="botManual">Choose task details</button></div></form>
+            <form id="botManual" hidden><label for="botKind">Task type</label><select id="botKind"><option value="reminder">Reminder</option><option value="github_release">Public GitHub release watch</option></select><label for="botLabel">Task name</label><input id="botLabel" maxlength="200" required><label for="botDue">First check (local time)</label><input id="botDue" type="datetime-local" required><div id="botWatchOptions" hidden><label for="botRepo">Public repository (owner/name)</label><input id="botRepo" maxlength="140"><div class="bot-two"><div><label for="botInterval">Every (minutes)</label><input id="botInterval" type="number" min="30" max="1440" value="60"></div><div><label for="botChecks">Maximum checks</label><input id="botChecks" type="number" min="1" max="20" value="5"></div></div></div><button class="primary-button" type="submit">Review task</button></form>
+            <div id="botPreview" class="bot-preview" hidden><h3>Review before scheduling</h3><p id="botPreviewText"></p><label class="bot-consent"><input id="botConsent" type="checkbox"> Save and execute this specific task on the server.</label><div class="bot-actions"><button type="button" class="primary-button" id="botSchedule" disabled>Schedule task</button><button type="button" class="secondary-button" id="botDiscard">Discard</button></div></div>
+          </section>
+          <section class="bot-card" aria-labelledby="botActivityHeading"><div class="bot-section-head"><div><h2 id="botActivityHeading">Your activity</h2><p class="bot-note">Tasks and results from the background service.</p></div><button type="button" class="secondary-button" id="botRefresh">Refresh</button></div><div id="botJobs" aria-live="polite"></div></section>
+        </div>
+        <p class="bot-status" id="botStatus" role="status" aria-live="polite"></p>
+        <p class="bot-note">Currently supported: reminders and bounded public GitHub release monitoring, checked every five minutes when capacity permits. Only chosen task details and results are saved on the server; ordinary chats stay on your device. General AI planning, messages, notifications and computer actions are not connected yet.</p>
       </div>
     </section>
     <section class="page-view" id="page-agents"><div class="content-page"><div class="page-intro"><div class="eyebrow">ORCHESTRATION LAYER</div><h1>Agent <em>Studio</em></h1><p>Specialized collaborators with focused responsibilities, tools and permission boundaries.</p></div><div class="agent-grid" id="agentGrid"></div><div class="notice-card"><span class="notice-icon">✳</span><div><b>Agent profiles are available in this browser preview</b><p>You can save focused prompt profiles and run one task at a time with the connected CORE-LM model. Multi-agent planning, delegation and tool execution are not active here.</p></div></div></div></section>
@@ -417,7 +439,7 @@
 <script src="./brand-art.js?v=0.17.0"></script>
 <script src="./image-reply.js?v=0.17.0-art1-buddy1"></script>
 <script src="./core-code.js?v=0.17.0-live1-buddy1"></script>
-<script src="./navigation.js?v=0.17.0-device-session1-personal2"></script>
+<script src="./navigation.js?v=0.17.0-device-session1-personal2-bot1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
   <div id="coreLiveDetails" class="core-live-details" hidden>
   <div class="core-live-detail-head"><div><strong>CORE Live</strong></div><button type="button" id="coreLiveCollapse" aria-label="Collapse CORE Live task panel" title="Collapse task panel">⌄</button></div>
@@ -573,7 +595,8 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
-<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy2-personal2-menu1-restore1"></script>
+<script src="./core-bot.js?v=1"></script>
+<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy2-personal2-menu1-restore1-bot1"></script>
 <script src="./workspace-modules.js?v=0.17.0"></script>
 <script src="./account-ui.js?v=0.17.0-firebase1-online2"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">
