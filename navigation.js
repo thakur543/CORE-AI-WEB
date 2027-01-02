@@ -17,6 +17,7 @@
     ['Knowledge & Memory','memory','profile account email phone login sign in log out logout sign out end guest session lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
     ['MCP Connections','mcp','servers model context protocol'],
     ['Starred','starred','favorites bookmarks star saved chats'],
+    ['Edit profile','profile','name email avatar photo theme appearance colour'],
     ['Runtime settings','settings','engines models browser inference status desktop core lm local legacy system'],
     ['Voice & language','voice','translation speech dictate microphone audio hands free voice chat'],
     ['Google apps','plugins','gmail calendar email inbox search messages google drive connections oauth'],
@@ -98,13 +99,14 @@
       const state=P.view();
       scope=state.profile?'This profile only':'Guest tab only';
       threads=groups(state.turns);
-      const avatar=$('#navAvatar');
-      $('#navName').textContent=state.profile||'Guest';
-      $('#profileMenuName').textContent=state.profile||'Guest';
-      profileButton.setAttribute('aria-label',(state.profile||'Guest')+' account menu');
-      profileButton.title=(state.profile||'Guest')+' · Account menu';
+      const avatar=$('#navAvatar'),details=P.personal(),display=details.name||'Guest';
+      $('#navName').textContent=display;
+      $('#profileMenuName').textContent=display;
+      profileButton.setAttribute('aria-label',display+' account menu');
+      profileButton.title=display+' · Account menu';
       $('#navUnlock').hidden=!!state.profile;
-      if(state.profile)avatar.textContent=state.profile.split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase();
+      if(details.photo){const img=document.createElement('img');img.src=details.photo;img.alt='';avatar.replaceChildren(img);}
+      else if(state.profile||display!=='Guest')avatar.textContent=display.split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase();
       else avatar.replaceChildren(guest.cloneNode(true));
       const keep=document.activeElement,rows=[];
       order.clear();
@@ -246,6 +248,7 @@
     $('#navProject').onclick=()=>page(folder?'code':'projects');
     $('#navUnlock').onclick=()=>{hideProfile();drawer(false);if(window.CoreAccountUI)window.CoreAccountUI.open();else window.CoreMemoryUI.profile('unlock');};
     $('#profileMemory').onclick=()=>{hideProfile();page('memory');};
+    $('#profileEdit').onclick=()=>{hideProfile();page('profile');};
     $('#profileSettings').onclick=()=>{hideProfile();page('settings');};
     $('#lockQuick').onclick=()=>{hideProfile();drawer(false);};
     $('#navCollapse').onclick=()=>{hide();hideProfile();document.body.classList.add('compact-nav');$('#navExpand').focus();};
