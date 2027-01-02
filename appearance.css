@@ -787,7 +787,7 @@ body:has(#voiceDialog[open],#voiceBar:not([hidden])) .main-area .composer-mic sv
   transition:box-shadow .24s ease,scale .24s var(--glass-ease),filter .2s ease,border-color .2s ease,background-color .24s ease;
 }
 /* Tinted primary actions and the neutral Live overlay keep their meanings. */
-:root body :is(.primary-button,.wm-card .primary-button,#accountDialog .primary-button,#learnDialog .primary-button,#wmDialog .primary-button,#voiceDialog .primary-button,.core-live-controls .primary-button):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle):not(.acc-link):not([aria-pressed]):not([hidden]){
+:root body :is(.primary-button,.wm-card .primary-button,#accountDialog .primary-button,#accountDialog .acc-primary,#learnDialog .primary-button,#wmDialog .primary-button,#voiceDialog .primary-button,.core-live-controls .primary-button):not(.composer-send):not(.composer-mic):not(.composer-plus):not(.web-toggle):not(.acc-link):not([aria-pressed]):not([hidden]){
   background-color:var(--ui-action);
 }
 #coreLiveDialog .core-live-controls button:not([aria-pressed]):not([hidden]){background-color:#ffffff14}
