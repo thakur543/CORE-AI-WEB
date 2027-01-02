@@ -213,5 +213,10 @@
     if(!id||Date.now()-id.time>validTime||window.CoreProfile.current()!==id.generation)throw stale();
     return window.CoreProfile.hasAccount(id.scope);
   }
-  window.CoreAccounts=Object.freeze({enabled,local,saveHere,sendCode,verify,oauth,finish,firebaseEnabled,loadFirebase,online,changeOnlineEmail,hasStorage});
+  async function hasLegacyStorage(ref){
+    const id=fields.get(ref);
+    if(!id||Date.now()-id.time>validTime||window.CoreProfile.current()!==id.generation)throw stale();
+    return !!id.legacyScope&&window.CoreProfile.hasAccount(id.legacyScope);
+  }
+  window.CoreAccounts=Object.freeze({enabled,local,saveHere,sendCode,verify,oauth,finish,firebaseEnabled,loadFirebase,online,changeOnlineEmail,hasStorage,hasLegacyStorage});
 })();
