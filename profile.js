@@ -255,7 +255,7 @@
     if(e.key===SIGNAL||e.key===REVOKED||e.key===null)void syncSession();
   });
   for(const ev of ['keydown','pointerdown','input'])window.addEventListener(ev,touch,{passive:true});
-  window.addEventListener('pagehide',()=>{previousSid=account?.sid||null;memoryLock();});
+  window.addEventListener('pagehide',()=>{previousSid=account?.sid||null;memoryLock(true);});
   document.addEventListener('visibilitychange',()=>{checkTime();if(!document.hidden)void syncSession();});
   window.addEventListener('focus',()=>{void syncSession();});
   // Fallback for a suspended tab or browsers without a working cross-tab channel.
@@ -478,13 +478,23 @@
   const buddyKinds=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom'];
   const legacyBuddyKinds=Object.freeze({fox:'joy',cat:'playful',panda:'sleepy',rabbit:'joy',penguin:'melancholy',robot:'sentinel',koala:'sleepy',bear:'grump',dragon:'rage'});
   const validBuddyName=n=>typeof n==='string'&&n.trim()===n&&n.length>0&&Array.from(n).length<=24&&!/[\p{C}<>]/u.test(n);
+  const validBuddyPosition=p=>p===null||(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1);
+  const buddyPos=p=>validBuddyPosition(p)&&p?{x:p.x,y:p.y}:null;
   function buddy(value){
     checkTime();const old=data.settings.buddy||{};
-    if(value===undefined)return {enabled:old.enabled===true,kind:buddyKinds.includes(old.kind)?old.kind:(Object.hasOwn(legacyBuddyKinds,old.kind)?legacyBuddyKinds[old.kind]:'ghost'),name:validBuddyName(old.name)?old.name:'Buddy',saved:!!account};
+    if(value===undefined)return {enabled:old.enabled===true,kind:buddyKinds.includes(old.kind)?old.kind:(Object.hasOwn(legacyBuddyKinds,old.kind)?legacyBuddyKinds[old.kind]:'ghost'),name:validBuddyName(old.name)?old.name:'Buddy',position:buddyPos(old.position),saved:!!account};
     if(!value||typeof value.enabled!=='boolean'||!buddyKinds.includes(value.kind)||!validBuddyName(value.name))
       return Promise.reject(Error('Choose a buddy and enter a name of 1–24 characters.'));
     const next={enabled:value.enabled,kind:value.kind,name:value.name};
-    return change(d=>{d.settings.buddy=next;});
+    return change(d=>{d.settings.buddy={...next,position:buddyPos(d.settings.buddy?.position)};});
+  }
+  function buddyPosition(value){
+    if(!validBuddyPosition(value))return Promise.reject(Error('Invalid Buddy position.'));
+    const position=buddyPos(value);
+    return change(d=>{d.settings.buddy={...(d.settings.buddy||{}),position};});
+  }
+  function canRestoreThread(id){
+    checkTime();return !!account&&data.settings.history&&typeof id==='string'&&data.turns.some(t=>t.threadId===id);
   }
   // Dataset knowledge has its own bounded compartment in the encrypted vault.
   // It can never overwrite explicit user corrections or the base model.
@@ -718,5 +728,5 @@
       return true;
     });
   }
-  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,hasAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,personal,matchesAccount,buddy,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
+  window.CoreProfile=Object.freeze({adaptation,current,view,open,openAccount,hasAccount,workspace,updateWorkspace,lock:logout,logout,resume,resumePrevious,backup,erase,configure,appearance,personal,matchesAccount,buddy,buddyPosition,canRestoreThread,liveLanguage,liveOptions,fact,teach,remove,answer,begin,finish,updateSite,rate,preferences,log,star,datasetState,datasetInstall,datasetReset,datasetAnswer,trainedAdapter,saveTrainedAdapter,clearTrainedAdapter});
 })();
