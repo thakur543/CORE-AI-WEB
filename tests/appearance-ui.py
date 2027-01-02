@@ -293,6 +293,8 @@ try:
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/chat-light.png')
         page.keyboard.press('Control+Shift+Space');expect(page.locator('#coreLiveDialog')).to_be_visible()
         assert page.locator('#coreLiveDialog').evaluate('el=>getComputedStyle(el).colorScheme')=='dark'
+        page.locator('#coreLiveTaskToggle').click()
+        page.locator('#coreLiveAdvanced > summary').click()
         page.locator('#livePersonal summary').click()
         review=page.locator('#liveReview');expect(review).to_be_visible()
         assert review.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===52")
