@@ -29,6 +29,7 @@ export async function signInWithEmailAndPassword(a,email,p){
 export async function createUserWithEmailAndPassword(a,e,p){return user(e,false)}
 export async function sendEmailVerification(){}
 export async function sendPasswordResetEmail(){}
+export async function verifyBeforeUpdateEmail(u,email){window.fixtureEmailChange={uid:u.uid,email};}
 export async function signInWithPopup(){return user('alpha@example.test')}
 """
 def routes(ctx):
@@ -75,6 +76,22 @@ try:
     sign_online(p,'unverified@example.test')
     expect(p.locator('.acc-status')).to_contain_text('Verification email sent')
     sign_online(p);vault_unlock(p)
+    p.locator('#navProfile').click();p.locator('#profileEdit').click()
+    expect(p.locator('#identityAddress')).to_have_text(email)
+    p.locator('#identityChange summary').click()
+    p.locator('#identityCurrent').fill('beta@example.test')
+    p.locator('#identityPassword').fill(password)
+    p.locator('#identityNew').fill('changed@example.test')
+    p.locator('#identitySubmit').click()
+    expect(p.locator('#identityStatus')).to_contain_text('same verified account')
+    assert p.evaluate('window.fixtureEmailChange===undefined')
+    p.locator('#identityCurrent').fill(email)
+    p.locator('#identityPassword').fill(password)
+    p.locator('#identitySubmit').click()
+    expect(p.locator('#identityStatus')).to_contain_text('Verification email sent')
+    assert p.evaluate('window.fixtureEmailChange.uid')=='alpha-fixture-id'
+    assert p.evaluate('CoreProfile.personal().signInEmail')==email
+    expect(p.locator('#identityPassword')).to_have_value('')
     p.evaluate("CoreProfile.fact('project','private-fixture-only')")
     assert 'private-fixture-only' in facts(p)
     backup=p.evaluate('CoreProfile.backup()')
