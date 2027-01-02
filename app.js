@@ -55,7 +55,18 @@
     if(connect) connect.textContent=remoteMode?'Check remote status':'Check status';
     if(settingsConnect) settingsConnect.textContent=remoteMode?'Check remote status':'Check status';
   }
-  let threadId = newThreadId();
+  let threadId = newThreadId(),leavingPage=false,openThreadSerial=0;
+  // Store only an opaque conversation selector for this tab, never messages
+  // or an identity. The unlocked encrypted vault remains the sole source.
+  const activeThreadKey='core-ai.open-chat/1';
+  function activeThread(){try{return sessionStorage.getItem(activeThreadKey)||'';}catch{return '';}}
+  function clearActiveThread(){try{sessionStorage.removeItem(activeThreadKey);}catch{}}
+  function rememberThread(id){
+    if(!window.CoreProfile.canRestoreThread(id)){clearActiveThread();return;}
+    try{sessionStorage.setItem(activeThreadKey,id);}catch{}
+  }
+  window.addEventListener('pagehide',()=>{leavingPage=true;},{capture:true});
+  window.addEventListener('pageshow',()=>{leavingPage=false;},{capture:true});
   function newThreadId() {
     if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
     return 'thread-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10);
@@ -571,6 +582,7 @@
       if(!sentAttachments.length&&!$('#includeProjectContext')?.checked){
         try{ticket=await window.CoreProfile.begin(thread,message);}catch{saveError();}
         if(!current())return;
+        if(ticket)rememberThread(thread);
       }
       if(localInput){
         if(localInput.language||localInput.code)window.CoreBuddy?.phase(buddy,'code');
@@ -1289,9 +1301,9 @@
   window.CoreChat = Object.freeze({
     async openThread(threadKey,turnId) {
       if(busy){toast('Wait for the current reply to finish.');return;}
-      const member=window.CoreProfile.current();
+      const member=window.CoreProfile.current(),request=++openThreadSerial;
       const items = await window.CoreWorkspace?.getThreadMessages?.(threadKey);
-      if(member!==window.CoreProfile.current())return;
+      if(member!==window.CoreProfile.current()||request!==openThreadSerial||busy||leavingPage)return;
       if (!items || !items.length) { toast('This saved session is no longer available.'); return; }
       window.CoreBuddy?.cancel('chat');window.CoreBuddy?.cancel('image');
       window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
@@ -1299,6 +1311,7 @@
       attachments.splice(0);renderAttachments();selectedPlugin='';selectedMode='general';updateModeUi();renderPluginSelection();
       $('#promptInput').value='';$('#followupInput').value='';
       threadId = items[0].threadId || threadKey || newThreadId();
+      rememberThread(threadId);
       $('#messages').replaceChildren();
       $('#chatPanel').classList.remove('hidden');
       $('#page-command').classList.add('chat-active');
@@ -1480,7 +1493,8 @@
     try { await callLocalController('start'); if(!integrated()&&!remoteMode) await checkRuntime(true); }
     catch(error) { toast(error.message); }
   });
-  function newThread(){
+  function newThread(preserveActive=false){
+    openThreadSerial++;if(!preserveActive)clearActiveThread();
     window.CoreBuddy?.cancel('chat');window.CoreBuddy?.cancel('image');
     window.BrowserLM.cancelAnswer();window.CoreVoice?.stop();window.CoreImages?.reset();window.CoreSites?.reset(); window.CoreOnline?.reset(); window.CoreMedia?.reset();
     history=[]; threadId=newThreadId(); $('#messages').replaceChildren();
@@ -1495,7 +1509,11 @@
     if(!e.detail.reset)return;
     window.CoreConnections?.reset();selectedMode='general';updateModeUi();selectedPlugin='';renderPluginSelection();
     if($('#page-plugins')?.classList.contains('active'))setPage('plugins');
-    newThread();
+    // During refresh/unlock or same-profile sync retain the selector.
+    // Explicit logout/guest expiry clears it, and a different vault cannot use it.
+    const unlocked=!!window.CoreProfile.view().profile;
+    const keep=leavingPage||e.detail.restoring||unlocked;
+    newThread(keep);
     for(const name of ['sessions','starred']){
       const pane=$('#page-'+name);pane?.replaceChildren();
       if(pane?.classList.contains('active'))setPage('memory');
@@ -1514,6 +1532,11 @@
     setPage('command');
     const agentOutput=$('#wm-agent-output');if(agentOutput)agentOutput.textContent='';
     if(!busy)checkRuntime(false);
+    if(unlocked&&!leavingPage){
+      const last=activeThread();
+      if(last&&window.CoreProfile.canRestoreThread(last))window.CoreChat.openThread(last).catch(()=>{clearActiveThread();});
+      else clearActiveThread();
+    }
   });
 
   $('#connectRemoteDeviceButton')?.addEventListener('click', async () => {
