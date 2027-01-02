@@ -120,6 +120,28 @@ try:
                 page.wait_for_function("CoreProfile.view().persistent && CoreProfile.view().profile.startsWith('O')")
                 assert AF in facts(page)
                 print('PASS reload restores remembered account without password',flush=True)
+                # Open the older conversation, not the most recently updated
+                # one, then reload: restore the exact local thread and context.
+                def send_math(question,first=True,answer='62'):
+                    page.locator('#promptInput' if first else '#followupInput').fill(question)
+                    page.locator('#sendButton' if first else '#followupSend').click()
+                    expect(page.locator('#messages .message.assistant').last).to_contain_text(answer,timeout=30000)
+                    page.wait_for_function("!document.querySelector('#followupSend').disabled")
+                send_math('25 + 37')
+                page.locator('#navNew').click()
+                send_math('14 + 9',answer='23')
+                page.locator('#recentHistory .recent-chat').filter(has_text='25 + 37').click()
+                expect(page.locator('#messages .message.assistant').last).to_contain_text('62')
+                page.reload()
+                expect(page.locator('#messages .message.assistant').last).to_contain_text('62',timeout=30000)
+                assert '14 + 9' not in page.locator('#messages').inner_text()
+                send_math('subtract 8',False,'54')
+                page.reload()
+                expect(page.locator('#messages .message.assistant').last).to_contain_text('54',timeout=30000)
+                page.locator('#navNew').click();page.reload()
+                expect(page.locator('#promptInput')).to_be_visible(timeout=30000)
+                expect(page.locator('#chatPanel')).to_be_hidden()
+                print('PASS exact saved conversation and follow-up context after refresh; New chat stays blank',flush=True)
             finally:ctx.close()
             ctx=start()
             try:
