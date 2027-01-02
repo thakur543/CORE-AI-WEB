@@ -117,8 +117,9 @@
     const s=P.view(),n=s.facts.length+s.lessons.length,learned=new E.Classifier(s.lessons);
     const bytes=items=>utf.encode(JSON.stringify(items)).length;
     const profileButtons=s.profile?controls('backup','Back up')+controls('lock','Log out',true):
+      (window.CoreAccounts?.firebaseEnabled?controls('account','Sign in',true):
       controls('restore','Restore profile')+controls('unlock','Profile name')+
-      (window.CoreAccountUI?controls('account','Sign in',true):controls('create','Create profile',true));
+      (window.CoreAccountUI?controls('account','Sign in',true):controls('create','Create profile',true)));
     box().innerHTML='<div class="content-page wm-page learn-page"><div class="wm-head page-intro"><div><div class="eyebrow">ON THIS DEVICE</div><h1>Knowledge <em>&amp; Memory</em></h1></div><div class="learn-controls">'+profileButtons+'</div></div>'+
       '<section class="learn-summary"><div><span class="learn-state">'+esc(label(s))+'</span><h2>'+n+' saved '+(n===1?'item':'items')+'</h2><p>'+(s.profile?'Your facts and answers are encrypted at rest. '+(s.persistent?'This trusted browser keeps you signed in until you log out.':'Inactive profiles lock after 15 minutes.')+'':'Memory lasts until this tab closes or reloads. Create a profile to keep it across visits.')+'</p></div>'+
       '<div class="learn-metrics"><div><b>'+s.lessons.length+'</b>Answers</div><div><b>'+learned.docs.length+'</b>Wordings</div><div><b>'+new Set(s.turns.map(t=>t.threadId)).size+'</b>Chats</div></div></section>'+
