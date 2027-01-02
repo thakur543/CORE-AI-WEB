@@ -13,6 +13,7 @@
     ['More','more','extra menu tools options'],
     ['Projects','projects','folder local files directory open close project'],
     ['Recents','sessions','chat history recent sessions saved conversations'],
+    ['CORE Bot','bot','background assistant tasks reminders scheduler watch release activity'],
     ['Agent Studio','agents','create run edit agents project planner software engineer research analyst'],
     ['Knowledge & Memory','memory','profile account email phone login sign in log out logout sign out end guest session lock unlock create user feedback learn from chats corrections answers lessons recall facts preferences save chats privacy export backup restore delete'],
     ['MCP Connections','mcp','servers model context protocol'],
