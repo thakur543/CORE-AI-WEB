@@ -55,6 +55,7 @@ def sign_in(page,email,create):
     page.locator('#accountPass').fill('synthetic appearance test passphrase')
     if create:page.locator('#accountRepeat').fill('synthetic appearance test passphrase')
     page.locator('#accountDialog button[type=submit]').click()
+    expect(page.locator('#accountRemember').locator('..').locator('.core-glass-lens')).to_be_visible()
     page.get_by_role('button',name='Allow device storage',exact=True).click()
     expect(page.locator('#accountDialog')).to_be_hidden(timeout=30000)
     page.wait_for_function('CoreProfile.appearance().saved')
@@ -165,40 +166,54 @@ def glass_controls(page,mobile=False):
     page.locator('#topSettingsButton').click()
     buddy=page.locator('#buddyEnabled')
     expect(buddy).to_be_visible()
-    # Compare the actual computed optical paint, not just the class names.
-    paint="""e=>{const s=getComputedStyle(e);return [s.width,s.height,s.borderRadius,s.backgroundImage,s.backgroundSize,s.backgroundPosition,s.backgroundColor,s.borderColor,s.boxShadow,s.backdropFilter,s.transitionDuration,s.transitionTimingFunction]}"""
+    shell=buddy.locator('..')
+    lens=shell.locator('.core-glass-lens')
+    track=shell.locator('.core-glass-track')
+    expect(shell).to_have_class('core-glass-switch')
+    paint="""e=>{const l=e.querySelector('.core-glass-lens'),t=e.querySelector('.core-glass-track'),s=getComputedStyle(l),q=getComputedStyle(t);return [s.width,s.height,s.borderRadius,s.backgroundImage,s.boxShadow,s.backdropFilter,q.backgroundColor,q.width,q.height,q.borderRadius]}"""
     initial=buddy.is_checked()
-    if initial: buddy.click();expect(buddy).not_to_be_checked();expect(buddy).to_be_enabled()
-    page.wait_for_timeout(450)
-    off=buddy.evaluate(paint)
-    assert buddy.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===58&&e.offsetHeight===34")
-    assert off[9]=='blur(10px) saturate(1.75)',off
-    buddy.click();expect(buddy).to_be_checked();expect(buddy).to_be_enabled()
-    page.wait_for_timeout(500)
-    on=buddy.evaluate(paint)
-    assert on[5].startswith('calc(100% - 3px)'),on
-    assert on[6]!=off[6]
+    if initial:buddy.click();expect(buddy).not_to_be_checked();expect(buddy).to_be_enabled()
+    page.wait_for_timeout(650)
+    off=shell.evaluate(paint)
+    assert off[:2]==['47px','34px'] and off[7:9]==['58px','26px'],off
+    assert 'blur(' in off[5],off
+    assert lens.evaluate("e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).e")==0
+    # Click the actual native checkbox. Inspect the browser's generated motion
+    # frames, not merely its declared duration or final transform.
+    frames=buddy.evaluate("""e=>{e.click();const a=e.parentElement.querySelector('.core-glass-lens').getAnimations()[0];return a?.effect.getKeyframes().map(k=>{const m=new DOMMatrixReadOnly(k.transform);return [m.e,m.a,m.d]})}""")
+    assert len(frames)>=32,frames
+    assert frames[0][0]==0 and frames[-1]==[17,1,1],frames
+    assert max(f[0] for f in frames)>18 and max(f[1] for f in frames)>1.20 and min(f[1] for f in frames)<.97,frames
+    expect(buddy).to_be_checked();expect(buddy).to_be_enabled()
+    page.wait_for_timeout(650)
+    on=shell.evaluate(paint)
+    assert on[6]!=off[6],on
+    assert track.evaluate("e=>getComputedStyle(e).backgroundColor") == page.evaluate("()=>{const s=document.createElement('span');s.style.backgroundColor='var(--ui-accent)';document.body.append(s);const c=getComputedStyle(s).backgroundColor;s.remove();return c}")
+    assert lens.evaluate("e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).e")==17
     buddy.focus();page.keyboard.press('Space')
     expect(buddy).not_to_be_checked();expect(buddy).to_be_enabled()
+    page.wait_for_timeout(650)
+    assert lens.evaluate("e=>new DOMMatrixReadOnly(getComputedStyle(e).transform).e")==0
     if initial:buddy.click();expect(buddy).to_be_checked();expect(buddy).to_be_enabled()
     for key in ['webToggleSettings','imageLocal']:
-        button=page.locator('#'+key)
+        button=page.locator('#'+key);wrapper=button.locator('..')
         before=button.get_attribute('aria-pressed')
         for value in ['false','true']:
             if button.get_attribute('aria-pressed')!=value:button.click()
             expect(button).to_have_attribute('aria-pressed',value)
-            page.wait_for_timeout(500)
-            assert button.evaluate(paint)==(on if value=='true' else off),(key,value,button.evaluate(paint),on if value=='true' else off)
-            assert button.evaluate("e=>getComputedStyle(e,'::before').content")== 'none'
+            page.wait_for_timeout(650)
+            assert wrapper.evaluate(paint)==(on if value=='true' else off),(key,value,wrapper.evaluate(paint),on if value=='true' else off)
         if button.get_attribute('aria-pressed')!=before:button.click()
         expect(button).to_have_attribute('aria-pressed',before)
-    # The preference switch has its original enable/pause policy.
-    page.wait_for_timeout(500)
+    page.wait_for_timeout(650)
     adapt=page.locator('#adaptToggle')
-    assert adapt.evaluate(paint)==(on if adapt.get_attribute('aria-pressed')=='true' else off)
+    assert adapt.locator('..').evaluate(paint)==(on if adapt.get_attribute('aria-pressed')=='true' else off)
     page.emulate_media(reduced_motion='reduce')
-    assert buddy.evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
-    assert page.locator('#webToggleSettings').evaluate("e=>getComputedStyle(e).transitionDuration")=='0s'
+    prior=buddy.is_checked()
+    still=buddy.evaluate("""e=>{e.click();return e.parentElement.querySelector('.core-glass-lens').getAnimations().length}""")
+    assert still==0
+    expect(buddy).to_be_checked(checked=not prior);expect(buddy).to_be_enabled()
+    buddy.click();expect(buddy).to_be_checked(checked=prior);expect(buddy).to_be_enabled()
     page.emulate_media(reduced_motion='no-preference')
     no_overflow(page)
     if os.environ.get('CORE_UI_CAPTURE'):
@@ -207,7 +222,31 @@ def glass_controls(page,mobile=False):
         page.locator('#buddyEnabled').scroll_into_view_if_needed()
         page.screenshot(path=os.environ['CORE_UI_CAPTURE']+('/buddy-glass-mobile.png' if mobile else '/buddy-glass-desktop.png'))
     home(page,mobile)
-    print('PASS identical liquid-glass paint, state tint, motion, keyboard and reduced motion',flush=True)
+    print('PASS reference glass capsule, true spring keyframes, accent track, keyboard and reduced motion',flush=True)
+def dynamic_glass(page):
+    page.locator('#navProfile').click();page.locator('#profileMemory').click()
+    recall=page.locator('input[data-setting=recall]')
+    expect(recall).to_be_visible()
+    original=recall.is_checked()
+    # The memory panel must not replace this switch mid-spring.
+    assert recall.evaluate("""e=>{window.__glassProbe=e;e.click();return e.parentElement.querySelector('.core-glass-lens').getAnimations().length===1}""")
+    expect(recall).to_be_checked(checked=not original)
+    page.wait_for_function(f'CoreProfile.view().settings.recall==={str(not original).lower()}')
+    page.wait_for_timeout(650)
+    assert recall.evaluate('e=>e===window.__glassProbe')
+    assert page.locator('input[data-setting=auto]').is_disabled()==original
+    recall.click();expect(recall).to_be_checked(checked=original)
+    page.wait_for_function(f'CoreProfile.view().settings.recall==={str(original).lower()}')
+    page.locator('#navDrawer [data-page=plugins]').click()
+    plug=page.locator('input[data-toggle-plugin]').first
+    expect(plug).to_be_visible()
+    original=plug.is_checked()
+    assert plug.evaluate("""e=>{e.click();return e.parentElement.querySelector('.core-glass-lens').getAnimations().length===1}""")
+    expect(plug).to_be_checked(checked=not original)
+    page.wait_for_timeout(650)
+    plug.click();expect(plug).to_be_checked(checked=original)
+    home(page)
+    print('PASS dynamically rendered memory and plugin switches retain real spring motion',flush=True)
 def composer_icons(page,followup=False,test_motion=False):
     input_id='followupInput' if followup else 'promptInput'
     send=page.locator('#followupSend' if followup else '#sendButton')
@@ -272,6 +311,7 @@ try:
         orbit_motion(page)
         settings_gear(page)
         glass_controls(page)
+        dynamic_glass(page)
         original=hero_signature(page)
         expect(page.locator('.right-column,.pulse-card,.workspace-extras')).to_have_count(0)
         expect(page.locator('#runtimeLabel')).to_be_visible()
@@ -284,6 +324,7 @@ try:
             expect(page.locator('.background-option')).to_have_count(4)
             for accent in ACCENTS:
                 select(page,'uiAccent',accent);mode(page,theme,accent);contrast(page)
+                page.wait_for_function("()=>{const t=document.querySelector('#webToggleSettings').parentElement.querySelector('.core-glass-track');const probe=document.createElement('span');probe.style.backgroundColor='var(--ui-accent)';document.body.append(probe);const same=getComputedStyle(t).backgroundColor===getComputedStyle(probe).backgroundColor;probe.remove();return same}")
         page.locator('#accentTrigger').focus();page.keyboard.press('Enter')
         expect(page.locator('#accentDropdown')).to_have_attribute('open','')
         page.keyboard.press('Escape');expect(page.locator('#accentDropdown')).not_to_have_attribute('open','')
@@ -310,7 +351,7 @@ try:
         page.locator('#coreLiveAdvanced > summary').click()
         page.locator('#livePersonal summary').click()
         review=page.locator('#liveReview');expect(review).to_be_visible()
-        assert review.evaluate("e=>getComputedStyle(e).appearance==='none'&&e.offsetWidth===58")
+        assert review.locator("..").locator(".core-glass-lens").evaluate("e=>e.offsetWidth===47")
         old_review=review.is_checked();review.click();expect(review).to_be_checked(checked=not old_review);review.click();expect(review).to_be_checked(checked=old_review)
         page.locator('#coreLiveClose').click()
         settings(page);page.locator('#appearanceReset').click();mode(page,'dark','violet');expect(page.locator('#accentSelectedName')).to_have_text('Violet')
