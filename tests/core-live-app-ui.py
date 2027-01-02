@@ -54,9 +54,9 @@ def check_glass_pill(page,mobile):
  pill=page.locator('.core-live-pill');size=pill.bounding_box()
  assert size['width']<=309 and size['height']<=(62 if mobile else 53),size
  assert pill.locator('.core-live-float-mark img').is_visible()
- assert pill.evaluate('(e)=>getComputedStyle(e).backdropFilter.includes("blur(8px)") && getComputedStyle(e).backdropFilter.includes("saturate(1.45)")')
+ assert pill.evaluate('(e)=>getComputedStyle(e).backdropFilter.includes("blur(0px)") && getComputedStyle(e).backdropFilter.includes("saturate(1)")')
  assert pill.evaluate('(e)=>getComputedStyle(e).boxShadow.includes("18px")')
- assert pill.evaluate('(e)=>getComputedStyle(e).backgroundColor.includes("0.19")')
+ assert pill.evaluate('(e)=>getComputedStyle(e).backgroundColor.endsWith(", 0)") && getComputedStyle(e).backgroundImage==="none"'),pill.evaluate('(e)=>[getComputedStyle(e).backgroundColor,getComputedStyle(e).backgroundImage]')
  for control in ('#coreLiveScreenMode','#coreLiveQuickVoice','#coreLiveTaskToggle','#coreLiveClose'):
   el=page.locator(control);expect(el).to_be_visible();box=el.bounding_box()
   assert box['width']>=(44 if mobile else 36) and box['height']>=(44 if mobile else 36),box
