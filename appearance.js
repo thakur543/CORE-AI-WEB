@@ -8,7 +8,14 @@
   const note=document.getElementById('appearanceNote');
   const reset=document.getElementById('appearanceReset');
   const options=[...card.querySelectorAll('input[type=radio]')];
+  const dropdown=document.getElementById('accentDropdown'),trigger=document.getElementById('accentTrigger');
+  const swatch=document.getElementById('accentSelectedSwatch'),accentName=document.getElementById('accentSelectedName');
   let pending=false, selected;
+  function closeAccent(focus=false){
+    if(!dropdown.open)return;
+    dropdown.open=false;
+    if(focus)trigger.focus({preventScroll:true});
+  }
   function paint(prefs){
     selected=prefs;
     root.dataset.theme=prefs.mode==='system'?(media.matches?'light':'dark'):prefs.mode;
@@ -16,6 +23,9 @@
     root.dataset.themeMode=prefs.mode;
     document.querySelector('meta[name=theme-color]').content=root.dataset.theme==='light'?'#f4f6f9':'#080b12';
     for(const input of options)input.checked=input.value===(input.name==='uiTheme'?prefs.mode:prefs.accent);
+    const accent=options.find(input=>input.name==='uiAccent'&&input.value===prefs.accent);
+    swatch.dataset.swatch=prefs.accent;
+    accentName.textContent=accent?.parentElement.textContent.trim()||'Violet';
     note.textContent=prefs.saved?'Your appearance preferences are saved in your encrypted local account.':'Guest changes last for this session. Sign in to save personal preferences.';
   }
   function refresh(){paint(profile.appearance());}
@@ -33,8 +43,19 @@
   for(const input of options)input.addEventListener('change',()=>{
     if(input.checked)void save(input.name==='uiTheme'?input.value:selected.mode,input.name==='uiAccent'?input.value:selected.accent);
   });
-  reset.addEventListener('click',()=>void save('dark','violet'));
+  // Radio semantics retain native keyboard arrows; a direct selection closes the dropdown.
+  dropdown.addEventListener('click',e=>{
+    if(e.target.matches('input[name="uiAccent"]')&&!e.target.disabled)closeAccent(true);
+  });
+  dropdown.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&dropdown.open){e.preventDefault();e.stopPropagation();closeAccent(true);}
+    else if(e.key==='Enter'&&e.target.matches('input[name="uiAccent"]')){
+      e.preventDefault();e.target.click();closeAccent(true);
+    }
+  });
+  document.addEventListener('pointerdown',e=>{if(!dropdown.contains(e.target))closeAccent();});
+  reset.addEventListener('click',()=>{closeAccent();void save('dark','violet');});
   media.addEventListener('change',()=>{if(selected?.mode==='system')refresh();});
-  window.addEventListener('coreprofile',e=>{if(e.detail?.reset)status.textContent='';refresh();});
+  window.addEventListener('coreprofile',e=>{if(e.detail?.reset){status.textContent='';closeAccent();}refresh();});
   refresh();
 })();
