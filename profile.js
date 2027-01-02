@@ -475,7 +475,7 @@
     return change(d=>{const prior=d.settings.appearance||{};d.settings.appearance={mode:value.mode,accent:value.accent,glass:value.glass??savedGlass(prior),glassVersion:2};});
   }
   // Optional buddy appearance is profile data, never a model prompt or lesson.
-  const buddyKinds=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom'];
+  const buddyKinds=['ghost','rage','grump','joy','melancholy','sleepy','playful','girl-spark','girl-bold','boy-chill','boy-hype','sentinel','doom','thor'];
   const legacyBuddyKinds=Object.freeze({fox:'joy',cat:'playful',panda:'sleepy',rabbit:'joy',penguin:'melancholy',robot:'sentinel',koala:'sleepy',bear:'grump',dragon:'rage'});
   const validBuddyName=n=>typeof n==='string'&&n.trim()===n&&n.length>0&&Array.from(n).length<=24&&!/[\p{C}<>]/u.test(n);
   const validBuddyPosition=p=>p===null||(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1);
