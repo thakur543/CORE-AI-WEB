@@ -8,7 +8,8 @@ from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright, expect
 
 root=Path(__file__).resolve().parents[1]
-class Quiet(SimpleHTTPRequestHandler):
+from local_account_fixture import LocalAccountFixtureHandler
+class Quiet(LocalAccountFixtureHandler):
     def log_message(self,*args): pass
     def do_GET(self):
         path=urlparse(self.path).path.lstrip('/') or 'index.html'
