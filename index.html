@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="./assets/app-icon.svg">
 <link rel="stylesheet" href="./app-install.css?v=1">
 <link rel="stylesheet" href="./core-live-app.css?v=17">
-<link rel="stylesheet" href="./appearance.css?v=9">
+<link rel="stylesheet" href="./appearance.css?v=10">
 <link rel="stylesheet" href="./core-buddy.css?v=3">
 </head>
 <body>
@@ -66,6 +66,7 @@
       <div id="profileMenu" role="menu" aria-label="Account options" hidden>
         <p id="profileMenuName" role="none">Guest</p>
         <button id="navUnlock" type="button" role="menuitem">Sign in</button>
+        <button id="profileEdit" type="button" role="menuitem">Edit profile</button>
         <button id="profileMemory" type="button" role="menuitem">Knowledge &amp; Memory</button>
         <button id="profileSettings" type="button" role="menuitem">Settings</button>
         <button id="lockQuick" type="button" role="menuitem"><span id="exitCaption">End guest</span></button>
@@ -91,7 +92,7 @@
       <button type="button" id="navOpen" aria-controls="navDrawer" aria-expanded="false" class="quiet-button">☰ CORE AI</button>
       <button id="navExpand" class="nav-icon" aria-label="Open sidebar" title="Open sidebar"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M9 4v16"/></svg></button>
       <div class="breadcrumb"><span>WORKSPACE</span><b>/</b><strong id="pageCrumb">ASSISTANT</strong></div>
-      <div class="top-actions"><button type="button" id="startLiveNow" aria-haspopup="dialog" aria-expanded="false" aria-label="Start CORE Live with microphone" aria-controls="coreLiveDialog" title="Start CORE Live with local speech"><img src="./assets/core-live-mark.svg?v=glint2" width="20" height="20" alt="">Start Live</button><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" id="topSettingsButton" data-page="settings" aria-label="Settings" title="Settings: appearance, model and privacy"><span class="settings-label">Settings</span><svg class="settings-gear" aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 2h4l.7 3a7.7 7.7 0 0 1 1.7.9l2.9-.9 2 3.5-2.2 2.1a8 8 0 0 1 0 2.8l2.2 2.1-2 3.5-2.9-.9a7.7 7.7 0 0 1-1.7.9l-.7 3h-4l-.7-3a7.7 7.7 0 0 1-1.7-.9l-2.9.9-2-3.5 2.2-2.1a8 8 0 0 1 0-2.8L2.7 8.5l2-3.5 2.9.9a7.7 7.7 0 0 1 1.7-.9Z"/><circle cx="12" cy="12" r="3.3"/></svg></button></div>
+      <div class="top-actions"><button type="button" id="startLiveNow" aria-haspopup="dialog" aria-expanded="false" aria-label="Start CORE Live with microphone" aria-controls="coreLiveDialog" title="Start CORE Live with local speech"><img src="./assets/core-live-mark.svg?v=glint2" width="20" height="20" alt="">Start Live</button><div class="runtime-indicator" role="status"><span class="runtime-indicator-dot"></span><span id="runtimeLabel">LOCAL · STARTING</span></div><button class="help-button" id="topSettingsButton" data-page="settings" aria-label="Settings" title="Settings: model and privacy"><span class="settings-label">Settings</span><svg class="settings-gear" aria-hidden="true" focusable="false" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M10 2h4l.7 3a7.7 7.7 0 0 1 1.7.9l2.9-.9 2 3.5-2.2 2.1a8 8 0 0 1 0 2.8l2.2 2.1-2 3.5-2.9-.9a7.7 7.7 0 0 1-1.7.9l-.7 3h-4l-.7-3a7.7 7.7 0 0 1-1.7-.9l-2.9.9-2-3.5 2.2-2.1a8 8 0 0 1 0-2.8L2.7 8.5l2-3.5 2.9.9a7.7 7.7 0 0 1 1.7-.9Z"/><circle cx="12" cy="12" r="3.3"/></svg></button></div>
     </header>
 
     <section class="page-view active" id="page-command">
@@ -193,9 +194,28 @@
     <section class="page-view" id="page-sessions"><div class="content-page"><div class="page-intro"><div class="eyebrow">YOUR SPACE</div><h1>Recent <em>sessions</em></h1><p>Your saved conversations in this browser profile.</p></div><div id="sessionList" class="wm-list"><p class="wm-note">Loading recent sessions…</p></div></div></section>
     <section class="page-view" id="page-starred"><div class="content-page"><div class="page-intro"><div class="eyebrow">YOUR SPACE</div><h1>Starred <em>sessions</em></h1><p>Conversations you marked for quick access.</p></div><div id="starredSessionList" class="wm-list"><p class="wm-note">Loading starred sessions…</p></div></div></section>
     <section class="page-view" id="page-mcp"><div class="content-page"><div class="page-intro"><div class="eyebrow">OPEN TOOL CONNECTIVITY</div><h1>MCP <em>Connections</em></h1><p>Connect external tool servers through the Model Context Protocol.</p></div><div class="mcp-card"><div class="mcp-symbol">⌘</div><div><h2>MCP discovery probe</h2><p>This browser preview can store an HTTP endpoint and test a basic tools/list request where CORS permits it. Full MCP initialization, sessions, pagination, tools/call, OAuth and STDIO are not implemented.</p></div><span class="mcp-status">ROADMAP</span></div></div></section>
-    <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><h1>Settings</h1><p>Make CORE AI feel right for you. Manage your appearance, model and privacy.</p></div><div class="settings-grid settings-overview">
+    <section class="page-view" id="page-profile"><div class="content-page profile-editor">
+      <div class="page-intro"><h1>Edit profile</h1><p>Make CORE AI your own.</p></div>
+      <section class="settings-card personal-settings" aria-labelledby="personalTitle">
+        <h2 id="personalTitle">Personal information</h2>
+        <form id="personalForm">
+          <div class="profile-photo-row"><div id="personalAvatar" aria-hidden="true"></div><div><label class="quiet-button profile-upload" for="personalPhoto">Choose photo</label><input type="file" id="personalPhoto" accept="image/png,image/jpeg,image/webp" class="profile-file"><button type="button" class="quiet-button" id="personalRemove">Remove photo</button><p class="profile-hint">JPG, PNG or WebP · up to 8 MB</p></div></div>
+          <label for="personalName">Profile name</label><input id="personalName" maxlength="50" autocomplete="nickname" placeholder="Your name">
+          <label for="personalEmail">Profile email</label><input id="personalEmail" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com">
+          <p class="profile-hint">Your profile email is private to this device. It does not change your sign-in address.</p>
+          <div class="profile-save-row"><span id="personalNote"></span><button type="submit" class="primary-button" id="personalSave">Save profile</button></div>
+          <p id="personalStatus" role="status" aria-live="polite"></p>
+        </form>
+        <div id="identityPanel" hidden><h3>Sign-in email</h3><p id="identityAddress"></p><details id="identityChange"><summary>Change online sign-in email</summary>
+          <form id="identityForm"><p class="profile-hint">For email/password accounts. Confirm your current account password and verify the new address. Google sign-in addresses are managed by Google.</p>
+          <label for="identityCurrent">Current sign-in email</label><input id="identityCurrent" type="email" required autocomplete="username" maxlength="254">
+          <label for="identityPassword">Current account password</label><input id="identityPassword" type="password" required autocomplete="current-password" maxlength="128">
+          <label for="identityNew">New sign-in email</label><input id="identityNew" type="email" required autocomplete="email" maxlength="254">
+          <button class="primary-button" type="submit" id="identitySubmit">Send verification email</button><p id="identityStatus" role="status" aria-live="polite"></p></form>
+        </details></div>
+      </section>
       <section class="settings-card settings-card-wide appearance-settings" aria-labelledby="appearanceTitle">
-        <div class="appearance-heading"><div><h2 id="appearanceTitle">Appearance</h2><p>Choose your theme and accent colour. The home illustration keeps its original look.</p></div><button type="button" class="quiet-button" id="appearanceReset">Reset to default</button></div>
+        <div class="appearance-heading"><div><h2 id="appearanceTitle">Appearance</h2><p>Choose a look you love. Changes preview instantly and save automatically.</p></div><button type="button" class="quiet-button" id="appearanceReset">Reset to default</button></div>
         <fieldset class="appearance-field"><legend>Theme</legend>
           <div class="theme-options">
             <label class="theme-option"><input type="radio" name="uiTheme" value="dark" checked><span class="theme-preview preview-dark" aria-hidden="true"><i></i><b></b><em></em></span><span>Dark</span></label>
@@ -214,6 +234,8 @@
         <p id="appearanceNote">Guest changes last for this session. Your local account can save its own preferences.</p>
         <p id="appearanceStatus" role="status" aria-live="polite"></p>
       </section>
+    </div></section>
+    <section class="page-view" id="page-settings"><div class="content-page"><div class="page-intro"><h1>Settings</h1><p>Make CORE AI feel right for you. Manage your model, tools and privacy.</p></div><div class="settings-grid settings-overview">
       <section id="buddySettings" class="settings-card settings-card-wide" aria-labelledby="buddyTitle">
         <div class="buddy-settings-head"><div><h2 id="buddyTitle">CORE Buddy</h2><p>Choose a mood or personality. Your little companion reacts to each task. It never stores your prompts, answers or files.</p></div>
           <label class="buddy-toggle"><input type="checkbox" id="buddyEnabled"> Enable buddy</label>
@@ -328,15 +350,16 @@
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
 <script src="./dataset-learning.js?v=1"></script>
-<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1"></script>
+<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1"></script>
 <script src="./core-buddy-art.js?v=3"></script>
 <script src="./core-buddy.js?v=2"></script>
 <script src="./core-adaptation.js?v=1"></script>
 <script src="./model-training.js?v=1"></script>
 <script src="./dataset-learning-ui.js?v=3"></script>
 <script src="./appearance.js?v=1"></script>
+<script src="./personal-profile.js?v=1"></script>
 <script src="./auth-config.js?v=0.17.0-firebase1"></script>
-<script src="./accounts.js?v=0.17.0-firebase1"></script>
+<script src="./accounts.js?v=0.17.0-firebase1-personal1"></script>
 <script src="./memory-ui.js?v=0.17.0-dataset2"></script>
 <script src="./reason.js?v=0.17.0-2"></script>
 <script src="./study.js?v=0.17.0-2"></script>
@@ -380,7 +403,7 @@
 <script src="./brand-art.js?v=0.17.0"></script>
 <script src="./image-reply.js?v=0.17.0-art1-buddy1"></script>
 <script src="./core-code.js?v=0.17.0-live1-buddy1"></script>
-<script src="./navigation.js?v=0.17.0-device-session1"></script>
+<script src="./navigation.js?v=0.17.0-device-session1-personal1"></script>
 <dialog id="coreLiveDialog" aria-labelledby="coreLiveTitle">
   <div id="coreLiveDetails" class="core-live-details" hidden>
   <div class="core-live-detail-head"><div><strong>CORE Live</strong></div><button type="button" id="coreLiveCollapse" aria-label="Collapse CORE Live task panel" title="Collapse task panel">⌄</button></div>
@@ -536,7 +559,7 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
-<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy2"></script>
+<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy2-personal1"></script>
 <script src="./workspace-modules.js?v=0.17.0"></script>
 <script src="./account-ui.js?v=0.17.0-firebase1"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">
