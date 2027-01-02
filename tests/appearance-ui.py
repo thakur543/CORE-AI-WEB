@@ -229,8 +229,11 @@ try:
         expect(page.locator('#runtimeLabel')).to_be_visible()
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/home-dark.png')
         settings(page)
-        for theme in ('dark','light'):
+        for theme in ('light','dim','dark','lights-out'):
+            expected={'light':'rgb(244, 246, 249)','dim':'rgb(21, 32, 43)','dark':'rgb(10, 10, 11)','lights-out':'rgb(0, 0, 0)'}[theme]
             select(page,'uiTheme',theme)
+            assert page.locator('body').evaluate('e=>getComputedStyle(e).backgroundColor')==expected
+            expect(page.locator('.background-option')).to_have_count(4)
             for accent in ACCENTS:
                 select(page,'uiAccent',accent);mode(page,theme,accent);contrast(page)
         page.locator('#accentTrigger').focus();page.keyboard.press('Enter')
@@ -261,7 +264,7 @@ try:
         page.locator('#topSettingsButton').click();page.once('dialog',lambda d:d.accept());page.locator('#settingsLogout').click()
         expect(page.locator('#accountDialog')).to_be_visible();mode(page,'dark','violet')
         sign_in(page,'appearance-one@example.test',True);mode(page,'dark','violet')
-        settings(page);select(page,'uiTheme','light');select(page,'uiAccent','emerald')
+        settings(page);select(page,'uiTheme','dim');select(page,'uiAccent','emerald')
         expect(page.locator('#personalEmail')).to_have_value('appearance-one@example.test')
         page.locator('#personalName').fill('Fixture Profile')
         page.locator('#personalEmail').fill('contact@example.test')
@@ -276,7 +279,7 @@ try:
         expect(page.locator('#navAvatar img')).to_be_visible()
         assert page.evaluate("CoreProfile.personal().photo.startsWith('data:image/jpeg;base64,')")
         assert page.evaluate("CoreProfile.personal().signInEmail==='appearance-one@example.test'")
-        page.reload();page.wait_for_function('CoreProfile.appearance().saved');mode(page,'light','emerald')
+        page.reload();page.wait_for_function('CoreProfile.appearance().saved');mode(page,'dim','emerald')
         expect(page.locator('#navName')).to_have_text('Fixture Profile')
         expect(page.locator('#personalProfileTitle')).to_have_text('Fixture Profile')
         expect(page.locator('#navAvatar img')).to_be_visible()
@@ -290,14 +293,14 @@ try:
         sign_in(page,'appearance-two@example.test',True);mode(page,'dark','violet');assert page.evaluate("CoreProfile.personal().email==='appearance-two@example.test' && !CoreProfile.personal().photo")
         settings(page);select(page,'uiAccent','amber')
         page.locator('#topSettingsButton').click();page.locator('#settingsLogout').click();expect(page.locator('#accountDialog')).to_be_visible()
-        sign_in(page,'appearance-one@example.test',False);mode(page,'light','emerald')
+        sign_in(page,'appearance-one@example.test',False);mode(page,'dim','emerald')
         assert not errors,errors
-        print('PASS desktop: all 12 theme/colour combinations, contrast, system changes, hero styles, chat, Live, reset and separate encrypted accounts',flush=True)
+        print('PASS desktop: all 24 background/colour combinations, contrast, system changes, hero styles, chat, Live, reset and separate encrypted accounts',flush=True)
         ctx.close()
         mobile=browser.new_context(**p.devices['Pixel 7'],service_workers='block')
         page=mobile.new_page();page.goto(url)
         page.get_by_role('button',name='Use as guest',exact=True).click()
-        settings(page,True);select(page,'uiTheme','light');select(page,'uiAccent','blue');mode(page,'light','blue')
+        settings(page,True);select(page,'uiTheme','lights-out');select(page,'uiAccent','blue');mode(page,'lights-out','blue')
         no_overflow(page)
         if os.environ.get('CORE_UI_CAPTURE'):page.screenshot(path=os.environ['CORE_UI_CAPTURE']+'/mobile-settings.png',full_page=True)
         home(page,True);no_overflow(page)
