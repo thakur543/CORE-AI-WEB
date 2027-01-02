@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="./app-install.css?v=1">
 <link rel="stylesheet" href="./core-live-app.css?v=17">
 <link rel="stylesheet" href="./appearance.css?v=18">
-<link rel="stylesheet" href="./core-buddy.css?v=4">
+<link rel="stylesheet" href="./core-buddy.css?v=5">
 </head>
 <body>
 <dialog id="accountDialog" aria-labelledby="accountTitle"></dialog>
@@ -256,7 +256,7 @@
         </div>
         <div id="buddyGallery" class="buddy-gallery" role="group" aria-label="Choose your buddy"></div>
         <div class="buddy-name-row"><label for="buddyName">Buddy name<input id="buddyName" maxlength="48" placeholder="Buddy" autocomplete="off"></label><button type="button" class="quiet-button" id="buddyNameSave">Save name</button></div>
-        <p id="buddyStorageNote"></p><p id="buddyStatus" role="status" aria-live="polite"></p>
+        <p>Drag Buddy anywhere on the screen, or use the arrow keys when it is focused.</p><button type="button" class="quiet-button" id="buddyResetPosition" disabled>Reset Buddy position</button><p id="buddyStorageNote"></p><p id="buddyStatus" role="status" aria-live="polite"></p>
       </section>
       <div class="settings-card settings-card-wide account-settings">
         <h2>Account</h2>
@@ -364,9 +364,9 @@
 <dialog id="learnDialog" aria-label="Local memory"></dialog>
 <script src="./lesson-engine.js?v=0.17.0"></script>
 <script src="./dataset-learning.js?v=1"></script>
-<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1-background1-glass2-online2"></script>
+<script src="./profile.js?v=0.17.0-appearance2-dataset2-art1-buddy3-auth1-personal1-background1-glass2-online2-drag1"></script>
 <script src="./core-buddy-art.js?v=3"></script>
-<script src="./core-buddy.js?v=2"></script>
+<script src="./core-buddy.js?v=3"></script>
 <script src="./core-adaptation.js?v=1"></script>
 <script src="./model-training.js?v=1"></script>
 <script src="./dataset-learning-ui.js?v=3"></script>
@@ -573,7 +573,7 @@
     <button type="button" id="liveFinished">Done</button>
   </div>
 </div>
-<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy2-personal2-menu1"></script>
+<script src="./app.js?v=0.19.0-foundation5-dataset2-composer1-art1-home1-buddy2-personal2-menu1-restore1"></script>
 <script src="./workspace-modules.js?v=0.17.0"></script>
 <script src="./account-ui.js?v=0.17.0-firebase1-online2"></script>
 <dialog id="coreInstallDialog" aria-labelledby="coreInstallTitle">

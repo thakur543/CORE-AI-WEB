@@ -1,13 +1,15 @@
 // Decorative, opt-in task feedback only. No prompts, answers, file names,
 // account identifiers, microphone data, network access or training input.
-// The only persisted data is the three explicitly chosen profile preferences.
+// The only persisted data is the user's profile preferences and chosen position.
 (() => {
   'use strict';
   const P=window.CoreProfile,A=window.CoreBuddyArt;
   const labels=Object.freeze({idle:'Ready to help',thinking:'Thinking',answering:'Answering',writing:'Writing',math:'Calculating',planning:'Planning',code:'Working on code',image:'Creating artwork',research:'Checking information',files:'Reading files',training:'Working on dataset',voice:'Voice session',screen:'Reading the screen',done:'Task finished',error:'Needs another try'});
   const allowed=new Set(Object.keys(labels)),channels=new Set(['chat','code','live','lookup','training','voice','livevoice','image']);
   const tasks=new Map(),signals=new Map();
-  let cfg={enabled:false,kind:'ghost',name:'Buddy'},owner=-1,serial=0,settle=0,stage='idle',hosts=[],form=null,saving=false;
+  let cfg={enabled:false,kind:'ghost',name:'Buddy',position:null},owner=-1,serial=0,settle=0,stage='idle',hosts=[],form=null,saving=false;
+  let workspace=null,drag=null,placeWorkspace=()=>{},drawPosition=()=>{};
+  const samePosition=(a,b)=>a===b||!!a&&!!b&&a.x===b.x&&a.y===b.y;
   const el=(type,cls,text)=>{const x=document.createElement(type);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x;};
   function host(id,cls){
     const root=el('div','core-buddy-float '+cls);root.id=id;root.hidden=true;root.setAttribute('aria-hidden','true');
@@ -23,6 +25,7 @@
       h.root.dataset.state=stage;h.root.dataset.kind=cfg.kind;
       h.name.textContent=cfg.name;h.status.textContent=labels[stage];
     }
+    if(cfg.position&&!drag)drawPosition(cfg.position);
   }
   function clearTimer(){clearTimeout(settle);settle=0;}
   function resetTasks(){clearTimer();tasks.clear();signals.clear();paint('idle');}
@@ -79,15 +82,16 @@
     return /\b(?:write|debug|implement|fix|create|generate|explain|build)\b[\s\S]{0,140}\b(?:code|function|script|python|javascript|typescript|java|html|css|apex|sql|program|website)\b/i.test(String(question||''))?'code':'answering';
   }
   function refresh(force=false){
-    const gen=P.current(),next=P.buddy(),same=gen===owner&&next.enabled===cfg.enabled&&next.kind===cfg.kind&&next.name===cfg.name;
-    if(gen!==owner){owner=gen;cfg=next;resetTasks();}
+    const gen=P.current(),next=P.buddy(),same=gen===owner&&next.enabled===cfg.enabled&&next.kind===cfg.kind&&next.name===cfg.name&&samePosition(next.position,cfg.position);
+    if(gen!==owner){drag=null;workspace?.classList.remove('buddy-dragging');owner=gen;cfg=next;resetTasks();}
     else if(!same){cfg=next;if(!cfg.enabled)resetTasks();}
     if(!same||force){
       if(form){form.enabled.checked=cfg.enabled;form.name.value=cfg.name;
         for(const b of form.grid.querySelectorAll('[data-buddy-kind]'))b.setAttribute('aria-pressed',String(b.dataset.buddyKind===cfg.kind));
         form.note.textContent=next.saved?'Saved only in this encrypted local profile.':'Guest changes last only in this session.';
       }
-      paint();
+      paint();placeWorkspace();
+      if(form)form.reset.disabled=!cfg.position;
     }
   }
   async function save(next){
@@ -103,7 +107,7 @@
   function mount(){
     const section=document.querySelector('#buddySettings');if(!section||form)return;
     const enabled=document.querySelector('#buddyEnabled'),name=document.querySelector('#buddyName'),saveBtn=document.querySelector('#buddyNameSave'),grid=document.querySelector('#buddyGallery'),status=document.querySelector('#buddyStatus'),note=document.querySelector('#buddyStorageNote');
-    form={enabled,name,save:saveBtn,grid,status,note};
+    form={enabled,name,save:saveBtn,grid,status,note,reset:document.querySelector('#buddyResetPosition')};
     for(const item of A.kinds){
       const b=el('button','buddy-choice');b.type='button';b.dataset.buddyKind=item.id;b.setAttribute('aria-pressed','false');b.setAttribute('aria-label',item.label);
       const art=el('span','buddy-choice-preview');art.innerHTML=A.sprite(item.id,false);b.append(art,el('span','buddy-choice-name',item.label));
@@ -112,11 +116,14 @@
     enabled.addEventListener('change',()=>save({...cfg,enabled:enabled.checked}));
     saveBtn.addEventListener('click',()=>save({...cfg,name:name.value.trim()}));
     name.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveBtn.click();}});
-    const workspace=host('coreBuddy','buddy-workspace');
+    workspace=host('coreBuddy','buddy-workspace');
     const command=document.querySelector('#page-command'),composer=document.querySelector('#composerCard'),chat=document.querySelector('#chatPanel'),inline=chat?.querySelector('.inline-composer');
     // Reserve a small centered row immediately above the actual composer.
     // Moving the same element preserves its nickname and current task.
-    function placeWorkspace(){
+    placeWorkspace=()=>{
+      if(drag?.moved)return;
+      if(cfg.position){float();drawPosition(cfg.position);return;}
+      workspace.classList.remove('buddy-positioned');workspace.style.left=workspace.style.top='';
       if(command?.classList.contains('active')){
         if(command.classList.contains('chat-active')&&inline){if(workspace.nextElementSibling!==inline||workspace.parentElement!==chat)inline.before(workspace);}
         else if(composer){if(workspace.nextElementSibling!==composer||workspace.parentElement!==composer.parentElement)composer.before(workspace);}
@@ -125,7 +132,57 @@
         if(workspace.parentElement!==document.body)document.body.append(workspace);
         workspace.classList.remove('buddy-composer');
       }
+    };
+    function float(){
+      if(workspace.parentElement!==document.body)document.body.append(workspace);
+      workspace.classList.remove('buddy-composer');workspace.classList.add('buddy-positioned');
     }
+    const viewport=()=>{const v=window.visualViewport;return {x:v?.offsetLeft||0,y:v?.offsetTop||0,w:v?.width||innerWidth,h:v?.height||innerHeight};};
+    const limits=()=>{const v=viewport(),pad=8,r=workspace.getBoundingClientRect();return {x:v.x+pad,y:v.y+pad,w:Math.max(0,v.w-r.width-2*pad),h:Math.max(0,v.h-r.height-2*pad)};};
+    const clamp=n=>Math.max(0,Math.min(1,n));
+    function fromPixels(x,y){const l=limits();return {x:l.w?clamp((x-l.x)/l.w):0,y:l.h?clamp((y-l.y)/l.h):0};}
+    drawPosition=p=>{if(!p||!workspace.classList.contains('buddy-positioned')||workspace.hidden)return;const l=limits();workspace.style.left=(l.x+p.x*l.w)+'px';workspace.style.top=(l.y+p.y*l.h)+'px';};
+    function persistPosition(position){
+      const gen=P.current();
+      P.buddyPosition(position).catch(error=>{if(gen===P.current()){form.status.textContent=error.message||'Could not save Buddy position.';refresh(true);}});
+    }
+    // The transparent outer area stays pointer-pass-through. Only the actual
+    // character/caption is draggable with mouse, touch, pen or keyboard.
+    workspace.removeAttribute('aria-hidden');
+    const handle=workspace.querySelector('.core-buddy-figure');
+    handle.tabIndex=0;handle.setAttribute('role','button');handle.setAttribute('aria-label','Move Buddy. Use arrow keys to move, Home to reset.');handle.title='Drag Buddy anywhere';
+    workspace.addEventListener('pointerdown',event=>{
+      if(!cfg.enabled||drag||event.button!==0||!event.target.closest('.core-buddy-figure,.core-buddy-caption'))return;
+      const r=workspace.getBoundingClientRect();drag={id:event.pointerId,owner:P.current(),x:event.clientX,y:event.clientY,left:r.left,top:r.top,moved:false,position:cfg.position};
+      event.preventDefault();
+      try{workspace.setPointerCapture(event.pointerId);}catch{}
+    });
+    window.addEventListener('pointermove',event=>{
+      if(!drag||event.pointerId!==drag.id||drag.owner!==P.current())return;
+      const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+      if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+      if(!drag.moved){drag.moved=true;float();workspace.classList.add('buddy-dragging');try{workspace.setPointerCapture(event.pointerId);}catch{}}
+      drag.position=fromPixels(drag.left+dx,drag.top+dy);drawPosition(drag.position);event.preventDefault();
+    },{passive:false});
+    function finishDrag(event,cancelled=false){
+      if(!drag||event.pointerId!==drag.id)return;
+      const {moved,position,owner:gen}=drag;drag=null;workspace.classList.remove('buddy-dragging');
+      try{workspace.releasePointerCapture(event.pointerId);}catch{}
+      if(gen!==P.current())return;
+      if(moved&&!cancelled){cfg={...cfg,position};drawPosition(position);form.reset.disabled=false;persistPosition(position);}
+      else placeWorkspace();
+    }
+    window.addEventListener('pointerup',e=>finishDrag(e));window.addEventListener('pointercancel',e=>finishDrag(e,true));
+    function resetPosition(){drag=null;workspace.classList.remove('buddy-dragging');cfg={...cfg,position:null};placeWorkspace();form.reset.disabled=true;persistPosition(null);}
+    form.reset.addEventListener('click',resetPosition);
+    handle.addEventListener('keydown',event=>{
+      if(event.key==='Home'){event.preventDefault();resetPosition();return;}
+      const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];if(!delta)return;
+      event.preventDefault();const r=workspace.getBoundingClientRect(),step=event.shiftKey?32:12;float();const position=fromPixels(r.left+delta[0]*step,r.top+delta[1]*step);
+      cfg={...cfg,position};drawPosition(position);form.reset.disabled=false;persistPosition(position);handle.focus({preventScroll:true});
+    });
+    const resize=()=>{if(cfg.position&&!drag)drawPosition(cfg.position);};
+    window.addEventListener('resize',resize,{passive:true});window.visualViewport?.addEventListener('resize',resize,{passive:true});window.visualViewport?.addEventListener('scroll',resize,{passive:true});
     if(command)new MutationObserver(placeWorkspace).observe(command,{attributes:true,attributeFilter:['class']});
     placeWorkspace();
     const live=document.querySelector('#coreLiveDialog');if(live)live.prepend(host('coreLiveBuddy','buddy-in-live'));
