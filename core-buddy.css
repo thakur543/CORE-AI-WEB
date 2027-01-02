@@ -161,3 +161,22 @@ body:has(#composerAddMenu:not([hidden])) #coreBuddy:not([hidden]){visibility:hid
 #coreBuddy .core-buddy-figure:focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px;border-radius:12px}
 #coreBuddy.buddy-workspace.buddy-positioned{position:fixed;bottom:auto;transform:none;margin:0;z-index:46}
 #coreBuddy.buddy-dragging :is(.core-buddy-figure,.core-buddy-caption){cursor:grabbing}
+
+/* A calm thunder glow and a tiny hammer charge. Existing work props and
+   the independent natural eye blink still run for every task. */
+:is(.core-buddy-float[data-kind=thor][data-state=idle],.buddy-choice[data-buddy-kind=thor]) .buddy-character{animation:buddy-thor-hover 3.4s ease-in-out infinite}
+:is([data-kind=thor],[data-buddy-kind=thor]) .buddy-eyes{animation-duration:4.05s}
+.buddy-thor-cape{transform-box:fill-box;transform-origin:top center;animation:buddy-thor-cape 3.1s ease-in-out infinite}
+.buddy-thor-hammer{transform-box:fill-box;transform-origin:50% 92%;animation:buddy-thor-hammer 2.9s ease-in-out infinite}
+.buddy-thor-lightning{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 2px #70cbff);animation:buddy-thor-glow 2.6s ease-in-out infinite}
+.core-buddy-float[data-kind=thor]:not([data-state=idle]) .buddy-thor-lightning{animation-duration:1.7s}
+.core-buddy-float[data-kind=thor]:is([data-state=code],[data-state=math],[data-state=research],[data-state=thinking]) .buddy-thor-hammer{animation:buddy-thor-charge 1.4s ease-in-out infinite}
+.core-buddy-float[data-kind=thor][data-state=done] .buddy-thor-hammer{animation:buddy-thor-victory 1.4s ease-in-out infinite}
+.core-buddy-float[data-kind=thor][data-state=done] .buddy-thor-lightning{animation-duration:1.4s}
+@keyframes buddy-thor-hover{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}
+@keyframes buddy-thor-cape{0%,100%{transform:scaleX(.97) skewX(-2deg)}50%{transform:scaleX(1.025) skewX(2deg)}}
+@keyframes buddy-thor-hammer{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(5deg)}}
+@keyframes buddy-thor-charge{0%,100%{transform:rotate(-5deg) translateY(0)}50%{transform:rotate(-14deg) translateY(-2px)}}
+@keyframes buddy-thor-victory{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(-20deg) translateY(-4px)}}
+@keyframes buddy-thor-glow{0%,100%{opacity:.44;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.buddy-thor-cape,.buddy-thor-hammer,.buddy-thor-lightning{animation:none!important;transform:none!important}}
