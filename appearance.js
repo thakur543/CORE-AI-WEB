@@ -21,7 +21,7 @@
     root.dataset.theme=prefs.mode==='system'?(media.matches?'light':'dark'):prefs.mode;
     root.dataset.accent=prefs.accent;
     root.dataset.themeMode=prefs.mode;
-    document.querySelector('meta[name=theme-color]').content=root.dataset.theme==='light'?'#f4f6f9':'#080b12';
+    document.querySelector('meta[name=theme-color]').content=({light:'#f4f6f9',dim:'#15202b',dark:'#0a0a0b','lights-out':'#000000'})[root.dataset.theme]||'#0a0a0b';
     for(const input of options)input.checked=input.value===(input.name==='uiTheme'?prefs.mode:prefs.accent);
     const accent=options.find(input=>input.name==='uiAccent'&&input.value===prefs.accent);
     swatch.dataset.swatch=prefs.accent;
